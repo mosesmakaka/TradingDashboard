@@ -1,6 +1,6 @@
 # NSE Portfolio Dashboard
 
-A dashboard for a ZiiDi Trader account on the Nairobi Securities Exchange. It turns your trade ledger and cash balance into figures, charts, plain-language analyst notes and six-month stress tests. The Node.js server protects the dashboard and its data with passkeys.
+A dashboard for a ZiiDi Trader account on the Nairobi Securities Exchange. It turns your trade ledger and cash balance into figures, charts, plain-language analyst notes and six-month stress tests. The local Node.js server and Cloudflare Worker protect the dashboard and its data with passkeys.
 
 ## What it shows
 
@@ -33,17 +33,21 @@ Do not serve `public/` with a generic static file server. That bypasses authenti
 
 `npm run build` creates `dist/standalone.html` with the complete portfolio data embedded. It is not access-controlled; never publish or share it.
 
-## Deploy privately from GitHub
+## Deploy free from GitHub with Cloudflare
 
-The repository contains personal financial data and must remain **private**. GitHub Pages or any static hosting is not suitable: only the Node.js server enforces login and protects the data files.
+Keep the GitHub repository private. The deployed Worker has a public HTTPS URL so you and your affiliate can sign in; its routes require a passkey session before returning portfolio data. Do not publish `dist/standalone.html`, which contains the full portfolio without login protection.
 
-`render.yaml` configures a single Render web-service instance with a persistent disk for the data and passkey records. After merging the deployment changes into `main`:
+The deployment is designed for the **Cloudflare Workers Free plan** and **D1 Free plan**. Current published free limits are 100,000 Worker requests/day, 10 ms CPU per invocation, 5 million D1 rows read/day, 100,000 D1 rows written/day, and 5 GB total D1 storage. If usage reaches free limits, requests or database operations can fail until the limit resets; do not upgrade to a paid plan if you want to keep this free. Check [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) for current limits.
 
-1. In Render, create a Blueprint connected to this private GitHub repository. Review the service's paid plan and persistent-disk charges before creating it. Set `AUTH_SETUP_TOKEN` to a random secret at least 32 characters long in Render; do not reuse `3012`.
-2. Wait for the service to deploy and open its HTTPS URL. Use the setup token once on the sign-in page to create the first passkey for the `admin` account.
-3. Sign in and choose **Manage passkeys** → **Create affiliate invitation**. Send the one-use link privately. Your affiliate registers a separate passkey for the same `admin` account on their own device or password manager. The invite expires after 24 hours.
+Set up the Cloudflare account and database:
 
-There is one account and at most two passkeys. Either passkey has full dashboard access; either can be revoked under **Manage passkeys**. The one-time setup token is not a login password and is disabled automatically once the first passkey has been registered. Never commit secrets or use the four-digit password `3012`.
+1. In Cloudflare, create a D1 database named `nse-portfolio-dashboard` on the Free plan and put its database ID in `wrangler.toml`.
+2. Create a Cloudflare API token with **Workers Scripts: Edit** and **D1: Edit** permissions for your account, then create a Worker connected to this private repository and select `main`. In the Worker’s build settings, select that token, set the **Build command** to `npm run db:apply`, and the **Deploy command** to `npm run deploy`. Do not commit the token; Workers Builds stores it in Cloudflare.
+3. Deploy once, then in the Worker’s **Settings → Variables and Secrets**, add `AUTH_SETUP_TOKEN` as a secret with a randomly generated value of at least 32 characters. Do not use `3012`, and never commit or send this secret in chat. Optionally set `ANTHROPIC_API_KEY` if you want Ask Claude.
+4. Open the Worker’s HTTPS URL and use the setup token once to register the first passkey for the `admin` account.
+5. Sign in, open **Manage passkeys** → **Create affiliate invitation**, and send that one-use link to your affiliate privately. They register a separate passkey for the same `admin` account on their device or password manager; the link expires after 24 hours.
+
+There is one account and at most two passkeys. Either passkey has full dashboard access, and either can be revoked under **Manage passkeys**. The setup token is only for first-time registration, not a login password. Keep the repository private because it contains the source portfolio data.
 
 ## Keeping it up to date
 
@@ -63,7 +67,7 @@ All of your data lives in two files in `public/data/`.
 
 **`prices.json`** holds end-of-day quotes as dated snapshots, plus 52-week ranges, six-month moves, dividend history, the index and exchange rates.
 
-The Node.js server seeds these files into `DATA_DIR` and serves the private copies only after sign-in. If a source JSON file changes in GitHub, the next deployment updates that file on the persistent disk; refreshed prices are retained unless `public/data/prices.json` itself changes.
+The local Node.js server seeds these files into `DATA_DIR`; the Cloudflare Worker seeds them into D1. In either case, refreshed prices are retained unless `public/data/prices.json` itself changes.
 
 - **Type prices in:** choose *Custom prices* in the page header. Nothing else is needed.
 - **Refresh from the web:** `npm run refresh` (or the *Refresh prices* button when the server is running) reads the Mansa Markets stock page for each ticker you hold and adds a new snapshot. See *Honest status* below.
@@ -134,6 +138,6 @@ nse-portfolio-dashboard/
 
 ## Privacy
 
-The Node.js server requires a passkey session for the dashboard, data JSON, and API endpoints. Passkey public keys, counters, and one-time invite hashes are stored in `DATA_DIR`; the private keys remain with each passkey provider. For Render, the data and credentials are stored on its persistent disk. Keep the GitHub repository private because its source data and generated standalone file contain the full portfolio.
+The Node.js server and Cloudflare Worker require a passkey session for the dashboard, data JSON, and API endpoints. Passkey public keys, counters, and one-time invite hashes are stored locally in `DATA_DIR` or in Cloudflare D1; the private keys remain with each passkey provider. Keep the GitHub repository private because its source data and generated standalone file contain the full portfolio.
 
 If Ask Claude is enabled, the dashboard sends a compact summary of the numbers being viewed to Anthropic through the server. Price refresh requests go to Mansa Markets. The dashboard also loads Google Fonts when online.
