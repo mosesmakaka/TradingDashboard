@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Sign in · NSE Portfolio</title>
+<style>
+  :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
+  body { min-height: 100vh; margin: 0; display: grid; place-items: center; background: #f2f5f2; color: #18221c; }
+  main { box-sizing: border-box; width: min(92vw, 440px); padding: 32px; border: 1px solid #d9e1da; border-radius: 16px; background: #fff; box-shadow: 0 16px 48px #19332112; }
+  h1 { margin: 0 0 8px; font-size: 1.5rem; } p { color: #53635a; }
+  label { display: block; margin: 18px 0 6px; font-weight: 600; }
+  input { box-sizing: border-box; width: 100%; padding: 11px; border: 1px solid #b9c8bc; border-radius: 8px; font: inherit; }
+  button { margin-top: 18px; padding: 11px 16px; border: 0; border-radius: 8px; background: #176b48; color: #fff; font: inherit; font-weight: 650; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: wait; }
+  [role=status] { min-height: 1.5em; overflow-wrap: anywhere; }
+  .muted { font-size: .9rem; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #141a16; color: #edf5ef; } main { background: #202923; border-color: #39463d; }
+    p { color: #b3c3b7; } input { background: #141a16; color: inherit; border-color: #53635a; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>NSE Portfolio</h1>
+  <p id="intro">Checking secure sign-in…</p>
+  <form id="setupForm" hidden>
+    <label for="setupToken">One-time setup token</label>
+    <input id="setupToken" type="password" autocomplete="off" required>
+    <button type="submit">Create your passkey</button>
+  </form>
+  <form id="inviteForm" hidden>
+    <label for="passkeyLabel">Name this passkey</label>
+    <input id="passkeyLabel" maxlength="40" autocomplete="off" placeholder="Your device">
+    <button type="submit">Register passkey</button>
+  </form>
+  <button type="button" id="loginButton" hidden>Sign in with a passkey</button>
+  <p id="message" role="status"></p>
+  <p class="muted">Passkeys are tied to your device or password manager. Never send the setup token or an enrollment link to anyone except the intended affiliate.</p>
+</main>
+<script src="/auth.js" defer></script>
+</body>
+</html>

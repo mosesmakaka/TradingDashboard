@@ -1,8 +1,6 @@
 # NSE Portfolio Dashboard
 
-A local, dependency-free dashboard for a ZiiDi Trader account on the Nairobi Securities Exchange. It turns your trade ledger and cash balance into figures, charts, plain-language analyst notes and six-month stress tests.
-
-Everything runs on your own computer. There is nothing to install apart from Node.js.
+A dashboard for a ZiiDi Trader account on the Nairobi Securities Exchange. It turns your trade ledger and cash balance into figures, charts, plain-language analyst notes and six-month stress tests. The Node.js server protects the dashboard and its data with passkeys.
 
 ## What it shows
 
@@ -19,21 +17,33 @@ Everything runs on your own computer. There is nothing to install apart from Nod
 
 Amounts can be shown in KSh, US dollars or euros, and the page follows your system light or dark theme.
 
-## Quick start
+## Run locally
 
-You need [Node.js](https://nodejs.org) 18 or newer.
+You need [Node.js](https://nodejs.org) 22 or newer.
 
 ```bash
 cd nse-portfolio-dashboard
+npm ci
 npm start
 ```
 
-Then open <http://localhost:5173>. No `npm install` is needed because the project has no dependencies.
+Before starting, set `AUTH_SETUP_TOKEN` to a random secret at least 32 characters long. Open <http://localhost:5173/login> and use that token once to register the first admin passkey. Local state and copied data are stored in the ignored `.data/` directory.
 
-Other ways to run it:
+Do not serve `public/` with a generic static file server. That bypasses authentication and exposes the portfolio JSON.
 
-- **Double-click `dist/standalone.html`.** One file with the data built in. Works offline (fonts fall back to system fonts). The refresh and Ask Claude features need the server.
-- **Any static file server**, for example `python3 -m http.server -d public 8000`. Same as above: no refresh and no Ask Claude.
+`npm run build` creates `dist/standalone.html` with the complete portfolio data embedded. It is not access-controlled; never publish or share it.
+
+## Deploy privately from GitHub
+
+The repository contains personal financial data and must remain **private**. GitHub Pages or any static hosting is not suitable: only the Node.js server enforces login and protects the data files.
+
+`render.yaml` configures a single Render web-service instance with a persistent disk for the data and passkey records. After merging the deployment changes into `main`:
+
+1. In Render, create a Blueprint connected to this private GitHub repository. Review the service's paid plan and persistent-disk charges before creating it. Set `AUTH_SETUP_TOKEN` to a random secret at least 32 characters long in Render; do not reuse `3012`.
+2. Wait for the service to deploy and open its HTTPS URL. Use the setup token once on the sign-in page to create the first passkey for the `admin` account.
+3. Sign in and choose **Manage passkeys** → **Create affiliate invitation**. Send the one-use link privately. Your affiliate registers a separate passkey for the same `admin` account on their own device or password manager. The invite expires after 24 hours.
+
+There is one account and at most two passkeys. Either passkey has full dashboard access; either can be revoked under **Manage passkeys**. The one-time setup token is not a login password and is disabled automatically once the first passkey has been registered. Never commit secrets or use the four-digit password `3012`.
 
 ## Keeping it up to date
 
@@ -53,6 +63,8 @@ All of your data lives in two files in `public/data/`.
 
 **`prices.json`** holds end-of-day quotes as dated snapshots, plus 52-week ranges, six-month moves, dividend history, the index and exchange rates.
 
+The Node.js server seeds these files into `DATA_DIR` and serves the private copies only after sign-in. If a source JSON file changes in GitHub, the next deployment updates that file on the persistent disk; refreshed prices are retained unless `public/data/prices.json` itself changes.
+
 - **Type prices in:** choose *Custom prices* in the page header. Nothing else is needed.
 - **Refresh from the web:** `npm run refresh` (or the *Refresh prices* button when the server is running) reads the Mansa Markets stock page for each ticker you hold and adds a new snapshot. See *Honest status* below.
 - **Edit by hand:** add a snapshot object with a `date` and a `quotes` map.
@@ -64,7 +76,7 @@ Every snapshot you add shows up in the *Prices as of* menu, and the value-agains
 The analyst notes always work with no setup. To also ask free-form questions about your numbers:
 
 1. Get an API key from <https://console.anthropic.com>.
-2. Copy `.env.example` to `.env` and paste the key after `ANTHROPIC_API_KEY=`.
+2. Copy `.env.example` to `.env` and set `ANTHROPIC_API_KEY`. `.env` is ignored by Git.
 3. Restart with `npm start`. The panel shows *Claude through your local server*.
 
 The server forwards your question and a compact summary of the numbers on screen (account value, holdings, performance, scenarios and the titles of the analyst notes) to the Anthropic API. It does not send your raw ledger or your key to the browser. The model is set by `ANTHROPIC_MODEL` and can be changed in `.env`.
@@ -75,7 +87,7 @@ Claude is told to use only the supplied data, to set out considerations rather t
 
 ```bash
 npm run build     # rebuild dist/standalone.html from public/
-npm test          # 21 tests: calculations, insights, charts, server, price parser, build
+npm test          # 22 tests: calculations, insights, charts, server, price parser, build
 ```
 
 ## How the numbers work
@@ -92,8 +104,8 @@ npm test          # 21 tests: calculations, insights, charts, server, price pars
 
 ```
 nse-portfolio-dashboard/
-  server.js                 local server: static files, /api/refresh, /api/insights
-  package.json              scripts only, no dependencies
+  server.js                 passkey auth, private static files, /api/refresh, /api/insights
+  package.json              Node scripts and WebAuthn dependency
   .env.example              settings for Ask Claude
   public/
     index.html              page structure
@@ -103,8 +115,8 @@ nse-portfolio-dashboard/
     js/charts.js            SVG chart builders
     js/ai.js                optional Ask Claude client
     js/app.js               loads data, renders every section
-    data/portfolio.json     your trades, cash, open items, order book
-    data/prices.json        quotes, ranges, dividends, index, FX
+    data/portfolio.json     initial private data: trades, cash, open items, order book
+    data/prices.json        initial quotes, ranges, dividends, index, FX
   scripts/
     refresh-prices.js       best-effort end-of-day price reader
     build-standalone.js     bundles one-file dist/standalone.html
@@ -122,4 +134,6 @@ nse-portfolio-dashboard/
 
 ## Privacy
 
-Your data stays in the two JSON files on your machine. The only network traffic is the optional price refresh (requests to mansamarkets.com), the optional Ask Claude call (a summary to api.anthropic.com using your key), and Google Fonts if you are online.
+The Node.js server requires a passkey session for the dashboard, data JSON, and API endpoints. Passkey public keys, counters, and one-time invite hashes are stored in `DATA_DIR`; the private keys remain with each passkey provider. For Render, the data and credentials are stored on its persistent disk. Keep the GitHub repository private because its source data and generated standalone file contain the full portfolio.
+
+If Ask Claude is enabled, the dashboard sends a compact summary of the numbers being viewed to Anthropic through the server. Price refresh requests go to Mansa Markets. The dashboard also loads Google Fonts when online.
