@@ -41,12 +41,11 @@ The deployment is designed for the **Cloudflare Workers Free plan** and **D1 Fre
 
 Set up the Cloudflare account and database:
 
-1. In Cloudflare, create a D1 database named `nse-portfolio-dashboard` on the Free plan. Copy its database ID.
-2. Replace the all-zero `database_id` placeholder in `wrangler.toml` with that ID, then commit and push the change to the private GitHub repository.
-3. Create a Cloudflare API token with **Workers Scripts: Edit** and **D1: Edit** permissions for your account, then create a Worker connected to this private repository and select `main`. In the Worker’s build settings, select that token, set the **Build command** to `npm run db:apply`, and the **Deploy command** to `npm run deploy`. Do not commit the token; Workers Builds stores it in Cloudflare.
-4. Deploy once, then in the Worker’s **Settings → Variables and Secrets**, add `AUTH_SETUP_TOKEN` as a secret with a randomly generated value of at least 32 characters. Do not use `3012`, and never commit or send this secret in chat. Optionally set `ANTHROPIC_API_KEY` if you want Ask Claude.
-5. Open the Worker’s HTTPS URL and use the setup token once to register the first passkey for the `admin` account.
-6. Sign in, open **Manage passkeys** → **Create affiliate invitation**, and send that one-use link to your affiliate privately. They register a separate passkey for the same `admin` account on their device or password manager; the link expires after 24 hours.
+1. In Cloudflare, create a D1 database named `nse-portfolio-dashboard` on the Free plan and put its database ID in `wrangler.toml`.
+2. Create a Cloudflare API token with **Workers Scripts: Edit** and **D1: Edit** permissions for your account, then create a Worker connected to this private repository and select `main`. In the Worker’s build settings, select that token, set the **Build command** to `npm run db:apply`, and the **Deploy command** to `npm run deploy`. Do not commit the token; Workers Builds stores it in Cloudflare.
+3. Deploy once, then in the Worker’s **Settings → Variables and Secrets**, add `AUTH_SETUP_TOKEN` as a secret with a randomly generated value of at least 32 characters. Do not use `3012`, and never commit or send this secret in chat. Optionally set `ANTHROPIC_API_KEY` if you want Ask Claude.
+4. Open the Worker’s HTTPS URL and use the setup token once to register the first passkey for the `admin` account.
+5. Sign in, open **Manage passkeys** → **Create affiliate invitation**, and send that one-use link to your affiliate privately. They register a separate passkey for the same `admin` account on their device or password manager; the link expires after 24 hours.
 
 There is one account and at most two passkeys. Either passkey has full dashboard access, and either can be revoked under **Manage passkeys**. The setup token is only for first-time registration, not a login password. Keep the repository private because it contains the source portfolio data.
 
