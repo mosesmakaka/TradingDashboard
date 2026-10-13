@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Manage passkeys · NSE Portfolio</title>
+<title>Manage account access · Ziidi Assist</title>
 <style>
   :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
   body { margin: 0; background: #f2f5f2; color: #18221c; }
@@ -20,12 +20,22 @@
 </head>
 <body>
 <main>
-  <h1>Manage admin passkeys</h1>
-  <p>This is one admin account with up to two separate passkeys. The affiliate's invitation is one-use and expires after 24 hours.</p>
+  <h1>Manage account access</h1>
+  <p>Manage passkeys for this account, invite another account, or verify an email address for account recovery.</p>
   <div id="keys"></div>
-  <button type="button" id="inviteButton">Create affiliate invitation</button>
-  <label for="inviteLink">Send this one-time link to your affiliate using a private channel</label>
+  <button type="button" id="inviteButton">Create another passkey link</button>
+  <label for="inviteLink">Share this one-time passkey link only with a trusted user of this account</label>
   <input id="inviteLink" readonly hidden>
+  <form id="accountInviteForm">
+    <label for="accountInviteEmail">Invite a new user by email</label>
+    <input id="accountInviteEmail" type="email" autocomplete="email" maxlength="254" required>
+    <button type="submit">Send account invitation</button>
+  </form>
+  <form id="claimEmailForm">
+    <label for="claimEmail">Set or change this account's recovery email</label>
+    <input id="claimEmail" type="email" autocomplete="email" maxlength="254" required>
+    <button type="submit">Send verification link</button>
+  </form>
   <p id="message" role="status"></p>
   <a class="button" href="/">Back to dashboard</a>
   <button class="danger" type="button" id="logoutButton">Sign out</button>

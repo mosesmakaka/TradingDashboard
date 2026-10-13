@@ -5,6 +5,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const http = require("http");
+const crypto = require("crypto");
 
 const calc = require("../public/js/calc.js");
 const insights = require("../public/js/insights.js");
@@ -165,7 +166,7 @@ test("server: passkey-only access, private data, admin invites and Claude proxy"
     const adminCookie = registered.headers["set-cookie"][0].split(";")[0];
 
     const idx = await request(port, "GET", "/", undefined, { cookie: adminCookie });
-    assert.equal(idx.status, 200); assert.match(idx.body, /NSE Portfolio/);
+    assert.equal(idx.status, 200); assert.match(idx.body, /Ziidi Assist/);
     const health = JSON.parse((await request(port, "GET", "/api/health", undefined, { cookie: adminCookie })).body);
     assert.equal(health.ai, true); assert.equal(health.model, "claude-sonnet-5-5");
     assert.equal((await request(port, "GET", "/..%2fserver.js", undefined, { cookie: adminCookie })).status, 403);
@@ -214,6 +215,181 @@ test("server: passkey-only access, private data, admin invites and Claude proxy"
   } finally { server.close(); }
 });
 
+test("server: new accounts are isolated from each other and the migrated owner portfolio", async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nse-tenants-"));
+  const sent = [];
+  const server = createServer({
+    env: { AUTH_SETUP_TOKEN: "setup-token-for-tenant-test-123456" },
+    dataDir: tmp,
+    emailSender: async (message) => { sent.push(message); },
+    webauthn: mockWebAuthn()
+  });
+  const port = await listen(server);
+  const origin = "http://127.0.0.1:" + port;
+  const originHeaders = { origin };
+  async function createAccount(email, credentialId) {
+    const requested = await request(port, "POST", "/auth/signup", JSON.stringify({ email, displayName: email.split("@")[0] }), originHeaders);
+    assert.equal(requested.status, 200);
+    const rawToken = decodeURIComponent(sent.at(-1).text.match(/#verify=([^\s]+)/)[1]);
+    const verified = await request(port, "POST", "/auth/signup/verify", JSON.stringify({ token: rawToken }), originHeaders);
+    assert.equal(verified.status, 200);
+    const enrollmentToken = JSON.parse(verified.body).enrollmentToken;
+    const options = JSON.parse((await request(port, "POST", "/auth/register/options",
+      JSON.stringify({ enrollmentToken }), originHeaders)).body);
+    const registered = await request(port, "POST", "/auth/register/verify", JSON.stringify({
+      attemptId: options.attemptId, label: "Personal device",
+      response: { id: credentialId, response: { transports: ["internal"] } }
+    }), originHeaders);
+    assert.equal(registered.status, 200);
+    return registered.headers["set-cookie"][0].split(";")[0];
+  }
+  try {
+    let firstCookie = await createAccount("one@example.test", "one-passkey");
+    const firstState = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    const firstUser = firstState.credentials.find((credential) => credential.id === "one-passkey").userId;
+    const firstPortfolioPath = path.join(tmp, "users", firstUser, "portfolio.json");
+    const firstPortfolioResponse = await request(port, "GET", "/data/portfolio.json", undefined, { cookie: firstCookie });
+    assert.equal(firstPortfolioResponse.status, 200);
+    const firstPortfolio = JSON.parse(firstPortfolioResponse.body);
+    assert.equal(firstPortfolio.account.cash, 0);
+    assert.deepEqual(firstPortfolio.trades, []);
+    firstPortfolio.account.cash = 321;
+    firstPortfolio.trades.push({ id: "private-1", ticker: "PORT", side: "buy", qty: 1, price: 1, total: 1 });
+    fs.writeFileSync(firstPortfolioPath, JSON.stringify(firstPortfolio));
+
+    assert.equal((await request(port, "POST", "/auth/recovery/request",
+      JSON.stringify({ email: "one@example.test" }), originHeaders)).status, 200);
+    const recoveryToken = decodeURIComponent(sent.at(-1).text.match(/#recover=([^\s]+)/)[1]);
+    const recovery = JSON.parse((await request(port, "POST", "/auth/recovery/verify",
+      JSON.stringify({ token: recoveryToken }), originHeaders)).body);
+    const recoveryOptions = JSON.parse((await request(port, "POST", "/auth/register/options",
+      JSON.stringify({ recoveryToken: recovery.enrollmentToken }), originHeaders)).body);
+    const replacement = await request(port, "POST", "/auth/register/verify", JSON.stringify({
+      attemptId: recoveryOptions.attemptId, label: "Replacement device",
+      response: { id: "recovery-passkey", response: { transports: ["internal"] } }
+    }), originHeaders);
+    assert.equal(replacement.status, 200);
+    assert.equal((await request(port, "GET", "/", undefined, { cookie: firstCookie })).status, 303,
+      "recovery invalidates the lost passkey's session");
+    firstCookie = replacement.headers["set-cookie"][0].split(";")[0];
+    const recoveredKeys = JSON.parse((await request(port, "GET", "/auth/credentials", undefined, { cookie: firstCookie })).body);
+    assert.deepEqual(recoveredKeys.credentials.map((credential) => credential.id), ["recovery-passkey"]);
+
+    const secondCookie = await createAccount("two@example.test", "two-passkey");
+    const secondState = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    const secondUser = secondState.credentials.find((credential) => credential.id === "two-passkey").userId;
+    assert.notEqual(firstUser, secondUser);
+    const secondPortfolio = JSON.parse((await request(port, "GET", "/data/portfolio.json", undefined, { cookie: secondCookie })).body);
+    assert.equal(secondPortfolio.account.cash, 0);
+    assert.deepEqual(secondPortfolio.trades, []);
+    const firstStillPrivate = JSON.parse((await request(port, "GET", "/data/portfolio.json", undefined, { cookie: firstCookie })).body);
+    assert.equal(firstStillPrivate.account.cash, 321);
+    assert.equal(firstStillPrivate.trades[0].id, "private-1");
+    const secondKeys = JSON.parse((await request(port, "GET", "/auth/credentials", undefined, { cookie: secondCookie })).body);
+    assert.deepEqual(secondKeys.credentials.map((credential) => credential.id), ["two-passkey"]);
+    assert.equal((await request(port, "POST", "/auth/credentials/revoke", JSON.stringify({ id: "one-passkey" }),
+      Object.assign({ cookie: secondCookie }, originHeaders))).status, 404);
+
+    const ownerOptions = JSON.parse((await request(port, "POST", "/auth/register/options",
+      JSON.stringify({ setupToken: "setup-token-for-tenant-test-123456" }), originHeaders)).body);
+    const ownerRegistered = await request(port, "POST", "/auth/register/verify", JSON.stringify({
+      attemptId: ownerOptions.attemptId, response: { id: "owner-passkey", response: { transports: ["internal"] } }
+    }), originHeaders);
+    assert.equal(ownerRegistered.status, 200);
+    const ownerCookie = ownerRegistered.headers["set-cookie"][0].split(";")[0];
+    const ownerPortfolio = JSON.parse((await request(port, "GET", "/data/portfolio.json", undefined, { cookie: ownerCookie })).body);
+    assert.equal(ownerPortfolio.trades.length, 8, "the pre-existing owner data remains under the owner identity");
+    assert.equal(JSON.parse((await request(port, "GET", "/data/portfolio.json", undefined, { cookie: secondCookie })).body).trades.length, 0);
+  } finally { server.close(); }
+});
+
+test("worker: data routes select only the tenant bound to the session", async () => {
+  class TestD1 {
+    constructor() {
+      this.sessions = new Map();
+      this.data = new Map();
+    }
+    prepare(sql) {
+      const statement = {
+        sql: sql.replace(/\s+/g, " ").trim(),
+        values: [],
+        bind(...values) { this.values = values; return this; },
+        async first() {
+          if (this.sql.startsWith("SELECT user_id, credential_id, expires_at FROM sessions")) {
+            return this.values.length ? this.db.sessions.get(this.values[0]) || null : null;
+          }
+          if (this.sql.startsWith("SELECT value FROM user_dashboard_data")) {
+            return this.db.data.get(this.values[0] + ":" + this.values[1]) || null;
+          }
+          throw new Error("Unexpected D1 first query: " + this.sql);
+        },
+        async all() {
+          if (this.sql.startsWith("SELECT key FROM user_dashboard_data")) {
+            return { results: [...this.db.data.keys()].filter((key) => key.startsWith(this.values[0] + ":"))
+              .map((key) => ({ key: key.slice(this.values[0].length + 1) })) };
+          }
+          throw new Error("Unexpected D1 all query: " + this.sql);
+        },
+        async run() {
+          if (this.sql.startsWith("INSERT OR IGNORE INTO user_dashboard_data")) {
+            const [userId, key, value] = this.values;
+            if (!this.db.data.has(userId + ":" + key)) { this.db.data.set(userId + ":" + key, { value }); }
+            return { success: true };
+          }
+          throw new Error("Unexpected D1 write: " + this.sql);
+        }
+      };
+      statement.db = this;
+      return statement;
+    }
+  }
+  const { default: worker } = await import("../worker.mjs");
+  const DB = new TestD1();
+  const users = [
+    { id: "user-one", token: "session-one", portfolio: { account: { cash: 111 }, trades: [{ id: "one" }] } },
+    { id: "user-two", token: "session-two", portfolio: { account: { cash: 222 }, trades: [{ id: "two" }] } }
+  ];
+  for (const user of users) {
+    const hash = crypto.createHash("sha256").update(user.token).digest("hex");
+    DB.sessions.set(hash, { user_id: user.id, credential_id: user.id + "-key", expires_at: Date.now() + 60000 });
+    DB.data.set(user.id + ":portfolio", { value: JSON.stringify(user.portfolio) });
+    DB.data.set(user.id + ":prices", { value: JSON.stringify({ snapshots: [{ date: "2026-10-13", quotes: {} }], stocks: {}, watch: {} }) });
+  }
+  const freshToken = "session-three";
+  DB.sessions.set(crypto.createHash("sha256").update(freshToken).digest("hex"), {
+    user_id: "user-three", credential_id: "user-three-key", expires_at: Date.now() + 60000
+  });
+  const env = {
+    DB,
+    ASSETS: {
+      fetch: async (request) => {
+        if (new URL(request.url).pathname !== "/data/prices.json") { throw new Error("Unexpected asset path."); }
+        return Response.json({
+          stocks: { OWN: { name: "Reference stock" } },
+          snapshots: [{ date: "owner-date", quotes: { OWN: { price: 999 } } }],
+          watch: { OWNER_ONLY: { price: 999 } }
+        });
+      }
+    }
+  };
+  async function getData(token, file) {
+    const response = await worker.fetch(new Request("https://portfolio.example/data/" + file, {
+      headers: { cookie: "__Host-admin_session=" + token }
+    }), env);
+    assert.equal(response.status, 200);
+    return response.json();
+  }
+  assert.deepEqual(await getData("session-one", "portfolio.json"), users[0].portfolio);
+  assert.deepEqual(await getData("session-two", "portfolio.json"), users[1].portfolio);
+  const newPortfolio = await getData(freshToken, "portfolio.json");
+  assert.equal(newPortfolio.account.cash, 0);
+  assert.deepEqual(newPortfolio.trades, []);
+  const newPrices = await getData(freshToken, "prices.json");
+  assert.deepEqual(newPrices.watch, {});
+  assert.deepEqual(newPrices.snapshots[0].quotes, {});
+  assert.notEqual(newPrices.snapshots[0].date, "owner-date");
+});
+
 test("server: production requires HTTPS and issues secure host-only session cookies", async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nse-prod-"));
   assert.throws(() => createServer({
@@ -243,10 +419,15 @@ test("server: unauthenticated Claude requests are rejected before API-key checks
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nse-auth-"));
   const server = createServer({ env: {}, dataDir: tmp, fetchImpl: async () => { throw new Error("should not be called"); } });
   const port = await listen(server);
+  const origin = "http://127.0.0.1:" + port;
   try {
     const r = await request(port, "POST", "/api/insights", JSON.stringify({ question: "hi", context: "{}" }));
     assert.equal(r.status, 401);
     assert.equal((await request(port, "GET", "/api/health")).status, 303);
+    assert.equal((await request(port, "POST", "/auth/signup",
+      JSON.stringify({ email: "new@example.test", displayName: "New user" }), { origin })).status, 503);
+    assert.equal((await request(port, "POST", "/auth/recovery/request",
+      JSON.stringify({ email: "owner@example.test" }), { origin })).status, 503);
   } finally { server.close(); }
 });
 

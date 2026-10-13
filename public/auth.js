@@ -4,9 +4,15 @@
   const $ = (id) => document.getElementById(id);
   const setupForm = $("setupForm");
   const inviteForm = $("inviteForm");
-  const loginButton = $("loginButton");
+  const enrollmentForm = $("enrollmentForm");
+  const loginForm = $("loginForm");
+  const signupForm = $("signupForm");
+  const recoveryForm = $("recoveryForm");
   const message = $("message");
-  let inviteToken = "";
+  let passkeyInvite = "";
+  let enrollmentToken = "";
+  let recoveryToken = "";
+  let accountInvite = "";
 
   function setBusy(busy) {
     document.querySelectorAll("button, input").forEach((element) => { element.disabled = busy; });
@@ -77,24 +83,29 @@
     });
   }
 
-  async function register(token, label) {
-    const start = await api("/auth/register/options", { setupToken: token || undefined, inviteToken: token ? undefined : inviteToken });
+  async function register(payload, label) {
+    const start = await api("/auth/register/options", payload);
     const credential = await navigator.credentials.create({ publicKey: creationOptions(start.options) });
     if (!credential) { throw new Error("Passkey registration was cancelled."); }
     await api("/auth/register/verify", {
       attemptId: start.attemptId,
-      label: label || "Admin device",
+      label: label || "Passkey",
       response: credentialJSON(credential, true)
     });
     window.location.assign("/");
   }
 
-  async function signIn() {
-    const start = await api("/auth/login/options", {});
+  async function signIn(email) {
+    const start = await api("/auth/login/options", { email: email || undefined });
     const credential = await navigator.credentials.get({ publicKey: requestOptions(start.options) });
     if (!credential) { throw new Error("Passkey sign-in was cancelled."); }
     await api("/auth/login/verify", { attemptId: start.attemptId, response: credentialJSON(credential, false) });
     window.location.assign("/");
+  }
+
+  function showEnrollment() {
+    enrollmentForm.hidden = false;
+    $("intro").textContent = "Your email is verified. Create a passkey to finish setting up your account.";
   }
 
   async function initialize() {
@@ -105,18 +116,43 @@
     try {
       const status = await api("/auth/status");
       const fragment = new URLSearchParams(window.location.hash.slice(1));
-      inviteToken = fragment.get("invite") || "";
-      if (inviteToken) {
-        $("intro").textContent = "You have a one-time invitation to add a passkey to the admin account.";
+      passkeyInvite = fragment.get("invite") || "";
+      accountInvite = fragment.get("account-invite") || "";
+      const verifyToken = fragment.get("verify") || "";
+      recoveryToken = fragment.get("recover") || "";
+      const claimToken = fragment.get("claim") || "";
+      if (window.location.hash) { window.history.replaceState(null, "", window.location.pathname); }
+      if (verifyToken) {
+        const result = await api("/auth/signup/verify", { token: verifyToken });
+        enrollmentToken = result.enrollmentToken;
+        showEnrollment();
+      } else if (accountInvite) {
+        const result = await api("/auth/invites/accept", { token: accountInvite });
+        enrollmentToken = result.enrollmentToken;
+        showEnrollment();
+      } else if (recoveryToken) {
+        const result = await api("/auth/recovery/verify", { token: recoveryToken });
+        recoveryToken = result.enrollmentToken;
+        showEnrollment();
+        $("intro").textContent = "Your recovery link is verified. Register a replacement passkey to restore account access.";
+      } else if (claimToken) {
+        await api("/auth/email/claim/verify", { token: claimToken });
+        $("intro").textContent = "Your account email has been verified. You can sign in with your passkey.";
+        loginForm.hidden = false;
+        message.textContent = "Email address confirmed.";
+      } else if (passkeyInvite) {
+        $("intro").textContent = "You have a one-time invitation to add a passkey to this account.";
         inviteForm.hidden = false;
       } else if (!status.hasCredentials && status.setupAvailable) {
-        $("intro").textContent = "Create the first passkey for the admin account using the one-time setup token from the hosting settings.";
+        $("intro").textContent = "Create the original owner's passkey using the one-time setup token from the hosting settings.";
         setupForm.hidden = false;
-      } else if (status.hasCredentials) {
-        $("intro").textContent = "Sign in to the single admin account with one of its registered passkeys.";
-        loginButton.hidden = false;
       } else {
-        $("intro").textContent = "Secure setup is not configured. Ask the site owner to configure the hosting secret.";
+        $("intro").textContent = "Sign in with a passkey or create a separate account.";
+        loginForm.hidden = false;
+      }
+      if (!verifyToken && !accountInvite && !recoveryToken && !claimToken && !passkeyInvite) {
+        signupForm.hidden = false;
+        recoveryForm.hidden = false;
       }
     } catch (error) {
       $("intro").textContent = error.message;
@@ -127,7 +163,7 @@
     event.preventDefault();
     setBusy(true);
     message.textContent = "";
-    try { await register($("setupToken").value, "Admin device"); }
+    try { await register({ setupToken: $("setupToken").value }, "Owner passkey"); }
     catch (error) { message.textContent = error.message; setBusy(false); }
   });
 
@@ -135,15 +171,47 @@
     event.preventDefault();
     setBusy(true);
     message.textContent = "";
-    try { await register("", $("passkeyLabel").value.trim() || "Affiliate device"); }
+    try { await register({ inviteToken: passkeyInvite }, $("passkeyLabel").value.trim() || "Passkey"); }
     catch (error) { message.textContent = error.message; setBusy(false); }
   });
 
-  loginButton.addEventListener("click", async () => {
+  enrollmentForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
     setBusy(true);
     message.textContent = "";
-    try { await signIn(); }
+    const payload = recoveryToken ? { recoveryToken } : { enrollmentToken };
+    try { await register(payload, $("enrollmentLabel").value.trim() || "Passkey"); }
     catch (error) { message.textContent = error.message; setBusy(false); }
+  });
+
+  loginForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    message.textContent = "";
+    try { await signIn($("loginEmail").value.trim()); }
+    catch (error) { message.textContent = error.message; setBusy(false); }
+  });
+
+  signupForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    message.textContent = "";
+    try {
+      await api("/auth/signup", { displayName: $("signupName").value.trim(), email: $("signupEmail").value.trim() });
+      message.textContent = "If email delivery is enabled, a verification link will arrive shortly.";
+    } catch (error) { message.textContent = error.message; }
+    finally { setBusy(false); }
+  });
+
+  recoveryForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    message.textContent = "";
+    try {
+      await api("/auth/recovery/request", { email: $("recoveryEmail").value.trim() });
+      message.textContent = "If the account exists, a recovery link will arrive shortly.";
+    } catch (error) { message.textContent = error.message; }
+    finally { setBusy(false); }
   });
 
   initialize();

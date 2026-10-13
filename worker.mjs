@@ -10,6 +10,7 @@ const CHALLENGE_TTL = 5 * 60 * 1000;
 const INVITE_TTL = 24 * 60 * 60 * 1000;
 const MAX_PASSKEYS = 2;
 const MAX_BODY_SIZE = 200 * 1024;
+const OWNER_ID = "legacy-owner";
 const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 let bootstrapPromise;
 
@@ -105,8 +106,12 @@ async function seedData(env, request) {
     JSON.parse(text);
     const sourceHash = await digest(text);
     const old = await db(env, "SELECT value FROM app_meta WHERE key = ?", name + "_source_hash").first();
+    const existing = await db(env, "SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = ?", OWNER_ID, name).first();
+    if ((old && old.value !== sourceHash) || (!old && !existing)) {
+      await db(env, "INSERT INTO user_dashboard_data (user_id, key, value) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value",
+        OWNER_ID, name, text).run();
+    }
     if (!old || old.value !== sourceHash) {
-      await db(env, "INSERT INTO dashboard_data (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", name, text).run();
       await db(env, "INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", name + "_source_hash", sourceHash).run();
     }
   }
@@ -122,33 +127,65 @@ async function ensureData(env, request) {
   await bootstrapPromise;
 }
 
-async function getData(env, key) {
-  const row = await db(env, "SELECT value FROM dashboard_data WHERE key = ?", key).first();
+async function ensureUserData(env, request, userId) {
+  if (userId === OWNER_ID) {
+    await ensureData(env, request);
+    return;
+  }
+  const existing = await db(env, "SELECT key FROM user_dashboard_data WHERE user_id = ?", userId).all();
+  const keys = new Set((existing.results || []).map((row) => row.key));
+  if (!keys.has("portfolio")) {
+    const emptyPortfolio = {
+      account: { name: "My portfolio", exchange: "Nairobi Securities Exchange (NSE)", currency: "KES", cash: 0 },
+      assumptions: {
+        exitFeePct: 1.6, withholdingTaxPct: 5, scenarioMonths: 6, includeDividends: true,
+        shocks: { bear: {}, base: {}, bull: {} }
+      },
+      trades: [], unfilledOrders: [], unreconciled: [], openItems: [], appSnapshots: [],
+      orderBook: { ticker: "", capturedAt: "", last: 0, bids: [], offers: [] }
+    };
+    await db(env, "INSERT OR IGNORE INTO user_dashboard_data (user_id, key, value) VALUES (?, ?, ?)",
+      userId, "portfolio", JSON.stringify(emptyPortfolio)).run();
+  }
+  if (!keys.has("prices")) {
+    const asset = await env.ASSETS.fetch(new Request(new URL("/data/prices.json", request.url)));
+    if (!asset.ok) { throw new Error("Could not load the initial prices data asset."); }
+    const prices = JSON.parse(await asset.text());
+    prices.watch = {};
+    prices.snapshots = [{ date: new Date().toISOString().slice(0, 10), label: "No account prices yet", source: "Shared market reference data", quotes: {} }];
+    await db(env, "INSERT OR IGNORE INTO user_dashboard_data (user_id, key, value) VALUES (?, ?, ?)",
+      userId, "prices", JSON.stringify(prices)).run();
+  }
+}
+
+async function getData(env, userId, key) {
+  const row = await db(env, "SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = ?", userId, key).first();
   if (!row) { throw new Error("The private " + key + " data is not initialized."); }
   return JSON.parse(row.value);
 }
 
-async function putData(env, key, value) {
-  await db(env, "INSERT INTO dashboard_data (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, JSON.stringify(value));
+async function putData(env, userId, key, value) {
+  await db(env, "INSERT INTO user_dashboard_data (user_id, key, value) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value",
+    userId, key, JSON.stringify(value));
 }
 
 async function session(env, request) {
   const id = cookieValue(request, cookieName(request));
   if (!id) { return null; }
   const hash = await digest(id);
-  const found = await db(env, "SELECT credential_id, expires_at FROM sessions WHERE token_hash = ?", hash).first();
+  const found = await db(env, "SELECT user_id, credential_id, expires_at FROM sessions WHERE token_hash = ?", hash).first();
   if (!found) { return null; }
   if (found.expires_at <= Date.now()) {
     await db(env, "DELETE FROM sessions WHERE token_hash = ?", hash).run();
     return null;
   }
-  return { id, credentialId: found.credential_id };
+  return { id, userId: found.user_id, credentialId: found.credential_id };
 }
 
-async function createSession(env, request, credentialId) {
+async function createSession(env, request, userId, credentialId) {
   const id = token();
-  await db(env, "INSERT INTO sessions (token_hash, credential_id, expires_at) VALUES (?, ?, ?)",
-    await digest(id), credentialId, Date.now() + SESSION_TTL).run();
+  await db(env, "INSERT INTO sessions (token_hash, credential_id, expires_at, user_id) VALUES (?, ?, ?, ?)",
+    await digest(id), credentialId, Date.now() + SESSION_TTL, userId).run();
   return makeCookie(request, id, Math.floor(SESSION_TTL / 1000));
 }
 
@@ -162,12 +199,12 @@ async function requireSession(env, request) {
   return null;
 }
 
-async function makeChallenge(env, request, options, kind, purpose, inviteHash = "") {
+async function makeChallenge(env, request, options, kind, purpose, inviteHash = "", userId = OWNER_ID) {
   const id = token();
   const url = new URL(request.url);
   await db(env, "DELETE FROM challenges WHERE expires_at <= ?", Date.now()).run();
-  await db(env, "INSERT INTO challenges (id, kind, challenge, expires_at, origin, rp_id, purpose, invite_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-    id, kind, options.challenge, Date.now() + CHALLENGE_TTL, url.origin, url.hostname, purpose, inviteHash).run();
+  await db(env, "INSERT INTO challenges (id, kind, challenge, expires_at, origin, rp_id, purpose, invite_hash, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    id, kind, options.challenge, Date.now() + CHALLENGE_TTL, url.origin, url.hostname, purpose, inviteHash, userId).run();
   return id;
 }
 
@@ -210,9 +247,9 @@ function parseStockPage(html) {
   return result;
 }
 
-async function refreshPrices(env) {
-  const portfolio = await getData(env, "portfolio");
-  const prices = await getData(env, "prices");
+async function refreshPrices(env, userId) {
+  const portfolio = await getData(env, userId, "portfolio");
+  const prices = await getData(env, userId, "prices");
   const held = [...new Set(portfolio.trades.map((trade) => trade.ticker))];
   const watch = Object.keys(prices.watch || {});
   const report = { updated: [], failed: [], date: null };
@@ -265,7 +302,7 @@ async function refreshPrices(env) {
       prices.watch[ticker].asOf = quote.asOf;
     }
   });
-  if (report.updated.length) { await putData(env, "prices", prices); }
+  if (report.updated.length) { await putData(env, userId, "prices", prices); }
   return { report, prices };
 }
 
@@ -288,48 +325,231 @@ async function askClaude(env, question, context) {
   return (data.content || []).filter((block) => block.type === "text").map((block) => block.text).join("\n").trim() || "The model returned no text.";
 }
 
+async function deliverEmail(env, message) {
+  if (env.EMAIL_DELIVERY && typeof env.EMAIL_DELIVERY.fetch === "function") {
+    const response = await env.EMAIL_DELIVERY.fetch(new Request("https://email-delivery/send", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(message)
+    }));
+    if (!response.ok) {
+      console.error("Email delivery service returned status", response.status);
+      throw Object.assign(new Error("The email could not be sent. Try again later."), { status: 502 });
+    }
+    return;
+  }
+  if (!env.EMAIL_DELIVERY_URL || !env.EMAIL_DELIVERY_TOKEN) {
+    throw Object.assign(new Error("Email delivery is not configured for this site."), { status: 503 });
+  }
+  const response = await fetch(env.EMAIL_DELIVERY_URL, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: "Bearer " + env.EMAIL_DELIVERY_TOKEN },
+    body: JSON.stringify(message)
+  });
+  if (!response.ok) {
+    console.error("Email delivery service returned status", response.status);
+    throw Object.assign(new Error("The email could not be sent. Try again later."), { status: 502 });
+  }
+}
+
+function hasEmailDelivery(env) {
+  return !!(env.EMAIL_DELIVERY && typeof env.EMAIL_DELIVERY.fetch === "function")
+    || !!(env.EMAIL_DELIVERY_URL && env.EMAIL_DELIVERY_TOKEN);
+}
+
+async function consumeEmailQuota(env, action, subject, limit) {
+  const now = Date.now();
+  const row = await db(env, `INSERT INTO email_send_limits (action, subject_hash, window_started_at, attempts)
+    VALUES (?, ?, ?, 1)
+    ON CONFLICT(action, subject_hash) DO UPDATE SET
+      attempts = CASE WHEN email_send_limits.window_started_at <= ? THEN 1 ELSE email_send_limits.attempts + 1 END,
+      window_started_at = CASE WHEN email_send_limits.window_started_at <= ? THEN excluded.window_started_at ELSE email_send_limits.window_started_at END
+    RETURNING attempts`,
+  action, await digest(subject), now, now - 60 * 60 * 1000, now - 60 * 60 * 1000).first();
+  return row.attempts <= limit;
+}
+
 async function routeAuth(request, env, url) {
   const path = url.pathname;
   const setupToken = env.AUTH_SETUP_TOKEN || "";
   if (path === "/auth/status" && request.method === "GET") {
-    const row = await db(env, "SELECT COUNT(*) AS total FROM credentials").first();
+    const row = await db(env, "SELECT COUNT(*) AS total FROM credentials WHERE user_id = ?", OWNER_ID).first();
     return json(200, { hasCredentials: row.total > 0, setupAvailable: !!setupToken && row.total === 0 });
   }
-  if (["POST"].includes(request.method) && path !== "/auth/login/options" && path !== "/auth/login/verify" && path !== "/auth/register/options" && path !== "/auth/register/verify" && path !== "/auth/logout" && path !== "/auth/invites" && path !== "/auth/credentials/revoke") {
+  const publicPostRoutes = [
+    "/auth/login/options", "/auth/login/verify", "/auth/register/options", "/auth/register/verify", "/auth/logout",
+    "/auth/signup", "/auth/signup/verify", "/auth/invites/accept", "/auth/recovery/request", "/auth/recovery/verify",
+    "/auth/email/claim/verify"
+  ];
+  if (request.method === "POST" && !publicPostRoutes.includes(path) && path !== "/auth/invites" && path !== "/auth/invites/email"
+    && path !== "/auth/credentials/revoke" && path !== "/auth/email/claim") {
     return json(404, { error: "Unknown authentication endpoint." });
   }
   if (request.method === "POST" && !sameOrigin(request)) { return json(403, { error: "Request origin not allowed." }); }
+  if (path === "/auth/signup" && request.method === "POST") {
+    const body = await bodyJson(request);
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const displayName = typeof body.displayName === "string" ? body.displayName.trim().slice(0, 80) : "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || !displayName) {
+      return json(400, { error: "Enter a valid email address and name." });
+    }
+    if (!hasEmailDelivery(env)) {
+      return json(503, { error: "Email delivery is not configured for this site." });
+    }
+    const client = request.headers.get("cf-connecting-ip") || "unknown";
+    if (!await consumeEmailQuota(env, "signup-email", email, 3)
+      || !await consumeEmailQuota(env, "signup-ip", client, 20)) {
+      return json(429, { error: "Too many email requests. Try again later." });
+    }
+    await db(env, "DELETE FROM email_tokens WHERE expires_at <= ?", Date.now()).run();
+    const existing = await db(env, "SELECT id, status FROM users WHERE email = ?", email).first();
+    if (existing && existing.status !== "pending") { return json(409, { error: "An account already uses this email address." }); }
+    const userId = existing ? existing.id : token();
+    const rawToken = token();
+    const expires = Date.now() + INVITE_TTL;
+    if (existing) {
+      await db(env, "DELETE FROM email_tokens WHERE user_id = ? AND purpose = 'verify'", userId).run();
+      await db(env, "UPDATE users SET display_name = ? WHERE id = ? AND status = 'pending'", displayName, userId).run();
+    } else {
+      await db(env, "INSERT INTO users (id, email, display_name, status, created_at) VALUES (?, ?, ?, 'pending', ?)",
+        userId, email, displayName, new Date().toISOString()).run();
+    }
+    await db(env, "INSERT INTO email_tokens (token_hash, purpose, user_id, email, display_name, expires_at, created_at) VALUES (?, 'verify', ?, ?, ?, ?, ?)",
+      await digest(rawToken), userId, email, displayName, expires, Date.now()).run();
+    try {
+      const link = new URL("/login#verify=" + encodeURIComponent(rawToken), url.origin).toString();
+      await deliverEmail(env, { to: email, subject: "Verify your Ziidi Assist account", text: "Verify your email and create a Ziidi Assist passkey: " + link });
+    } catch (error) {
+      await db(env, "DELETE FROM email_tokens WHERE token_hash = ?", await digest(rawToken)).run();
+      if (!existing) { await db(env, "DELETE FROM users WHERE id = ? AND status = 'pending'", userId).run(); }
+      throw error;
+    }
+    return json(200, { ok: true });
+  }
+  if (path === "/auth/signup/verify" && request.method === "POST") {
+    const body = await bodyJson(request);
+    const tokenHash = await digest(body.token);
+    const action = await db(env, "DELETE FROM email_tokens WHERE token_hash = ? AND purpose = 'verify' AND expires_at > ? RETURNING user_id",
+      tokenHash, Date.now()).first();
+    if (!action) { return json(400, { error: "The verification link is invalid or expired." }); }
+    const user = await db(env, "UPDATE users SET status = 'active', email_verified_at = ? WHERE id = ? AND status = 'pending' RETURNING id",
+      new Date().toISOString(), action.user_id).first();
+    if (!user) { return json(400, { error: "The verification link is invalid or expired." }); }
+    const enrollmentToken = token();
+    await db(env, "INSERT INTO email_tokens (token_hash, purpose, user_id, email, expires_at, created_at) SELECT ?, 'enroll', id, email, ?, ? FROM users WHERE id = ?",
+      await digest(enrollmentToken), Date.now() + 15 * 60 * 1000, Date.now(), user.id).run();
+    return json(200, { enrollmentToken });
+  }
+  if (path === "/auth/invites/accept" && request.method === "POST") {
+    const body = await bodyJson(request);
+    const inviteHash = await digest(body.token);
+    const invite = await db(env, "SELECT user_id, email FROM email_tokens WHERE token_hash = ? AND purpose = 'invite' AND expires_at > ?",
+      inviteHash, Date.now()).first();
+    if (!invite) { return json(400, { error: "The invitation is invalid or expired." }); }
+    const existing = await db(env, "SELECT id FROM users WHERE email = ?", invite.email).first();
+    if (existing) { return json(409, { error: "An account already uses this email address." }); }
+    const userId = token();
+    await db(env, "INSERT INTO users (id, email, display_name, status, created_at, email_verified_at) VALUES (?, ?, ?, 'active', ?, ?)",
+      userId, invite.email, invite.email.split("@")[0].slice(0, 80), new Date().toISOString(), new Date().toISOString()).run();
+    const enrollmentToken = token();
+    await db(env, "INSERT INTO email_tokens (token_hash, purpose, user_id, email, expires_at, created_at) VALUES (?, 'enroll', ?, ?, ?, ?)",
+      await digest(enrollmentToken), userId, invite.email, Date.now() + 15 * 60 * 1000, Date.now()).run();
+    await db(env, "DELETE FROM email_tokens WHERE token_hash = ?", inviteHash).run();
+    return json(200, { enrollmentToken });
+  }
+  if (path === "/auth/recovery/request" && request.method === "POST") {
+    const body = await bodyJson(request);
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    if (!hasEmailDelivery(env)) { return json(503, { error: "Email delivery is not configured for this site." }); }
+    const client = request.headers.get("cf-connecting-ip") || "unknown";
+    const allowed = await consumeEmailQuota(env, "recovery-email", email, 3)
+      && await consumeEmailQuota(env, "recovery-ip", client, 20);
+    const user = await db(env, "SELECT id, email FROM users WHERE email = ? AND status = 'active'", email).first();
+    if (user && allowed) {
+      const rawToken = token();
+      const expires = Date.now() + 30 * 60 * 1000;
+      await db(env, "INSERT INTO email_tokens (token_hash, purpose, user_id, email, expires_at, created_at) VALUES (?, 'recover', ?, ?, ?, ?)",
+        await digest(rawToken), user.id, email, expires, Date.now()).run();
+      try {
+        const link = new URL("/login#recover=" + encodeURIComponent(rawToken), url.origin).toString();
+        await deliverEmail(env, { to: email, subject: "Recover your Ziidi Assist account", text: "Use this link to register a replacement Ziidi Assist passkey: " + link });
+      } catch (error) {
+        await db(env, "DELETE FROM email_tokens WHERE token_hash = ?", await digest(rawToken)).run();
+        throw error;
+      }
+    }
+    return json(200, { ok: true });
+  }
+  if (path === "/auth/recovery/verify" && request.method === "POST") {
+    const body = await bodyJson(request);
+    const recoverHash = await digest(body.token);
+    const recovery = await db(env, "DELETE FROM email_tokens WHERE token_hash = ? AND purpose = 'recover' AND expires_at > ? RETURNING user_id",
+      recoverHash, Date.now()).first();
+    if (!recovery) { return json(400, { error: "The recovery link is invalid or expired." }); }
+    const user = await db(env, "SELECT id, email FROM users WHERE id = ? AND status = 'active'", recovery.user_id).first();
+    if (!user) { return json(400, { error: "The recovery link is invalid or expired." }); }
+    const enrollmentToken = token();
+    await db(env, "INSERT INTO email_tokens (token_hash, purpose, user_id, email, expires_at, created_at) VALUES (?, 'recover-enroll', ?, ?, ?, ?)",
+      await digest(enrollmentToken), user.id, user.email, Date.now() + 15 * 60 * 1000, Date.now()).run();
+    return json(200, { enrollmentToken, recovery: true });
+  }
+  if (path === "/auth/email/claim/verify" && request.method === "POST") {
+    const body = await bodyJson(request);
+    const tokenHash = await digest(body.token);
+    const claim = await db(env, "DELETE FROM email_tokens WHERE token_hash = ? AND purpose = 'claim-email' AND expires_at > ? RETURNING user_id, email",
+      tokenHash, Date.now()).first();
+    if (!claim) { return json(400, { error: "The email claim is invalid or expired." }); }
+    const used = await db(env, "SELECT id FROM users WHERE email = ? AND id != ?", claim.email, claim.user_id).first();
+    if (used) { return json(409, { error: "This email address is already linked to another account." }); }
+    await db(env, "UPDATE users SET email = ?, email_verified_at = ?, status = 'active' WHERE id = ?",
+      claim.email, new Date().toISOString(), claim.user_id).run();
+    return json(200, { ok: true });
+  }
   if (path === "/auth/register/options" && request.method === "POST") {
     const body = await bodyJson(request);
-    const rows = await db(env, "SELECT id, transports FROM credentials").all();
-    const credentials = rows.results || [];
-    if (credentials.length >= MAX_PASSKEYS) { return json(409, { error: "The admin account already has the maximum number of passkeys." }); }
+    let userId = OWNER_ID;
     let purpose;
     let inviteHash = "";
-    if (credentials.length === 0) {
+    const isRecovery = typeof body.recoveryToken === "string" && !!body.recoveryToken;
+    const enrollmentInput = isRecovery ? body.recoveryToken : body.enrollmentToken;
+    if (typeof enrollmentInput === "string" && enrollmentInput) {
+      const enrollmentPurpose = isRecovery ? "recover-enroll" : "enroll";
+      const enrollment = await db(env, "SELECT user_id FROM email_tokens WHERE token_hash = ? AND purpose = ? AND expires_at > ?",
+        await digest(enrollmentInput), enrollmentPurpose, Date.now()).first();
+      if (!enrollment) { return json(403, { error: "The account verification or recovery has expired. Start again." }); }
+      userId = enrollment.user_id;
+      purpose = isRecovery ? "recover" : "enroll";
+    }
+    const rows = await db(env, "SELECT id, transports FROM credentials WHERE user_id = ?", userId).all();
+    const credentials = rows.results || [];
+    if (purpose !== "enroll" && credentials.length >= MAX_PASSKEYS) { return json(409, { error: "The account already has the maximum number of passkeys." }); }
+    if (!purpose && credentials.length === 0) {
       if (!setupToken) { return json(503, { error: "Passkey setup is not configured." }); }
       const supplied = await digest(body.setupToken);
       const expected = await digest(setupToken);
       if (!constantTimeEqual(supplied, expected)) { return json(403, { error: "The setup token is invalid." }); }
       purpose = "setup";
-    } else {
+    } else if (!purpose) {
       inviteHash = await digest(body.inviteToken);
-      const invite = await db(env, "SELECT token_hash FROM invites WHERE token_hash = ? AND expires_at > ?", inviteHash, Date.now()).first();
+      const invite = await db(env, "SELECT token_hash FROM invites WHERE token_hash = ? AND user_id = ? AND expires_at > ?",
+        inviteHash, userId, Date.now()).first();
       if (!invite) { return json(403, { error: "The invitation is invalid or expired." }); }
       purpose = "invite";
     }
+    const user = await db(env, "SELECT email, display_name FROM users WHERE id = ? AND status = 'active'", userId).first();
+    if (!user) { return json(403, { error: "This account is not active." }); }
     const rpID = url.hostname;
     const options = await generateRegistrationOptions({
-      rpName: "NSE Portfolio",
+      rpName: "Ziidi Assist",
       rpID,
-      userID: new TextEncoder().encode("nse-portfolio-admin"),
-      userName: "admin",
-      userDisplayName: "Admin",
+      userID: new TextEncoder().encode(userId),
+      userName: user.email || "owner",
+      userDisplayName: user.display_name,
       attestationType: "none",
       excludeCredentials: credentials.map((credential) => ({ id: credential.id, transports: JSON.parse(credential.transports) })),
       authenticatorSelection: { residentKey: "preferred", userVerification: "required" }
     });
-    const attemptId = await makeChallenge(env, request, options, "registration", purpose, inviteHash);
+    const attemptId = await makeChallenge(env, request, options, "registration", purpose, inviteHash, userId);
     return json(200, { attemptId, options });
   }
   if (path === "/auth/register/verify" && request.method === "POST") {
@@ -352,34 +572,58 @@ async function routeAuth(request, env, url) {
     const info = verification.registrationInfo;
     const credential = info.credential;
     const existing = await db(env, "SELECT id FROM credentials WHERE id = ?", credential.id).first();
-    const count = await db(env, "SELECT COUNT(*) AS total FROM credentials").first();
-    if (existing || count.total >= MAX_PASSKEYS) { return json(409, { error: "This passkey cannot be added to the admin account." }); }
+    const count = await db(env, "SELECT COUNT(*) AS total FROM credentials WHERE user_id = ?", attempt.user_id).first();
+    if (existing || (count.total >= MAX_PASSKEYS && attempt.purpose !== "enroll" && attempt.purpose !== "recover")) {
+      return json(409, { error: "This passkey cannot be added to the account." });
+    }
+    let enrollmentTokenHash = "";
     if (attempt.purpose === "setup") {
       if (count.total !== 0 || !setupToken) { return json(409, { error: "Initial passkey setup has already been completed." }); }
-    } else {
-      const invite = await db(env, "DELETE FROM invites WHERE token_hash = ? AND expires_at > ? RETURNING token_hash",
-        attempt.invite_hash, Date.now()).first();
+    } else if (attempt.purpose === "invite") {
+      const invite = await db(env, "DELETE FROM invites WHERE token_hash = ? AND user_id = ? AND expires_at > ? RETURNING token_hash",
+        attempt.invite_hash, attempt.user_id, Date.now()).first();
       if (!invite) { return json(403, { error: "The invitation is invalid or expired." }); }
+    } else if (attempt.purpose === "enroll" || attempt.purpose === "recover") {
+      const enrollmentPurpose = attempt.purpose === "recover" ? "recover-enroll" : "enroll";
+      const enrollment = await db(env, "SELECT token_hash FROM email_tokens WHERE user_id = ? AND purpose = ? AND expires_at > ? ORDER BY created_at DESC LIMIT 1",
+        attempt.user_id, enrollmentPurpose, Date.now()).first();
+      if (!enrollment) { return json(403, { error: "The account verification or recovery has expired. Start again." }); }
+      enrollmentTokenHash = enrollment.token_hash;
     }
     const label = typeof body.label === "string" ? body.label.trim().slice(0, 40) : "";
-    await db(env, "INSERT INTO credentials (id, public_key, counter, transports, label, created_at, device_type, backed_up) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    await db(env, "INSERT INTO credentials (id, public_key, counter, transports, label, created_at, device_type, backed_up, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
       credential.id, Buffer.from(credential.publicKey).toString("base64url"), credential.counter,
       JSON.stringify(body.response?.response?.transports || []),
-      label || (attempt.purpose === "setup" ? "Admin device" : "Affiliate device"),
-      new Date().toISOString(), info.credentialDeviceType, info.credentialBackedUp ? 1 : 0).run();
-    const cookie = await createSession(env, request, credential.id);
+      label || (attempt.purpose === "setup" ? "Admin device" : "Passkey"),
+      new Date().toISOString(), info.credentialDeviceType, info.credentialBackedUp ? 1 : 0, attempt.user_id).run();
+    if (attempt.purpose === "recover") {
+      await db(env, "DELETE FROM sessions WHERE user_id = ?", attempt.user_id).run();
+      await db(env, "DELETE FROM credentials WHERE user_id = ? AND id != ?", attempt.user_id, credential.id).run();
+      await db(env, "DELETE FROM email_tokens WHERE user_id = ? AND purpose IN ('recover', 'recover-enroll', 'enroll')",
+        attempt.user_id).run();
+    }
+    if (enrollmentTokenHash) {
+      await db(env, "DELETE FROM email_tokens WHERE token_hash = ?", enrollmentTokenHash).run();
+    }
+    const cookie = await createSession(env, request, attempt.user_id, credential.id);
     return json(200, { ok: true }, { "set-cookie": cookie });
   }
   if (path === "/auth/login/options" && request.method === "POST") {
-    const rows = await db(env, "SELECT id, transports FROM credentials").all();
+    const body = await bodyJson(request);
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const account = email
+      ? await db(env, "SELECT id, status FROM users WHERE email = ?", email).first()
+      : await db(env, "SELECT id, status FROM users WHERE id = ?", OWNER_ID).first();
+    if (!account || account.status !== "active") { return json(401, { error: "No active account matches those sign-in details." }); }
+    const rows = await db(env, "SELECT id, transports FROM credentials WHERE user_id = ?", account.id).all();
     const credentials = rows.results || [];
-    if (!credentials.length) { return json(409, { error: "No admin passkey is registered yet." }); }
+    if (!credentials.length) { return json(409, { error: "No passkey is registered for this account yet." }); }
     const options = await generateAuthenticationOptions({
       rpID: url.hostname,
       allowCredentials: credentials.map((credential) => ({ id: credential.id, transports: JSON.parse(credential.transports) })),
       userVerification: "required"
     });
-    const attemptId = await makeChallenge(env, request, options, "authentication", "login");
+    const attemptId = await makeChallenge(env, request, options, "authentication", "login", "", account.id);
     return json(200, { attemptId, options });
   }
   if (path === "/auth/login/verify" && request.method === "POST") {
@@ -387,7 +631,7 @@ async function routeAuth(request, env, url) {
     const attempt = await consumeChallenge(env, body.attemptId, "authentication", request);
     if (!attempt) { return json(400, { error: "The sign-in attempt expired. Try again." }); }
     const id = body.response?.id;
-    const row = await db(env, "SELECT * FROM credentials WHERE id = ?", id).first();
+    const row = await db(env, "SELECT * FROM credentials WHERE id = ? AND user_id = ?", id, attempt.user_id).first();
     if (!row) { return json(401, { error: "This passkey is not registered." }); }
     let verification;
     try {
@@ -404,10 +648,10 @@ async function routeAuth(request, env, url) {
       return json(401, { error: "Passkey sign-in could not be verified." });
     }
     if (!verification.verified || !verification.authenticationInfo.userVerified) { return json(401, { error: "Passkey sign-in could not be verified." }); }
-    const updated = await db(env, "UPDATE credentials SET counter = ? WHERE id = ? RETURNING id",
-      verification.authenticationInfo.newCounter, id).first();
+    const updated = await db(env, "UPDATE credentials SET counter = ? WHERE id = ? AND user_id = ? RETURNING id",
+      verification.authenticationInfo.newCounter, id, attempt.user_id).first();
     if (!updated) { return json(401, { error: "This passkey is no longer registered." }); }
-    const cookie = await createSession(env, request, id);
+    const cookie = await createSession(env, request, attempt.user_id, id);
     return json(200, { ok: true }, { "set-cookie": cookie });
   }
   if (path === "/auth/logout" && request.method === "POST") {
@@ -420,29 +664,85 @@ async function routeAuth(request, env, url) {
   const current = await requireSession(env, request);
   if (!current) { return json(401, { error: "Sign in with a passkey to continue." }); }
   if (path === "/auth/credentials" && request.method === "GET") {
-    const rows = await db(env, "SELECT id, label, created_at, device_type, backed_up FROM credentials ORDER BY created_at").all();
+    const rows = await db(env, "SELECT id, label, created_at, device_type, backed_up FROM credentials WHERE user_id = ? ORDER BY created_at",
+      current.userId).all();
     return json(200, { credentials: (rows.results || []).map((row) => ({
       id: row.id, label: row.label, createdAt: row.created_at, deviceType: row.device_type, backedUp: !!row.backed_up
     })) });
   }
   if (path === "/auth/credentials/revoke" && request.method === "POST") {
     const body = await bodyJson(request);
-    const count = await db(env, "SELECT COUNT(*) AS total FROM credentials").first();
+    const count = await db(env, "SELECT COUNT(*) AS total FROM credentials WHERE user_id = ?", current.userId).first();
     if (count.total <= 1) { return json(409, { error: "The last passkey cannot be revoked. Add another first." }); }
-    const deleted = await db(env, "DELETE FROM credentials WHERE id = ? RETURNING id", body.id).first();
+    const deleted = await db(env, "DELETE FROM credentials WHERE id = ? AND user_id = ? RETURNING id",
+      body.id, current.userId).first();
     if (!deleted) { return json(404, { error: "Passkey not found." }); }
-    await db(env, "DELETE FROM sessions WHERE credential_id = ?", deleted.id).run();
+    await db(env, "DELETE FROM sessions WHERE credential_id = ? AND user_id = ?", deleted.id, current.userId).run();
     return json(200, { ok: true });
   }
   if (path === "/auth/invites" && request.method === "POST") {
-    const count = await db(env, "SELECT COUNT(*) AS total FROM credentials").first();
-    if (count.total >= MAX_PASSKEYS) { return json(409, { error: "The admin account already has two passkeys." }); }
+    const count = await db(env, "SELECT COUNT(*) AS total FROM credentials WHERE user_id = ?", current.userId).first();
+    if (count.total >= MAX_PASSKEYS) { return json(409, { error: "This account already has two passkeys." }); }
     const invite = token();
     const expires = Date.now() + INVITE_TTL;
-    await db(env, "DELETE FROM invites WHERE expires_at <= ?", Date.now()).run();
-    await db(env, "DELETE FROM invites").run();
-    await db(env, "INSERT INTO invites (token_hash, expires_at) VALUES (?, ?)", await digest(invite), expires).run();
+    await db(env, "DELETE FROM invites WHERE expires_at <= ? OR user_id = ?", Date.now(), current.userId).run();
+    await db(env, "INSERT INTO invites (token_hash, expires_at, user_id) VALUES (?, ?, ?)",
+      await digest(invite), expires, current.userId).run();
     return json(200, { token: invite, expiresAt: new Date(expires).toISOString() });
+  }
+  if (path === "/auth/invites/email" && request.method === "POST") {
+    const body = await bodyJson(request);
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+      return json(400, { error: "Enter a valid email address." });
+    }
+    if (!hasEmailDelivery(env)) { return json(503, { error: "Email delivery is not configured for this site." }); }
+    const client = request.headers.get("cf-connecting-ip") || "unknown";
+    if (!await consumeEmailQuota(env, "invite-email", email, 3)
+      || !await consumeEmailQuota(env, "invite-ip", client, 20)) {
+      return json(429, { error: "Too many email requests. Try again later." });
+    }
+    if (await db(env, "SELECT id FROM users WHERE email = ?", email).first()) {
+      return json(409, { error: "An account already uses this email address." });
+    }
+    const rawToken = token();
+    const expires = Date.now() + INVITE_TTL;
+    await db(env, "INSERT INTO email_tokens (token_hash, purpose, user_id, email, expires_at, created_at) VALUES (?, 'invite', ?, ?, ?, ?)",
+      await digest(rawToken), current.userId, email, expires, Date.now()).run();
+    try {
+      const link = new URL("/login#invite=" + encodeURIComponent(rawToken), url.origin).toString();
+      await deliverEmail(env, { to: email, subject: "Invitation to Ziidi Assist", text: "Create your private Ziidi Assist account: " + link });
+    } catch (error) {
+      await db(env, "DELETE FROM email_tokens WHERE token_hash = ?", await digest(rawToken)).run();
+      throw error;
+    }
+    return json(200, { ok: true });
+  }
+  if (path === "/auth/email/claim" && request.method === "POST") {
+    const body = await bodyJson(request);
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+      return json(400, { error: "Enter a valid email address." });
+    }
+    if (!hasEmailDelivery(env)) { return json(503, { error: "Email delivery is not configured for this site." }); }
+    const client = request.headers.get("cf-connecting-ip") || "unknown";
+    if (!await consumeEmailQuota(env, "claim-email", email, 3)
+      || !await consumeEmailQuota(env, "claim-ip", client, 20)) {
+      return json(429, { error: "Too many email requests. Try again later." });
+    }
+    const used = await db(env, "SELECT id FROM users WHERE email = ? AND id != ?", email, current.userId).first();
+    if (used) { return json(409, { error: "This email address is already linked to another account." }); }
+    const rawToken = token();
+    await db(env, "INSERT INTO email_tokens (token_hash, purpose, user_id, email, expires_at, created_at) VALUES (?, 'claim-email', ?, ?, ?, ?)",
+      await digest(rawToken), current.userId, email, Date.now() + INVITE_TTL, Date.now()).run();
+    try {
+      const link = new URL("/login#claim=" + encodeURIComponent(rawToken), url.origin).toString();
+      await deliverEmail(env, { to: email, subject: "Confirm your Ziidi Assist email", text: "Confirm this email address for your Ziidi Assist account: " + link });
+    } catch (error) {
+      await db(env, "DELETE FROM email_tokens WHERE token_hash = ?", await digest(rawToken)).run();
+      throw error;
+    }
+    return json(200, { ok: true });
   }
   return json(404, { error: "Unknown authentication endpoint." });
 }
@@ -477,10 +777,10 @@ export default {
             refresh: true
           }));
         }
-        await ensureData(env, request);
+        await ensureUserData(env, request, current.userId);
         if (url.pathname === "/api/refresh" && request.method === "POST") {
           if (!sameOrigin(request)) { return withSecurityHeaders(request, json(403, { error: "Request origin not allowed." })); }
-          return withSecurityHeaders(request, json(200, Object.assign({ ok: true }, await refreshPrices(env))));
+          return withSecurityHeaders(request, json(200, Object.assign({ ok: true }, await refreshPrices(env, current.userId))));
         }
         if (url.pathname === "/api/insights" && request.method === "POST") {
           if (!sameOrigin(request)) { return withSecurityHeaders(request, json(403, { error: "Request origin not allowed." })); }
@@ -497,9 +797,9 @@ export default {
       if (url.pathname === "/data/portfolio.json" || url.pathname === "/data/prices.json") {
         const current = await requireSession(env, request);
         if (!current) { return withSecurityHeaders(request, loginRedirect()); }
-        await ensureData(env, request);
+        await ensureUserData(env, request, current.userId);
         const key = url.pathname.endsWith("portfolio.json") ? "portfolio" : "prices";
-        const data = await getData(env, key);
+        const data = await getData(env, current.userId, key);
         return withSecurityHeaders(request, json(200, data));
       }
       if (url.pathname.startsWith("/data/")) { return withSecurityHeaders(request, json(404, { error: "Not found." })); }

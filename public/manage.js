@@ -4,6 +4,8 @@
   const keys = document.getElementById("keys");
   const inviteButton = document.getElementById("inviteButton");
   const inviteLink = document.getElementById("inviteLink");
+  const accountInviteForm = document.getElementById("accountInviteForm");
+  const claimEmailForm = document.getElementById("claimEmailForm");
   const message = document.getElementById("message");
 
   async function api(path, body) {
@@ -68,6 +70,32 @@
       inviteButton.disabled = false;
       refresh().catch((error) => { message.textContent = error.message; });
     }
+  });
+
+  accountInviteForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = accountInviteForm.querySelector("button");
+    button.disabled = true;
+    message.textContent = "";
+    try {
+      await api("/auth/invites/email", { email: document.getElementById("accountInviteEmail").value.trim() });
+      message.textContent = "If email delivery is configured, an account invitation will arrive at that address.";
+      accountInviteForm.reset();
+    } catch (error) { message.textContent = error.message; }
+    finally { button.disabled = false; }
+  });
+
+  claimEmailForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = claimEmailForm.querySelector("button");
+    button.disabled = true;
+    message.textContent = "";
+    try {
+      await api("/auth/email/claim", { email: document.getElementById("claimEmail").value.trim() });
+      message.textContent = "If email delivery is configured, a verification link will arrive at that address.";
+      claimEmailForm.reset();
+    } catch (error) { message.textContent = error.message; }
+    finally { button.disabled = false; }
   });
 
   document.getElementById("logoutButton").addEventListener("click", async () => {

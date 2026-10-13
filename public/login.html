@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Sign in · NSE Portfolio</title>
+<title>Sign in · Ziidi Assist</title>
 <style>
   :root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
   body { min-height: 100vh; margin: 0; display: grid; place-items: center; background: #f2f5f2; color: #18221c; }
@@ -24,7 +24,7 @@
 </head>
 <body>
 <main>
-  <h1>NSE Portfolio</h1>
+  <h1>Ziidi Assist</h1>
   <p id="intro">Checking secure sign-in…</p>
   <form id="setupForm" hidden>
     <label for="setupToken">One-time setup token</label>
@@ -36,9 +36,30 @@
     <input id="passkeyLabel" maxlength="40" autocomplete="off" placeholder="Your device">
     <button type="submit">Register passkey</button>
   </form>
-  <button type="button" id="loginButton" hidden>Sign in with a passkey</button>
+  <form id="enrollmentForm" hidden>
+    <label for="enrollmentLabel">Name this passkey</label>
+    <input id="enrollmentLabel" maxlength="40" autocomplete="off" placeholder="Your device">
+    <button type="submit">Create your passkey</button>
+  </form>
+  <form id="loginForm" hidden>
+    <label for="loginEmail">Account email (leave blank for the original owner account)</label>
+    <input id="loginEmail" type="email" autocomplete="email">
+    <button type="submit">Sign in with a passkey</button>
+  </form>
+  <form id="signupForm" hidden>
+    <label for="signupName">Your name</label>
+    <input id="signupName" autocomplete="name" maxlength="80" required>
+    <label for="signupEmail">Email</label>
+    <input id="signupEmail" type="email" autocomplete="email" maxlength="254" required>
+    <button type="submit">Create account</button>
+  </form>
+  <form id="recoveryForm" hidden>
+    <label for="recoveryEmail">Account email</label>
+    <input id="recoveryEmail" type="email" autocomplete="email" maxlength="254" required>
+    <button type="submit">Send recovery link</button>
+  </form>
   <p id="message" role="status"></p>
-  <p class="muted">Passkeys are tied to your device or password manager. Never send the setup token or an enrollment link to anyone except the intended affiliate.</p>
+  <p class="muted">Passkeys are tied to your device or password manager. Email verification, invitations and recovery are sent only to the requested address.</p>
 </main>
 <script src="/auth.js" defer></script>
 </body>
