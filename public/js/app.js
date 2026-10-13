@@ -11,6 +11,8 @@
   var state = { snap: "", cur: "KES", historyPeriod: "all", exitFee: 1.6, wht: 5, divOn: true, shocks: null, custom: {}, checks: {}, sellN: null };
   var backend = { kind: "none", ai: false, refresh: false, label: "" };
   var model = null;
+  var mpesaDraftCsv = "";
+  var mpesaDraft = null;
   var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   var FX_SYM = { KES: "KSh ", USD: "$", EUR: "\u20AC" };
@@ -434,6 +436,74 @@
       fx.kesPer ? "Exchange rates are indicative: USD/KES " + nf(fx.kesPer.USD, 2) + " and EUR/KES " + nf(fx.kesPer.EUR, 2) + " (as of " + esc(fx.asOf) + ")." : "",
       "Analyst notes come from fixed rules in js/insights.js. The optional Ask Claude panel sends only a summary of these numbers."
     ].filter(Boolean).map(function (t) { return "<li>" + t + "</li>"; }).join("");
+    renderMpesa();
+  }
+
+  function renderMpesa() {
+    var records = D.portfolio.mpesaImports || [], pending = records.filter(function (item) {
+      return !item.reconciliation || item.reconciliation.status === "pending";
+    });
+    $("#mpesaDeleteBtn").hidden = records.length === 0;
+    var preview = $("#mpesaPreview");
+    if (mpesaDraft && mpesaDraft.transactions.length) {
+      var duplicateIds = mpesaDraft.duplicateIds || [];
+      var rows = mpesaDraft.transactions.map(function (item) {
+        var duplicate = duplicateIds.indexOf(item.id) >= 0;
+        return "<tr><td>" + esc(item.date) + "</td><td class=\"left wrap\">" + esc(item.description) + "</td>" +
+          '<td class="left">' + esc(item.id) + "</td><td class=\"num\">" + money(item.amountMinor / 100) + "</td>" +
+          '<td><span class="mpesa-state">' + (duplicate ? "Already imported" : "Ready") + "</span></td></tr>";
+      }).join("");
+      preview.hidden = false;
+      preview.innerHTML = "<h4>Preview (" + rows.length + " transactions)</h4><div class=\"tablewrap\"><table class=\"mpesa-table\"><thead><tr><th>Date</th><th class=\"left\">Description</th><th class=\"left\">Transaction ID</th><th>Amount (KES)</th><th>Status</th></tr></thead><tbody>" + rows + "</tbody></table></div>";
+    } else {
+      preview.hidden = true; preview.innerHTML = "";
+    }
+    $("#mpesaImportBtn").disabled = !mpesaDraft || !$("#mpesaConsent").checked
+      || mpesaDraft.transactions.every(function (item) { return (mpesaDraft.duplicateIds || []).indexOf(item.id) >= 0; });
+    var tickerOptions = Object.keys(D.prices.stocks || {}).sort().map(function (ticker) {
+      return '<option value="' + esc(ticker) + '">' + esc(ticker) + "</option>";
+    }).join("");
+    $("#mpesaPending").innerHTML = pending.length ? "<h4>Review before reconciling</h4>" +
+      '<p class="mpesa-help">Cash adjustments add the signed amount to your current cash balance. Stock trades use the ticker, side, quantity and price you enter here; the statement amount is used as total paid/received. Buys must be statement debits and sells credits, and sells cannot exceed shares held on that date. A stock-trade mapping adds a trade but leaves current cash unchanged. Select Ignore to retain a row without changing the ledger.</p>' +
+      '<div class="tablewrap"><table class="mpesa-table"><thead><tr><th>Date</th><th class="left">Transaction ID</th><th class="left">Description</th><th>Amount (KES)</th><th>Mapping</th><th>Ticker</th><th>Side</th><th>Shares</th><th>Price (KES)</th></tr></thead><tbody>' +
+      pending.map(function (item) {
+        return "<tr><td>" + esc(item.date) + '</td><td class="left">' + esc(item.id) + '</td><td class="left wrap">' + esc(item.description) + '</td><td class="num">' + money(item.amountMinor / 100) + '</td><td><select data-mpesa-action data-mpesa-id="' + esc(item.id) + '"><option value="pending">Leave for later</option><option value="cash">Cash adjustment</option><option value="trade">Stock trade</option><option value="ignore">Ignore</option></select></td>' +
+          '<td><select data-mpesa-ticker data-mpesa-id="' + esc(item.id) + '">' + tickerOptions + '</select></td>' +
+          '<td><select data-mpesa-side data-mpesa-id="' + esc(item.id) + '"><option value="buy">Buy</option><option value="sell">Sell</option></select></td>' +
+          '<td><input type="number" min="1" max="1000000" step="1" data-mpesa-qty data-mpesa-id="' + esc(item.id) + '" aria-label="Shares for ' + esc(item.id) + '"></td>' +
+          '<td><input type="number" min="0.01" step="0.01" data-mpesa-price data-mpesa-id="' + esc(item.id) + '" aria-label="Price for ' + esc(item.id) + '"></td></tr>';
+      }).join("") + "</tbody></table></div>" +
+      '<label class="check-inline mpesa-consent"><input type="checkbox" id="mpesaReconcileConsent"> I reviewed these mappings and authorize the selected changes to my cash or trade ledger.</label>'
+      : "";
+    $("#mpesaApplyBtn").hidden = pending.length === 0;
+    var reconcileConsent = $("#mpesaReconcileConsent");
+    $("#mpesaApplyBtn").disabled = pending.length === 0 || !reconcileConsent || !reconcileConsent.checked
+      || !Array.prototype.some.call(document.querySelectorAll("[data-mpesa-action]"), function (select) { return select.value !== "pending"; });
+    $("#mpesaHistory").innerHTML = records.length ? "<h4>Imported statement history (" + records.length + ")</h4>" +
+      '<div class="tablewrap"><table class="mpesa-table"><thead><tr><th>Date</th><th class="left">Transaction ID</th><th class="left">Description</th><th>Amount (KES)</th><th>Status</th><th>Imported</th></tr></thead><tbody>' +
+      records.slice().reverse().map(function (item) {
+        var stateName = item.reconciliation && item.reconciliation.status || "pending";
+        return "<tr><td>" + esc(item.date) + '</td><td class="left">' + esc(item.id) + '</td><td class="left wrap">' + esc(item.description) + '</td><td class="num">' + money(item.amountMinor / 100) + '</td><td><span class="mpesa-state">' + esc(stateName) + "</span></td><td>" + esc((item.importedAt || "").slice(0, 10)) + "</td></tr>";
+      }).join("") + "</tbody></table></div>" : '<p class="mpesa-help">No statement transactions have been imported.</p>';
+  }
+
+  async function mpesaRequest(path, payload) {
+    var response = await fetch("/api/mpesa/" + path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    var result = await response.json();
+    if (!response.ok) { throw new Error(result.error || "The statement request failed."); }
+    if (result.portfolio) { D.portfolio = result.portfolio; }
+    return result;
+  }
+
+  function updateMpesaApplyButton() {
+    var consent = $("#mpesaReconcileConsent"), button = $("#mpesaApplyBtn");
+    if (!consent || !button) { return; }
+    button.disabled = !consent.checked
+      || !Array.prototype.some.call(document.querySelectorAll("[data-mpesa-action]"), function (select) { return select.value !== "pending"; });
   }
 
   function renderCustomInputs() {
@@ -508,6 +578,86 @@
     });
     $("#question").addEventListener("keydown", function (e) { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { askClaude(); } });
     $("#refreshBtn").addEventListener("click", refreshPrices);
+    $("#mpesaFile").addEventListener("change", function () {
+      mpesaDraftCsv = ""; mpesaDraft = null;
+      $("#mpesaConsent").checked = false;
+      $("#mpesaStatus").textContent = "";
+      renderMpesa();
+    });
+    $("#mpesaConsent").addEventListener("change", renderMpesa);
+    $("#mpesaPreviewBtn").addEventListener("click", async function () {
+      var btn = $("#mpesaPreviewBtn"), file = $("#mpesaFile").files[0];
+      mpesaDraftCsv = ""; mpesaDraft = null; renderMpesa();
+      $("#mpesaConsent").checked = false;
+      if (!file) { $("#mpesaStatus").textContent = "Choose a CSV file first."; return; }
+      if (file.size > 100 * 1024) { $("#mpesaStatus").textContent = "CSV statements must be 100 KB or smaller."; return; }
+      btn.disabled = true; $("#mpesaStatus").textContent = "Reading and validating the statement\u2026";
+      try {
+        var csv = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+        var result = await mpesaRequest("preview", { csv: csv });
+        mpesaDraftCsv = csv; mpesaDraft = result; renderMpesa();
+        var dupes = (result.duplicateIds || []).length;
+        $("#mpesaStatus").textContent = result.transactions.length + " transactions passed validation. "
+          + dupes + " already imported; they will be skipped. Nothing has been stored yet.";
+      } catch (err) {
+        $("#mpesaStatus").textContent = err && err.message ? err.message : "The statement could not be previewed.";
+      } finally { btn.disabled = false; }
+    });
+    $("#mpesaImportBtn").addEventListener("click", async function () {
+      if (!mpesaDraftCsv || !$("#mpesaConsent").checked) { return; }
+      var btn = $("#mpesaImportBtn"); btn.disabled = true;
+      try {
+        var result = await mpesaRequest("import", { csv: mpesaDraftCsv, consent: true });
+        mpesaDraftCsv = ""; mpesaDraft = null; $("#mpesaFile").value = ""; $("#mpesaConsent").checked = false;
+        $("#mpesaStatus").textContent = result.imported + " transactions imported; " + result.duplicates + " duplicates skipped. Imported rows remain unreconciled.";
+        renderAll();
+      } catch (err) {
+        $("#mpesaStatus").textContent = err && err.message ? err.message : "The statement could not be imported.";
+        renderMpesa();
+      }
+    });
+    $("#mpesaPending").addEventListener("change", function (event) {
+      if (event.target.matches("[data-mpesa-action], #mpesaReconcileConsent")) { updateMpesaApplyButton(); }
+    });
+    $("#mpesaApplyBtn").addEventListener("click", async function () {
+      var decisions = [];
+      Array.prototype.forEach.call(document.querySelectorAll("[data-mpesa-action]"), function (select) {
+        if (select.value === "pending") { return; }
+        var id = select.getAttribute("data-mpesa-id");
+        var decision = { id: id, action: select.value };
+        if (select.value === "trade") {
+          decision.ticker = document.querySelector('[data-mpesa-ticker][data-mpesa-id="' + id + '"]').value;
+          decision.side = document.querySelector('[data-mpesa-side][data-mpesa-id="' + id + '"]').value;
+          decision.qty = document.querySelector('[data-mpesa-qty][data-mpesa-id="' + id + '"]').value;
+          decision.price = document.querySelector('[data-mpesa-price][data-mpesa-id="' + id + '"]').value;
+        }
+        decisions.push(decision);
+      });
+      if (!decisions.length || !$("#mpesaReconcileConsent").checked) { return; }
+      if (!window.confirm("Apply these reviewed cash, trade and ignore mappings to your portfolio?")) { return; }
+      var btn = $("#mpesaApplyBtn"); btn.disabled = true;
+      try {
+        var result = await mpesaRequest("reconcile", { confirm: true, decisions: decisions });
+        $("#mpesaReconcileConsent").checked = false;
+        $("#mpesaStatus").textContent = result.reconciled + " imported transactions reconciled. Unselected rows remain pending.";
+        renderAll();
+      } catch (err) {
+        $("#mpesaStatus").textContent = err && err.message ? err.message : "The mappings could not be applied.";
+        renderMpesa();
+      }
+    });
+    $("#mpesaDeleteBtn").addEventListener("click", async function () {
+      if (!window.confirm("Delete all imported statement rows? Applied cash adjustments will be reversed and imported trades removed.")) { return; }
+      var btn = $("#mpesaDeleteBtn"); btn.disabled = true;
+      try {
+        var result = await mpesaRequest("delete", { confirm: true });
+        $("#mpesaStatus").textContent = result.deleted + " imported statement rows deleted; mapped ledger effects reversed.";
+        renderAll();
+      } catch (err) {
+        $("#mpesaStatus").textContent = err && err.message ? err.message : "Imported statement rows could not be deleted.";
+        renderMpesa();
+      } finally { btn.disabled = false; }
+    });
     var timer;
     window.addEventListener("resize", function () { clearTimeout(timer); timer = setTimeout(renderCharts, 150); });
     try {
@@ -569,6 +719,8 @@
     var hasInline = !!document.getElementById("inline-data");
     $("#managePasskeys").hidden = hasInline;
     $("#logoutBtn").hidden = hasInline;
+    $("#mpesaTools").hidden = hasInline;
+    $("#mpesaStandalone").hidden = !hasInline;
     backend = hasInline ? { kind: "none", ai: false, refresh: false, label: "" } : await ai.detect();
     if (hasInline) {
       var sampler = await (window.claude && typeof window.claude.use === "function" ? window.claude.use("sample").catch(function () { return null; }) : Promise.resolve(null));

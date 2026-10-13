@@ -13,7 +13,7 @@ A dashboard for a ZiiDi Trader account on the Nairobi Securities Exchange. It tu
 | **Holdings** | Shares, average cost with fees, price, day move, weight, gain or loss, 52-week range strip, six-month move |
 | **Risk** | Bear, base and bull six-month scenarios you can edit, a two-way stress grid, and a sell-side liquidity chart with a market-sell simulator |
 | **Costs** | Fee on every buy, order size against fee, round-trip cost and break-even rise |
-| **Records** | Trade ledger, expected dividends (and ones you probably missed), open items you can tick off, orders and receipts, data sources |
+| **Records** | Trade ledger, expected dividends (and ones you probably missed), open items you can tick off, orders and receipts, private M-Pesa statement import/reconciliation, data sources |
 
 Amounts can be shown in KSh, US dollars or euros, and the page follows your system light or dark theme.
 
@@ -77,6 +77,22 @@ The local Node.js server seeds the owner's files into `DATA_DIR`; the Cloudflare
 Every snapshot you add shows up in the *Prices as of* menu, and the value-against-cost chart gets a new point for it.
 The value chart defaults to all saved snapshots and has 7-day and 30-day views. Focus a plotted point by keyboard (or hover it) to read its date and value. Its provenance line always identifies the newest stored snapshot and source, calls out older per-stock quotes, and says when no authorized live provider is configured. These periods filter stored history only; they do not imply intraday or live prices.
 
+## Import an M-Pesa statement
+
+The dashboard does not sign in to Safaricom or connect to a consumer transaction-history API. No officially documented, user-consented read/history API with verifiable authentication, authorization and terms was established for this change. The official [Safaricom developer portal](https://developer.safaricom.co.ke/) material retrievable during implementation did not document a consumer statement-history endpoint; its `/APIs` and `/Documentation` paths returned 404. This is not a claim that no such product exists. No M-Pesa API is called. Do not provide an M-Pesa PIN, password, session cookie or other Safaricom credentials to Ziidi Assist.
+
+In **Records → M-Pesa statement import**, choose a CSV you obtained yourself and preview it before storing anything. Only this app-defined UTF-8 CSV format is accepted; Safaricom's native statement formats have not been verified and are not claimed to work. Columns may appear in any order, but the header must contain exactly these names:
+
+```csv
+transaction_id,date,description,amount,currency
+QXY123456789,2026-10-12,"Transfer to broker",-500.00,KES
+QXY987654321,2026-10-12,"Cash received",250.00,KES
+```
+
+Use a unique 1–80 character transaction ID made of letters, digits, `.`, `_` or `-`; a real calendar date in `YYYY-MM-DD`; a 1–200 character description; a nonzero signed KES amount between KSh 0.01 and KSh 100,000,000 with at most two decimals (debits negative, credits positive); and `KES`. The parser rejects malformed CSV, invalid dates/amounts/currencies, duplicate IDs in a file, files over 100 KB, and statements over 500 rows. Re-importing an identical transaction is idempotent; reusing an ID for different details is rejected.
+
+Preview sends the CSV to the authenticated app service for validation and duplicate checking; the original file is not saved. After you explicitly confirm the import, only normalized transaction rows are retained in that account's private portfolio data. They remain unreconciled until you select a mapping. **Cash adjustment** applies the signed amount to the current portfolio cash balance. **Stock trade** requires you to choose the ticker, side, whole-share quantity and price; buys must be statement debits and sells credits, the amount must fit the entered trade after fees, and a sell cannot exceed shares held on that date. A stock-trade mapping adds a trade but does not change current cash, which is tracked separately. **Ignore** retains the imported row without changing the ledger. Nothing is mapped automatically. Delete all imported statement rows at any time from the same panel; that reverses their applied cash adjustments and removes trades created by those mappings. Imported rows are retained until you delete them.
+
 ## Optional: Ask Claude
 
 The analyst notes always work with no setup. To also ask free-form questions about your numbers:
@@ -125,6 +141,7 @@ nse-portfolio-dashboard/
     data/prices.json        initial quotes, ranges, dividends, index, FX
   scripts/
     market-data.js          fail-closed provider boundary shared by Node and Worker
+    mpesa-import.js         shared CSV validation, idempotency and explicit reconciliation
     refresh-prices.js       local refresh command, disabled without approved provider
     build-standalone.js     bundles one-file dist/standalone.html
   test/                     node:test suites
@@ -137,6 +154,7 @@ nse-portfolio-dashboard/
 ## Honest status
 
 - **There is no connected live feed.** The dashboard uses dated snapshots already stored for each account and clearly labels their date and source. It does not poll public stock pages, infer that an old value is current, or change saved prices when refresh is unavailable. The refresh button is hidden and `npm run refresh` fails closed until an approved provider is implemented.
+- **M-Pesa transaction history is manual import only.** The official Safaricom developer material accessible during implementation did not verify a user-consented consumer history endpoint, its authentication/authorization contract or terms. The dashboard therefore does not call a Safaricom API or claim support for Safaricom's native statement CSV; it accepts only the documented CSV format above. No Safaricom credentials are requested or stored.
 - **Provider approval is a blocker.** Mansa Markets' [developer page](https://www.mansamarkets.com/developers) lists NSE stock quote and history endpoints and advertises real-time prices. It says the free Standard API tier is for personal use only (100 requests/day); its paid Starter plan advertises commercial-use rights (1,000 requests/day). The [Terms of Service](https://www.mansamarkets.com/terms) describe free Standard access and paid plans, but the publicly readable developer material does not establish API-key authentication details, quote timestamp/freshness guarantees, or rights to redistribute quotes to this multi-user dashboard's users. No key, purchase, or provider approval was supplied. Consequently, this project does not call the API, scrape its website, claim tick-level/live accuracy, or put a provider secret in the browser. Confirm commercial display/redistribution rights and exact API/auth/freshness contract with the provider before adding an adapter.
 - **Provider boundary:** `scripts/market-data.js` is shared by the Node server and Worker. A future approved adapter must keep credentials server-side, return validated per-ticker quotes with source and exchange timestamp/session, reject missing or stale timestamps rather than filling them from an older quote, and write only to the requesting user's price store. Its actual cadence must be disclosed; do not call delayed snapshots tick-by-tick data.
 - **Insights remain evidence-bound.** Rule-based notes cite portfolio records, dated price snapshots, and stated assumptions. Ask Claude receives the selected snapshot's date, source, and older-quote list; it is instructed not to claim live data, invent market events or patterns, or give buy/sell instructions. External market context and professional research are not currently connected.
@@ -147,6 +165,6 @@ nse-portfolio-dashboard/
 
 ## Privacy
 
-The Node.js server and Cloudflare Worker require a passkey session for the dashboard, account data JSON, and API endpoints. Passkey public keys, counters, hashed one-time invitation/email tokens, and account data are stored in local `DATA_DIR` or Cloudflare D1; private keys remain with each passkey provider. Email actions are rate-limited and token values are not logged or returned to the browser except as links sent to the intended address. Keep the GitHub repository private because its seed data and generated standalone file contain the original owner's portfolio.
+The Node.js server and Cloudflare Worker require a passkey session for the dashboard, account data JSON, and API endpoints. Passkey public keys, counters, hashed one-time invitation/email tokens, and account data are stored in local `DATA_DIR` or Cloudflare D1; private keys remain with each passkey provider. M-Pesa statement rows are scoped to the signed-in user's portfolio; the original CSV is not retained and statement contents are not logged. Imported rows stay until deleted in the dashboard, which also reverses their mapped cash/trade effects. Email actions are rate-limited and token values are not logged or returned to the browser except as links sent to the intended address. Keep the GitHub repository private because its seed data and generated standalone file contain the original owner's portfolio.
 
 If Ask Claude is enabled, the dashboard sends a compact summary of the numbers being viewed to Anthropic through the server. Price refresh requests go to Mansa Markets. The dashboard also loads Google Fonts when online.

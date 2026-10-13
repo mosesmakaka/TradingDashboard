@@ -5,12 +5,14 @@ import {
   verifyRegistrationResponse
 } from "@simplewebauthn/server";
 import marketData from "./scripts/market-data.js";
+import mpesaImport from "./scripts/mpesa-import.js";
 
 const SESSION_TTL = 12 * 60 * 60 * 1000;
 const CHALLENGE_TTL = 5 * 60 * 1000;
 const INVITE_TTL = 24 * 60 * 60 * 1000;
 const MAX_PASSKEYS = 2;
 const MAX_BODY_SIZE = 200 * 1024;
+const MAX_STATEMENT_BODY_SIZE = 256 * 1024;
 const OWNER_ID = "legacy-owner";
 let bootstrapPromise;
 
@@ -79,12 +81,27 @@ function constantTimeEqual(a, b) {
   return result === 0;
 }
 
-async function bodyJson(request) {
+async function bodyJson(request, limit = MAX_BODY_SIZE) {
   const declared = Number(request.headers.get("content-length") || 0);
-  if (declared > MAX_BODY_SIZE) { throw Object.assign(new Error("Request is too large."), { status: 413 }); }
-  const text = await request.text();
-  if (new TextEncoder().encode(text).byteLength > MAX_BODY_SIZE) { throw Object.assign(new Error("Request is too large."), { status: 413 }); }
-  try { return JSON.parse(text); }
+  if (declared > limit) { throw Object.assign(new Error("Request is too large."), { status: 413 }); }
+  const reader = request.body && request.body.getReader();
+  if (!reader) { throw Object.assign(new Error("Send a valid JSON request."), { status: 400 }); }
+  const chunks = [];
+  let size = 0;
+  while (true) {
+    const part = await reader.read();
+    if (part.done) { break; }
+    size += part.value.byteLength;
+    if (size > limit) {
+      reader.cancel().catch(() => {});
+      throw Object.assign(new Error("Request is too large."), { status: 413 });
+    }
+    chunks.push(part.value);
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  chunks.forEach((chunk) => { bytes.set(chunk, offset); offset += chunk.byteLength; });
+  try { return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)); }
   catch (_) { throw Object.assign(new Error("Send a valid JSON request."), { status: 400 }); }
 }
 
@@ -162,6 +179,21 @@ async function getData(env, userId, key) {
   const row = await db(env, "SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = ?", userId, key).first();
   if (!row) { throw new Error("The private " + key + " data is not initialized."); }
   return JSON.parse(row.value);
+}
+
+async function getPortfolioRecord(env, userId) {
+  const row = await db(env, "SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = ?", userId, "portfolio").first();
+  if (!row) { throw new Error("The private portfolio data is not initialized."); }
+  return { raw: row.value, portfolio: JSON.parse(row.value) };
+}
+
+async function savePortfolio(env, userId, previous, portfolio) {
+  const result = await db(env,
+    "UPDATE user_dashboard_data SET value = ? WHERE user_id = ? AND key = ? AND value = ?",
+    JSON.stringify(portfolio), userId, "portfolio", previous).run();
+  if (!result.meta || result.meta.changes !== 1) {
+    throw Object.assign(new Error("Portfolio data changed during this request. Reload the dashboard and try again."), { status: 409 });
+  }
 }
 
 async function session(env, request) {
@@ -687,6 +719,71 @@ export default {
         if (url.pathname === "/api/refresh" && request.method === "POST") {
           if (!sameOrigin(request)) { return withSecurityHeaders(request, json(403, { error: "Request origin not allowed." })); }
           await marketData.refresh({ env, userId: current.userId });
+        }
+        if (url.pathname === "/api/mpesa/preview" && request.method === "POST") {
+          if (!sameOrigin(request)) { return withSecurityHeaders(request, json(403, { error: "Request origin not allowed." })); }
+          const body = await bodyJson(request, MAX_STATEMENT_BODY_SIZE);
+          if (!body || typeof body !== "object" || Array.isArray(body)) {
+            return withSecurityHeaders(request, json(400, { error: "Send a valid CSV preview request." }));
+          }
+          const transactions = mpesaImport.parseCsv(body.csv);
+          const { portfolio } = await getPortfolioRecord(env, current.userId);
+          const existing = new Map((portfolio.mpesaImports || []).map((item) => [item.id, item]));
+          const duplicateIds = [];
+          for (const transaction of transactions) {
+            const previous = existing.get(transaction.id);
+            if (previous && !mpesaImport.sameTransaction(previous, transaction)) {
+              return withSecurityHeaders(request, json(409, {
+                error: "An imported transaction ID already exists with different details. Check the statement before importing."
+              }));
+            }
+            if (previous) { duplicateIds.push(transaction.id); }
+          }
+          return withSecurityHeaders(request, json(200, { transactions, duplicateIds }));
+        }
+        if (url.pathname === "/api/mpesa/import" && request.method === "POST") {
+          if (!sameOrigin(request)) { return withSecurityHeaders(request, json(403, { error: "Request origin not allowed." })); }
+          const body = await bodyJson(request, MAX_STATEMENT_BODY_SIZE);
+          if (!body || typeof body !== "object" || Array.isArray(body)) {
+            return withSecurityHeaders(request, json(400, { error: "Send a valid statement import request." }));
+          }
+          if (body.consent !== true) {
+            return withSecurityHeaders(request, json(400, { error: "Confirm that you chose this statement and want to store it in your private account." }));
+          }
+          const transactions = mpesaImport.parseCsv(body.csv);
+          const stored = await getPortfolioRecord(env, current.userId);
+          const result = mpesaImport.importTransactions(stored.portfolio, transactions, new Date().toISOString());
+          if (result.imported) { await savePortfolio(env, current.userId, stored.raw, stored.portfolio); }
+          return withSecurityHeaders(request, json(200, { ...result, portfolio: stored.portfolio }));
+        }
+        if (url.pathname === "/api/mpesa/reconcile" && request.method === "POST") {
+          if (!sameOrigin(request)) { return withSecurityHeaders(request, json(403, { error: "Request origin not allowed." })); }
+          const body = await bodyJson(request);
+          if (!body || typeof body !== "object" || Array.isArray(body)) {
+            return withSecurityHeaders(request, json(400, { error: "Send a valid reconciliation request." }));
+          }
+          if (body.confirm !== true) {
+            return withSecurityHeaders(request, json(400, { error: "Confirm the selected mappings before updating your ledger." }));
+          }
+          const stored = await getPortfolioRecord(env, current.userId);
+          const prices = await getData(env, current.userId, "prices");
+          const result = mpesaImport.reconcile(stored.portfolio, body.decisions, prices.stocks);
+          await savePortfolio(env, current.userId, stored.raw, stored.portfolio);
+          return withSecurityHeaders(request, json(200, { ...result, portfolio: stored.portfolio }));
+        }
+        if (url.pathname === "/api/mpesa/delete" && request.method === "POST") {
+          if (!sameOrigin(request)) { return withSecurityHeaders(request, json(403, { error: "Request origin not allowed." })); }
+          const body = await bodyJson(request);
+          if (!body || typeof body !== "object" || Array.isArray(body)) {
+            return withSecurityHeaders(request, json(400, { error: "Send a valid deletion request." }));
+          }
+          if (body.confirm !== true) {
+            return withSecurityHeaders(request, json(400, { error: "Confirm deletion of imported statement data." }));
+          }
+          const stored = await getPortfolioRecord(env, current.userId);
+          const result = mpesaImport.deleteImports(stored.portfolio);
+          if (result.deleted) { await savePortfolio(env, current.userId, stored.raw, stored.portfolio); }
+          return withSecurityHeaders(request, json(200, { ...result, portfolio: stored.portfolio }));
         }
         if (url.pathname === "/api/insights" && request.method === "POST") {
           if (!sameOrigin(request)) { return withSecurityHeaders(request, json(403, { error: "Request origin not allowed." })); }
