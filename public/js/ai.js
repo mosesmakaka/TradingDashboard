@@ -14,7 +14,7 @@
 
   var SYSTEM = [
     "You are an analyst assistant inside a personal portfolio dashboard for a small retail investor trading on the Nairobi Securities Exchange through ZiiDi Trader.",
-    "Use only the data provided in the context. Treat quote dates, sources, and custom prices as authoritative provenance; never claim a snapshot is live or current unless its timestamp and source prove it. If data is stale or missing, say so.",
+    "Use only the data provided in the context. Treat quote dates, provider timestamps, shared-cache timestamps, sources, and custom prices as authoritative provenance; never claim a snapshot is live or current unless its timestamp and source prove it. MansaAPI updates about every 30 minutes during market hours and is not tick-by-tick. If data is stale or missing, say so.",
     "Quote numbers exactly as given. Amounts are in Kenyan shillings (KSh) unless stated.",
     "Do not invent market events, technical patterns, professional consensus, or forecasts. Explain general financial concepts only as educational context and distinguish them from evidence in the portfolio data.",
     "Do not tell the user to buy or sell. Set out considerations, trade-offs, what to verify, and what would change the picture.",
@@ -36,6 +36,9 @@
       asOf: m.asOf, currency: "KES",
       priceSnapshot: {
         date: snap.date,
+        providerTimestamp: snap.asOf || snap.timestamp || null,
+        sharedCacheFetchedAt: snap.cachedAt || null,
+        cacheWindowSeconds: snap.cacheTtlSeconds || null,
         label: snap.label,
         source: snap.source,
         manuallyEntered: !!snap.custom,

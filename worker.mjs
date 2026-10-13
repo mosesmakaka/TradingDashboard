@@ -715,7 +715,7 @@ export default {
         const current = await requireSession(env, request);
         if (!current) { return withSecurityHeaders(request, json(401, { error: "Sign in with a passkey to continue." })); }
         if (url.pathname === "/api/health" && request.method === "GET") {
-          const marketStatus = marketData.status();
+          const marketStatus = marketData.status(env);
           return withSecurityHeaders(request, json(200, {
             ai: !!env.ANTHROPIC_API_KEY,
             model: env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
@@ -726,7 +726,8 @@ export default {
         await ensureUserData(env, request, current.userId);
         if (url.pathname === "/api/refresh" && request.method === "POST") {
           if (!sameOrigin(request)) { return withSecurityHeaders(request, json(403, { error: "Request origin not allowed." })); }
-          await marketData.refresh({ env, userId: current.userId });
+          const result = await marketData.refresh({ env, userId: current.userId });
+          return withSecurityHeaders(request, json(200, result));
         }
         if (url.pathname === "/api/mpesa/preview" && request.method === "POST") {
           if (!sameOrigin(request)) { return withSecurityHeaders(request, json(403, { error: "Request origin not allowed." })); }

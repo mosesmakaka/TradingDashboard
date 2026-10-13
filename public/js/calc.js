@@ -63,7 +63,8 @@
         plPct: p.cost ? (val / p.cost - 1) * 100 : 0, plPre: val - p.gross,
         change: typeof q.change === "number" ? q.change : null,
         changePct: typeof q.changePct === "number" ? q.changePct : null,
-        quoteDate: q.asOf || null, estimated: !hasPrice
+        quoteDate: q.asOf ? String(q.asOf).slice(0, 10) : null,
+        quoteTimestamp: q.asOf || null, estimated: !hasPrice
       });
     });
     var tv = sum(rows, function (r) { return r.val; });
@@ -136,12 +137,19 @@
 
   /* ---------- history ---------- */
   function valueSeries(trades, snaps) {
-    return snaps.slice().sort(byDate).map(function (s) {
+    var bySnapshotDate = {};
+    snaps.slice().sort(byDate).forEach(function (snapshot) { bySnapshotDate[snapshot.date] = snapshot; });
+    return Object.keys(bySnapshotDate).sort().map(function (date) {
+      var s = bySnapshotDate[date];
       var tr = trades.filter(function (t) { return t.date <= s.date; });
       if (!tr.length) { return null; }
       var res = buildPositions(tr, s.quotes);
       if (!res.rows.length || res.rows.some(function (r) { return r.estimated; })) { return null; }
-      return { date: s.date, label: s.label, value: sum(res.rows, function (r) { return r.val; }), cost: sum(res.rows, function (r) { return r.cost; }) };
+      return {
+        date: s.date, label: s.label, asOf: s.asOf || s.timestamp || null,
+        source: s.source || null, cachedAt: s.cachedAt || null,
+        value: sum(res.rows, function (r) { return r.val; }), cost: sum(res.rows, function (r) { return r.cost; })
+      };
     }).filter(Boolean);
   }
 

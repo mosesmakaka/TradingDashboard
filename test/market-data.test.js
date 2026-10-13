@@ -1,0 +1,207 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const marketData = require("../scripts/market-data");
+const calc = require("../public/js/calc");
+
+const API_KEY = "test-only-market-key";
+const AS_OF = "2026-10-13T10:30:00.000Z";
+const fixture = {
+  success: true,
+  updated_at: AS_OF,
+  data: [
+    { ticker: "PORT", price: 120.5, change_pct: 0.25 },
+    { ticker: "KPLC", price: 22.7 }
+  ]
+};
+
+function accountPrices(privateTag) {
+  return {
+    privateTag,
+    stocks: { PORT: { name: "E.A. Portland Cement" }, KPLC: { name: "Kenya Power & Lighting" } },
+    snapshots: [{ date: "2026-10-09", source: "Saved history", quotes: { PORT: { price: 119 } } }]
+  };
+}
+
+test("MansaAPI adapter accepts the documented NSE quote envelope and rejects malformed rows", () => {
+  const normalized = marketData.normalizePayload(fixture);
+  assert.equal(normalized.asOf, AS_OF);
+  assert.deepEqual(normalized.quotes.PORT, { price: 120.5, changePct: 0.25, asOf: AS_OF });
+  assert.deepEqual(normalized.quotes.KPLC, { price: 22.7, asOf: AS_OF });
+  for (const invalid of [
+    { ...fixture, success: false },
+    { ...fixture, updated_at: "not-a-time" },
+    { ...fixture, data: {} },
+    { ...fixture, data: [] },
+    { ...fixture, data: [{ ticker: "PORT" }] },
+    { ...fixture, data: [{ ticker: "PORT", price: "120.50" }] },
+    { ...fixture, data: [{ ticker: "PORT", price: 120, change_pct: "up" }] },
+    { ...fixture, data: [{ ticker: "PORT", price: 120 }, { ticker: "port", price: 121 }] }
+  ]) {
+    assert.throws(() => marketData.normalizePayload(invalid), { status: 502, code: "MANSA_INVALID_RESPONSE" });
+  }
+});
+
+test("MansaAPI refresh shares only public quotes and writes a timestamped snapshot per account", async () => {
+  const clock = { now: Date.parse(AS_OF) + 250 };
+  const shared = { value: null, writes: 0 };
+  const cacheStore = {
+    read: async () => shared.value,
+    write: async (cache) => { shared.value = cache; shared.writes++; }
+  };
+  const users = new Map([["one", accountPrices("private-one")], ["two", accountPrices("private-two")]]);
+  let calls = 0;
+  const fetchImpl = async (url, init) => {
+    calls++;
+    assert.equal(url, marketData.constants.ENDPOINT);
+    assert.equal(new URL(url).searchParams.has("api_key"), false);
+    assert.equal(init.headers.authorization, "Bearer " + API_KEY);
+    return { ok: true, status: 200, json: async () => fixture };
+  };
+  async function refresh(userId) {
+    return marketData.refresh({
+      env: { MANSA_API_KEY: API_KEY },
+      userId,
+      now: () => clock.now,
+      cacheStore,
+      fetchImpl,
+      readPrices: async () => structuredClone(users.get(userId)),
+      writePrices: async (prices) => users.set(userId, prices)
+    });
+  }
+
+  const first = await refresh("one");
+  const second = await refresh("two");
+  assert.equal(calls, 1, "second account must reuse the shared 30-minute cache");
+  assert.equal(shared.writes, 1);
+  assert.equal(first.report.cacheHit, false);
+  assert.equal(second.report.cacheHit, true);
+  assert.equal(first.report.asOf, AS_OF);
+  assert.equal(first.report.cachedAt, new Date(clock.now).toISOString());
+  assert.equal(first.prices.privateTag, "private-one");
+  assert.equal(second.prices.privateTag, "private-two");
+  for (const [id, prices] of users) {
+    const snapshot = prices.snapshots.at(-1);
+    assert.equal(snapshot.source, marketData.constants.SOURCE);
+    assert.equal(snapshot.asOf, AS_OF);
+    assert.equal(snapshot.timestamp, AS_OF);
+    assert.equal(snapshot.cachedAt, first.report.cachedAt);
+    assert.equal(snapshot.quotes.PORT.price, 120.5);
+    assert.equal(snapshot.quotes.PORT.asOf, AS_OF);
+    assert.equal(snapshot.privateTag, undefined, id);
+  }
+  const history = calc.valueSeries([
+    { date: "2026-10-01", ticker: "PORT", side: "buy", qty: 1, price: 100, total: 100 }
+  ], first.prices.snapshots);
+  assert.equal(history.at(-1).asOf, AS_OF);
+  assert.equal(history.at(-1).source, marketData.constants.SOURCE);
+  assert.equal(history.at(-1).cachedAt, first.report.cachedAt);
+  assert.deepEqual(Object.keys(shared.value).sort(), ["asOf", "fetchedAt", "quotes"]);
+  assert.doesNotMatch(JSON.stringify(shared.value), /private-one|private-two|portfolio|userId/i);
+
+  clock.now += marketData.constants.CACHE_TTL_MS + 1;
+  await refresh("two");
+  assert.equal(calls, 2, "the shared cache expires at the configured 30-minute boundary");
+});
+
+test("missing keys and upstream quota failures preserve saved snapshots", async () => {
+  const previous = accountPrices("private");
+  let writes = 0, requests = 0;
+  const options = {
+    readPrices: async () => structuredClone(previous),
+    writePrices: async () => { writes++; },
+    cacheStore: { read: async () => null, write: async () => {} },
+    fetchImpl: async () => { requests++; return { ok: false, status: 429 }; }
+  };
+  await assert.rejects(marketData.refresh({ ...options, env: {} }), {
+    status: 503, code: "MANSA_API_KEY_MISSING"
+  });
+  await assert.rejects(marketData.refresh({
+    ...options, env: { MANSA_API_KEY: API_KEY }
+  }), { status: 429, code: "MANSA_DAILY_QUOTA_EXCEEDED" });
+  await assert.rejects(marketData.refresh({
+    ...options,
+    env: { MANSA_API_KEY: API_KEY },
+    fetchImpl: async () => ({
+      ok: true, status: 200,
+      json: async () => ({ success: true, updated_at: "2026-10-13T10:30:00Z", data: [{ ticker: "PORT", price: "invalid" }] })
+    })
+  }), { status: 502, code: "MANSA_INVALID_RESPONSE" });
+  assert.equal(requests, 1);
+  assert.equal(writes, 0);
+  assert.deepEqual(previous.snapshots.map((snapshot) => snapshot.date), ["2026-10-09"]);
+});
+
+test("Worker D1 market cache is global while saved snapshots remain tenant-scoped", async () => {
+  class D1 {
+    constructor() { this.meta = new Map(); this.data = new Map(); }
+    prepare(sql) {
+      const statement = {
+        sql: sql.replace(/\s+/g, " ").trim(), values: [],
+        bind(...values) { this.values = values; return this; },
+        async first() {
+          if (this.sql.startsWith("SELECT value FROM app_meta")) {
+            const value = this.db.meta.get(this.values[0]);
+            return value === undefined ? null : { value };
+          }
+          if (this.sql.startsWith("SELECT value FROM user_dashboard_data")) {
+            const value = this.db.data.get(this.values[0] + ":" + this.values[1]);
+            return value === undefined ? null : { value };
+          }
+          throw new Error("Unexpected D1 first query: " + this.sql);
+        },
+        async run() {
+          if (this.sql.startsWith("INSERT INTO app_meta") && this.sql.includes("json_extract")) {
+            const [key, value, now] = this.values;
+            const old = this.db.meta.get(key);
+            if (old === undefined || JSON.parse(old).expiresAt < now) {
+              this.db.meta.set(key, value);
+              return { meta: { changes: 1 } };
+            }
+            return { meta: { changes: 0 } };
+          }
+          if (this.sql.startsWith("INSERT INTO app_meta")) {
+            this.db.meta.set(this.values[0], this.values[1]);
+            return { meta: { changes: 1 } };
+          }
+          if (this.sql.startsWith("DELETE FROM app_meta")) {
+            const [key, value] = this.values;
+            if (this.db.meta.get(key) === value) { this.db.meta.delete(key); }
+            return { meta: { changes: 1 } };
+          }
+          if (this.sql.startsWith("UPDATE user_dashboard_data")) {
+            const [value, userId] = this.values;
+            this.db.data.set(userId + ":prices", value);
+            return { meta: { changes: 1 } };
+          }
+          throw new Error("Unexpected D1 write: " + this.sql);
+        }
+      };
+      statement.db = this;
+      return statement;
+    }
+  }
+
+  const DB = new D1();
+  DB.data.set("one:prices", JSON.stringify(accountPrices("one")));
+  DB.data.set("two:prices", JSON.stringify(accountPrices("two")));
+  let calls = 0;
+  const env = {
+    DB, MANSA_API_KEY: API_KEY,
+    fetchImpl: async () => {
+      calls++;
+      return { ok: true, status: 200, json: async () => fixture };
+    }
+  };
+  const now = () => Date.parse(AS_OF) + 50;
+  await Promise.all(["one", "two"].map((userId) => marketData.refresh({ env, userId, now, fetchImpl: env.fetchImpl })));
+  assert.equal(calls, 1);
+  assert.ok(DB.meta.has("mansa_nse_quotes_v1"));
+  assert.equal(DB.meta.has("mansa_nse_quotes_lock"), false);
+  for (const userId of ["one", "two"]) {
+    const prices = JSON.parse(DB.data.get(userId + ":prices"));
+    assert.equal(prices.privateTag, userId);
+    assert.equal(prices.snapshots.at(-1).quotes.PORT.price, 120.5);
+  }
+});
