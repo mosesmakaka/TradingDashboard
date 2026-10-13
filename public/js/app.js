@@ -111,7 +111,12 @@
       localStorage.setItem(STORE, JSON.stringify({ cur: state.cur, exitFee: state.exitFee, wht: state.wht, divOn: state.divOn, shocks: state.shocks, custom: state.custom, checks: state.checks, sellN: state.sellN }));
     } catch (e) { /* storage unavailable */ }
   }
-  function snapshotsSorted() { return D.prices.snapshots.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }); }
+  function snapshotsSorted() { return D.prices.snapshots.slice().sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); }); }
+  function snapshotsByDate() {
+    var byDate = {};
+    snapshotsSorted().forEach(function (snapshot) { byDate[snapshot.date] = snapshot; });
+    return Object.keys(byDate).sort().map(function (date) { return byDate[date]; });
+  }
   function initState() {
     var a = D.portfolio.assumptions, snaps = snapshotsSorted(), latest = snaps[snaps.length - 1];
     state.exitFee = a.exitFeePct; state.wht = a.withholdingTaxPct; state.divOn = a.includeDividends; state.shocks = clone(a.shocks);
@@ -139,7 +144,8 @@
       Object.keys(state.custom).forEach(function (t) { quotes[t] = { price: state.custom[t] }; });
       return { date: latest.date, label: "Custom prices", source: "Prices you typed in", quotes: quotes, custom: true };
     }
-    return snaps.filter(function (s) { return s.date === state.snap; })[0] || snaps[snaps.length - 1];
+    var matching = snaps.filter(function (s) { return s.date === state.snap; });
+    return matching[matching.length - 1] || snaps[snaps.length - 1];
   }
 
   function buildModel() {
@@ -187,11 +193,20 @@
     var chip = $("#freshness");
     chip.textContent = snap.custom ? "Your own prices" : ("Prices: " + dLabel(snap.date) + " " + snap.label.toLowerCase());
     chip.className = "chip" + (m.stale.length ? " stale" : "");
+    var timestamp = snap.asOf || snap.timestamp;
+    var provenance = timestamp ? " Provider timestamp: " + esc(timestamp) + "." : "";
+    var cacheNote = snap.cachedAt ? " Shared quote cache fetched at " + esc(snap.cachedAt) + "." : "";
+    var cadenceNote = snap.source === "MansaAPI Nairobi Securities Exchange"
+      ? " MansaAPI updates about every 30 minutes during market hours; these are not tick-by-tick prices."
+      : " These are dated snapshots, not a live stream.";
     var b = snap.custom
       ? "<b>Custom prices.</b> These are the prices you typed in above. Nothing on this page is fetched, so update them whenever you like."
-      : "<b>" + longDate(snap.date) + ", " + esc(snap.label.toLowerCase()) + ".</b> " + esc(snap.source) + ". These are end-of-day prices, not a live stream. The NSE trades 09:00 to 15:00 Nairobi time, Monday to Friday." + (m.stale.length ? " The " + m.stale.join(", ") + " quote is from an earlier session." : "");
+      : "<b>" + longDate(snap.date) + ", " + esc(snap.label.toLowerCase()) + ".</b> " + esc(snap.source) + "." + provenance + cacheNote + cadenceNote + (m.stale.length ? " The " + m.stale.join(", ") + " quote is from an earlier session." : "");
     $("#banner").innerHTML = b;
-    $("#footNote").innerHTML = "Prices are dated snapshots, not a live stream. No market-data provider with approved multi-user access is configured; refresh is unavailable and stored prices are not updated automatically. Use <b>Custom prices</b> to enter a quote yourself. This is decision support, not financial advice; small NSE stocks can be thin and scenario figures are assumptions, not predictions.";
+    var feedNote = backend.marketData && backend.marketData.available
+      ? "MansaAPI refreshes about every 30 minutes during market hours; each snapshot keeps the provider's timestamp and shared-cache time."
+      : "This page uses only its stored price snapshots; refresh is unavailable until the server is configured.";
+    $("#footNote").innerHTML = "Prices are snapshots, not a tick-by-tick stream. " + feedNote + " Use <b>Custom prices</b> to enter a quote yourself. This is decision support, not financial advice; small NSE stocks can be thin and scenario figures are assumptions, not predictions.";
   }
 
   function renderHero() {
@@ -226,7 +241,14 @@
       xTicks: pts.map(function (p, i) { return { x: calc.dayNumber(p.date), l: dLabel(p.date), a: i === 0 ? "start" : (i === pts.length - 1 ? "end" : "middle") }; }),
       series: [
         { pts: pts.map(function (p, i) { return { x: calc.dayNumber(p.date), y: costs[i] }; }), step: true, color: "var(--gold)", dash: true, w: 2 },
-        { pts: pts.map(function (p, i) { return { x: calc.dayNumber(p.date), y: vals[i], l: nf(vals[i], d), a: i === 0 ? "start" : (i === pts.length - 1 ? "end" : "middle"), t: dLabel(p.date) + ": " + money(p.value) }; }), color: "var(--green)", dots: true }
+        { pts: pts.map(function (p, i) {
+          return {
+            x: calc.dayNumber(p.date), y: vals[i], l: nf(vals[i], d),
+            a: i === 0 ? "start" : (i === pts.length - 1 ? "end" : "middle"),
+            t: dLabel(p.date) + (p.asOf ? " · " + p.asOf : "") + " · " + (p.source || p.label || "Stored snapshot")
+              + (p.cachedAt ? " · shared cache " + p.cachedAt : "") + ": " + money(p.value)
+          };
+        }), color: "var(--green)", dots: true }
       ],
       notes: [{ x: x1, y: costs[costs.length - 1], t: "Paid " + nf(costs[costs.length - 1], d), a: "end", dy: -6 }]
     });
@@ -464,11 +486,16 @@
     $("#orders").innerHTML = "<thead><tr><th>Item</th><th>Size</th><th>Amount (KSh)</th><th class=\"left\">Status</th></tr></thead><tbody>" + orows + "</tbody>";
     $("#appSnaps").innerHTML = "<thead><tr><th>Time</th><th>Value (KSh)</th><th>Return shown</th><th class=\"left\">Detail</th></tr></thead><tbody>" + (P.appSnapshots || []).map(function (a) { return "<tr><td>" + esc(a.time) + "</td><td class=\"num\">" + nf(a.value, 2) + "</td><td class=\"num\">" + pct(a.returnPct) + "</td><td class=\"wrap\">" + esc(a.note || "") + "</td></tr>"; }).join("") + "</tbody>";
 
-    var fx = X.fx || {}, idx = X.index;
+    var fx = X.fx || {}, idx = X.index, latestPriceSnapshot = snapshotsSorted().slice(-1)[0];
     $("#sources").innerHTML = [
       "Trades, the 30 Sep valuation, order receipts, the order book and your cash balance come from your own ZiiDi screenshots and confirmation.",
-      "Prices come from: " + esc(X.source) + " Latest snapshot: " + esc(snapshotsSorted().slice(-1)[0].date) + ".",
-      "No market-data provider with approved multi-user access is configured. Refresh is disabled; stored quotes are not updated automatically.",
+      "Reference data source: " + esc(X.source) + ". Latest price snapshot: " + esc(latestPriceSnapshot.source || "Source not recorded")
+        + ", " + esc(latestPriceSnapshot.date)
+        + (latestPriceSnapshot.asOf ? " (provider timestamp " + esc(latestPriceSnapshot.asOf) + ")" : "")
+        + (latestPriceSnapshot.cachedAt ? " (shared cache fetched " + esc(latestPriceSnapshot.cachedAt) + ")" : "") + ".",
+      backend.marketData && backend.marketData.available
+        ? "MansaAPI updates about every 30 minutes during market hours. A single shared market cache is used across accounts; each account stores its own snapshot."
+        : "MansaAPI refresh is not configured. Stored quotes are not updated automatically.",
       idx ? esc(idx.name) + " " + nf(idx.value, 2) + ", up " + nf(idx.ytdPct, 1) + "% this year (as of " + esc(idx.asOf) + ")." : "",
       fx.kesPer ? "Exchange rates are indicative: USD/KES " + nf(fx.kesPer.USD, 2) + " and EUR/KES " + nf(fx.kesPer.EUR, 2) + " (as of " + esc(fx.asOf) + ")." : "",
       "Analyst notes come from fixed rules in js/insights.js. The optional Ask Claude panel sends only a summary of these numbers."
@@ -629,7 +656,7 @@
 
   /* ---------- events ---------- */
   function fillControls() {
-    var snaps = snapshotsSorted().slice().reverse();
+    var snaps = snapshotsByDate().slice().reverse();
     $("#snap").innerHTML = snaps.map(function (s) { return '<option value="' + s.date + '">' + dLabel(s.date) + ", " + esc(s.label.toLowerCase()) + "</option>"; }).join("") + '<option value="custom">Custom prices</option>';
     $("#snap").value = state.snap;
     $("#cur").innerHTML = ["KES", "USD", "EUR"].map(function (c) { return '<option value="' + c + '">' + ({ KES: "Kenyan shillings (KSh)", USD: "US dollars", EUR: "Euros" })[c] + "</option>"; }).join("");
@@ -787,10 +814,11 @@
     try {
       var res = await fetch("api/refresh", { method: "POST" }), data = await res.json();
       if (!res.ok) { throw new Error(data.error || "Refresh failed"); }
-      D.prices = data.prices; state.snap = snapshotsSorted().slice(-1)[0].date;
+      D.prices = data.prices; state.snap = data.report.asOf.slice(0, 10);
       fillControls(); renderCustomInputs(); renderAll();
-      var failed = (data.report && data.report.failed && data.report.failed.length) ? " " + data.report.failed.length + " could not be read." : "";
-      chip.textContent = "Refreshed. " + ((data.report && data.report.updated) ? data.report.updated.length : 0) + " quotes updated." + failed;
+      chip.textContent = (data.report.cacheHit ? "Shared cache used. " : "Shared cache refreshed. ")
+        + data.report.updated.length + " NSE quotes · provider time " + data.report.asOf
+        + " · cached " + data.report.cachedAt + ".";
     } catch (err) {
       $("#banner").innerHTML = "<b>Refresh did not work.</b> " + esc(err.message) + " You can still type prices in under Custom prices.";
     } finally { btn.disabled = false; btn.textContent = "Refresh prices"; }

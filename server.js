@@ -16,6 +16,7 @@ const {
   verifyRegistrationResponse
 } = require("@simplewebauthn/server");
 const marketData = require("./scripts/market-data");
+const { createNodeMarketCache } = require("./scripts/node-market-cache");
 const mpesaImport = require("./scripts/mpesa-import");
 const { SYSTEM } = require("./public/js/ai.js");
 
@@ -387,6 +388,14 @@ function createServer(options) {
     const file = path.join(initializeTenantData(userId), "portfolio.json");
     const tmp = file + "." + crypto.randomBytes(8).toString("hex") + ".tmp";
     fs.writeFileSync(tmp, JSON.stringify(portfolio), { mode: 0o600, flag: "wx" });
+    fs.renameSync(tmp, file);
+    fs.chmodSync(file, 0o600);
+  }
+
+  function writeTenantPrices(userId, prices) {
+    const file = path.join(initializeTenantData(userId), "prices.json");
+    const tmp = file + "." + crypto.randomBytes(8).toString("hex") + ".tmp";
+    fs.writeFileSync(tmp, JSON.stringify(prices), { mode: 0o600, flag: "wx" });
     fs.renameSync(tmp, file);
     fs.chmodSync(file, 0o600);
   }
@@ -865,7 +874,7 @@ function createServer(options) {
         if (!current) { return; }
         if (!hostAllowed(req)) { return sendJson(res, 403, { error: "Request not allowed." }); }
         if (url.pathname === "/api/health" && req.method === "GET") {
-          const marketStatus = marketData.status();
+          const marketStatus = marketData.status(env);
           return sendJson(res, 200, {
             ai: !!env.ANTHROPIC_API_KEY, model: model(),
             refresh: marketStatus.available, marketData: marketStatus
@@ -873,7 +882,14 @@ function createServer(options) {
         }
         if (url.pathname === "/api/refresh" && req.method === "POST") {
           if (!trusted(req)) { return sendJson(res, 403, { error: "Request not allowed." }); }
-          await marketData.refresh({ userId: current.userId, dataDir: tenantDataDir(current.userId) });
+          const accountDir = initializeTenantData(current.userId);
+          const result = await marketData.refresh({
+            env, userId: current.userId, cacheStore: createNodeMarketCache(dataDir),
+            readPrices: () => JSON.parse(fs.readFileSync(path.join(accountDir, "prices.json"), "utf8")),
+            writePrices: (prices) => writeTenantPrices(current.userId, prices),
+            fetchImpl
+          });
+          return sendJson(res, 200, result);
         }
         if (url.pathname === "/api/mpesa/preview" && req.method === "POST") {
           if (!trusted(req)) { return sendJson(res, 403, { error: "Request not allowed." }); }

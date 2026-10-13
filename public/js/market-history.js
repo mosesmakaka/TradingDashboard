@@ -53,6 +53,8 @@
     return {
       asOf: date,
       source: snapshot.source || "Source not recorded",
+      cachedAt: snapshot.cachedAt || null,
+      cacheTtlSeconds: snapshot.cacheTtlSeconds || null,
       stale: stale,
       providerAvailable: !!(provider && provider.available)
     };
@@ -61,15 +63,18 @@
   function statusText(snapshot, provider) {
     var provenance = snapshotProvenance(snapshot, provider);
     var snapshotDate = snapshot.date || provenance.asOf;
-    var text = "Latest stored snapshot: " + snapshotDate + " · " + provenance.source + ". As of " + provenance.asOf + ". ";
+    var text = "Latest stored snapshot: " + snapshotDate + " · " + provenance.source + ". Provider timestamp: " + provenance.asOf + ". ";
+    if (provenance.cachedAt) {
+      text += "Shared quote cache fetched at " + provenance.cachedAt + " (30-minute cache window). ";
+    }
     if (provenance.stale.length) {
       text += provenance.stale.map(function (quote) {
         return quote.ticker + " quote dated " + quote.asOf;
       }).join("; ") + ". ";
     }
     return text + (provenance.providerAvailable
-      ? "Provider configured; freshness is only what its returned timestamps establish."
-      : "No authorized live feed is configured; this is stored snapshot data, not live.");
+      ? "MansaAPI updates about every 30 minutes during market hours; this is not tick-by-tick data."
+      : "MansaAPI refresh is not configured; this is stored snapshot data, not live.");
   }
 
   return {

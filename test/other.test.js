@@ -119,7 +119,7 @@ test("history provenance shows exact source, stale quotes and no-live status", (
   assert.match(text, /Latest stored snapshot: 2026-10-09/);
   assert.match(text, /Mansa Markets stock pages/);
   assert.match(text, /KPLC quote dated 2026-10-06/);
-  assert.match(text, /No authorized live feed is configured; this is stored snapshot data, not live/);
+  assert.match(text, /MansaAPI refresh is not configured; this is stored snapshot data, not live/);
 
   const providerSnapshot = {
     date: "2026-10-13",
@@ -134,7 +134,7 @@ test("history provenance shows exact source, stale quotes and no-live status", (
   assert.match(marketHistory.statusText(providerSnapshot, { available: true }), /2026-10-13T10:15:00\+03:00/);
 });
 
-test("market-data provider boundary fails closed without changing stored prices", async () => {
+test("MansaAPI refresh remains disabled without a server-side key and preserves stored prices", async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nse-"));
   fs.copyFileSync(path.join(dataDir, "portfolio.json"), path.join(tmp, "portfolio.json"));
   fs.copyFileSync(path.join(dataDir, "prices.json"), path.join(tmp, "prices.json"));
@@ -143,14 +143,19 @@ test("market-data provider boundary fails closed without changing stored prices"
   let requested = false;
   assert.deepEqual(marketDataStatus(), {
     available: false,
-    provider: null,
-    message: "No market-data provider with approved multi-user access is configured."
+    provider: "MansaAPI",
+    exchange: "NSE",
+    updateCadence: "30 minutes during market hours",
+    cacheTtlSeconds: 1800,
+    message: "Configure MANSA_API_KEY as a server-side secret to enable MansaAPI NSE quotes."
   });
   await assert.rejects(refresh({
-    dataDir: tmp,
+    env: {},
+    readPrices: () => JSON.parse(fs.readFileSync(priceFile, "utf8")),
+    writePrices: () => assert.fail("prices must remain unchanged"),
     fetchImpl: async () => { requested = true; throw new Error("unexpected network request"); }
-  }), { status: 503, code: "MARKET_DATA_UNAVAILABLE" });
-  assert.equal(requested, false, "refresh must not scrape public stock pages");
+  }), { status: 503, code: "MANSA_API_KEY_MISSING" });
+  assert.equal(requested, false, "refresh must not make a request without the server-side key");
   assert.equal(fs.readFileSync(priceFile, "utf8"), before, "failed refresh must preserve stored snapshots");
 });
 
@@ -188,12 +193,30 @@ function mockWebAuthn() {
 }
 
 test("server: passkey-only access, private data, admin invites and Claude proxy", async () => {
-  let seen = null;
-  const fetchImpl = async (url, init) => { seen = { url, init }; return { ok: true, status: 200, json: async () => ({ content: [{ type: "text", text: "Hello" }] }) }; };
+  let seen = null, quoteRequests = 0;
+  const fetchImpl = async (url, init) => {
+    if (url === "https://mansaapi.com/api/v1/markets/exchanges/NSE/stocks?limit=200") {
+      quoteRequests++;
+      seen = { url, init };
+      return {
+        ok: true, status: 200,
+        json: async () => ({
+          success: true,
+          updated_at: "2026-10-13T10:30:00.000Z",
+          data: [{ ticker: "PORT", price: 120.5, change_pct: 0.25 }]
+        })
+      };
+    }
+    seen = { url, init };
+    return { ok: true, status: 200, json: async () => ({ content: [{ type: "text", text: "Hello" }] }) };
+  };
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nse-auth-"));
   const setupToken = "setup-token-for-test-only-1234567890";
   const server = createServer({
-    env: { ANTHROPIC_API_KEY: "test-key", ANTHROPIC_MODEL: "claude-sonnet-5-5", AUTH_SETUP_TOKEN: setupToken },
+    env: {
+      ANTHROPIC_API_KEY: "test-key", ANTHROPIC_MODEL: "claude-sonnet-5-5",
+      AUTH_SETUP_TOKEN: setupToken, MANSA_API_KEY: "test-market-key"
+    },
     dataDir: tmp, fetchImpl, webauthn: mockWebAuthn()
   });
   const port = await listen(server);
@@ -236,13 +259,25 @@ test("server: passkey-only access, private data, admin invites and Claude proxy"
     assert.match(serviceWorker.body, /SAFE_ASSETS/);
     const health = JSON.parse((await request(port, "GET", "/api/health", undefined, { cookie: adminCookie })).body);
     assert.equal(health.ai, true); assert.equal(health.model, "claude-sonnet-5-5");
-    assert.equal(health.refresh, false);
-    assert.equal(health.marketData.available, false);
-    const storedPrices = fs.readFileSync(path.join(tmp, "prices.json"), "utf8");
-    const noProvider = await request(port, "POST", "/api/refresh", "{}", Object.assign({ cookie: adminCookie }, originHeaders));
-    assert.equal(noProvider.status, 503);
-    assert.equal(JSON.parse(noProvider.body).error, health.marketData.message + " Stored price snapshots have not been changed.");
-    assert.equal(fs.readFileSync(path.join(tmp, "prices.json"), "utf8"), storedPrices);
+    assert.equal(health.refresh, true);
+    assert.equal(health.marketData.available, true);
+    assert.ok(!JSON.stringify(health).includes("test-market-key"));
+    const refreshResponse = await request(port, "POST", "/api/refresh", "{}", Object.assign({ cookie: adminCookie }, originHeaders));
+    assert.equal(refreshResponse.status, 200);
+    const refreshed = JSON.parse(refreshResponse.body);
+    assert.equal(refreshed.report.asOf, "2026-10-13T10:30:00.000Z");
+    assert.equal(refreshed.report.updated.length, 1);
+    assert.equal(quoteRequests, 1);
+    assert.equal(seen.init.headers.authorization, "Bearer test-market-key");
+    assert.equal(new URL(seen.url).searchParams.has("api_key"), false);
+    const storedPrices = JSON.parse((await request(port, "GET", "/data/prices.json", undefined, { cookie: adminCookie })).body);
+    const latestStored = storedPrices.snapshots.at(-1);
+    assert.equal(latestStored.source, "MansaAPI Nairobi Securities Exchange");
+    assert.equal(latestStored.asOf, "2026-10-13T10:30:00.000Z");
+    assert.equal(latestStored.quotes.PORT.price, 120.5);
+    const sharedCache = JSON.parse(fs.readFileSync(path.join(tmp, "market-cache.json"), "utf8"));
+    assert.deepEqual(Object.keys(sharedCache).sort(), ["asOf", "fetchedAt", "quotes"]);
+    assert.equal(fs.statSync(path.join(tmp, "market-cache.json")).mode & 0o777, 0o600);
     assert.equal((await request(port, "GET", "/..%2fserver.js", undefined, { cookie: adminCookie })).status, 403);
     assert.equal((await request(port, "GET", "/data/portfolio.json", undefined, { cookie: adminCookie })).status, 200);
     assert.equal((await request(port, "GET", "/data/auth.json", undefined, { cookie: adminCookie })).status, 404);
@@ -267,6 +302,11 @@ test("server: passkey-only access, private data, admin invites and Claude proxy"
     }), originHeaders);
     assert.equal(affiliate.status, 200);
     const affiliateCookie = affiliate.headers["set-cookie"][0].split(";")[0];
+    const affiliateRefresh = await request(port, "POST", "/api/refresh", "{}", Object.assign({ cookie: affiliateCookie }, originHeaders));
+    assert.equal(affiliateRefresh.status, 200);
+    assert.equal(quoteRequests, 1, "the invited account reuses the owner's shared market-only cache");
+    const affiliatePrices = JSON.parse((await request(port, "GET", "/data/prices.json", undefined, { cookie: affiliateCookie })).body);
+    assert.equal(affiliatePrices.snapshots.at(-1).source, "MansaAPI Nairobi Securities Exchange");
     assert.equal((await request(port, "POST", "/auth/register/options", JSON.stringify({ inviteToken: invite.token }), originHeaders)).status, 409);
     const credentials = JSON.parse((await request(port, "GET", "/auth/credentials", undefined, { cookie: adminCookie })).body);
     assert.deepEqual(credentials.credentials.map((item) => item.label), ["Admin device", "Affiliate device"]);
@@ -466,7 +506,7 @@ test("worker: data routes select only the tenant bound to the session", async ()
     headers: { cookie: "__Host-admin_session=session-one", origin: "https://portfolio.example" }
   }), env);
   assert.equal(noProvider.status, 503);
-  assert.equal((await noProvider.json()).error, healthBody.marketData.message + " Stored price snapshots have not been changed.");
+  assert.match((await noProvider.json()).error, /MANSA_API_KEY server-side secret/);
   assert.deepEqual(await getData("session-one", "prices.json"), firstPricesBeforeRefresh);
   assert.deepEqual(await getData("session-one", "portfolio.json"), users[0].portfolio);
   assert.deepEqual(await getData("session-two", "portfolio.json"), users[1].portfolio);
@@ -525,7 +565,7 @@ test("standalone build inlines everything", () => {
   assert.ok(html.includes('id="inline-data"'));
   assert.ok(!html.includes('src="js/') && !html.includes('href="css/'));
   assert.ok(html.includes('id="historyPeriods"'));
-  assert.ok(html.includes("No authorized live feed is configured; this is stored snapshot data, not live."));
+  assert.ok(html.includes("MansaAPI refresh is not configured; this is stored snapshot data, not live."));
   const m = html.match(/<script type="application\/json" id="inline-data">([\s\S]*?)<\/script>/);
   const data = JSON.parse(m[1]);
   assert.equal(data.portfolio.trades.length, 8);
@@ -534,12 +574,20 @@ test("standalone build inlines everything", () => {
 
 test("ai context is compact and contains no secrets", () => {
   const m = model(); m.notes = insights.generate(m); m.scenarioSummary = {};
+  m.snap = Object.assign({}, latest, {
+    asOf: "2026-10-09T10:30:00.000Z",
+    cachedAt: "2026-10-09T10:30:01.000Z",
+    cacheTtlSeconds: 1800
+  });
   const ctx = ai.buildContext(m);
   assert.ok(ctx.length < 6000);
   assert.ok(!/key|token|password/i.test(ctx));
   assert.match(ctx, /"ticker":"PORT"/);
   assert.deepEqual(JSON.parse(ctx).priceSnapshot, {
     date: latest.date,
+    providerTimestamp: "2026-10-09T10:30:00.000Z",
+    sharedCacheFetchedAt: "2026-10-09T10:30:01.000Z",
+    cacheWindowSeconds: 1800,
     label: latest.label,
     source: latest.source,
     manuallyEntered: false,

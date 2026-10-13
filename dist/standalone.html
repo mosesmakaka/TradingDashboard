@@ -654,7 +654,8 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
         plPct: p.cost ? (val / p.cost - 1) * 100 : 0, plPre: val - p.gross,
         change: typeof q.change === "number" ? q.change : null,
         changePct: typeof q.changePct === "number" ? q.changePct : null,
-        quoteDate: q.asOf || null, estimated: !hasPrice
+        quoteDate: q.asOf ? String(q.asOf).slice(0, 10) : null,
+        quoteTimestamp: q.asOf || null, estimated: !hasPrice
       });
     });
     var tv = sum(rows, function (r) { return r.val; });
@@ -727,12 +728,19 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 
   /* ---------- history ---------- */
   function valueSeries(trades, snaps) {
-    return snaps.slice().sort(byDate).map(function (s) {
+    var bySnapshotDate = {};
+    snaps.slice().sort(byDate).forEach(function (snapshot) { bySnapshotDate[snapshot.date] = snapshot; });
+    return Object.keys(bySnapshotDate).sort().map(function (date) {
+      var s = bySnapshotDate[date];
       var tr = trades.filter(function (t) { return t.date <= s.date; });
       if (!tr.length) { return null; }
       var res = buildPositions(tr, s.quotes);
       if (!res.rows.length || res.rows.some(function (r) { return r.estimated; })) { return null; }
-      return { date: s.date, label: s.label, value: sum(res.rows, function (r) { return r.val; }), cost: sum(res.rows, function (r) { return r.cost; }) };
+      return {
+        date: s.date, label: s.label, asOf: s.asOf || s.timestamp || null,
+        source: s.source || null, cachedAt: s.cachedAt || null,
+        value: sum(res.rows, function (r) { return r.val; }), cost: sum(res.rows, function (r) { return r.cost; })
+      };
     }).filter(Boolean);
   }
 
@@ -1396,6 +1404,8 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
     return {
       asOf: date,
       source: snapshot.source || "Source not recorded",
+      cachedAt: snapshot.cachedAt || null,
+      cacheTtlSeconds: snapshot.cacheTtlSeconds || null,
       stale: stale,
       providerAvailable: !!(provider && provider.available)
     };
@@ -1404,15 +1414,18 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
   function statusText(snapshot, provider) {
     var provenance = snapshotProvenance(snapshot, provider);
     var snapshotDate = snapshot.date || provenance.asOf;
-    var text = "Latest stored snapshot: " + snapshotDate + " · " + provenance.source + ". As of " + provenance.asOf + ". ";
+    var text = "Latest stored snapshot: " + snapshotDate + " · " + provenance.source + ". Provider timestamp: " + provenance.asOf + ". ";
+    if (provenance.cachedAt) {
+      text += "Shared quote cache fetched at " + provenance.cachedAt + " (30-minute cache window). ";
+    }
     if (provenance.stale.length) {
       text += provenance.stale.map(function (quote) {
         return quote.ticker + " quote dated " + quote.asOf;
       }).join("; ") + ". ";
     }
     return text + (provenance.providerAvailable
-      ? "Provider configured; freshness is only what its returned timestamps establish."
-      : "No authorized live feed is configured; this is stored snapshot data, not live.");
+      ? "MansaAPI updates about every 30 minutes during market hours; this is not tick-by-tick data."
+      : "MansaAPI refresh is not configured; this is stored snapshot data, not live.");
   }
 
   return {
@@ -1441,7 +1454,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 
   var SYSTEM = [
     "You are an analyst assistant inside a personal portfolio dashboard for a small retail investor trading on the Nairobi Securities Exchange through ZiiDi Trader.",
-    "Use only the data provided in the context. Treat quote dates, sources, and custom prices as authoritative provenance; never claim a snapshot is live or current unless its timestamp and source prove it. If data is stale or missing, say so.",
+    "Use only the data provided in the context. Treat quote dates, provider timestamps, shared-cache timestamps, sources, and custom prices as authoritative provenance; never claim a snapshot is live or current unless its timestamp and source prove it. MansaAPI updates about every 30 minutes during market hours and is not tick-by-tick. If data is stale or missing, say so.",
     "Quote numbers exactly as given. Amounts are in Kenyan shillings (KSh) unless stated.",
     "Do not invent market events, technical patterns, professional consensus, or forecasts. Explain general financial concepts only as educational context and distinguish them from evidence in the portfolio data.",
     "Do not tell the user to buy or sell. Set out considerations, trade-offs, what to verify, and what would change the picture.",
@@ -1463,6 +1476,9 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
       asOf: m.asOf, currency: "KES",
       priceSnapshot: {
         date: snap.date,
+        providerTimestamp: snap.asOf || snap.timestamp || null,
+        sharedCacheFetchedAt: snap.cachedAt || null,
+        cacheWindowSeconds: snap.cacheTtlSeconds || null,
         label: snap.label,
         source: snap.source,
         manuallyEntered: !!snap.custom,
@@ -1638,7 +1654,12 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
       localStorage.setItem(STORE, JSON.stringify({ cur: state.cur, exitFee: state.exitFee, wht: state.wht, divOn: state.divOn, shocks: state.shocks, custom: state.custom, checks: state.checks, sellN: state.sellN }));
     } catch (e) { /* storage unavailable */ }
   }
-  function snapshotsSorted() { return D.prices.snapshots.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }); }
+  function snapshotsSorted() { return D.prices.snapshots.slice().sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); }); }
+  function snapshotsByDate() {
+    var byDate = {};
+    snapshotsSorted().forEach(function (snapshot) { byDate[snapshot.date] = snapshot; });
+    return Object.keys(byDate).sort().map(function (date) { return byDate[date]; });
+  }
   function initState() {
     var a = D.portfolio.assumptions, snaps = snapshotsSorted(), latest = snaps[snaps.length - 1];
     state.exitFee = a.exitFeePct; state.wht = a.withholdingTaxPct; state.divOn = a.includeDividends; state.shocks = clone(a.shocks);
@@ -1666,7 +1687,8 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
       Object.keys(state.custom).forEach(function (t) { quotes[t] = { price: state.custom[t] }; });
       return { date: latest.date, label: "Custom prices", source: "Prices you typed in", quotes: quotes, custom: true };
     }
-    return snaps.filter(function (s) { return s.date === state.snap; })[0] || snaps[snaps.length - 1];
+    var matching = snaps.filter(function (s) { return s.date === state.snap; });
+    return matching[matching.length - 1] || snaps[snaps.length - 1];
   }
 
   function buildModel() {
@@ -1714,11 +1736,20 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
     var chip = $("#freshness");
     chip.textContent = snap.custom ? "Your own prices" : ("Prices: " + dLabel(snap.date) + " " + snap.label.toLowerCase());
     chip.className = "chip" + (m.stale.length ? " stale" : "");
+    var timestamp = snap.asOf || snap.timestamp;
+    var provenance = timestamp ? " Provider timestamp: " + esc(timestamp) + "." : "";
+    var cacheNote = snap.cachedAt ? " Shared quote cache fetched at " + esc(snap.cachedAt) + "." : "";
+    var cadenceNote = snap.source === "MansaAPI Nairobi Securities Exchange"
+      ? " MansaAPI updates about every 30 minutes during market hours; these are not tick-by-tick prices."
+      : " These are dated snapshots, not a live stream.";
     var b = snap.custom
       ? "<b>Custom prices.</b> These are the prices you typed in above. Nothing on this page is fetched, so update them whenever you like."
-      : "<b>" + longDate(snap.date) + ", " + esc(snap.label.toLowerCase()) + ".</b> " + esc(snap.source) + ". These are end-of-day prices, not a live stream. The NSE trades 09:00 to 15:00 Nairobi time, Monday to Friday." + (m.stale.length ? " The " + m.stale.join(", ") + " quote is from an earlier session." : "");
+      : "<b>" + longDate(snap.date) + ", " + esc(snap.label.toLowerCase()) + ".</b> " + esc(snap.source) + "." + provenance + cacheNote + cadenceNote + (m.stale.length ? " The " + m.stale.join(", ") + " quote is from an earlier session." : "");
     $("#banner").innerHTML = b;
-    $("#footNote").innerHTML = "Prices are dated snapshots, not a live stream. No market-data provider with approved multi-user access is configured; refresh is unavailable and stored prices are not updated automatically. Use <b>Custom prices</b> to enter a quote yourself. This is decision support, not financial advice; small NSE stocks can be thin and scenario figures are assumptions, not predictions.";
+    var feedNote = backend.marketData && backend.marketData.available
+      ? "MansaAPI refreshes about every 30 minutes during market hours; each snapshot keeps the provider's timestamp and shared-cache time."
+      : "This page uses only its stored price snapshots; refresh is unavailable until the server is configured.";
+    $("#footNote").innerHTML = "Prices are snapshots, not a tick-by-tick stream. " + feedNote + " Use <b>Custom prices</b> to enter a quote yourself. This is decision support, not financial advice; small NSE stocks can be thin and scenario figures are assumptions, not predictions.";
   }
 
   function renderHero() {
@@ -1753,7 +1784,14 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
       xTicks: pts.map(function (p, i) { return { x: calc.dayNumber(p.date), l: dLabel(p.date), a: i === 0 ? "start" : (i === pts.length - 1 ? "end" : "middle") }; }),
       series: [
         { pts: pts.map(function (p, i) { return { x: calc.dayNumber(p.date), y: costs[i] }; }), step: true, color: "var(--gold)", dash: true, w: 2 },
-        { pts: pts.map(function (p, i) { return { x: calc.dayNumber(p.date), y: vals[i], l: nf(vals[i], d), a: i === 0 ? "start" : (i === pts.length - 1 ? "end" : "middle"), t: dLabel(p.date) + ": " + money(p.value) }; }), color: "var(--green)", dots: true }
+        { pts: pts.map(function (p, i) {
+          return {
+            x: calc.dayNumber(p.date), y: vals[i], l: nf(vals[i], d),
+            a: i === 0 ? "start" : (i === pts.length - 1 ? "end" : "middle"),
+            t: dLabel(p.date) + (p.asOf ? " · " + p.asOf : "") + " · " + (p.source || p.label || "Stored snapshot")
+              + (p.cachedAt ? " · shared cache " + p.cachedAt : "") + ": " + money(p.value)
+          };
+        }), color: "var(--green)", dots: true }
       ],
       notes: [{ x: x1, y: costs[costs.length - 1], t: "Paid " + nf(costs[costs.length - 1], d), a: "end", dy: -6 }]
     });
@@ -1991,11 +2029,16 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
     $("#orders").innerHTML = "<thead><tr><th>Item</th><th>Size</th><th>Amount (KSh)</th><th class=\"left\">Status</th></tr></thead><tbody>" + orows + "</tbody>";
     $("#appSnaps").innerHTML = "<thead><tr><th>Time</th><th>Value (KSh)</th><th>Return shown</th><th class=\"left\">Detail</th></tr></thead><tbody>" + (P.appSnapshots || []).map(function (a) { return "<tr><td>" + esc(a.time) + "</td><td class=\"num\">" + nf(a.value, 2) + "</td><td class=\"num\">" + pct(a.returnPct) + "</td><td class=\"wrap\">" + esc(a.note || "") + "</td></tr>"; }).join("") + "</tbody>";
 
-    var fx = X.fx || {}, idx = X.index;
+    var fx = X.fx || {}, idx = X.index, latestPriceSnapshot = snapshotsSorted().slice(-1)[0];
     $("#sources").innerHTML = [
       "Trades, the 30 Sep valuation, order receipts, the order book and your cash balance come from your own ZiiDi screenshots and confirmation.",
-      "Prices come from: " + esc(X.source) + " Latest snapshot: " + esc(snapshotsSorted().slice(-1)[0].date) + ".",
-      "No market-data provider with approved multi-user access is configured. Refresh is disabled; stored quotes are not updated automatically.",
+      "Reference data source: " + esc(X.source) + ". Latest price snapshot: " + esc(latestPriceSnapshot.source || "Source not recorded")
+        + ", " + esc(latestPriceSnapshot.date)
+        + (latestPriceSnapshot.asOf ? " (provider timestamp " + esc(latestPriceSnapshot.asOf) + ")" : "")
+        + (latestPriceSnapshot.cachedAt ? " (shared cache fetched " + esc(latestPriceSnapshot.cachedAt) + ")" : "") + ".",
+      backend.marketData && backend.marketData.available
+        ? "MansaAPI updates about every 30 minutes during market hours. A single shared market cache is used across accounts; each account stores its own snapshot."
+        : "MansaAPI refresh is not configured. Stored quotes are not updated automatically.",
       idx ? esc(idx.name) + " " + nf(idx.value, 2) + ", up " + nf(idx.ytdPct, 1) + "% this year (as of " + esc(idx.asOf) + ")." : "",
       fx.kesPer ? "Exchange rates are indicative: USD/KES " + nf(fx.kesPer.USD, 2) + " and EUR/KES " + nf(fx.kesPer.EUR, 2) + " (as of " + esc(fx.asOf) + ")." : "",
       "Analyst notes come from fixed rules in js/insights.js. The optional Ask Claude panel sends only a summary of these numbers."
@@ -2156,7 +2199,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 
   /* ---------- events ---------- */
   function fillControls() {
-    var snaps = snapshotsSorted().slice().reverse();
+    var snaps = snapshotsByDate().slice().reverse();
     $("#snap").innerHTML = snaps.map(function (s) { return '<option value="' + s.date + '">' + dLabel(s.date) + ", " + esc(s.label.toLowerCase()) + "</option>"; }).join("") + '<option value="custom">Custom prices</option>';
     $("#snap").value = state.snap;
     $("#cur").innerHTML = ["KES", "USD", "EUR"].map(function (c) { return '<option value="' + c + '">' + ({ KES: "Kenyan shillings (KSh)", USD: "US dollars", EUR: "Euros" })[c] + "</option>"; }).join("");
@@ -2314,10 +2357,11 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
     try {
       var res = await fetch("api/refresh", { method: "POST" }), data = await res.json();
       if (!res.ok) { throw new Error(data.error || "Refresh failed"); }
-      D.prices = data.prices; state.snap = snapshotsSorted().slice(-1)[0].date;
+      D.prices = data.prices; state.snap = data.report.asOf.slice(0, 10);
       fillControls(); renderCustomInputs(); renderAll();
-      var failed = (data.report && data.report.failed && data.report.failed.length) ? " " + data.report.failed.length + " could not be read." : "";
-      chip.textContent = "Refreshed. " + ((data.report && data.report.updated) ? data.report.updated.length : 0) + " quotes updated." + failed;
+      chip.textContent = (data.report.cacheHit ? "Shared cache used. " : "Shared cache refreshed. ")
+        + data.report.updated.length + " NSE quotes · provider time " + data.report.asOf
+        + " · cached " + data.report.cachedAt + ".";
     } catch (err) {
       $("#banner").innerHTML = "<b>Refresh did not work.</b> " + esc(err.message) + " You can still type prices in under Custom prices.";
     } finally { btn.disabled = false; btn.textContent = "Refresh prices"; }
