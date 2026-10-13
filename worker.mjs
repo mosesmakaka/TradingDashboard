@@ -4,6 +4,7 @@ import {
   verifyAuthenticationResponse,
   verifyRegistrationResponse
 } from "@simplewebauthn/server";
+import marketData from "./scripts/market-data.js";
 
 const SESSION_TTL = 12 * 60 * 60 * 1000;
 const CHALLENGE_TTL = 5 * 60 * 1000;
@@ -11,7 +12,6 @@ const INVITE_TTL = 24 * 60 * 60 * 1000;
 const MAX_PASSKEYS = 2;
 const MAX_BODY_SIZE = 200 * 1024;
 const OWNER_ID = "legacy-owner";
-const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 let bootstrapPromise;
 
 function json(status, body, headers = {}) {
@@ -164,11 +164,6 @@ async function getData(env, userId, key) {
   return JSON.parse(row.value);
 }
 
-async function putData(env, userId, key, value) {
-  await db(env, "INSERT INTO user_dashboard_data (user_id, key, value) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value",
-    userId, key, JSON.stringify(value));
-}
-
 async function session(env, request) {
   const id = cookieValue(request, cookieName(request));
   if (!id) { return null; }
@@ -213,97 +208,6 @@ async function consumeChallenge(env, id, kind, request) {
   const attempt = await db(env, "DELETE FROM challenges WHERE id = ? AND kind = ? AND expires_at > ? RETURNING *", id, kind, Date.now()).first();
   if (!attempt || attempt.origin !== new URL(request.url).origin) { return null; }
   return attempt;
-}
-
-function toNumber(value) {
-  return parseFloat(String(value).replace(/,/g, "").replace(/\u2212/g, "-"));
-}
-
-function parseStockPage(html) {
-  const tags = html.match(/<meta\b[^>]*>/gi) || [];
-  let description = "";
-  for (const tag of tags) {
-    const name = tag.match(/\b(?:name|property)=["']([^"']+)["']/i);
-    if (name && ["description", "og:description"].includes(name[1].toLowerCase())) {
-      const content = tag.match(/\bcontent=["']([^"']*)["']/i);
-      if (content) { description = content[1]; break; }
-    }
-  }
-  const match = description.match(/([A-Z0-9-]+) is KSh\s?([\d,]+(?:\.\d+)?) \(([+\-\u2212]?[\d.]+)%\) on NSE Kenya, updated (\d{1,2}) ([A-Za-z]{3}) (\d{4})/);
-  if (!match) { throw new Error("price line not found in the page description"); }
-  const price = toNumber(match[2]);
-  const changePct = toNumber(match[3]);
-  const month = MONTHS[match[5].toLowerCase()];
-  if (!month || !(price > 0) || Number.isNaN(changePct)) { throw new Error("price line could not be read"); }
-  const asOf = match[6] + "-" + String(month).padStart(2, "0") + "-" + String(match[4]).padStart(2, "0");
-  const previous = price / (1 + changePct / 100);
-  const result = { ticker: match[1], price, changePct, change: Math.round((price - previous) * 100) / 100, asOf };
-  const text = html.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ");
-  const range = text.match(/52-Week Range\s*KSh\s*([\d,.]+)\s*Low\s*KSh\s*([\d,.]+)\s*High/i);
-  if (range) { result.lo52 = toNumber(range[1]); result.hi52 = toNumber(range[2]); }
-  const six = text.match(/Price history\s*([+\-\u2212][\d.]+)%\s*6M/i);
-  if (six) { result.chg6m = toNumber(six[1]); }
-  return result;
-}
-
-async function refreshPrices(env, userId) {
-  const portfolio = await getData(env, userId, "portfolio");
-  const prices = await getData(env, userId, "prices");
-  const held = [...new Set(portfolio.trades.map((trade) => trade.ticker))];
-  const watch = Object.keys(prices.watch || {});
-  const report = { updated: [], failed: [], date: null };
-  const parsed = {};
-  for (const ticker of [...held, ...watch]) {
-    try {
-      const response = await fetch("https://www.mansamarkets.com/kenya/" + ticker.toLowerCase(), {
-        headers: { "user-agent": "nse-portfolio-dashboard/1.0 (personal use)", accept: "text/html" },
-        signal: AbortSignal.timeout(15000)
-      });
-      if (!response.ok) { throw new Error("HTTP " + response.status); }
-      const quote = parseStockPage(await response.text());
-      if (quote.ticker !== ticker) { throw new Error("page was for " + quote.ticker); }
-      parsed[ticker] = quote;
-      report.updated.push(ticker);
-    } catch (error) {
-      report.failed.push({ ticker, reason: error.message });
-    }
-    await new Promise((resolve) => setTimeout(resolve, 700));
-  }
-
-  const snapshots = prices.snapshots.slice().sort((a, b) => a.date.localeCompare(b.date));
-  const heldParsed = held.filter((ticker) => parsed[ticker]);
-  if (heldParsed.length) {
-    const counts = {};
-    heldParsed.forEach((ticker) => { counts[parsed[ticker].asOf] = (counts[parsed[ticker].asOf] || 0) + 1; });
-    const date = Object.keys(counts).sort((a, b) => counts[b] - counts[a] || b.localeCompare(a))[0];
-    report.date = date;
-    let snapshot = snapshots.find((item) => item.date === date);
-    if (!snapshot) {
-      snapshot = { date, label: "Close", source: "Mansa Markets stock pages", quotes: JSON.parse(JSON.stringify(snapshots.at(-1)?.quotes || {})) };
-      prices.snapshots.push(snapshot);
-    }
-    held.forEach((ticker) => {
-      if (parsed[ticker]) {
-        const quote = parsed[ticker];
-        snapshot.quotes[ticker] = { price: quote.price, change: quote.change, changePct: quote.changePct, asOf: quote.asOf };
-      }
-    });
-    prices.updated = new Date().toISOString().slice(0, 10);
-  }
-  Object.keys(parsed).forEach((ticker) => {
-    const quote = parsed[ticker];
-    if (prices.stocks[ticker]) {
-      if (quote.lo52 !== undefined) { prices.stocks[ticker].lo52 = quote.lo52; }
-      if (quote.hi52 !== undefined) { prices.stocks[ticker].hi52 = quote.hi52; }
-      if (quote.chg6m !== undefined) { prices.stocks[ticker].chg6m = quote.chg6m; }
-    } else if (prices.watch && prices.watch[ticker]) {
-      prices.watch[ticker].price = quote.price;
-      prices.watch[ticker].asOf = quote.asOf;
-    }
-  });
-  if (report.updated.length) { await putData(env, userId, "prices", prices); }
-  return { report, prices };
 }
 
 async function askClaude(env, question, context) {
@@ -771,16 +675,18 @@ export default {
         const current = await requireSession(env, request);
         if (!current) { return withSecurityHeaders(request, json(401, { error: "Sign in with a passkey to continue." })); }
         if (url.pathname === "/api/health" && request.method === "GET") {
+          const marketStatus = marketData.status();
           return withSecurityHeaders(request, json(200, {
             ai: !!env.ANTHROPIC_API_KEY,
             model: env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
-            refresh: true
+            refresh: marketStatus.available,
+            marketData: marketStatus
           }));
         }
         await ensureUserData(env, request, current.userId);
         if (url.pathname === "/api/refresh" && request.method === "POST") {
           if (!sameOrigin(request)) { return withSecurityHeaders(request, json(403, { error: "Request origin not allowed." })); }
-          return withSecurityHeaders(request, json(200, Object.assign({ ok: true }, await refreshPrices(env, current.userId))));
+          await marketData.refresh({ env, userId: current.userId });
         }
         if (url.pathname === "/api/insights" && request.method === "POST") {
           if (!sameOrigin(request)) { return withSecurityHeaders(request, json(403, { error: "Request origin not allowed." })); }
