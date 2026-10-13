@@ -87,6 +87,14 @@ section{margin-top:44px}
 .hero-pl{margin-top:12px;font-size:17px;font-weight:600}
 .hero-main .sub:last-child{margin-top:4px;font-size:14px}
 .chart-title{font-size:13px;color:var(--muted);margin-bottom:4px}
+.chart-toolbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.chart-toolbar .chart-title{margin:0}
+.chart-meta{margin-top:5px;max-width:78ch;color:var(--muted);font-size:12px;line-height:1.45}
+.period-control{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--rule);border-radius:999px;background:color-mix(in srgb,var(--surface) 78%,transparent);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2)}
+.period-control button{min-width:44px;min-height:44px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:12px;font-weight:600;cursor:pointer}
+.period-control button[aria-pressed="true"]{background:color-mix(in srgb,var(--green) 14%,var(--surface));color:var(--green)}
+.period-control button:hover{color:var(--ink)}
+.period-control button:focus-visible{outline-offset:1px}
 
 /* KPI strip */
 .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:0 20px;margin:26px 0 0}
@@ -109,7 +117,9 @@ section{margin-top:44px}
 
 /* charts */
 .chart{width:100%;min-height:60px}
-.chart svg{display:block;max-width:100%}
+.chart svg{display:block;width:100%;height:auto;max-width:100%}
+.chart-point{cursor:help;transition:filter .15s ease}
+.chart-point:focus-visible{outline:none;stroke:var(--blue)!important;stroke-width:3.5!important;filter:drop-shadow(0 0 2px var(--blue))}
 .gl{stroke:var(--rule);stroke-width:1}
 .zero{stroke:var(--muted);stroke-width:1.2}
 .conn{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
@@ -245,12 +255,12 @@ details.assume summary{cursor:pointer;font-weight:600;font-size:14px}
 footer{margin-top:52px;color:var(--muted);font-size:13px;max-width:78ch}
 
 @media print{
-  .appbar .bar-actions,.nav,.ask,#custom,.btn,.quick{display:none!important}
+  .appbar .bar-actions,.nav,.ask,#custom,.btn,.quick,.period-control{display:none!important}
   body{background:#fff}
   .panel,.note-card{break-inside:avoid;box-shadow:none}
   section{margin-top:24px}
 }
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.chart-point{transition:none}}
 
 </style>
 </head>
@@ -301,7 +311,16 @@ footer{margin-top:52px;color:var(--muted);font-size:13px;max-width:78ch}
           <div class="sub num" id="heroSince"></div>
         </div>
         <div class="hero-chart">
-          <div class="chart-title" id="heroChartTitle"></div>
+          <div class="chart-toolbar">
+            <div class="chart-title" id="heroChartTitle"></div>
+            <div class="period-control" id="historyPeriods" role="group" aria-label="Share value history period">
+              <button type="button" data-period="7d" aria-pressed="false">7D</button>
+              <button type="button" data-period="30d" aria-pressed="false">30D</button>
+              <button type="button" data-period="all" aria-pressed="true">All</button>
+            </div>
+          </div>
+          <p class="chart-meta" id="historyStatus"></p>
+          <p class="chart-meta" id="historyRange" aria-live="polite"></p>
           <div class="chart" id="chHero"></div>
         </div>
       </div>
@@ -976,7 +995,11 @@ footer{margin-top:52px;color:var(--muted);font-size:13px;max-width:78ch}
     return step >= 1 ? 0 : (step >= 0.1 ? 1 : 2);
   }
   function wrap(w, h, aria, body) {
-    return '<svg viewBox="0 0 ' + w + " " + h + '" width="' + w + '" height="' + h + '" role="img" aria-label="' + esc(aria) + '">' + body + "</svg>";
+    return '<svg viewBox="0 0 ' + w + " " + h + '" width="100%" height="auto" role="group" aria-roledescription="chart" aria-label="' + esc(aria) + '">' + body + "</svg>";
+  }
+  function pointAttrs(label) {
+    var text = String(label || "Data point");
+    return ' class="chart-point" tabindex="0" focusable="true" role="img" aria-label="' + esc(text) + '"><title>' + esc(text) + "</title>";
   }
   function yAxis(ticks, m, W, Y, dec, fmt) {
     var g = "";
@@ -1021,7 +1044,7 @@ footer{margin-top:52px;color:var(--muted);font-size:13px;max-width:78ch}
       }
       if (s.dots) {
         s.pts.forEach(function (p) {
-          g += '<circle cx="' + n(X(p.x)) + '" cy="' + n(Y(p.y)) + '" r="4.2" style="fill:var(--surface);stroke:' + s.color + '" stroke-width="2"><title>' + esc(p.t || "") + "</title></circle>";
+          g += '<circle cx="' + n(X(p.x)) + '" cy="' + n(Y(p.y)) + '" r="4.2" style="fill:var(--surface);stroke:' + s.color + '" stroke-width="2"' + pointAttrs(p.t || (p.l || "Data point") + ": " + nf(p.y, 2)) + "</circle>";
           if (p.l) { g += '<text class="pl" x="' + n(X(p.x)) + '" y="' + n(Y(p.y) - 10) + '" text-anchor="' + (p.a || "middle") + '">' + esc(p.l) + "</text>"; }
         });
       }
@@ -1047,7 +1070,7 @@ footer{margin-top:52px;color:var(--muted);font-size:13px;max-width:78ch}
       var x = m.l + bw * i + (bw - barW) / 2, top = Math.max(s.start, s.end), bot = Math.min(s.start, s.end);
       var yTop = Y(top), h = Math.max(1.5, Y(bot) - Y(top));
       var color = s.kind === "total" ? "var(--ink)" : (s.kind === "fees" ? "var(--gold)" : (s.value >= 0 ? "var(--green)" : "var(--red)"));
-      g += '<rect x="' + n(x) + '" y="' + n(yTop) + '" width="' + n(barW) + '" height="' + n(h) + '" rx="2" style="fill:' + color + '"><title>' + esc(s.label + ": " + o.fmt(s.value)) + "</title></rect>";
+      g += '<rect x="' + n(x) + '" y="' + n(yTop) + '" width="' + n(barW) + '" height="' + n(h) + '" rx="2" style="fill:' + color + '"' + pointAttrs(s.label + ": " + o.fmt(s.value)) + "</rect>";
       if (i < steps.length - 1) {
         var ny = Y(s.end);
         g += '<line class="conn" x1="' + n(x + barW) + '" x2="' + n(m.l + bw * (i + 1) + (bw - barW) / 2) + '" y1="' + n(ny) + '" y2="' + n(ny) + '"/>';
@@ -1073,7 +1096,7 @@ footer{margin-top:52px;color:var(--muted);font-size:13px;max-width:78ch}
         var gap = Math.min(0.025, sweep / 4), a0 = a + gap, a1 = a + sweep - gap, large = (a1 - a0) > Math.PI ? 1 : 0;
         d = "M" + pt(R, a0) + "A" + R + "," + R + " 0 " + large + " 1 " + pt(R, a1) + "L" + pt(r, a1) + "A" + r + "," + r + " 0 " + large + " 0 " + pt(r, a0) + "Z";
       }
-      g += '<path d="' + d + '" fill-rule="evenodd" style="fill:' + s.color + '"><title>' + esc(s.label + ": " + (s.tip || nf(s.value / total * 100, 1) + "%")) + "</title></path>";
+      g += '<path d="' + d + '" fill-rule="evenodd" style="fill:' + s.color + '"' + pointAttrs(s.label + ": " + (s.tip || nf(s.value / total * 100, 1) + "%")) + "</path>";
       a += sweep;
     });
     var c = o.center || [];
@@ -1102,7 +1125,7 @@ footer{margin-top:52px;color:var(--muted);font-size:13px;max-width:78ch}
     g += '<path d="' + d + '" fill="none" style="stroke:var(--blue)" stroke-width="2.2" stroke-linejoin="round"/>';
     var lastLabelX = -1e9;
     lv.forEach(function (l) {
-      g += '<circle cx="' + n(X(l.price)) + '" cy="' + n(Y(l.cum)) + '" r="3.6" style="fill:var(--surface);stroke:var(--blue)" stroke-width="2"><title>' + esc(nf(l.qty, 0) + " shares at " + nf(l.price, 2) + " (" + nf(l.cum, 0) + " cumulative)") + "</title></circle>";
+      g += '<circle cx="' + n(X(l.price)) + '" cy="' + n(Y(l.cum)) + '" r="3.6" style="fill:var(--surface);stroke:var(--blue)" stroke-width="2"' + pointAttrs(nf(l.qty, 0) + " shares at " + nf(l.price, 2) + " (" + nf(l.cum, 0) + " cumulative)") + "</circle>";
       if (Math.abs(X(l.price) - lastLabelX) >= 40) {
         g += '<text class="xl" x="' + n(X(l.price)) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(nf(l.price, l.price % 1 ? 2 : 0)) + "</text>";
         lastLabelX = X(l.price);
@@ -1139,7 +1162,7 @@ footer{margin-top:52px;color:var(--muted);font-size:13px;max-width:78ch}
       g += '<text class="note" x="' + (m.l + 6) + '" y="' + n(Y(l.y) - 6) + '" text-anchor="start">' + esc(l.label) + "</text>";
     });
     pts.forEach(function (p) {
-      g += '<circle cx="' + n(X(p.x)) + '" cy="' + n(Y(p.y)) + '" r="' + (p.r || 6) + '" style="fill:' + (p.color || "var(--green)") + '" fill-opacity=".85"><title>' + esc(p.t || "") + "</title></circle>";
+      g += '<circle cx="' + n(X(p.x)) + '" cy="' + n(Y(p.y)) + '" r="' + (p.r || 6) + '" style="fill:' + (p.color || "var(--green)") + '" fill-opacity=".85"' + pointAttrs(p.t || "Data point: " + nf(p.x, 2) + ", " + nf(p.y, 2)) + "</circle>";
     });
     var placed = [];
     pts.slice().sort(function (a, b) { return a.x - b.x; }).forEach(function (p) {
@@ -1166,7 +1189,7 @@ footer{margin-top:52px;color:var(--muted);font-size:13px;max-width:78ch}
     var g = yAxis(ticks, m, W, Y, decimalsFor(ticks), o.yFmt);
     items.forEach(function (it, i) {
       var x = m.l + bw * i + (bw - barW) / 2, h = Math.max(1.5, Y(0) - Y(it.value));
-      g += '<rect x="' + n(x) + '" y="' + n(Y(it.value)) + '" width="' + n(barW) + '" height="' + n(h) + '" rx="2" style="fill:' + (it.color || "var(--green)") + '"><title>' + esc(it.tip || "") + "</title></rect>";
+      g += '<rect x="' + n(x) + '" y="' + n(Y(it.value)) + '" width="' + n(barW) + '" height="' + n(h) + '" rx="2" style="fill:' + (it.color || "var(--green)") + '"' + pointAttrs(it.tip || it.l1 + ": " + nf(it.value, 2)) + "</rect>";
       g += '<text class="pl" x="' + n(x + barW / 2) + '" y="' + n(Y(it.value) - 6) + '" text-anchor="middle">' + esc(o.valFmt ? o.valFmt(it.value) : nf(it.value, 1)) + "</text>";
       g += '<text class="xl" x="' + n(x + barW / 2) + '" y="' + (H - 24) + '" text-anchor="middle">' + esc(it.l1) + "</text>";
       if (it.l2) { g += '<text class="xl" x="' + n(x + barW / 2) + '" y="' + (H - 10) + '" text-anchor="middle">' + esc(it.l2) + "</text>"; }
@@ -1179,6 +1202,90 @@ footer{margin-top:52px;color:var(--muted);font-size:13px;max-width:78ch}
   }
 
   return { line: line, waterfall: waterfall, donut: donut, depth: depth, scatter: scatter, columns: columns, niceTicks: niceTicks, esc: esc };
+});
+
+</script>
+<script>
+/*
+ * market-history.js: period selection and provenance for stored price history.
+ */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === "object" && module.exports) { module.exports = api; }
+  else { root.NSE = root.NSE || {}; root.NSE.marketHistory = api; }
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  var PERIODS = { "7d": 7, "30d": 30, all: null };
+
+  function filterSeries(series, period) {
+    if (!Object.prototype.hasOwnProperty.call(PERIODS, period)) { return series.slice(); }
+    var days = PERIODS[period];
+    if (days === undefined || days === null || !series.length) { return series.slice(); }
+    var last = series.reduce(function (latest, point) {
+      return point.date > latest ? point.date : latest;
+    }, series[0].date);
+    var end = Date.parse(last + "T00:00:00Z");
+    if (!isFinite(end)) { return series.slice(); }
+    var cutoff = new Date(end - days * 864e5).toISOString().slice(0, 10);
+    return series.filter(function (point) { return point.date >= cutoff && point.date <= last; });
+  }
+
+  function bindPeriodButtons(host, onSelect) {
+    host.addEventListener("click", function (event) {
+      var button = event.target;
+      while (button && button !== host && !(button.getAttribute && button.getAttribute("data-period"))) {
+        button = button.parentNode;
+      }
+      if (!button || button === host) { return; }
+      var period = button.getAttribute("data-period");
+      if (!Object.prototype.hasOwnProperty.call(PERIODS, period)) { return; }
+      Array.prototype.forEach.call(host.querySelectorAll("[data-period]"), function (item) {
+        item.setAttribute("aria-pressed", item === button ? "true" : "false");
+      });
+      onSelect(period);
+    });
+  }
+
+  function snapshotProvenance(snapshot, provider) {
+    var date = snapshot.asOf || snapshot.timestamp || snapshot.date || "As-of date not recorded";
+    var snapshotDate = String(snapshot.date || date).slice(0, 10);
+    var stale = [];
+    Object.keys(snapshot.quotes || {}).forEach(function (ticker) {
+      var quote = snapshot.quotes[ticker], quoteDate = quote.asOf || snapshot.asOf || snapshot.date;
+      var quoteDay = quoteDate ? String(quoteDate).slice(0, 10) : "";
+      if (quoteDay && snapshotDate && quoteDay < snapshotDate) {
+        stale.push({ ticker: ticker, asOf: quoteDate });
+      }
+    });
+    return {
+      asOf: date,
+      source: snapshot.source || "Source not recorded",
+      stale: stale,
+      providerAvailable: !!(provider && provider.available)
+    };
+  }
+
+  function statusText(snapshot, provider) {
+    var provenance = snapshotProvenance(snapshot, provider);
+    var snapshotDate = snapshot.date || provenance.asOf;
+    var text = "Latest stored snapshot: " + snapshotDate + " · " + provenance.source + ". As of " + provenance.asOf + ". ";
+    if (provenance.stale.length) {
+      text += provenance.stale.map(function (quote) {
+        return quote.ticker + " quote dated " + quote.asOf;
+      }).join("; ") + ". ";
+    }
+    return text + (provenance.providerAvailable
+      ? "Provider configured; freshness is only what its returned timestamps establish."
+      : "No authorized live feed is configured; this is stored snapshot data, not live.");
+  }
+
+  return {
+    filterSeries: filterSeries,
+    bindPeriodButtons: bindPeriodButtons,
+    snapshotProvenance: snapshotProvenance,
+    statusText: statusText
+  };
 });
 
 </script>
@@ -1290,10 +1397,10 @@ footer{margin-top:52px;color:var(--muted);font-size:13px;max-width:78ch}
 (function () {
   "use strict";
 
-  var calc = NSE.calc, insightsLib = NSE.insights, charts = NSE.charts, ai = NSE.ai;
+  var calc = NSE.calc, insightsLib = NSE.insights, charts = NSE.charts, history = NSE.marketHistory, ai = NSE.ai;
   var STORE = "nse-portfolio-v2";
   var D = { portfolio: null, prices: null };
-  var state = { snap: "", cur: "KES", exitFee: 1.6, wht: 5, divOn: true, shocks: null, custom: {}, checks: {}, sellN: null };
+  var state = { snap: "", cur: "KES", historyPeriod: "all", exitFee: 1.6, wht: 5, divOn: true, shocks: null, custom: {}, checks: {}, sellN: null };
   var backend = { kind: "none", ai: false, refresh: false, label: "" };
   var model = null;
   var mpesaDraftCsv = "";
@@ -1458,9 +1565,12 @@ footer{margin-top:52px;color:var(--muted);font-size:13px;max-width:78ch}
   }
 
   function heroChart() {
-    var m = model, host = $("#chHero"), pts = m.series;
+    var m = model, host = $("#chHero"), pts = history.filterSeries(m.series, state.historyPeriod);
     $("#heroChartTitle").textContent = "Value of your shares against what you paid";
-    if (pts.length < 2) { host.innerHTML = '<p class="sub">Add another price snapshot to see the trend.</p>'; return; }
+    var snaps = snapshotsSorted(), latest = snaps[snaps.length - 1];
+    $("#historyStatus").textContent = history.statusText(latest, backend.marketData);
+    $("#historyRange").textContent = "Showing " + pts.length + " stored " + (pts.length === 1 ? "snapshot" : "snapshots") + " · " + ({ "7d": "7 days", "30d": "30 days", all: "all available history" })[state.historyPeriod] + (state.snap === "custom" ? ". Custom prices affect the summary only; they do not create a history point." : ".");
+    if (pts.length < 2) { host.innerHTML = '<p class="sub">Only one stored snapshot is available in this period. Choose a wider period to see a trend.</p>'; return; }
     var W = width(host), vals = pts.map(function (p) { return conv(p.value); }), costs = pts.map(function (p) { return conv(p.cost); });
     var all = vals.concat(costs), mn = Math.min.apply(null, all), mx = Math.max.apply(null, all), pad = (mx - mn) * 0.25 || mx * 0.01;
     var x0 = calc.dayNumber(pts[0].date) - 1, x1 = calc.dayNumber(pts[pts.length - 1].date) + 1;
@@ -1824,6 +1934,10 @@ footer{margin-top:52px;color:var(--muted);font-size:13px;max-width:78ch}
   function bind() {
     $("#snap").addEventListener("change", function (e) { state.snap = e.target.value; renderCustomInputs(); renderAll(); });
     $("#cur").addEventListener("change", function (e) { state.cur = e.target.value; save(); renderAll(); });
+    history.bindPeriodButtons($("#historyPeriods"), function (period) {
+      state.historyPeriod = period;
+      heroChart();
+    });
     $("#custom").addEventListener("input", function (e) {
       var t = e.target.getAttribute("data-t"), v = parseFloat(e.target.value);
       if (t && v > 0) { state.custom[t] = v; save(); renderAll(); }

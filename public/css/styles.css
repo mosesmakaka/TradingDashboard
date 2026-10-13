@@ -76,6 +76,14 @@ section{margin-top:44px}
 .hero-pl{margin-top:12px;font-size:17px;font-weight:600}
 .hero-main .sub:last-child{margin-top:4px;font-size:14px}
 .chart-title{font-size:13px;color:var(--muted);margin-bottom:4px}
+.chart-toolbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.chart-toolbar .chart-title{margin:0}
+.chart-meta{margin-top:5px;max-width:78ch;color:var(--muted);font-size:12px;line-height:1.45}
+.period-control{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--rule);border-radius:999px;background:color-mix(in srgb,var(--surface) 78%,transparent);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2)}
+.period-control button{min-width:44px;min-height:44px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:12px;font-weight:600;cursor:pointer}
+.period-control button[aria-pressed="true"]{background:color-mix(in srgb,var(--green) 14%,var(--surface));color:var(--green)}
+.period-control button:hover{color:var(--ink)}
+.period-control button:focus-visible{outline-offset:1px}
 
 /* KPI strip */
 .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:0 20px;margin:26px 0 0}
@@ -98,7 +106,9 @@ section{margin-top:44px}
 
 /* charts */
 .chart{width:100%;min-height:60px}
-.chart svg{display:block;max-width:100%}
+.chart svg{display:block;width:100%;height:auto;max-width:100%}
+.chart-point{cursor:help;transition:filter .15s ease}
+.chart-point:focus-visible{outline:none;stroke:var(--blue)!important;stroke-width:3.5!important;filter:drop-shadow(0 0 2px var(--blue))}
 .gl{stroke:var(--rule);stroke-width:1}
 .zero{stroke:var(--muted);stroke-width:1.2}
 .conn{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
@@ -234,9 +244,9 @@ details.assume summary{cursor:pointer;font-weight:600;font-size:14px}
 footer{margin-top:52px;color:var(--muted);font-size:13px;max-width:78ch}
 
 @media print{
-  .appbar .bar-actions,.nav,.ask,#custom,.btn,.quick{display:none!important}
+  .appbar .bar-actions,.nav,.ask,#custom,.btn,.quick,.period-control{display:none!important}
   body{background:#fff}
   .panel,.note-card{break-inside:avoid;box-shadow:none}
   section{margin-top:24px}
 }
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.chart-point{transition:none}}

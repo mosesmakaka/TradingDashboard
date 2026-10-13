@@ -75,6 +75,7 @@ The local Node.js server seeds the owner's files into `DATA_DIR`; the Cloudflare
 - **Edit by hand:** add a snapshot object with a `date` and a `quotes` map.
 
 Every snapshot you add shows up in the *Prices as of* menu, and the value-against-cost chart gets a new point for it.
+The value chart defaults to all saved snapshots and has 7-day and 30-day views. Focus a plotted point by keyboard (or hover it) to read its date and value. Its provenance line always identifies the newest stored snapshot and source, calls out older per-stock quotes, and says when no authorized live provider is configured. These periods filter stored history only; they do not imply intraday or live prices.
 
 ## Import an M-Pesa statement
 
@@ -159,7 +160,7 @@ nse-portfolio-dashboard/
 - **Insights remain evidence-bound.** Rule-based notes cite portfolio records, dated price snapshots, and stated assumptions. Ask Claude receives the selected snapshot's date, source, and older-quote list; it is instructed not to claim live data, invent market events or patterns, or give buy/sell instructions. External market context and professional research are not currently connected.
 - **KPLC's quote was a session older** than the rest in the bundled 9 Oct snapshot. The dashboard flags this.
 - **The NBV receipt (300 shares, KSh 382.55) is still unresolved.** It is listed under open items and shown as an analyst note until you find it in order history.
-- **No chart of daily history.** Only the dated snapshots in `prices.json` are plotted. Add a snapshot each time you refresh and the line fills in.
+- **History is snapshot-based.** The interactive chart plots only dated snapshots in `prices.json`; it does not invent daily points between them. Add an authorized, timestamped snapshot to extend the line.
 - **Not financial advice.** This is a personal tracking tool. Small NSE stocks can be thin, and the scenario figures are assumptions.
 
 ## Privacy
