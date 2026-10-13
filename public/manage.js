@@ -1,0 +1,79 @@
+"use strict";
+
+(() => {
+  const keys = document.getElementById("keys");
+  const inviteButton = document.getElementById("inviteButton");
+  const inviteLink = document.getElementById("inviteLink");
+  const message = document.getElementById("message");
+
+  async function api(path, body) {
+    const response = await fetch(path, {
+      method: body === undefined ? "GET" : "POST",
+      headers: body === undefined ? {} : { "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: "no-store"
+    });
+    const data = await response.json();
+    if (!response.ok) { throw new Error(data.error || "The request failed."); }
+    return data;
+  }
+
+  async function refresh() {
+    const data = await api("/auth/credentials");
+    keys.replaceChildren();
+    if (!data.credentials.length) {
+      keys.textContent = "No passkeys are registered.";
+      return;
+    }
+    const list = document.createElement("ul");
+    data.credentials.forEach((credential) => {
+      const item = document.createElement("li");
+      const label = document.createElement("span");
+      label.textContent = credential.label + " · added " + new Date(credential.createdAt).toLocaleString();
+      item.appendChild(label);
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "danger";
+      remove.textContent = "Revoke";
+      remove.addEventListener("click", async () => {
+        if (!window.confirm("Revoke this passkey? It will no longer be able to sign in.")) { return; }
+        try {
+          await api("/auth/credentials/revoke", { id: credential.id });
+          await refresh();
+          message.textContent = "Passkey revoked.";
+        } catch (error) { message.textContent = error.message; }
+      });
+      item.appendChild(remove);
+      list.appendChild(item);
+    });
+    keys.appendChild(list);
+    inviteButton.disabled = data.credentials.length >= 2;
+    if (inviteButton.disabled) { message.textContent = "Two passkeys are registered. Revoke one before inviting another."; }
+  }
+
+  inviteButton.addEventListener("click", async () => {
+    inviteButton.disabled = true;
+    message.textContent = "";
+    try {
+      const data = await api("/auth/invites", {});
+      inviteLink.value = window.location.origin + "/login#invite=" + encodeURIComponent(data.token);
+      inviteLink.hidden = false;
+      inviteLink.focus();
+      inviteLink.select();
+      try { await navigator.clipboard.writeText(inviteLink.value); message.textContent = "Invitation link copied. Send it privately; it expires in 24 hours."; }
+      catch (_) { message.textContent = "Copy the selected invitation link and send it privately. It expires in 24 hours."; }
+    } catch (error) {
+      message.textContent = error.message;
+    } finally {
+      inviteButton.disabled = false;
+      refresh().catch((error) => { message.textContent = error.message; });
+    }
+  });
+
+  document.getElementById("logoutButton").addEventListener("click", async () => {
+    try { await api("/auth/logout", {}); window.location.assign("/login"); }
+    catch (error) { message.textContent = error.message; }
+  });
+
+  refresh().catch((error) => { message.textContent = error.message; });
+})();

@@ -486,6 +486,18 @@
     $("#printBtn").addEventListener("click", function () { try { window.print(); } catch (err) { /* blocked */ } });
     $("#quick").addEventListener("click", function (e) { var q = e.target.getAttribute("data-q"); if (q) { $("#question").value = q; askClaude(); } });
     $("#askBtn").addEventListener("click", askClaude);
+    $("#logoutBtn").addEventListener("click", async function () {
+      var btn = $("#logoutBtn");
+      btn.disabled = true;
+      try {
+        var response = await fetch("/auth/logout", { method: "POST" });
+        if (!response.ok) { throw new Error("Sign out failed."); }
+        window.location.assign("/login");
+      } catch (err) {
+        $("#banner").textContent = (err && err.message) ? err.message : "Sign out failed.";
+        btn.disabled = false;
+      }
+    });
     $("#question").addEventListener("keydown", function (e) { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { askClaude(); } });
     $("#refreshBtn").addEventListener("click", refreshPrices);
     var timer;
@@ -547,6 +559,8 @@
     }
     initState();
     var hasInline = !!document.getElementById("inline-data");
+    $("#managePasskeys").hidden = hasInline;
+    $("#logoutBtn").hidden = hasInline;
     backend = hasInline ? { kind: "none", ai: false, refresh: false, label: "" } : await ai.detect();
     if (hasInline) {
       var sampler = await (window.claude && typeof window.claude.use === "function" ? window.claude.use("sample").catch(function () { return null; }) : Promise.resolve(null));

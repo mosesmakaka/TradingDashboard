@@ -1,14 +1,19 @@
 {
   "name": "nse-portfolio-dashboard",
   "version": "1.0.0",
-  "description": "A local, dependency-free portfolio dashboard for a ZiiDi Trader account on the Nairobi Securities Exchange.",
+  "description": "A passkey-protected portfolio dashboard for a ZiiDi Trader account on the Nairobi Securities Exchange.",
   "private": true,
   "license": "MIT",
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "start": "node server.js",
     "refresh": "node scripts/refresh-prices.js",
     "build": "node scripts/build-standalone.js",
     "test": "node --test"
+  },
+  "dependencies": {
+    "@simplewebauthn/server": "^14.0.3"
   }
 }
