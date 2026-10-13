@@ -1,6 +1,6 @@
-# NSE Portfolio Dashboard
+# Ziidi Assist
 
-A dashboard for a ZiiDi Trader account on the Nairobi Securities Exchange. It turns your trade ledger and cash balance into figures, charts, plain-language analyst notes and six-month stress tests. The local Node.js server and Cloudflare Worker protect the dashboard and its data with passkeys.
+A dashboard for a ZiiDi Trader account on the Nairobi Securities Exchange. It turns your trade ledger and cash balance into figures, charts, plain-language analyst notes and six-month stress tests. The local Node.js server and Cloudflare Worker protect the dashboard and its data with passkeys. Local user data lives in separate folders under `.data/users/`; the pre-existing `.data/portfolio.json` and `.data/prices.json` remain the owner's files.
 
 ## What it shows
 
@@ -27,7 +27,7 @@ npm ci
 npm start
 ```
 
-Before starting, set `AUTH_SETUP_TOKEN` to a random secret at least 32 characters long. Open <http://localhost:5173/login> and use that token once to register the first admin passkey. Local state and copied data are stored in the ignored `.data/` directory.
+Before starting, set `AUTH_SETUP_TOKEN` to a random secret at least 32 characters long. Open <http://localhost:5173/login> and use that token once to register the original owner's passkey. Local state and copied owner data are stored in the ignored `.data/` directory. To enable signup, account invitations, and recovery locally, set `EMAIL_DELIVERY_URL` and `EMAIL_DELIVERY_TOKEN` to an HTTPS adapter implementing the JSON contract described above.
 
 Do not serve `public/` with a generic static file server. That bypasses authentication and exposes the portfolio JSON.
 
@@ -35,23 +35,24 @@ Do not serve `public/` with a generic static file server. That bypasses authenti
 
 ## Deploy free from GitHub with Cloudflare
 
-Keep the GitHub repository private. The deployed Worker has a public HTTPS URL so you and your affiliate can sign in; its routes require a passkey session before returning portfolio data. Do not publish `dist/standalone.html`, which contains the full portfolio without login protection.
+Keep the GitHub repository private. The deployed Worker has a public HTTPS URL so account holders can sign in; its routes require a passkey session before returning portfolio data. Do not publish `dist/standalone.html`, which contains the original owner's portfolio without login protection.
 
 The deployment is designed for the **Cloudflare Workers Free plan** and **D1 Free plan**. Current published free limits are 100,000 Worker requests/day, 10 ms CPU per invocation, 5 million D1 rows read/day, 100,000 D1 rows written/day, and 5 GB total D1 storage. If usage reaches free limits, requests or database operations can fail until the limit resets; do not upgrade to a paid plan if you want to keep this free. Check [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) for current limits.
 
 Set up the Cloudflare account and database:
 
 1. In Cloudflare, create a D1 database named `nse-portfolio-dashboard` on the Free plan and put its database ID in `wrangler.toml`.
-2. Create a Cloudflare API token with **Workers Scripts: Edit** and **D1: Edit** permissions for your account, then create a Worker connected to this private repository and select `main`. In the Worker’s build settings, select that token, set the **Build command** to `npm run db:apply`, and the **Deploy command** to `npm run deploy`. Do not commit the token; Workers Builds stores it in Cloudflare.
-3. Deploy once, then in the Worker’s **Settings → Variables and Secrets**, add `AUTH_SETUP_TOKEN` as a secret with a randomly generated value of at least 32 characters. Do not use `3012`, and never commit or send this secret in chat. Optionally set `ANTHROPIC_API_KEY` if you want Ask Claude.
-4. Open the Worker’s HTTPS URL and use the setup token once to register the first passkey for the `admin` account.
-5. Sign in, open **Manage passkeys** → **Create affiliate invitation**, and send that one-use link to your affiliate privately. They register a separate passkey for the same `admin` account on their device or password manager; the link expires after 24 hours.
+2. For an existing deployment, export a D1 backup before deploying the schema change (for example, `npx wrangler d1 export nse-portfolio-dashboard --remote --output "$HOME/nse-portfolio-before-multiuser.sql"`). Keep this sensitive file outside Git and retain it until the migrated dashboard and owner sign-in have been verified. The new migration is additive: it creates the legacy-owner account, assigns existing credentials/sessions/invites to it, and copies any existing dashboard data into that owner's data namespace. It does not copy owner data to new accounts or remove the legacy tables. If migration verification fails, use the backup/Cloudflare recovery process rather than deleting or recreating the database.
+3. Create a Cloudflare API token with **Workers Scripts: Edit** and **D1: Edit** permissions for your account, then create a Worker connected to this private repository and select `main`. In the Worker’s build settings, select that token, set the **Build command** to `npm run db:apply`, and the **Deploy command** to `npm run deploy`. Do not commit the token; Workers Builds stores it in Cloudflare.
+4. In the Worker’s **Settings → Variables and Secrets**, configure `AUTH_SETUP_TOKEN` only for a new database that has no owner passkey. Existing D1 credentials are retained by the migration, so the owner continues signing in with the existing passkey. Never commit or share the setup token. Optionally set `ANTHROPIC_API_KEY` if you want Ask Claude.
+5. Configure an email delivery adapter before enabling email-dependent signup, account invitations, recovery, or adding a recovery email. The Worker accepts either a Cloudflare `EMAIL_DELIVERY` service binding that handles `POST /send` with `{ "to", "subject", "text" }`, or an HTTPS `EMAIL_DELIVERY_URL` plus `EMAIL_DELIVERY_TOKEN` using the same JSON contract and bearer authorization. The adapter is responsible for the verified sender address/domain and provider credentials; the app deliberately does not choose an email vendor. Without this configuration, email-dependent actions fail closed with a configuration error.
+6. Open the Worker’s HTTPS URL and sign in as the migrated owner using the existing passkey (or use the setup token once on a fresh database). Open **Manage account access** to verify an email for owner recovery and to invite other users. Public signup also requires email verification. Each new account starts with an empty portfolio and gets private per-user data; invitations expire after 24 hours and recovery links after 30 minutes. Email sends are rate-limited.
 
-There is one account and at most two passkeys. Either passkey has full dashboard access, and either can be revoked under **Manage passkeys**. The setup token is only for first-time registration, not a login password. Keep the repository private because it contains the source portfolio data.
+The owner remains a separate legacy account. Its existing passkeys and D1 portfolio are preserved, while newly registered accounts cannot read them and start with an empty ledger. The owner can claim an email by signing in with an existing passkey, requesting verification from **Manage account access**, and opening the link delivered to that address. Recovery links authorize a replacement passkey; the old passkeys and sessions are revoked only after replacement registration succeeds.
 
 ## Keeping it up to date
 
-All of your data lives in two files in `public/data/`.
+The files in `public/data/` are the original owner's seed data and shared reference data; they are not copied into a new account's portfolio. Locally, each additional account's private portfolio and prices live under `.data/users/<user-id>/`. On Cloudflare, per-user records live in D1's `user_dashboard_data` table. Back up and update each account's private data through the appropriate deployment/storage process.
 
 **`portfolio.json`** holds your cash balance, trades, open items and order book.
 
@@ -67,7 +68,7 @@ All of your data lives in two files in `public/data/`.
 
 **`prices.json`** holds end-of-day quotes as dated snapshots, plus 52-week ranges, six-month moves, dividend history, the index and exchange rates.
 
-The local Node.js server seeds these files into `DATA_DIR`; the Cloudflare Worker seeds them into D1. In either case, refreshed prices are retained unless `public/data/prices.json` itself changes.
+The local Node.js server seeds the owner's files into `DATA_DIR`; the Cloudflare Worker migrates them into the legacy-owner namespace in D1. In either case, the owner's refreshed prices are retained unless `public/data/prices.json` itself changes. New users receive an empty portfolio and shared stock reference metadata without the owner's holdings, watchlist, or quote history.
 
 - **Type prices in:** choose *Custom prices* in the page header. Nothing else is needed.
 - **Refresh from the web:** `npm run refresh` (or the *Refresh prices* button when the server is running) reads the Mansa Markets stock page for each ticker you hold and adds a new snapshot. See *Honest status* below.
@@ -91,7 +92,7 @@ Claude is told to use only the supplied data, to set out considerations rather t
 
 ```bash
 npm run build     # rebuild dist/standalone.html from public/
-npm test          # 22 tests: calculations, insights, charts, server, price parser, build
+npm test          # calculations, insights, charts, account isolation, server, price parser, build
 ```
 
 ## How the numbers work
@@ -108,9 +109,9 @@ npm test          # 22 tests: calculations, insights, charts, server, price pars
 
 ```
 nse-portfolio-dashboard/
-  server.js                 passkey auth, private static files, /api/refresh, /api/insights
+  server.js                 tenant-aware passkey auth, private static files, API routes
   package.json              Node scripts and WebAuthn dependency
-  .env.example              settings for Ask Claude
+  .env.example              Ask Claude and optional email adapter settings
   public/
     index.html              page structure
     css/styles.css          design tokens, light and dark themes
@@ -125,6 +126,9 @@ nse-portfolio-dashboard/
     refresh-prices.js       best-effort end-of-day price reader
     build-standalone.js     bundles one-file dist/standalone.html
   test/                     node:test suites
+  migrations/
+    0001_initial.sql        original D1 schema
+    0002_multi_user.sql     tenant and email-token schema/backfill
   dist/standalone.html      pre-built single-file version
 ```
 
@@ -138,6 +142,6 @@ nse-portfolio-dashboard/
 
 ## Privacy
 
-The Node.js server and Cloudflare Worker require a passkey session for the dashboard, data JSON, and API endpoints. Passkey public keys, counters, and one-time invite hashes are stored locally in `DATA_DIR` or in Cloudflare D1; the private keys remain with each passkey provider. Keep the GitHub repository private because its source data and generated standalone file contain the full portfolio.
+The Node.js server and Cloudflare Worker require a passkey session for the dashboard, account data JSON, and API endpoints. Passkey public keys, counters, hashed one-time invitation/email tokens, and account data are stored in local `DATA_DIR` or Cloudflare D1; private keys remain with each passkey provider. Email actions are rate-limited and token values are not logged or returned to the browser except as links sent to the intended address. Keep the GitHub repository private because its seed data and generated standalone file contain the original owner's portfolio.
 
 If Ask Claude is enabled, the dashboard sends a compact summary of the numbers being viewed to Anthropic through the server. Price refresh requests go to Mansa Markets. The dashboard also loads Google Fonts when online.

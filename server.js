@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
- * Serves the portfolio behind a single passkey-protected admin account.
- * Passkey credentials and refreshed data live in DATA_DIR, never in a public route.
+ * Serves tenant-scoped portfolios behind passkey-authenticated accounts.
+ * Credentials and account data live in DATA_DIR, never in a public route.
  */
 "use strict";
 
@@ -23,6 +23,7 @@ const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const INVITE_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_PASSKEYS = 2;
 const MAX_BODY_SIZE = 200 * 1024;
+const OWNER_ID = "legacy-owner";
 
 function loadEnv() {
   try {
@@ -61,6 +62,7 @@ function createServer(options) {
   const setupToken = env.AUTH_SETUP_TOKEN || "";
   const sessions = new Map();
   const challenges = new Map();
+  const emailAttempts = new Map();
   let allowedHosts = [];
 
   if (env.NODE_ENV === "production" && (!configuredOrigin || new URL(configuredOrigin).protocol !== "https:")) {
@@ -84,11 +86,26 @@ function createServer(options) {
   fs.writeFileSync(seedFile, JSON.stringify(seedHashes), { mode: 0o600 });
 
   function readState() {
-    if (!fs.existsSync(authFile)) { return { credentials: [], invites: [] }; }
+    if (!fs.existsSync(authFile)) {
+      return { credentials: [], invites: [], users: [{ id: OWNER_ID, email: null, displayName: "Owner", status: "active", legacy: true }], emailTokens: [] };
+    }
     const state = JSON.parse(fs.readFileSync(authFile, "utf8"));
     if (!state || !Array.isArray(state.credentials) || !Array.isArray(state.invites)) {
       throw new Error("Passkey storage is invalid; refusing to reset authentication data.");
     }
+    let changed = false;
+    if (!Array.isArray(state.users)) {
+      state.users = [{ id: OWNER_ID, email: null, displayName: "Owner", status: "active", legacy: true }];
+      changed = true;
+    }
+    if (!Array.isArray(state.emailTokens)) { state.emailTokens = []; changed = true; }
+    state.credentials.forEach((item) => { if (!item.userId) { item.userId = OWNER_ID; changed = true; } });
+    state.invites.forEach((item) => { if (!item.userId) { item.userId = OWNER_ID; changed = true; } });
+    if (!state.users.some((user) => user.id === OWNER_ID)) {
+      state.users.push({ id: OWNER_ID, email: null, displayName: "Owner", status: "active", legacy: true });
+      changed = true;
+    }
+    if (changed) { writeState(state); }
     return state;
   }
 
@@ -198,14 +215,15 @@ function createServer(options) {
     res.setHeader("set-cookie", sessionCookieName(req) + "=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0" + (secure ? "; Secure" : ""));
   }
 
-  function addSession(req, res, credentialId) {
+  function addSession(req, res, userId, credentialId) {
     const id = crypto.randomBytes(32).toString("base64url");
-    sessions.set(id, { credentialId, expiresAt: Date.now() + SESSION_TTL_MS });
+    sessions.set(id, { userId, credentialId, expiresAt: Date.now() + SESSION_TTL_MS });
     setSessionCookie(req, res, id);
   }
 
   function requireSession(req, res) {
-    if (getSession(req)) { return true; }
+    const current = getSession(req);
+    if (current) { return current; }
     if (req.method === "GET" || req.method === "HEAD") {
       res.writeHead(303, { location: "/login", "cache-control": "no-store", "referrer-policy": "no-referrer" });
       res.end();
@@ -237,8 +255,49 @@ function createServer(options) {
     return crypto.createHash("sha256").update(String(token || "")).digest("hex");
   }
 
+  function consumeEmailQuota(action, subject, limit) {
+    const key = action + ":" + digestToken(subject);
+    const now = Date.now();
+    const prior = emailAttempts.get(key);
+    const next = !prior || prior.windowStartedAt <= now - 60 * 60 * 1000
+      ? { windowStartedAt: now, attempts: 1 }
+      : { windowStartedAt: prior.windowStartedAt, attempts: prior.attempts + 1 };
+    emailAttempts.set(key, next);
+    return next.attempts <= limit;
+  }
+
   function sameSecret(a, b) {
     return crypto.timingSafeEqual(Buffer.from(digestToken(a)), Buffer.from(digestToken(b)));
+  }
+
+  async function deliverEmail(message) {
+    if (typeof opts.emailSender === "function") {
+      await opts.emailSender(message);
+      return;
+    }
+    if (!env.EMAIL_DELIVERY_URL || !env.EMAIL_DELIVERY_TOKEN) {
+      const error = new Error("Email delivery is not configured for this site.");
+      error.status = 503;
+      throw error;
+    }
+    const response = await fetchImpl(env.EMAIL_DELIVERY_URL, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: "Bearer " + env.EMAIL_DELIVERY_TOKEN
+      },
+      body: JSON.stringify(message)
+    });
+    if (!response.ok) {
+      console.error("Email delivery service returned status", response.status);
+      const error = new Error("The email could not be sent. Try again later.");
+      error.status = 502;
+      throw error;
+    }
+  }
+
+  function hasEmailDelivery() {
+    return typeof opts.emailSender === "function" || !!(env.EMAIL_DELIVERY_URL && env.EMAIL_DELIVERY_TOKEN);
   }
 
   async function askClaude(question, context) {
@@ -281,14 +340,45 @@ function createServer(options) {
     });
   }
 
-  function serveStatic(req, res, pathname) {
+  function tenantDataDir(userId) {
+    return userId === OWNER_ID ? dataDir : path.join(dataDir, "users", userId);
+  }
+
+  function initializeTenantData(userId) {
+    if (userId === OWNER_ID) { return dataDir; }
+    const targetDir = tenantDataDir(userId);
+    fs.mkdirSync(targetDir, { recursive: true, mode: 0o700 });
+    const portfolioPath = path.join(targetDir, "portfolio.json");
+    if (!fs.existsSync(portfolioPath)) {
+      const portfolio = {
+        account: { name: "My portfolio", exchange: "Nairobi Securities Exchange (NSE)", currency: "KES", cash: 0 },
+        assumptions: {
+          exitFeePct: 1.6, withholdingTaxPct: 5, scenarioMonths: 6, includeDividends: true,
+          shocks: { bear: {}, base: {}, bull: {} }
+        },
+        trades: [], unfilledOrders: [], unreconciled: [], openItems: [], appSnapshots: [],
+        orderBook: { ticker: "", capturedAt: "", last: 0, bids: [], offers: [] }
+      };
+      fs.writeFileSync(portfolioPath, JSON.stringify(portfolio), { mode: 0o600, flag: "wx" });
+    }
+    const pricesPath = path.join(targetDir, "prices.json");
+    if (!fs.existsSync(pricesPath)) {
+      const prices = JSON.parse(fs.readFileSync(path.join(sourceDataDir, "prices.json"), "utf8"));
+      prices.watch = {};
+      prices.snapshots = [{ date: new Date().toISOString().slice(0, 10), label: "No account prices yet", source: "Shared market reference data", quotes: {} }];
+      fs.writeFileSync(pricesPath, JSON.stringify(prices), { mode: 0o600, flag: "wx" });
+    }
+    return targetDir;
+  }
+
+  function serveStatic(req, res, pathname, userId) {
     let decoded;
     try { decoded = decodeURIComponent(pathname); }
     catch (_) { res.writeHead(400); res.end("Invalid path"); return; }
     let root = publicDir;
     let rel = decoded;
     if (decoded.startsWith("/data/")) {
-      root = dataDir;
+      root = initializeTenantData(userId);
       rel = decoded.slice("/data/".length);
       if (rel !== "portfolio.json" && rel !== "prices.json") { res.writeHead(404); res.end("Not found"); return; }
     } else {
@@ -305,38 +395,197 @@ function createServer(options) {
     if (!hostAllowed(req)) { return sendJson(res, 403, { error: "Request host not allowed." }); }
     const state = readState();
     if (pathname === "/auth/status" && (req.method === "GET" || req.method === "HEAD")) {
-      return sendJson(res, 200, { hasCredentials: state.credentials.length > 0, setupAvailable: !!setupToken && state.credentials.length === 0 });
+      const ownerCredentials = state.credentials.filter((credential) => credential.userId === OWNER_ID);
+      return sendJson(res, 200, { hasCredentials: ownerCredentials.length > 0, setupAvailable: !!setupToken && ownerCredentials.length === 0 });
+    }
+    if (pathname === "/auth/signup" && req.method === "POST") {
+      if (!checkOrigin(req, res)) { return; }
+      const body = await readJson(req);
+      const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+      const displayName = typeof body.displayName === "string" ? body.displayName.trim().slice(0, 80) : "";
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || !displayName) {
+        return sendJson(res, 400, { error: "Enter a valid email address and name." });
+      }
+      if (!hasEmailDelivery()) { return sendJson(res, 503, { error: "Email delivery is not configured for this site." }); }
+      if (!consumeEmailQuota("signup-email", email, 3)
+        || !consumeEmailQuota("signup-ip", req.socket.remoteAddress || "unknown", 20)) {
+        return sendJson(res, 429, { error: "Too many email requests. Try again later." });
+      }
+      state.emailTokens = state.emailTokens.filter((item) => item.expiresAt > Date.now());
+      const existing = state.users.find((user) => user.email === email);
+      if (existing && existing.status !== "pending") { return sendJson(res, 409, { error: "An account already uses this email address." }); }
+      const id = existing ? existing.id : crypto.randomBytes(32).toString("base64url");
+      const rawToken = crypto.randomBytes(32).toString("base64url");
+      const expiresAt = Date.now() + INVITE_TTL_MS;
+      if (existing) {
+        existing.displayName = displayName;
+        state.emailTokens = state.emailTokens.filter((item) => item.userId !== id || item.purpose !== "verify");
+      } else {
+        state.users.push({ id, email, displayName, status: "pending", createdAt: new Date().toISOString(), legacy: false });
+      }
+      state.emailTokens.push({ hash: digestToken(rawToken), purpose: "verify", userId: id, email, displayName, expiresAt, createdAt: Date.now() });
+      writeState(state);
+      try {
+        const link = new URL("/login#verify=" + encodeURIComponent(rawToken), originFor(req)).toString();
+        await deliverEmail({ to: email, subject: "Verify your Ziidi Assist account", text: "Verify your email and create a Ziidi Assist passkey: " + link });
+      } catch (error) {
+        const latest = readState();
+        latest.emailTokens = latest.emailTokens.filter((item) => item.hash !== digestToken(rawToken));
+        if (!existing) { latest.users = latest.users.filter((user) => user.id !== id); }
+        writeState(latest);
+        throw error;
+      }
+      return sendJson(res, 200, { ok: true });
+    }
+    if (pathname === "/auth/signup/verify" && req.method === "POST") {
+      if (!checkOrigin(req, res)) { return; }
+      const body = await readJson(req);
+      const latest = readState();
+      const index = latest.emailTokens.findIndex((item) => item.hash === digestToken(body.token) && item.purpose === "verify" && item.expiresAt > Date.now());
+      if (index < 0) { return sendJson(res, 400, { error: "The verification link is invalid or expired." }); }
+      const action = latest.emailTokens.splice(index, 1)[0];
+      const user = latest.users.find((item) => item.id === action.userId && item.status === "pending");
+      if (!user) { return sendJson(res, 400, { error: "The verification link is invalid or expired." }); }
+      user.status = "active";
+      user.emailVerifiedAt = new Date().toISOString();
+      const enrollmentToken = crypto.randomBytes(32).toString("base64url");
+      latest.emailTokens.push({
+        hash: digestToken(enrollmentToken), purpose: "enroll", userId: user.id, email: user.email,
+        expiresAt: Date.now() + 15 * 60 * 1000, createdAt: Date.now()
+      });
+      writeState(latest);
+      return sendJson(res, 200, { enrollmentToken });
+    }
+    if (pathname === "/auth/invites/accept" && req.method === "POST") {
+      if (!checkOrigin(req, res)) { return; }
+      const body = await readJson(req);
+      const latest = readState();
+      const index = latest.emailTokens.findIndex((item) => item.hash === digestToken(body.token) && item.purpose === "invite" && item.expiresAt > Date.now());
+      if (index < 0) { return sendJson(res, 400, { error: "The invitation is invalid or expired." }); }
+      const invite = latest.emailTokens[index];
+      if (latest.users.some((user) => user.email === invite.email)) { return sendJson(res, 409, { error: "An account already uses this email address." }); }
+      const user = {
+        id: crypto.randomBytes(32).toString("base64url"), email: invite.email,
+        displayName: invite.email.split("@")[0].slice(0, 80), status: "active",
+        createdAt: new Date().toISOString(), emailVerifiedAt: new Date().toISOString(), legacy: false
+      };
+      latest.users.push(user);
+      latest.emailTokens.splice(index, 1);
+      const enrollmentToken = crypto.randomBytes(32).toString("base64url");
+      latest.emailTokens.push({
+        hash: digestToken(enrollmentToken), purpose: "enroll", userId: user.id, email: user.email,
+        expiresAt: Date.now() + 15 * 60 * 1000, createdAt: Date.now()
+      });
+      writeState(latest);
+      return sendJson(res, 200, { enrollmentToken });
+    }
+    if (pathname === "/auth/recovery/request" && req.method === "POST") {
+      if (!checkOrigin(req, res)) { return; }
+      const body = await readJson(req);
+      const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+      if (!hasEmailDelivery()) { return sendJson(res, 503, { error: "Email delivery is not configured for this site." }); }
+      const allowed = consumeEmailQuota("recovery-email", email, 3)
+        && consumeEmailQuota("recovery-ip", req.socket.remoteAddress || "unknown", 20);
+      const latest = readState();
+      const user = latest.users.find((item) => item.email === email && item.status === "active");
+      if (user && allowed) {
+        const rawToken = crypto.randomBytes(32).toString("base64url");
+        latest.emailTokens.push({
+          hash: digestToken(rawToken), purpose: "recover", userId: user.id, email,
+          expiresAt: Date.now() + 30 * 60 * 1000, createdAt: Date.now()
+        });
+        writeState(latest);
+        try {
+          const link = new URL("/login#recover=" + encodeURIComponent(rawToken), originFor(req)).toString();
+          await deliverEmail({ to: email, subject: "Recover your Ziidi Assist account", text: "Use this link to register a replacement Ziidi Assist passkey: " + link });
+        } catch (error) {
+          const current = readState();
+          current.emailTokens = current.emailTokens.filter((item) => item.hash !== digestToken(rawToken));
+          writeState(current);
+          throw error;
+        }
+      }
+      return sendJson(res, 200, { ok: true });
+    }
+    if (pathname === "/auth/recovery/verify" && req.method === "POST") {
+      if (!checkOrigin(req, res)) { return; }
+      const body = await readJson(req);
+      const latest = readState();
+      const index = latest.emailTokens.findIndex((item) => item.hash === digestToken(body.token) && item.purpose === "recover" && item.expiresAt > Date.now());
+      if (index < 0) { return sendJson(res, 400, { error: "The recovery link is invalid or expired." }); }
+      const action = latest.emailTokens.splice(index, 1)[0];
+      const enrollmentToken = crypto.randomBytes(32).toString("base64url");
+      latest.emailTokens.push({
+        hash: digestToken(enrollmentToken), purpose: "recover-enroll", userId: action.userId, email: action.email,
+        expiresAt: Date.now() + 15 * 60 * 1000, createdAt: Date.now()
+      });
+      writeState(latest);
+      return sendJson(res, 200, { enrollmentToken, recovery: true });
+    }
+    if (pathname === "/auth/email/claim/verify" && req.method === "POST") {
+      if (!checkOrigin(req, res)) { return; }
+      const body = await readJson(req);
+      const latest = readState();
+      const index = latest.emailTokens.findIndex((item) => item.hash === digestToken(body.token) && item.purpose === "claim-email" && item.expiresAt > Date.now());
+      if (index < 0) { return sendJson(res, 400, { error: "The email claim is invalid or expired." }); }
+      const action = latest.emailTokens.splice(index, 1)[0];
+      if (latest.users.some((user) => user.email === action.email && user.id !== action.userId)) {
+        return sendJson(res, 409, { error: "This email address is already linked to another account." });
+      }
+      const user = latest.users.find((item) => item.id === action.userId);
+      if (!user) { return sendJson(res, 400, { error: "The email claim is invalid or expired." }); }
+      user.email = action.email;
+      user.emailVerifiedAt = new Date().toISOString();
+      user.status = "active";
+      writeState(latest);
+      return sendJson(res, 200, { ok: true });
     }
     if (pathname === "/auth/register/options" && req.method === "POST") {
       if (!checkOrigin(req, res)) { return; }
       const body = await readJson(req);
       cleanInvites(state);
-      if (state.credentials.length >= MAX_PASSKEYS) { return sendJson(res, 409, { error: "The admin account already has the maximum number of passkeys." }); }
-      let kind;
+      let userId = OWNER_ID;
+      let kind = "";
+      const isRecovery = typeof body.recoveryToken === "string" && !!body.recoveryToken;
+      const enrollmentInput = isRecovery ? body.recoveryToken : body.enrollmentToken;
+      if (typeof enrollmentInput === "string" && enrollmentInput) {
+        const enrollmentPurpose = isRecovery ? "recover-enroll" : "enroll";
+        const enrollment = state.emailTokens.find((item) => item.hash === digestToken(enrollmentInput)
+          && item.purpose === enrollmentPurpose && item.expiresAt > Date.now());
+        if (!enrollment) { return sendJson(res, 403, { error: "The account verification or recovery has expired. Start again." }); }
+        userId = enrollment.userId;
+        kind = isRecovery ? "recover" : "enroll";
+      }
+      const userCredentials = state.credentials.filter((item) => item.userId === userId);
+      if (!["enroll", "recover"].includes(kind) && userCredentials.length >= MAX_PASSKEYS) {
+        return sendJson(res, 409, { error: "This account already has the maximum number of passkeys." });
+      }
       let inviteHash = "";
-      if (!state.credentials.length) {
+      if (!kind && userCredentials.length === 0) {
         if (!setupToken) { return sendJson(res, 503, { error: "Passkey setup is not configured." }); }
         if (!sameSecret(body.setupToken, setupToken)) { return sendJson(res, 403, { error: "The setup token is invalid." }); }
         kind = "setup";
-      } else {
+      } else if (!kind) {
         inviteHash = digestToken(body.inviteToken);
-        if (!state.invites.some((invite) => invite.hash === inviteHash && invite.expiresAt > Date.now())) {
+        if (!state.invites.some((invite) => invite.hash === inviteHash && invite.userId === userId && invite.expiresAt > Date.now())) {
           return sendJson(res, 403, { error: "The invitation is invalid or expired." });
         }
         kind = "invite";
       }
+      const user = state.users.find((item) => item.id === userId && item.status === "active");
+      if (!user) { return sendJson(res, 403, { error: "This account is not active." }); }
       const rpID = new URL(originFor(req)).hostname;
       const options = await webauthn.generateRegistrationOptions({
-        rpName: "NSE Portfolio",
+        rpName: "Ziidi Assist",
         rpID,
-        userID: Buffer.from("nse-portfolio-admin"),
-        userName: "admin",
-        userDisplayName: "Admin",
+        userID: Buffer.from(userId),
+        userName: user.email || "owner",
+        userDisplayName: user.displayName,
         attestationType: "none",
-        excludeCredentials: state.credentials.map((credential) => ({ id: credential.id, transports: credential.transports })),
+        excludeCredentials: userCredentials.map((credential) => ({ id: credential.id, transports: credential.transports })),
         authenticatorSelection: { residentKey: "preferred", userVerification: "required" }
       });
-      const attemptId = makeChallenge(req, "registration", { kind, inviteHash }, options.challenge);
+      const attemptId = makeChallenge(req, "registration", { kind, inviteHash, userId }, options.challenge);
       return sendJson(res, 200, { attemptId, options });
     }
     if (pathname === "/auth/register/verify" && req.method === "POST") {
@@ -365,41 +614,64 @@ function createServer(options) {
       }
       const credential = verification.registrationInfo.credential;
       const latest = readState();
-      if (latest.credentials.length >= MAX_PASSKEYS || latest.credentials.some((item) => item.id === credential.id)) {
-        return sendJson(res, 409, { error: "This passkey cannot be added to the admin account." });
+      const userCredentials = latest.credentials.filter((item) => item.userId === attempt.userId);
+      if (latest.credentials.some((item) => item.id === credential.id)
+        || (userCredentials.length >= MAX_PASSKEYS && !["enroll", "recover"].includes(attempt.kind))) {
+        return sendJson(res, 409, { error: "This passkey cannot be added to the account." });
       }
       cleanInvites(latest);
       if (attempt.kind === "setup") {
-        if (latest.credentials.length || !setupToken) { return sendJson(res, 409, { error: "Initial passkey setup has already been completed." }); }
-      } else {
-        const index = latest.invites.findIndex((invite) => invite.hash === attempt.inviteHash && invite.expiresAt > Date.now());
+        if (userCredentials.length || !setupToken) { return sendJson(res, 409, { error: "Initial passkey setup has already been completed." }); }
+      } else if (attempt.kind === "invite") {
+        const index = latest.invites.findIndex((invite) => invite.hash === attempt.inviteHash
+          && invite.userId === attempt.userId && invite.expiresAt > Date.now());
         if (index < 0) { return sendJson(res, 403, { error: "The invitation is invalid or expired." }); }
         latest.invites.splice(index, 1);
+      } else if (attempt.kind === "enroll" || attempt.kind === "recover") {
+        const enrollmentPurpose = attempt.kind === "recover" ? "recover-enroll" : "enroll";
+        const index = latest.emailTokens.findIndex((item) => item.userId === attempt.userId
+          && item.purpose === enrollmentPurpose && item.expiresAt > Date.now());
+        if (index < 0) { return sendJson(res, 403, { error: "The account verification or recovery has expired. Start again." }); }
+        latest.emailTokens.splice(index, 1);
       }
       const label = typeof body.label === "string" ? body.label.trim().slice(0, 40) : "";
       latest.credentials.push({
         id: credential.id,
+        userId: attempt.userId,
         publicKey: Buffer.from(credential.publicKey).toString("base64url"),
         counter: credential.counter,
         transports: Array.isArray(body.response.response && body.response.response.transports) ? body.response.response.transports : [],
-        label: label || (attempt.kind === "setup" ? "Admin device" : "Affiliate device"),
+        label: label || (attempt.kind === "setup" ? "Owner passkey" : "Passkey"),
         createdAt: new Date().toISOString(),
         deviceType: verification.registrationInfo.credentialDeviceType,
         backedUp: verification.registrationInfo.credentialBackedUp
       });
+      if (attempt.kind === "recover") {
+        latest.credentials = latest.credentials.filter((item) => item.userId !== attempt.userId || item.id === credential.id);
+        latest.emailTokens = latest.emailTokens.filter((item) => item.userId !== attempt.userId
+          || !["recover", "recover-enroll", "enroll"].includes(item.purpose));
+        for (const [id, session] of sessions) { if (session.userId === attempt.userId) { sessions.delete(id); } }
+      }
       writeState(latest);
-      addSession(req, res, credential.id);
+      addSession(req, res, attempt.userId, credential.id);
       return sendJson(res, 200, { ok: true });
     }
     if (pathname === "/auth/login/options" && req.method === "POST") {
       if (!checkOrigin(req, res)) { return; }
-      if (!state.credentials.length) { return sendJson(res, 409, { error: "No admin passkey is registered yet." }); }
+      const body = await readJson(req);
+      const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+      const user = email
+        ? state.users.find((item) => item.email === email)
+        : state.users.find((item) => item.id === OWNER_ID);
+      if (!user || user.status !== "active") { return sendJson(res, 401, { error: "No active account matches those sign-in details." }); }
+      const credentials = state.credentials.filter((item) => item.userId === user.id);
+      if (!credentials.length) { return sendJson(res, 409, { error: "No passkey is registered for this account yet." }); }
       const options = await webauthn.generateAuthenticationOptions({
         rpID: new URL(originFor(req)).hostname,
-        allowCredentials: state.credentials.map((credential) => ({ id: credential.id, transports: credential.transports })),
+        allowCredentials: credentials.map((credential) => ({ id: credential.id, transports: credential.transports })),
         userVerification: "required"
       });
-      const attemptId = makeChallenge(req, "authentication", {}, options.challenge);
+      const attemptId = makeChallenge(req, "authentication", { userId: user.id }, options.challenge);
       return sendJson(res, 200, { attemptId, options });
     }
     if (pathname === "/auth/login/verify" && req.method === "POST") {
@@ -411,7 +683,7 @@ function createServer(options) {
         return sendJson(res, 400, { error: "The sign-in attempt expired. Try again." });
       }
       const presentedId = body.response && body.response.id;
-      let credential = readState().credentials.find((item) => item.id === presentedId);
+      let credential = readState().credentials.find((item) => item.id === presentedId && item.userId === attempt.userId);
       if (!credential) { return sendJson(res, 401, { error: "This passkey is not registered." }); }
       let verification;
       try {
@@ -436,11 +708,11 @@ function createServer(options) {
         return sendJson(res, 401, { error: "Passkey sign-in could not be verified." });
       }
       const latest = readState();
-      credential = latest.credentials.find((item) => item.id === presentedId);
+      credential = latest.credentials.find((item) => item.id === presentedId && item.userId === attempt.userId);
       if (!credential) { return sendJson(res, 401, { error: "This passkey is no longer registered." }); }
       credential.counter = verification.authenticationInfo.newCounter;
       writeState(latest);
-      addSession(req, res, credential.id);
+      addSession(req, res, attempt.userId, credential.id);
       return sendJson(res, 200, { ok: true });
     }
     if (pathname === "/auth/logout" && req.method === "POST") {
@@ -449,33 +721,102 @@ function createServer(options) {
       clearSessionCookie(req, res);
       return sendJson(res, 200, { ok: true });
     }
-    if (!requireSession(req, res)) { return; }
+    const currentSession = requireSession(req, res);
+    if (!currentSession) { return; }
     if (pathname === "/auth/credentials" && (req.method === "GET" || req.method === "HEAD")) {
       return sendJson(res, 200, {
-        credentials: state.credentials.map(({ id, label, createdAt, deviceType, backedUp }) => ({ id, label, createdAt, deviceType, backedUp }))
+        credentials: state.credentials.filter((credential) => credential.userId === currentSession.userId)
+          .map(({ id, label, createdAt, deviceType, backedUp }) => ({ id, label, createdAt, deviceType, backedUp }))
       });
     }
     if (pathname === "/auth/credentials/revoke" && req.method === "POST") {
       if (!checkOrigin(req, res)) { return; }
       const body = await readJson(req);
       const latest = readState();
-      const index = latest.credentials.findIndex((credential) => credential.id === body.id);
+      const userCredentials = latest.credentials.filter((credential) => credential.userId === currentSession.userId);
+      const index = latest.credentials.findIndex((credential) => credential.id === body.id && credential.userId === currentSession.userId);
       if (index < 0) { return sendJson(res, 404, { error: "Passkey not found." }); }
-      if (latest.credentials.length === 1) { return sendJson(res, 409, { error: "The last passkey cannot be revoked. Add another first." }); }
+      if (userCredentials.length === 1) { return sendJson(res, 409, { error: "The last passkey cannot be revoked. Add another first." }); }
       const [revoked] = latest.credentials.splice(index, 1);
-      for (const [id, session] of sessions) { if (session.credentialId === revoked.id) { sessions.delete(id); } }
+      for (const [id, session] of sessions) {
+        if (session.userId === currentSession.userId && session.credentialId === revoked.id) { sessions.delete(id); }
+      }
       writeState(latest);
       return sendJson(res, 200, { ok: true });
     }
     if (pathname === "/auth/invites" && req.method === "POST") {
       if (!checkOrigin(req, res)) { return; }
-      if (state.credentials.length >= MAX_PASSKEYS) { return sendJson(res, 409, { error: "The admin account already has two passkeys." }); }
+      const userCredentials = state.credentials.filter((credential) => credential.userId === currentSession.userId);
+      if (userCredentials.length >= MAX_PASSKEYS) { return sendJson(res, 409, { error: "This account already has two passkeys." }); }
       const token = crypto.randomBytes(32).toString("base64url");
       cleanInvites(state);
-      state.invites = [];
-      state.invites.push({ hash: digestToken(token), expiresAt: Date.now() + INVITE_TTL_MS });
+      state.invites = state.invites.filter((invite) => invite.userId !== currentSession.userId);
+      state.invites.push({ hash: digestToken(token), userId: currentSession.userId, expiresAt: Date.now() + INVITE_TTL_MS });
       writeState(state);
       return sendJson(res, 200, { token, expiresAt: new Date(Date.now() + INVITE_TTL_MS).toISOString() });
+    }
+    if (pathname === "/auth/invites/email" && req.method === "POST") {
+      if (!checkOrigin(req, res)) { return; }
+      const body = await readJson(req);
+      const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+        return sendJson(res, 400, { error: "Enter a valid email address." });
+      }
+      if (!hasEmailDelivery()) { return sendJson(res, 503, { error: "Email delivery is not configured for this site." }); }
+      if (!consumeEmailQuota("invite-email", email, 3)
+        || !consumeEmailQuota("invite-ip", req.socket.remoteAddress || "unknown", 20)) {
+        return sendJson(res, 429, { error: "Too many email requests. Try again later." });
+      }
+      if (state.users.some((user) => user.email === email)) { return sendJson(res, 409, { error: "An account already uses this email address." }); }
+      const rawToken = crypto.randomBytes(32).toString("base64url");
+      state.emailTokens.push({
+        hash: digestToken(rawToken), purpose: "invite", userId: currentSession.userId, email,
+        expiresAt: Date.now() + INVITE_TTL_MS, createdAt: Date.now()
+      });
+      writeState(state);
+      try {
+        const link = new URL("/login#account-invite=" + encodeURIComponent(rawToken), originFor(req)).toString();
+        await deliverEmail({ to: email, subject: "Invitation to Ziidi Assist", text: "Create your private Ziidi Assist account: " + link });
+      } catch (error) {
+        const latest = readState();
+        latest.emailTokens = latest.emailTokens.filter((item) => item.hash !== digestToken(rawToken));
+        writeState(latest);
+        throw error;
+      }
+      return sendJson(res, 200, { ok: true });
+    }
+    if (pathname === "/auth/email/claim" && req.method === "POST") {
+      if (!checkOrigin(req, res)) { return; }
+      const body = await readJson(req);
+      const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+        return sendJson(res, 400, { error: "Enter a valid email address." });
+      }
+      if (!hasEmailDelivery()) { return sendJson(res, 503, { error: "Email delivery is not configured for this site." }); }
+      if (!consumeEmailQuota("claim-email", email, 3)
+        || !consumeEmailQuota("claim-ip", req.socket.remoteAddress || "unknown", 20)) {
+        return sendJson(res, 429, { error: "Too many email requests. Try again later." });
+      }
+      const latest = readState();
+      if (latest.users.some((user) => user.email === email && user.id !== currentSession.userId)) {
+        return sendJson(res, 409, { error: "This email address is already linked to another account." });
+      }
+      const rawToken = crypto.randomBytes(32).toString("base64url");
+      latest.emailTokens.push({
+        hash: digestToken(rawToken), purpose: "claim-email", userId: currentSession.userId, email,
+        expiresAt: Date.now() + INVITE_TTL_MS, createdAt: Date.now()
+      });
+      writeState(latest);
+      try {
+        const link = new URL("/login#claim=" + encodeURIComponent(rawToken), originFor(req)).toString();
+        await deliverEmail({ to: email, subject: "Confirm your Ziidi Assist email", text: "Confirm this email address for your Ziidi Assist account: " + link });
+      } catch (error) {
+        const current = readState();
+        current.emailTokens = current.emailTokens.filter((item) => item.hash !== digestToken(rawToken));
+        writeState(current);
+        throw error;
+      }
+      return sendJson(res, 200, { ok: true });
     }
     return sendJson(res, 404, { error: "Unknown authentication endpoint." });
   }
@@ -496,30 +837,34 @@ function createServer(options) {
       if (url.pathname.startsWith("/auth/")) {
         return await handleAuth(req, res, url);
       }
-      if (url.pathname.startsWith("/api/") && !requireSession(req, res)) { return; }
-      if (url.pathname.startsWith("/api/") && !hostAllowed(req)) { return sendJson(res, 403, { error: "Request not allowed." }); }
-      if (url.pathname === "/api/health" && req.method === "GET") {
-        return sendJson(res, 200, { ai: !!env.ANTHROPIC_API_KEY, model: model(), refresh: true });
+      if (url.pathname.startsWith("/api/")) {
+        const current = requireSession(req, res);
+        if (!current) { return; }
+        if (!hostAllowed(req)) { return sendJson(res, 403, { error: "Request not allowed." }); }
+        if (url.pathname === "/api/health" && req.method === "GET") {
+          return sendJson(res, 200, { ai: !!env.ANTHROPIC_API_KEY, model: model(), refresh: true });
+        }
+        if (url.pathname === "/api/refresh" && req.method === "POST") {
+          if (!trusted(req)) { return sendJson(res, 403, { error: "Request not allowed." }); }
+          const out = await (opts.refreshImpl || refresh)({ dataDir: tenantDataDir(current.userId) });
+          return sendJson(res, 200, { ok: true, report: out.report, prices: out.prices });
+        }
+        if (url.pathname === "/api/insights" && req.method === "POST") {
+          if (!trusted(req)) { return sendJson(res, 403, { error: "Request not allowed." }); }
+          const body = await readJson(req);
+          const q = typeof body.question === "string" ? body.question.trim() : "";
+          const c = typeof body.context === "string" ? body.context : "";
+          if (!q || q.length > 1500 || c.length > 30000) { return sendJson(res, 400, { error: "The question is missing or too long." }); }
+          const text = await askClaude(q, c);
+          return sendJson(res, 200, { text });
+        }
+        return sendJson(res, 404, { error: "Unknown endpoint." });
       }
-      if (url.pathname === "/api/refresh" && req.method === "POST") {
-        if (!trusted(req)) { return sendJson(res, 403, { error: "Request not allowed." }); }
-        const out = await (opts.refreshImpl || refresh)({ dataDir });
-        return sendJson(res, 200, { ok: true, report: out.report, prices: out.prices });
-      }
-      if (url.pathname === "/api/insights" && req.method === "POST") {
-        if (!trusted(req)) { return sendJson(res, 403, { error: "Request not allowed." }); }
-        const body = await readJson(req);
-        const q = typeof body.question === "string" ? body.question.trim() : "";
-        const c = typeof body.context === "string" ? body.context : "";
-        if (!q || q.length > 1500 || c.length > 30000) { return sendJson(res, 400, { error: "The question is missing or too long." }); }
-        const text = await askClaude(q, c);
-        return sendJson(res, 200, { text });
-      }
-      if (url.pathname.startsWith("/api/")) { return sendJson(res, 404, { error: "Unknown endpoint." }); }
       if (req.method !== "GET" && req.method !== "HEAD") { return sendJson(res, 405, { error: "Method not allowed." }); }
-      if (!requireSession(req, res)) { return; }
+      const current = requireSession(req, res);
+      if (!current) { return; }
       if (!hostAllowed(req)) { return sendJson(res, 403, { error: "Request not allowed." }); }
-      return serveStatic(req, res, url.pathname);
+      return serveStatic(req, res, url.pathname, current.userId);
     } catch (e) {
       if (e.status) { return sendJson(res, e.status, { error: e.message }); }
       console.error("Dashboard request failed:", e.message);
@@ -542,7 +887,7 @@ if (require.main === module) {
   const originHost = configuredOrigin ? new URL(configuredOrigin).host : "";
   server.setAllowedHosts([originHost, process.env.RENDER_EXTERNAL_HOSTNAME, "localhost:" + port, "127.0.0.1:" + port, "[::1]:" + port, host + ":" + port].filter(Boolean));
   server.listen(port, host, () => {
-    console.log(configuredOrigin ? "NSE Portfolio Dashboard running at " + configuredOrigin : "NSE Portfolio Dashboard running at http://localhost:" + port);
+    console.log(configuredOrigin ? "Ziidi Assist running at " + configuredOrigin : "Ziidi Assist running at http://localhost:" + port);
     console.log("Passkey login is enabled. Visit /login to sign in or complete the one-time setup.");
     console.log("Press Ctrl+C to stop.");
   });
