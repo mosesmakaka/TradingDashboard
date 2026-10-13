@@ -11,7 +11,7 @@ const calc = require("../public/js/calc.js");
 const insights = require("../public/js/insights.js");
 const charts = require("../public/js/charts.js");
 const ai = require("../public/js/ai.js");
-const { parseStockPage, refresh } = require("../scripts/refresh-prices.js");
+const { refresh, status: marketDataStatus } = require("../scripts/refresh-prices.js");
 const { createServer } = require("../server.js");
 const { build } = require("../scripts/build-standalone.js");
 
@@ -29,7 +29,7 @@ function model() {
   const book = portfolio.orderBook;
   const sens = calc.sensitivity(rows, portfolio.account.cash, [-20], [0]);
   return {
-    rows, summary: s, conc, fees, feeSizes: calc.feeBySize(fees.rows, 300, 1000), calendar: cal, months: 6, orderBook: book,
+    rows, summary: s, conc, fees, feeSizes: calc.feeBySize(fees.rows, 300, 1000), calendar: cal, months: 6, orderBook: book, snap: latest,
     impact: calc.sellImpact(book.bids, conc.top.shares, conc.top.px), stocks: prices.stocks, index: prices.index, trades: portfolio.trades,
     unreconciled: portfolio.unreconciled, unfilled: portfolio.unfilledOrders, watch: prices.watch, asOf: "2026-10-09",
     stale: ["KPLC"], stress: { ticker: "PORT", pct: sens.cells[0][0].pct, delta: sens.cells[0][0].delta, bearPct: -13, bearDelta: -1400 }
@@ -66,35 +66,24 @@ test("charts return well-formed SVG without NaN", () => {
   out.forEach((svg) => { assert.ok(svg.startsWith("<svg") && svg.endsWith("</svg>")); assert.ok(!/NaN|undefined|Infinity/.test(svg), svg.slice(0, 120)); });
 });
 
-test("refresh parser reads a stock page and rejects junk", () => {
-  const html = '<html><head><meta name="description" content="PORT is KSh119 (+1.28%) on NSE Kenya, updated 9 Oct 2026. See the live price."></head><body><div>Price history<span>+45.63%</span><span>6M</span></div><div>52-Week Range</div><div>KSh55.00 Low</div><div>KSh125.00 High</div></body></html>';
-  const q = parseStockPage(html);
-  assert.equal(q.ticker, "PORT"); assert.equal(q.price, 119); assert.equal(q.changePct, 1.28); assert.equal(q.asOf, "2026-10-09");
-  assert.equal(q.change, 1.5); assert.equal(q.lo52, 55); assert.equal(q.hi52, 125); assert.equal(q.chg6m, 45.63);
-  const neg = parseStockPage('<meta name="description" content="UNGA is KSh39.25 (\u22121.38%) on NSE Kenya, updated 9 Oct 2026.">');
-  assert.equal(neg.changePct, -1.38); assert.equal(neg.change, -0.55);
-  assert.throws(() => parseStockPage("<html>nothing here</html>"));
-});
-
-test("refresh writes a new snapshot and keeps old prices when a page fails", async () => {
+test("market-data provider boundary fails closed without changing stored prices", async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nse-"));
   fs.copyFileSync(path.join(dataDir, "portfolio.json"), path.join(tmp, "portfolio.json"));
   fs.copyFileSync(path.join(dataDir, "prices.json"), path.join(tmp, "prices.json"));
-  const page = (t, p, c) => '<meta name="description" content="' + t + " is KSh" + p + " (" + c + "%) on NSE Kenya, updated 12 Oct 2026. x\">";
-  const fakeFetch = async (url) => {
-    const t = url.split("/").pop().toUpperCase();
-    if (t === "UNGA") { return { ok: false, status: 500, text: async () => "" }; }
-    const map = { PORT: [120, "+0.84"], KPLC: [22.9, "+0.88"], ABSA: [33.2, "+0.30"], KPC: [9.05, "+0.11"], NBV: [1.4, "+2.19"], BKG: [61, "0"] };
-    return { ok: true, status: 200, text: async () => page(t, map[t][0], map[t][1]) };
-  };
-  const out = await refresh({ dataDir: tmp, fetchImpl: fakeFetch, delayMs: 0 });
-  assert.equal(out.report.date, "2026-10-12");
-  assert.deepEqual(out.report.failed.map((f) => f.ticker), ["UNGA"]);
-  const saved = JSON.parse(fs.readFileSync(path.join(tmp, "prices.json"), "utf8"));
-  const snap = saved.snapshots.find((s) => s.date === "2026-10-12");
-  assert.equal(snap.quotes.PORT.price, 120);
-  assert.equal(snap.quotes.UNGA.price, 39.25, "failed stock keeps its previous quote");
-  assert.equal(saved.watch.NBV.price, 1.4);
+  const priceFile = path.join(tmp, "prices.json");
+  const before = fs.readFileSync(priceFile, "utf8");
+  let requested = false;
+  assert.deepEqual(marketDataStatus(), {
+    available: false,
+    provider: null,
+    message: "No market-data provider with approved multi-user access is configured."
+  });
+  await assert.rejects(refresh({
+    dataDir: tmp,
+    fetchImpl: async () => { requested = true; throw new Error("unexpected network request"); }
+  }), { status: 503, code: "MARKET_DATA_UNAVAILABLE" });
+  assert.equal(requested, false, "refresh must not scrape public stock pages");
+  assert.equal(fs.readFileSync(priceFile, "utf8"), before, "failed refresh must preserve stored snapshots");
 });
 
 function listen(server) {
@@ -169,6 +158,13 @@ test("server: passkey-only access, private data, admin invites and Claude proxy"
     assert.equal(idx.status, 200); assert.match(idx.body, /Ziidi Assist/);
     const health = JSON.parse((await request(port, "GET", "/api/health", undefined, { cookie: adminCookie })).body);
     assert.equal(health.ai, true); assert.equal(health.model, "claude-sonnet-5-5");
+    assert.equal(health.refresh, false);
+    assert.equal(health.marketData.available, false);
+    const storedPrices = fs.readFileSync(path.join(tmp, "prices.json"), "utf8");
+    const noProvider = await request(port, "POST", "/api/refresh", "{}", Object.assign({ cookie: adminCookie }, originHeaders));
+    assert.equal(noProvider.status, 503);
+    assert.equal(JSON.parse(noProvider.body).error, health.marketData.message + " Stored price snapshots have not been changed.");
+    assert.equal(fs.readFileSync(path.join(tmp, "prices.json"), "utf8"), storedPrices);
     assert.equal((await request(port, "GET", "/..%2fserver.js", undefined, { cookie: adminCookie })).status, 403);
     assert.equal((await request(port, "GET", "/data/portfolio.json", undefined, { cookie: adminCookie })).status, 200);
     assert.equal((await request(port, "GET", "/data/auth.json", undefined, { cookie: adminCookie })).status, 404);
@@ -355,6 +351,7 @@ test("worker: data routes select only the tenant bound to the session", async ()
     DB.data.set(user.id + ":portfolio", { value: JSON.stringify(user.portfolio) });
     DB.data.set(user.id + ":prices", { value: JSON.stringify({ snapshots: [{ date: "2026-10-13", quotes: {} }], stocks: {}, watch: {} }) });
   }
+  const firstPricesBeforeRefresh = JSON.parse(DB.data.get("user-one:prices").value);
   const freshToken = "session-three";
   DB.sessions.set(crypto.createHash("sha256").update(freshToken).digest("hex"), {
     user_id: "user-three", credential_id: "user-three-key", expires_at: Date.now() + 60000
@@ -379,6 +376,20 @@ test("worker: data routes select only the tenant bound to the session", async ()
     assert.equal(response.status, 200);
     return response.json();
   }
+  const health = await worker.fetch(new Request("https://portfolio.example/api/health", {
+    headers: { cookie: "__Host-admin_session=session-one" }
+  }), env);
+  assert.equal(health.status, 200);
+  const healthBody = await health.json();
+  assert.equal(healthBody.refresh, false);
+  assert.equal(healthBody.marketData.available, false);
+  const noProvider = await worker.fetch(new Request("https://portfolio.example/api/refresh", {
+    method: "POST",
+    headers: { cookie: "__Host-admin_session=session-one", origin: "https://portfolio.example" }
+  }), env);
+  assert.equal(noProvider.status, 503);
+  assert.equal((await noProvider.json()).error, healthBody.marketData.message + " Stored price snapshots have not been changed.");
+  assert.deepEqual(await getData("session-one", "prices.json"), firstPricesBeforeRefresh);
   assert.deepEqual(await getData("session-one", "portfolio.json"), users[0].portfolio);
   assert.deepEqual(await getData("session-two", "portfolio.json"), users[1].portfolio);
   const newPortfolio = await getData(freshToken, "portfolio.json");
@@ -447,4 +458,11 @@ test("ai context is compact and contains no secrets", () => {
   assert.ok(ctx.length < 6000);
   assert.ok(!/key|token|password/i.test(ctx));
   assert.match(ctx, /"ticker":"PORT"/);
+  assert.deepEqual(JSON.parse(ctx).priceSnapshot, {
+    date: latest.date,
+    label: latest.label,
+    source: latest.source,
+    manuallyEntered: false,
+    olderQuotes: ["KPLC"]
+  });
 });

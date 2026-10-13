@@ -71,7 +71,7 @@ The files in `public/data/` are the original owner's seed data and shared refere
 The local Node.js server seeds the owner's files into `DATA_DIR`; the Cloudflare Worker migrates them into the legacy-owner namespace in D1. In either case, the owner's refreshed prices are retained unless `public/data/prices.json` itself changes. New users receive an empty portfolio and shared stock reference metadata without the owner's holdings, watchlist, or quote history.
 
 - **Type prices in:** choose *Custom prices* in the page header. Nothing else is needed.
-- **Refresh from the web:** `npm run refresh` (or the *Refresh prices* button when the server is running) reads the Mansa Markets stock page for each ticker you hold and adds a new snapshot. See *Honest status* below.
+- **Refresh from the web:** unavailable until an authorized market-data provider is configured. No web-page scraping or unapproved quote source is used. See *Honest status* below.
 - **Edit by hand:** add a snapshot object with a `date` and a `quotes` map.
 
 Every snapshot you add shows up in the *Prices as of* menu, and the value-against-cost chart gets a new point for it.
@@ -92,7 +92,7 @@ Claude is told to use only the supplied data, to set out considerations rather t
 
 ```bash
 npm run build     # rebuild dist/standalone.html from public/
-npm test          # calculations, insights, charts, account isolation, server, price parser, build
+npm test          # calculations, insights, charts, account isolation, server, provider boundary, build
 ```
 
 ## How the numbers work
@@ -123,7 +123,8 @@ nse-portfolio-dashboard/
     data/portfolio.json     initial private data: trades, cash, open items, order book
     data/prices.json        initial quotes, ranges, dividends, index, FX
   scripts/
-    refresh-prices.js       best-effort end-of-day price reader
+    market-data.js          fail-closed provider boundary shared by Node and Worker
+    refresh-prices.js       local refresh command, disabled without approved provider
     build-standalone.js     bundles one-file dist/standalone.html
   test/                     node:test suites
   migrations/
@@ -134,7 +135,10 @@ nse-portfolio-dashboard/
 
 ## Honest status
 
-- **Prices are end-of-day, not live.** A web page cannot stream NSE data by itself. The refresh script reads public stock pages, which is a plain HTML read and not an official API. It was written against the page text as it looked on 9 Oct 2026 and is tested here only against a fixture, not against the live site. If the layout changes it reports which tickers failed and leaves your existing prices untouched. Mansa Markets also offers a developer API, so check their terms before polling often. The script waits between requests on purpose.
+- **There is no connected live feed.** The dashboard uses dated snapshots already stored for each account and clearly labels their date and source. It does not poll public stock pages, infer that an old value is current, or change saved prices when refresh is unavailable. The refresh button is hidden and `npm run refresh` fails closed until an approved provider is implemented.
+- **Provider approval is a blocker.** Mansa Markets' [developer page](https://www.mansamarkets.com/developers) lists NSE stock quote and history endpoints and advertises real-time prices. It says the free Standard API tier is for personal use only (100 requests/day); its paid Starter plan advertises commercial-use rights (1,000 requests/day). The [Terms of Service](https://www.mansamarkets.com/terms) describe free Standard access and paid plans, but the publicly readable developer material does not establish API-key authentication details, quote timestamp/freshness guarantees, or rights to redistribute quotes to this multi-user dashboard's users. No key, purchase, or provider approval was supplied. Consequently, this project does not call the API, scrape its website, claim tick-level/live accuracy, or put a provider secret in the browser. Confirm commercial display/redistribution rights and exact API/auth/freshness contract with the provider before adding an adapter.
+- **Provider boundary:** `scripts/market-data.js` is shared by the Node server and Worker. A future approved adapter must keep credentials server-side, return validated per-ticker quotes with source and exchange timestamp/session, reject missing or stale timestamps rather than filling them from an older quote, and write only to the requesting user's price store. Its actual cadence must be disclosed; do not call delayed snapshots tick-by-tick data.
+- **Insights remain evidence-bound.** Rule-based notes cite portfolio records, dated price snapshots, and stated assumptions. Ask Claude receives the selected snapshot's date, source, and older-quote list; it is instructed not to claim live data, invent market events or patterns, or give buy/sell instructions. External market context and professional research are not currently connected.
 - **KPLC's quote was a session older** than the rest in the bundled 9 Oct snapshot. The dashboard flags this.
 - **The NBV receipt (300 shares, KSh 382.55) is still unresolved.** It is listed under open items and shown as an analyst note until you find it in order history.
 - **No chart of daily history.** Only the dated snapshots in `prices.json` are plotted. Add a snapshot each time you refresh and the line fills in.

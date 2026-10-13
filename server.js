@@ -15,7 +15,7 @@ const {
   verifyAuthenticationResponse,
   verifyRegistrationResponse
 } = require("@simplewebauthn/server");
-const { refresh } = require("./scripts/refresh-prices");
+const marketData = require("./scripts/market-data");
 const { SYSTEM } = require("./public/js/ai.js");
 
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
@@ -842,12 +842,15 @@ function createServer(options) {
         if (!current) { return; }
         if (!hostAllowed(req)) { return sendJson(res, 403, { error: "Request not allowed." }); }
         if (url.pathname === "/api/health" && req.method === "GET") {
-          return sendJson(res, 200, { ai: !!env.ANTHROPIC_API_KEY, model: model(), refresh: true });
+          const marketStatus = marketData.status();
+          return sendJson(res, 200, {
+            ai: !!env.ANTHROPIC_API_KEY, model: model(),
+            refresh: marketStatus.available, marketData: marketStatus
+          });
         }
         if (url.pathname === "/api/refresh" && req.method === "POST") {
           if (!trusted(req)) { return sendJson(res, 403, { error: "Request not allowed." }); }
-          const out = await (opts.refreshImpl || refresh)({ dataDir: tenantDataDir(current.userId) });
-          return sendJson(res, 200, { ok: true, report: out.report, prices: out.prices });
+          await marketData.refresh({ userId: current.userId, dataDir: tenantDataDir(current.userId) });
         }
         if (url.pathname === "/api/insights" && req.method === "POST") {
           if (!trusted(req)) { return sendJson(res, 403, { error: "Request not allowed." }); }

@@ -1165,8 +1165,9 @@ footer{margin-top:52px;color:var(--muted);font-size:13px;max-width:78ch}
 
   var SYSTEM = [
     "You are an analyst assistant inside a personal portfolio dashboard for a small retail investor trading on the Nairobi Securities Exchange through ZiiDi Trader.",
-    "Use only the data provided in the context. If the data does not answer the question, say what is missing.",
+    "Use only the data provided in the context. Treat quote dates, sources, and custom prices as authoritative provenance; never claim a snapshot is live or current unless its timestamp and source prove it. If data is stale or missing, say so.",
     "Quote numbers exactly as given. Amounts are in Kenyan shillings (KSh) unless stated.",
+    "Do not invent market events, technical patterns, professional consensus, or forecasts. Explain general financial concepts only as educational context and distinguish them from evidence in the portfolio data.",
     "Do not tell the user to buy or sell. Set out considerations, trade-offs, what to verify, and what would change the picture.",
     "Be plain and specific. Keep answers under 250 words, in short paragraphs or bullets. You are not a licensed financial adviser."
   ].join(" ");
@@ -1181,8 +1182,16 @@ footer{margin-top:52px;color:var(--muted);font-size:13px;max-width:78ch}
 
   function buildContext(m) {
     var s = m.summary;
+    var snap = m.snap || { date: m.asOf, label: "", source: "" };
     var ctx = {
       asOf: m.asOf, currency: "KES",
+      priceSnapshot: {
+        date: snap.date,
+        label: snap.label,
+        source: snap.source,
+        manuallyEntered: !!snap.custom,
+        olderQuotes: m.stale || []
+      },
       account: { value: s.account, holdings: s.holdings, cash: s.cash, cashPct: s.cashPct },
       performance: { paid: s.cost, unrealizedPL: s.pl, unrealizedPLPct: s.plPct, plBeforeFees: s.plPre, feesPaid: s.fees, exitFeeAssumptionPct: s.exitFeePct, breakevenRisePct: s.breakevenPct },
       holdings: m.rows.map(function (r) {
@@ -1207,7 +1216,11 @@ footer{margin-top:52px;color:var(--muted);font-size:13px;max-width:78ch}
       var res = await fetch("api/health", { cache: "no-store" });
       if (res.ok) {
         var h = await res.json();
-        return { kind: "server", ai: !!h.ai, model: h.model || "", refresh: !!h.refresh, label: h.ai ? "Claude through your local server (" + (h.model || "model not set") + ")" : "Local server running, but no ANTHROPIC_API_KEY is set" };
+        return {
+          kind: "server", ai: !!h.ai, model: h.model || "", refresh: !!h.refresh,
+          marketData: h.marketData || null,
+          label: h.ai ? "Claude through your local server (" + (h.model || "model not set") + ")" : "Local server running, but no ANTHROPIC_API_KEY is set"
+        };
       }
     } catch (e) { /* not served by server.js */ }
     var sampler = await artifactSampler();
@@ -1390,7 +1403,7 @@ footer{margin-top:52px;color:var(--muted);font-size:13px;max-width:78ch}
       ? "<b>Custom prices.</b> These are the prices you typed in above. Nothing on this page is fetched, so update them whenever you like."
       : "<b>" + longDate(snap.date) + ", " + esc(snap.label.toLowerCase()) + ".</b> " + esc(snap.source) + ". These are end-of-day prices, not a live stream. The NSE trades 09:00 to 15:00 Nairobi time, Monday to Friday." + (m.stale.length ? " The " + m.stale.join(", ") + " quote is from an earlier session." : "");
     $("#banner").innerHTML = b;
-    $("#footNote").innerHTML = "Prices are end-of-day. A web page cannot stream NSE data on its own, so use <b>Custom prices</b> or run <code>npm run refresh</code> to update them. This is a personal tracking tool, not financial advice. Small NSE stocks can be thin and prices can move sharply, and the scenarios are assumptions, not predictions.";
+    $("#footNote").innerHTML = "Prices are dated snapshots, not a live stream. No market-data provider with approved multi-user access is configured; refresh is unavailable and stored prices are not updated automatically. Use <b>Custom prices</b> to enter a quote yourself. This is decision support, not financial advice; small NSE stocks can be thin and scenario figures are assumptions, not predictions.";
   }
 
   function renderHero() {
@@ -1664,6 +1677,7 @@ footer{margin-top:52px;color:var(--muted);font-size:13px;max-width:78ch}
     $("#sources").innerHTML = [
       "Trades, the 30 Sep valuation, order receipts, the order book and your cash balance come from your own ZiiDi screenshots and confirmation.",
       "Prices come from: " + esc(X.source) + " Latest snapshot: " + esc(snapshotsSorted().slice(-1)[0].date) + ".",
+      "No market-data provider with approved multi-user access is configured. Refresh is disabled; stored quotes are not updated automatically.",
       idx ? esc(idx.name) + " " + nf(idx.value, 2) + ", up " + nf(idx.ytdPct, 1) + "% this year (as of " + esc(idx.asOf) + ")." : "",
       fx.kesPer ? "Exchange rates are indicative: USD/KES " + nf(fx.kesPer.USD, 2) + " and EUR/KES " + nf(fx.kesPer.EUR, 2) + " (as of " + esc(fx.asOf) + ")." : "",
       "Analyst notes come from fixed rules in js/insights.js. The optional Ask Claude panel sends only a summary of these numbers."

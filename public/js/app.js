@@ -152,7 +152,7 @@
       ? "<b>Custom prices.</b> These are the prices you typed in above. Nothing on this page is fetched, so update them whenever you like."
       : "<b>" + longDate(snap.date) + ", " + esc(snap.label.toLowerCase()) + ".</b> " + esc(snap.source) + ". These are end-of-day prices, not a live stream. The NSE trades 09:00 to 15:00 Nairobi time, Monday to Friday." + (m.stale.length ? " The " + m.stale.join(", ") + " quote is from an earlier session." : "");
     $("#banner").innerHTML = b;
-    $("#footNote").innerHTML = "Prices are end-of-day. A web page cannot stream NSE data on its own, so use <b>Custom prices</b> or run <code>npm run refresh</code> to update them. This is a personal tracking tool, not financial advice. Small NSE stocks can be thin and prices can move sharply, and the scenarios are assumptions, not predictions.";
+    $("#footNote").innerHTML = "Prices are dated snapshots, not a live stream. No market-data provider with approved multi-user access is configured; refresh is unavailable and stored prices are not updated automatically. Use <b>Custom prices</b> to enter a quote yourself. This is decision support, not financial advice; small NSE stocks can be thin and scenario figures are assumptions, not predictions.";
   }
 
   function renderHero() {
@@ -426,6 +426,7 @@
     $("#sources").innerHTML = [
       "Trades, the 30 Sep valuation, order receipts, the order book and your cash balance come from your own ZiiDi screenshots and confirmation.",
       "Prices come from: " + esc(X.source) + " Latest snapshot: " + esc(snapshotsSorted().slice(-1)[0].date) + ".",
+      "No market-data provider with approved multi-user access is configured. Refresh is disabled; stored quotes are not updated automatically.",
       idx ? esc(idx.name) + " " + nf(idx.value, 2) + ", up " + nf(idx.ytdPct, 1) + "% this year (as of " + esc(idx.asOf) + ")." : "",
       fx.kesPer ? "Exchange rates are indicative: USD/KES " + nf(fx.kesPer.USD, 2) + " and EUR/KES " + nf(fx.kesPer.EUR, 2) + " (as of " + esc(fx.asOf) + ")." : "",
       "Analyst notes come from fixed rules in js/insights.js. The optional Ask Claude panel sends only a summary of these numbers."

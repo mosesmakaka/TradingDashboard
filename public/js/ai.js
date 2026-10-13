@@ -14,8 +14,9 @@
 
   var SYSTEM = [
     "You are an analyst assistant inside a personal portfolio dashboard for a small retail investor trading on the Nairobi Securities Exchange through ZiiDi Trader.",
-    "Use only the data provided in the context. If the data does not answer the question, say what is missing.",
+    "Use only the data provided in the context. Treat quote dates, sources, and custom prices as authoritative provenance; never claim a snapshot is live or current unless its timestamp and source prove it. If data is stale or missing, say so.",
     "Quote numbers exactly as given. Amounts are in Kenyan shillings (KSh) unless stated.",
+    "Do not invent market events, technical patterns, professional consensus, or forecasts. Explain general financial concepts only as educational context and distinguish them from evidence in the portfolio data.",
     "Do not tell the user to buy or sell. Set out considerations, trade-offs, what to verify, and what would change the picture.",
     "Be plain and specific. Keep answers under 250 words, in short paragraphs or bullets. You are not a licensed financial adviser."
   ].join(" ");
@@ -30,8 +31,16 @@
 
   function buildContext(m) {
     var s = m.summary;
+    var snap = m.snap || { date: m.asOf, label: "", source: "" };
     var ctx = {
       asOf: m.asOf, currency: "KES",
+      priceSnapshot: {
+        date: snap.date,
+        label: snap.label,
+        source: snap.source,
+        manuallyEntered: !!snap.custom,
+        olderQuotes: m.stale || []
+      },
       account: { value: s.account, holdings: s.holdings, cash: s.cash, cashPct: s.cashPct },
       performance: { paid: s.cost, unrealizedPL: s.pl, unrealizedPLPct: s.plPct, plBeforeFees: s.plPre, feesPaid: s.fees, exitFeeAssumptionPct: s.exitFeePct, breakevenRisePct: s.breakevenPct },
       holdings: m.rows.map(function (r) {
@@ -56,7 +65,11 @@
       var res = await fetch("api/health", { cache: "no-store" });
       if (res.ok) {
         var h = await res.json();
-        return { kind: "server", ai: !!h.ai, model: h.model || "", refresh: !!h.refresh, label: h.ai ? "Claude through your local server (" + (h.model || "model not set") + ")" : "Local server running, but no ANTHROPIC_API_KEY is set" };
+        return {
+          kind: "server", ai: !!h.ai, model: h.model || "", refresh: !!h.refresh,
+          marketData: h.marketData || null,
+          label: h.ai ? "Claude through your local server (" + (h.model || "model not set") + ")" : "Local server running, but no ANTHROPIC_API_KEY is set"
+        };
       }
     } catch (e) { /* not served by server.js */ }
     var sampler = await artifactSampler();
