@@ -14,6 +14,10 @@ const MAX_PASSKEYS = 2;
 const MAX_BODY_SIZE = 200 * 1024;
 const MAX_STATEMENT_BODY_SIZE = 256 * 1024;
 const OWNER_ID = "legacy-owner";
+const PUBLIC_PWA_ASSETS = new Set([
+  "/manifest.webmanifest", "/offline.html", "/css/offline.css", "/icons/ziidi-mark.svg",
+  "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png"
+]);
 let bootstrapPromise;
 
 function json(status, body, headers = {}) {
@@ -35,7 +39,7 @@ function secureHeaders(request, headers = {}) {
   output.set("x-frame-options", "DENY");
   output.set("referrer-policy", "no-referrer");
   output.set("permissions-policy", "camera=(), microphone=(), geolocation=()");
-  output.set("content-security-policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
+  output.set("content-security-policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
   output.set("cache-control", "no-store");
   if (new URL(request.url).protocol === "https:") { output.set("strict-transport-security", "max-age=31536000; includeSubDomains"); }
   return output;
@@ -691,6 +695,10 @@ export default {
         return json(200, { ok: true });
       }
       if ((url.pathname === "/login" || url.pathname === "/auth.js") && (request.method === "GET" || request.method === "HEAD")) {
+        const asset = await env.ASSETS.fetch(request);
+        return withSecurityHeaders(request, asset);
+      }
+      if (PUBLIC_PWA_ASSETS.has(url.pathname) && (request.method === "GET" || request.method === "HEAD")) {
         const asset = await env.ASSETS.fetch(request);
         return withSecurityHeaders(request, asset);
       }

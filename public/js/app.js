@@ -10,6 +10,7 @@
   var D = { portfolio: null, prices: null };
   var state = { snap: "", cur: "KES", historyPeriod: "all", exitFee: 1.6, wht: 5, divOn: true, shocks: null, custom: {}, checks: {}, sellN: null };
   var backend = { kind: "none", ai: false, refresh: false, label: "" };
+  var installPrompt = null, swRegistration = null, activateOnUpdate = false, pwaDismissed = false;
   var model = null;
   var mpesaDraftCsv = "";
   var mpesaDraft = null;
@@ -17,6 +18,42 @@
   var DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   var FX_SYM = { KES: "KSh ", USD: "$", EUR: "\u20AC" };
   var LEVEL_LABEL = { attention: "Needs attention", watch: "Worth watching", note: "For information", good: "Good news" };
+
+  window.addEventListener("beforeinstallprompt", function (event) {
+    event.preventDefault();
+    installPrompt = event;
+    renderPwaStatus();
+  });
+  window.addEventListener("appinstalled", function () {
+    installPrompt = null;
+    renderPwaStatus();
+  });
+  window.addEventListener("online", renderPwaStatus);
+  window.addEventListener("offline", renderPwaStatus);
+  $("#installBtn").addEventListener("click", async function () {
+    if (!installPrompt) {
+      $("#pwaMessage").textContent = "In Safari, open the Share menu and choose Add to Home Screen. Private data is not stored offline.";
+      return;
+    }
+    var prompt = installPrompt;
+    installPrompt = null;
+    try {
+      await prompt.prompt();
+      await prompt.userChoice;
+    } catch (error) {
+      console.error("The install prompt could not be completed:", error);
+    }
+    renderPwaStatus();
+  });
+  $("#updateBtn").addEventListener("click", function () {
+    if (!swRegistration || !swRegistration.waiting) { return; }
+    activateOnUpdate = true;
+    swRegistration.waiting.postMessage({ type: "SKIP_WAITING" });
+  });
+  $("#dismissPwaBtn").addEventListener("click", function () {
+    pwaDismissed = true;
+    renderPwaStatus();
+  });
 
   /* ---------- small helpers ---------- */
   function $(s) { return document.querySelector(s); }
@@ -529,6 +566,67 @@
     renderWaterfall(); renderDeploy(); renderScenarios(); renderDepth(); renderCosts(); renderRecords();
   }
 
+  function renderPwaStatus(errorMessage) {
+    var panel = $("#pwaStatus");
+    if (!panel) { return; }
+    var message = $("#pwaMessage"), install = $("#installBtn"), update = $("#updateBtn"), dismiss = $("#dismissPwaBtn");
+    var offline = !navigator.onLine, waiting = !!(swRegistration && swRegistration.waiting);
+    var standalone = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches)
+      || window.navigator.standalone === true;
+    var iosInstallGuide = /iphone|ipad|ipod/i.test(window.navigator.userAgent) && !standalone;
+    panel.className = "pwa-status";
+    install.hidden = offline || standalone || (!installPrompt && !iosInstallGuide) || pwaDismissed;
+    update.hidden = offline || !waiting;
+    dismiss.hidden = offline || (!installPrompt && !iosInstallGuide && !errorMessage);
+    if (offline) {
+      panel.classList.add("status-offline");
+      message.textContent = "Connection unavailable. Your saved prices may be dated; a connection is required to load or update private account data. No statement or account data is saved for offline use.";
+    } else if (waiting) {
+      panel.classList.add("status-update");
+      message.textContent = "A Ziidi Assist update is ready. Apply it when convenient; this page will reload.";
+    } else if (errorMessage) {
+      message.textContent = errorMessage;
+    } else if (installPrompt) {
+      message.textContent = "Install Ziidi Assist for a standalone app experience. Private portfolio data still requires a secure connection.";
+    } else if (iosInstallGuide && !pwaDismissed) {
+      message.textContent = "For a standalone app on iPhone or iPad, open the browser Share menu and choose Add to Home Screen. Account data still requires a connection.";
+    } else {
+      panel.hidden = true;
+      return;
+    }
+    panel.hidden = false;
+  }
+
+  async function registerPwa(hasInline) {
+    if (hasInline || !window.isSecureContext || !("serviceWorker" in navigator)) { return; }
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (activateOnUpdate) { window.location.reload(); }
+    });
+    try {
+      swRegistration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+      function showWaitingUpdate() { renderPwaStatus(); }
+      swRegistration.addEventListener("updatefound", function () {
+        var installing = swRegistration.installing;
+        if (!installing) { return; }
+        installing.addEventListener("statechange", function () {
+          if (installing.state === "installed" && navigator.serviceWorker.controller) { showWaitingUpdate(); }
+        });
+      });
+      if (swRegistration.waiting) { showWaitingUpdate(); }
+      document.addEventListener("visibilitychange", function () {
+        if (document.visibilityState === "visible") {
+          swRegistration.update().catch(function (error) {
+            console.warn("Ziidi Assist could not check for an app update:", error.message);
+          });
+        }
+      });
+      renderPwaStatus();
+    } catch (error) {
+      console.error("Ziidi Assist offline support could not be registered:", error);
+      renderPwaStatus("Offline support could not be enabled. The dashboard will continue to require a connection.");
+    }
+  }
+
   /* ---------- events ---------- */
   function fillControls() {
     var snaps = snapshotsSorted().slice().reverse();
@@ -728,6 +826,7 @@
     }
     fillControls(); model = buildModel(); renderCustomInputs(); renderAskPanel(); renderShockTable(); bind(); renderAll();
     var firstLink = document.querySelector(".nav a"); if (firstLink) { firstLink.classList.add("on"); }
+    registerPwa(hasInline);
   }
 
   start();

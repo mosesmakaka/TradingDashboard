@@ -5,16 +5,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ziidi Assist · NSE portfolio dashboard</title>
 <meta name="description" content="Personal portfolio dashboard for a ZiiDi Trader account on the Nairobi Securities Exchange.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Public+Sans:wght@400;500;600&display=swap">
+<meta name="theme-color" content="#f4f6f2">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Ziidi Assist">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/ziidi-mark.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
 <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
+<a class="skip-link" href="#app">Skip to dashboard</a>
 
 <header class="appbar">
   <div class="brand">
-    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="var(--green)"/><path d="M8 24V17M14 24V12M20 24V15M26 24V8" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>
+    <svg class="brand-mark" viewBox="0 0 128 128" aria-hidden="true" focusable="false">
+      <rect width="128" height="128" rx="30" fill="#155c43"/>
+      <path d="M24 92h80" fill="none" stroke="#d6f1df" stroke-linecap="round" stroke-width="7"/>
+      <path d="M36 88V65m20 23V48m20 40V58m20 30V35" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="10"/>
+      <path d="m31 52 22-17 19 8 27-22" fill="none" stroke="#9fe0b7" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
+      <path d="M87 21h12v12" fill="none" stroke="#9fe0b7" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
+    </svg>
     <div><b>Ziidi Assist</b><span id="acctName">ZiiDi Trader</span></div>
   </div>
   <div class="bar-actions">
@@ -29,6 +40,14 @@
 </header>
 
 <div class="shell">
+  <aside class="pwa-status" id="pwaStatus" role="status" aria-live="polite" hidden>
+    <p id="pwaMessage"></p>
+    <div class="pwa-actions">
+      <button type="button" class="btn" id="installBtn" hidden>Install app</button>
+      <button type="button" class="btn" id="updateBtn" hidden>Update app</button>
+      <button type="button" class="btn ghost" id="dismissPwaBtn" hidden>Dismiss</button>
+    </div>
+  </aside>
   <div id="custom" class="customrow" hidden></div>
   <div class="banner" id="banner"></div>
 
@@ -46,7 +65,8 @@
 
   <div id="loadError" class="panel" hidden></div>
 
-  <main id="app">
+  <main id="app" tabindex="-1" aria-label="Portfolio dashboard">
+    <h1 class="sr-only">Portfolio dashboard</h1>
     <section id="summary">
       <div class="hero">
         <div class="hero-main">
@@ -111,7 +131,7 @@
     </section>
 
     <section id="holdings">
-      <header class="sec-head"><h2>Holdings</h2><p>Average cost includes the fees you paid. The strip shows where today's price sits inside its 52-week range.</p></header>
+      <header class="sec-head"><h2>Holdings</h2><p>Average cost includes the fees you paid. The strip shows where the selected quote sits inside its 52-week range.</p></header>
       <div class="tablewrap"><table class="holdtable" id="holdTable"></table></div>
     </section>
 

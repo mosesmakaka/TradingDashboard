@@ -15,7 +15,7 @@ A dashboard for a ZiiDi Trader account on the Nairobi Securities Exchange. It tu
 | **Costs** | Fee on every buy, order size against fee, round-trip cost and break-even rise |
 | **Records** | Trade ledger, expected dividends (and ones you probably missed), open items you can tick off, orders and receipts, private M-Pesa statement import/reconciliation, data sources |
 
-Amounts can be shown in KSh, US dollars or euros, and the page follows your system light or dark theme.
+Amounts can be shown in KSh, US dollars or euros, and the page follows your system light or dark theme. The original Ziidi Assist mark and interface assets are bundled locally; no third-party font, icon or visual-asset service is required.
 
 ## Run locally
 
@@ -32,6 +32,14 @@ Before starting, set `AUTH_SETUP_TOKEN` to a random secret at least 32 character
 Do not serve `public/` with a generic static file server. That bypasses authentication and exposes the portfolio JSON.
 
 `npm run build` creates `dist/standalone.html` with the complete portfolio data embedded. It is not access-controlled; never publish or share it.
+
+## Install and offline behavior
+
+On `localhost` or the deployed HTTPS origin, sign in and use your browser's **Install app** action (or **Add to Home Screen** on iOS). The app manifest, local icons, standalone presentation, safe-area spacing and service worker provide the installable shell. The service worker keeps only a versioned, allowlisted generic offline page, its local stylesheet, the manifest and brand icons. Updates wait for you to choose **Update app**; they do not reload an active dashboard automatically.
+
+Offline is deliberately not an offline portfolio mode. The generic offline page does not contain or display account information and says clearly that it is not showing current account or market information. Holdings, prices, cash, M-Pesa imports, statements, passkey/authentication routes, account APIs and user-specific responses are never stored by the service worker. A connection is required to load account data; the dashboard marks connection loss and continues to show the saved quote's source and as-of date rather than implying it is live. The signed-in dashboard and its API responses are also sent with `no-store` headers.
+
+The layout adapts across phone, tablet and desktop sizes, supports keyboard focus and a skip link, preserves browser zoom, uses semantic landmarks and labels, and reduces motion when the system preference requests it. The visual treatment uses a restrained Ziidi palette and system fonts; translucent blur is limited to the sticky section navigation and transient install/update status, with solid-color fallbacks.
 
 ## Deploy free from GitHub with Cloudflare
 
@@ -109,8 +117,13 @@ Claude is told to use only the supplied data, to set out considerations rather t
 
 ```bash
 npm run build     # rebuild dist/standalone.html from public/
-npm test          # calculations, insights, charts, account isolation, server, provider boundary, build
+npm test          # calculations, charts, M-Pesa import, PWA cache/auth, isolation, server and build
+node --check server.js && node --check worker.mjs
+find public scripts test -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+npx wrangler deploy --dry-run  # bundle check only; does not deploy
 ```
+
+Do not run `npm run db:apply` as part of local design or PWA validation; it applies D1 migrations remotely. A dry-run does not change Cloudflare resources.
 
 ## How the numbers work
 
@@ -132,6 +145,11 @@ nse-portfolio-dashboard/
   public/
     index.html              page structure
     css/styles.css          design tokens, light and dark themes
+    css/offline.css         standalone generic offline page
+    icons/                  local Ziidi Assist PWA and brand icons
+    manifest.webmanifest    install metadata and app icons
+    offline.html            no-data offline state
+    sw.js                   versioned, allowlisted offline shell
     js/calc.js              pure maths (also used by the tests)
     js/insights.js          rule-based analyst notes
     js/charts.js            SVG chart builders
@@ -144,7 +162,7 @@ nse-portfolio-dashboard/
     mpesa-import.js         shared CSV validation, idempotency and explicit reconciliation
     refresh-prices.js       local refresh command, disabled without approved provider
     build-standalone.js     bundles one-file dist/standalone.html
-  test/                     node:test suites
+  test/                     node:test suites, including PWA cache and route checks
   migrations/
     0001_initial.sql        original D1 schema
     0002_multi_user.sql     tenant and email-token schema/backfill
@@ -165,6 +183,6 @@ nse-portfolio-dashboard/
 
 ## Privacy
 
-The Node.js server and Cloudflare Worker require a passkey session for the dashboard, account data JSON, and API endpoints. Passkey public keys, counters, hashed one-time invitation/email tokens, and account data are stored in local `DATA_DIR` or Cloudflare D1; private keys remain with each passkey provider. M-Pesa statement rows are scoped to the signed-in user's portfolio; the original CSV is not retained and statement contents are not logged. Imported rows stay until deleted in the dashboard, which also reverses their mapped cash/trade effects. Email actions are rate-limited and token values are not logged or returned to the browser except as links sent to the intended address. Keep the GitHub repository private because its seed data and generated standalone file contain the original owner's portfolio.
+The Node.js server and Cloudflare Worker require a passkey session for the dashboard, account data JSON, and API endpoints. Only generic app branding and the data-free offline shell are public. Passkey public keys, counters, hashed one-time invitation/email tokens, and account data are stored in local `DATA_DIR` or Cloudflare D1; private keys remain with each passkey provider. M-Pesa statement rows are scoped to the signed-in user's portfolio; the original CSV is not retained and statement contents are not logged. Imported rows stay until deleted in the dashboard, which also reverses their mapped cash/trade effects. Email actions are rate-limited and token values are not logged or returned to the browser except as links sent to the intended address. The service worker uses an exact local-asset allowlist and does not cache `/data/`, `/api/`, `/auth/`, `/manage`, or the signed-in dashboard document. Keep the GitHub repository private because its seed data and generated standalone file contain the original owner's portfolio.
 
-If Ask Claude is enabled, the dashboard sends a compact summary of the numbers being viewed to Anthropic through the server. Price refresh requests go to Mansa Markets. The dashboard also loads Google Fonts when online.
+If Ask Claude is enabled, the dashboard sends a compact summary of the numbers being viewed to Anthropic through the server. Price refresh requests go to Mansa Markets only after an approved provider is configured. The dashboard does not load third-party fonts or other visual assets.
