@@ -10,6 +10,7 @@ const crypto = require("crypto");
 const calc = require("../public/js/calc.js");
 const insights = require("../public/js/insights.js");
 const charts = require("../public/js/charts.js");
+const marketHistory = require("../public/js/market-history.js");
 const ai = require("../public/js/ai.js");
 const { refresh, status: marketDataStatus } = require("../scripts/refresh-prices.js");
 const { createServer } = require("../server.js");
@@ -64,6 +65,73 @@ test("charts return well-formed SVG without NaN", () => {
     charts.columns({ w: 360, items: [{ l1: "A", l2: "1 Jan", value: 1.5 }, { l1: "B", value: 0 }], line: { value: 1, label: "avg" }, aria: "t" })
   ];
   out.forEach((svg) => { assert.ok(svg.startsWith("<svg") && svg.endsWith("</svg>")); assert.ok(!/NaN|undefined|Infinity/.test(svg), svg.slice(0, 120)); });
+  assert.match(out[0], /width="100%" height="auto" role="group"/);
+  assert.match(out[0], /tabindex="0" focusable="true" role="img" aria-label="Data point: 1\.00"/);
+});
+
+test("history periods filter snapshot points and respond to accessible button interaction", () => {
+  const series = calc.valueSeries(portfolio.trades, prices.snapshots);
+  const week = marketHistory.filterSeries(series, "7d");
+  assert.deepEqual(week.map((point) => point.date), ["2026-10-06", "2026-10-09"]);
+  assert.deepEqual(marketHistory.filterSeries(series, "30d").map((point) => point.date), ["2026-09-30", "2026-10-06", "2026-10-09"]);
+  assert.equal(marketHistory.filterSeries(series, "all").length, 3);
+  assert.equal(series.length, 3, "period filtering must not mutate stored history");
+
+  let clickHandler, selected, rendered;
+  const host = {
+    addEventListener: (name, handler) => { assert.equal(name, "click"); clickHandler = handler; },
+    querySelectorAll: () => buttons
+  };
+  function periodButton(period) {
+    const attrs = { "data-period": period, "aria-pressed": "false" };
+    return {
+      parentNode: host,
+      getAttribute: (key) => attrs[key],
+      setAttribute: (key, value) => { attrs[key] = value; },
+      attrs
+    };
+  }
+  const buttons = [periodButton("7d"), periodButton("30d"), periodButton("all")];
+  marketHistory.bindPeriodButtons(host, (period) => {
+    selected = period;
+    const visible = marketHistory.filterSeries(series, period);
+    const points = visible.map((point) => ({
+      x: calc.dayNumber(point.date), y: point.value, t: point.date + ": " + point.value
+    }));
+    rendered = charts.line({
+      w: 360, x0: calc.dayNumber(visible[0].date) - 1, x1: calc.dayNumber(visible[visible.length - 1].date) + 1,
+      series: [{ pts: points, color: "var(--green)", dots: true }], aria: "Share value history"
+    });
+  });
+  clickHandler({ target: { parentNode: buttons[1] } });
+  assert.equal(selected, "30d");
+  assert.deepEqual(buttons.map((button) => button.attrs["aria-pressed"]), ["false", "true", "false"]);
+  assert.equal((rendered.match(/class="chart-point"/g) || []).length, 3);
+  assert.match(rendered, /2026-09-30/);
+});
+
+test("history provenance shows exact source, stale quotes and no-live status", () => {
+  const provenance = marketHistory.snapshotProvenance(latest, marketDataStatus());
+  assert.equal(provenance.source, "Mansa Markets stock pages");
+  assert.equal(provenance.asOf, "2026-10-09");
+  assert.deepEqual(provenance.stale, [{ ticker: "KPLC", asOf: "2026-10-06" }]);
+  const text = marketHistory.statusText(latest, marketDataStatus());
+  assert.match(text, /Latest stored snapshot: 2026-10-09/);
+  assert.match(text, /Mansa Markets stock pages/);
+  assert.match(text, /KPLC quote dated 2026-10-06/);
+  assert.match(text, /No authorized live feed is configured; this is stored snapshot data, not live/);
+
+  const providerSnapshot = {
+    date: "2026-10-13",
+    asOf: "2026-10-13T10:15:00+03:00",
+    source: "Authorized Mansa feed",
+    quotes: { PORT: { asOf: "2026-10-13T10:15:00+03:00" } }
+  };
+  const configured = marketHistory.snapshotProvenance(providerSnapshot, { available: true });
+  assert.equal(configured.asOf, providerSnapshot.asOf);
+  assert.equal(configured.source, "Authorized Mansa feed");
+  assert.equal(configured.providerAvailable, true);
+  assert.match(marketHistory.statusText(providerSnapshot, { available: true }), /2026-10-13T10:15:00\+03:00/);
 });
 
 test("market-data provider boundary fails closed without changing stored prices", async () => {
@@ -446,6 +514,8 @@ test("standalone build inlines everything", () => {
   const html = build();
   assert.ok(html.includes('id="inline-data"'));
   assert.ok(!html.includes('src="js/') && !html.includes('href="css/'));
+  assert.ok(html.includes('id="historyPeriods"'));
+  assert.ok(html.includes("No authorized live feed is configured; this is stored snapshot data, not live."));
   const m = html.match(/<script type="application\/json" id="inline-data">([\s\S]*?)<\/script>/);
   const data = JSON.parse(m[1]);
   assert.equal(data.portfolio.trades.length, 8);

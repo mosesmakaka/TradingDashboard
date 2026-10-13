@@ -5,10 +5,10 @@
 (function () {
   "use strict";
 
-  var calc = NSE.calc, insightsLib = NSE.insights, charts = NSE.charts, ai = NSE.ai;
+  var calc = NSE.calc, insightsLib = NSE.insights, charts = NSE.charts, history = NSE.marketHistory, ai = NSE.ai;
   var STORE = "nse-portfolio-v2";
   var D = { portfolio: null, prices: null };
-  var state = { snap: "", cur: "KES", exitFee: 1.6, wht: 5, divOn: true, shocks: null, custom: {}, checks: {}, sellN: null };
+  var state = { snap: "", cur: "KES", historyPeriod: "all", exitFee: 1.6, wht: 5, divOn: true, shocks: null, custom: {}, checks: {}, sellN: null };
   var backend = { kind: "none", ai: false, refresh: false, label: "" };
   var model = null;
   var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -171,9 +171,12 @@
   }
 
   function heroChart() {
-    var m = model, host = $("#chHero"), pts = m.series;
+    var m = model, host = $("#chHero"), pts = history.filterSeries(m.series, state.historyPeriod);
     $("#heroChartTitle").textContent = "Value of your shares against what you paid";
-    if (pts.length < 2) { host.innerHTML = '<p class="sub">Add another price snapshot to see the trend.</p>'; return; }
+    var snaps = snapshotsSorted(), latest = snaps[snaps.length - 1];
+    $("#historyStatus").textContent = history.statusText(latest, backend.marketData);
+    $("#historyRange").textContent = "Showing " + pts.length + " stored " + (pts.length === 1 ? "snapshot" : "snapshots") + " · " + ({ "7d": "7 days", "30d": "30 days", all: "all available history" })[state.historyPeriod] + (state.snap === "custom" ? ". Custom prices affect the summary only; they do not create a history point." : ".");
+    if (pts.length < 2) { host.innerHTML = '<p class="sub">Only one stored snapshot is available in this period. Choose a wider period to see a trend.</p>'; return; }
     var W = width(host), vals = pts.map(function (p) { return conv(p.value); }), costs = pts.map(function (p) { return conv(p.cost); });
     var all = vals.concat(costs), mn = Math.min.apply(null, all), mx = Math.max.apply(null, all), pad = (mx - mn) * 0.25 || mx * 0.01;
     var x0 = calc.dayNumber(pts[0].date) - 1, x1 = calc.dayNumber(pts[pts.length - 1].date) + 1;
@@ -469,6 +472,10 @@
   function bind() {
     $("#snap").addEventListener("change", function (e) { state.snap = e.target.value; renderCustomInputs(); renderAll(); });
     $("#cur").addEventListener("change", function (e) { state.cur = e.target.value; save(); renderAll(); });
+    history.bindPeriodButtons($("#historyPeriods"), function (period) {
+      state.historyPeriod = period;
+      heroChart();
+    });
     $("#custom").addEventListener("input", function (e) {
       var t = e.target.getAttribute("data-t"), v = parseFloat(e.target.value);
       if (t && v > 0) { state.custom[t] = v; save(); renderAll(); }
