@@ -203,6 +203,13 @@ test("server: passkey-only access, private data, admin invites and Claude proxy"
     assert.equal((await request(port, "GET", "/")).status, 303);
     assert.equal((await request(port, "GET", "/login")).status, 200);
     assert.match((await request(port, "GET", "/auth.js")).body, /navigator\.credentials/);
+    const manifest = await request(port, "GET", "/manifest.webmanifest");
+    assert.equal(manifest.status, 200);
+    assert.match(manifest.body, /"display": "standalone"/);
+    assert.equal((await request(port, "GET", "/icons/ziidi-mark.svg")).status, 200);
+    assert.equal((await request(port, "GET", "/offline.html")).status, 200);
+    assert.equal((await request(port, "GET", "/sw.js")).status, 303, "service worker source stays behind passkey login");
+    assert.equal((await request(port, "GET", "/manage")).status, 303);
     assert.equal((await request(port, "GET", "/healthz")).status, 200);
     assert.equal((await request(port, "GET", "/data/portfolio.json")).status, 303);
     assert.equal((await request(port, "GET", "/api/health")).status, 303);
@@ -224,6 +231,9 @@ test("server: passkey-only access, private data, admin invites and Claude proxy"
 
     const idx = await request(port, "GET", "/", undefined, { cookie: adminCookie });
     assert.equal(idx.status, 200); assert.match(idx.body, /Ziidi Assist/);
+    const serviceWorker = await request(port, "GET", "/sw.js", undefined, { cookie: adminCookie });
+    assert.equal(serviceWorker.status, 200);
+    assert.match(serviceWorker.body, /SAFE_ASSETS/);
     const health = JSON.parse((await request(port, "GET", "/api/health", undefined, { cookie: adminCookie })).body);
     assert.equal(health.ai, true); assert.equal(health.model, "claude-sonnet-5-5");
     assert.equal(health.refresh, false);

@@ -43,8 +43,13 @@ function loadEnv() {
 
 const MIME = {
   ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-  ".json": "application/json; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon"
+  ".json": "application/json; charset=utf-8", ".webmanifest": "application/manifest+json; charset=utf-8",
+  ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon"
 };
+const PUBLIC_PWA_ASSETS = new Set([
+  "/manifest.webmanifest", "/offline.html", "/css/offline.css", "/icons/ziidi-mark.svg",
+  "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png"
+]);
 
 function createServer(options) {
   const opts = options || {};
@@ -180,7 +185,7 @@ function createServer(options) {
     res.setHeader("x-frame-options", "DENY");
     res.setHeader("referrer-policy", "no-referrer");
     res.setHeader("permissions-policy", "camera=(), microphone=(), geolocation=()");
-    res.setHeader("content-security-policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
+    res.setHeader("content-security-policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
     res.setHeader("cache-control", "no-store");
     if (originFor(req).startsWith("https:")) { res.setHeader("strict-transport-security", "max-age=31536000; includeSubDomains"); }
   }
@@ -848,6 +853,9 @@ function createServer(options) {
       }
       if (url.pathname === "/auth.js" && (req.method === "GET" || req.method === "HEAD")) {
         return serveFile(req, res, path.join(publicDir, "auth.js"));
+      }
+      if (PUBLIC_PWA_ASSETS.has(url.pathname) && (req.method === "GET" || req.method === "HEAD")) {
+        return serveFile(req, res, path.join(publicDir, url.pathname), "public, max-age=3600");
       }
       if (url.pathname.startsWith("/auth/")) {
         return await handleAuth(req, res, url);
