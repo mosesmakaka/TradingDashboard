@@ -1,0 +1,57 @@
+{
+  "account": {
+    "name": "ZiiDi Trader",
+    "exchange": "Nairobi Securities Exchange (NSE)",
+    "currency": "KES",
+    "cash": 2194.46,
+    "cashAsOf": "2026-10-12",
+    "cashNote": "Cash balance confirmed by the account owner. It matches the two expired pending orders (1,020.37 + 1,174.09)."
+  },
+  "assumptions": {
+    "exitFeePct": 1.6,
+    "withholdingTaxPct": 5,
+    "scenarioMonths": 6,
+    "includeDividends": true,
+    "shocks": {
+      "bear": { "PORT": -20, "KPLC": -15, "ABSA": -12, "KPC": -3, "UNGA": -20 },
+      "base": { "PORT": 0, "KPLC": 0, "ABSA": 0, "KPC": 0, "UNGA": 0 },
+      "bull": { "PORT": 15, "KPLC": 15, "ABSA": 10, "KPC": 3, "UNGA": 15 }
+    }
+  },
+  "trades": [
+    { "id": "T1", "date": "2026-04-30", "ticker": "KPLC", "side": "buy", "qty": 11,  "price": 17.80,  "total": 200.70 },
+    { "id": "T2", "date": "2026-04-30", "ticker": "KPC",  "side": "buy", "qty": 100, "price": 9.00,   "total": 900.00 },
+    { "id": "T3", "date": "2026-04-30", "ticker": "KPLC", "side": "buy", "qty": 8,   "price": 17.80,  "total": 146.51 },
+    { "id": "T4", "date": "2026-09-14", "ticker": "UNGA", "side": "buy", "qty": 17,  "price": 43.00,  "total": 743.82 },
+    { "id": "T5", "date": "2026-09-29", "ticker": "PORT", "side": "buy", "qty": 14,  "price": 120.00, "total": 1706.86 },
+    { "id": "T6", "date": "2026-09-29", "ticker": "KPLC", "side": "buy", "qty": 50,  "price": 23.35,  "total": 1186.78 },
+    { "id": "T7", "date": "2026-09-29", "ticker": "ABSA", "side": "buy", "qty": 32,  "price": 33.10,  "total": 1076.88 },
+    { "id": "T8", "date": "2026-09-30", "ticker": "PORT", "side": "buy", "qty": 25,  "price": 119.00, "total": 3021.03 }
+  ],
+  "unfilledOrders": [
+    { "ticker": "KPC", "side": "buy", "qty": 112, "limit": 8.96,  "reserved": 1020.37, "status": "Expired or cancelled (inferred): limit sat below the market" },
+    { "ticker": "BKG", "side": "buy", "qty": 21,  "limit": 55.00, "reserved": 1174.09, "status": "Expired or cancelled (inferred): limit sat about 10% below the market" }
+  ],
+  "unreconciled": [
+    { "ticker": "NBV", "side": "buy", "qty": 300, "total": 382.55, "receiptDate": "2026-09-29", "receiptTime": "1:05 PM", "status": "Receipt exists, but no matching trade or holding" }
+  ],
+  "openItems": [
+    { "id": "nbv", "status": "open", "title": "Find out what happened to the NBV order", "detail": "A receipt shows 300 NBV shares for KSh 382.55 on 29 Sep at 1:05 PM, but they are not in My Trades or the holdings. A receipt can be issued for an order that never filled, so check order history before contacting support. NBV last traded near KSh 1.37." },
+    { "id": "pct", "status": "open", "title": "Work out why the app shows -4.35% on 30 Sep", "detail": "Holdings were worth KSh 8,676.24 against KSh 8,982.58 paid: a loss of KSh 306.34 (3.41%). The app showed a loss of KSh 324.61 and -4.35%, and those two figures do not match each other either. It may use a different base or a daily change." },
+    { "id": "absa", "status": "open", "title": "Check whether ABSA declared a 2026 interim dividend", "detail": "Past interims went ex around 22 Sep. If one was declared this year, the 29 Sep purchase came after that date and would not qualify." },
+    { "id": "pending", "status": "resolved", "title": "Pending KPC and BKG orders", "detail": "Both limits sat below the market and the cash is back: the KSh 2,194.46 balance equals the two reserved amounts exactly." },
+    { "id": "cash", "status": "resolved", "title": "Cash balance", "detail": "Confirmed as KSh 2,194.46, so account value is holdings plus this cash." }
+  ],
+  "appSnapshots": [
+    { "time": "11:24 AM", "value": 5843.34, "returnPct": -2.65, "note": "PORT 28.3%, KPLC 26.7%, ABSA 17.8%, KPC 15.2%, UNGA 12.0%" },
+    { "time": "12:31 PM", "value": 5744.61, "returnPct": -4.25, "note": "" },
+    { "time": "8:32 PM",  "value": 8676.24, "returnPct": -4.35, "note": "Loss shown as KSh 324.61 at 30 Sep prices" }
+  ],
+  "orderBook": {
+    "ticker": "PORT",
+    "capturedAt": "11:47 AM (the day is not stated)",
+    "last": 118.00,
+    "bids":   [[118.00, 16], [115.00, 8], [114.75, 1], [112.00, 920]],
+    "offers": [[120.00, 8420], [121.00, 885], [122.00, 3658], [122.75, 987]]
+  }
+}

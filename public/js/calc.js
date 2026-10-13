@@ -1,0 +1,266 @@
+/*
+ * calc.js: pure portfolio maths. No DOM access, so it runs in the browser and in Node tests.
+ * Accounting method: average cost. Fees on buys are capitalised into cost; fees on sells
+ * reduce proceeds. All money is in Kenyan shillings (KSh) until the UI converts it.
+ */
+(function (root, factory) {
+  var api = factory();
+  if (typeof module === "object" && module.exports) { module.exports = api; }
+  else { root.NSE = root.NSE || {}; root.NSE.calc = api; }
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  function sum(list, fn) {
+    return list.reduce(function (s, x) { return s + (fn ? fn(x) : x); }, 0);
+  }
+  function byDate(a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); }
+
+  /* ---------- dates (ISO yyyy-mm-dd, UTC) ---------- */
+  function toDate(s) { return new Date(s + "T00:00:00Z"); }
+  function toIso(d) { return d.toISOString().slice(0, 10); }
+  function addDays(s, n) { var d = toDate(s); d.setUTCDate(d.getUTCDate() + n); return toIso(d); }
+  function addYears(s, n) { var d = toDate(s); d.setUTCFullYear(d.getUTCFullYear() + n); return toIso(d); }
+  function addMonths(s, n) {
+    var d = toDate(s), day = d.getUTCDate();
+    d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n);
+    var last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+    d.setUTCDate(Math.min(day, last));
+    return toIso(d);
+  }
+  function dayNumber(s) { return toDate(s).getTime() / 864e5; }
+
+  /* ---------- positions ---------- */
+  function lastTradePrice(trades, ticker) {
+    var t = trades.filter(function (x) { return x.ticker === ticker; }).sort(byDate);
+    return t.length ? t[t.length - 1].price : 0;
+  }
+
+  function buildPositions(trades, quotes) {
+    var book = {}, order = [];
+    trades.slice().sort(byDate).forEach(function (t) {
+      var p = book[t.ticker];
+      if (!p) { p = book[t.ticker] = { ticker: t.ticker, shares: 0, cost: 0, gross: 0, realized: 0 }; order.push(t.ticker); }
+      if ((t.side || "buy") === "buy") {
+        p.shares += t.qty; p.cost += t.total; p.gross += t.qty * t.price;
+      } else {
+        var frac = p.shares > 0 ? Math.min(1, t.qty / p.shares) : 0;
+        var costOut = p.cost * frac;
+        p.realized += t.total - costOut;
+        p.cost -= costOut; p.gross -= p.gross * frac; p.shares -= t.qty;
+      }
+    });
+    var rows = [], realized = 0;
+    order.forEach(function (tk) {
+      var p = book[tk]; realized += p.realized;
+      if (p.shares <= 0) { return; }
+      var q = (quotes && quotes[tk]) || {};
+      var hasPrice = typeof q.price === "number";
+      var px = hasPrice ? q.price : lastTradePrice(trades, tk);
+      var val = p.shares * px;
+      rows.push({
+        ticker: tk, shares: p.shares, cost: p.cost, gross: p.gross, fees: p.cost - p.gross,
+        avg: p.cost / p.shares, px: px, val: val, pl: val - p.cost,
+        plPct: p.cost ? (val / p.cost - 1) * 100 : 0, plPre: val - p.gross,
+        change: typeof q.change === "number" ? q.change : null,
+        changePct: typeof q.changePct === "number" ? q.changePct : null,
+        quoteDate: q.asOf || null, estimated: !hasPrice
+      });
+    });
+    var tv = sum(rows, function (r) { return r.val; });
+    rows.forEach(function (r) { r.weight = tv ? r.val / tv * 100 : 0; });
+    rows.sort(function (a, b) { return b.val - a.val; });
+    return { rows: rows, realized: realized };
+  }
+
+  function summarize(rows, cash, opts) {
+    opts = opts || {};
+    var exit = (opts.exitFeePct === undefined ? 1.6 : opts.exitFeePct) / 100;
+    var holdings = sum(rows, function (r) { return r.val; });
+    var cost = sum(rows, function (r) { return r.cost; });
+    var gross = sum(rows, function (r) { return r.gross; });
+    var account = holdings + cash;
+    var netLiq = holdings * (1 - exit);
+    return {
+      holdings: holdings, cost: cost, gross: gross, fees: cost - gross,
+      pl: holdings - cost, plPct: cost ? (holdings / cost - 1) * 100 : 0,
+      plPre: holdings - gross, plPrePct: gross ? (holdings / gross - 1) * 100 : 0,
+      cash: cash, account: account, cashPct: account ? cash / account * 100 : 0,
+      exitFeePct: exit * 100, exitCost: holdings * exit, netLiq: netLiq, netLiqPl: netLiq - cost,
+      breakevenPct: netLiq > 0 ? (cost / netLiq - 1) * 100 : 0
+    };
+  }
+
+  function dayChange(rows) {
+    var priced = rows.filter(function (r) { return r.change !== null; });
+    var excluded = rows.filter(function (r) { return r.change === null; }).map(function (r) { return r.ticker; });
+    var value = sum(priced, function (r) { return r.shares * r.change; });
+    var prev = sum(priced, function (r) { return r.shares * (r.px - r.change); });
+    return { value: value, pct: prev ? value / prev * 100 : 0, excluded: excluded, count: priced.length };
+  }
+
+  /* ---------- allocation and concentration ---------- */
+  function concentration(rows) {
+    var hhi = sum(rows, function (r) { return Math.pow(r.weight / 100, 2); });
+    return { top: rows[0] || null, hhi: hhi, effective: hhi ? 1 / hhi : 0 };
+  }
+
+  function sectorExposure(rows, stocks, cash) {
+    var map = {};
+    rows.forEach(function (r) {
+      var s = (stocks[r.ticker] && stocks[r.ticker].sector) || "Not classified";
+      map[s] = (map[s] || 0) + r.val;
+    });
+    var out = Object.keys(map).map(function (k) { return { sector: k, value: map[k] }; });
+    out.sort(function (a, b) { return b.value - a.value; });
+    if (cash > 0) { out.push({ sector: "Cash", value: cash }); }
+    return out;
+  }
+
+  function rangePosition(px, lo, hi) {
+    if (!(hi > lo)) { return 50; }
+    return Math.max(0, Math.min(100, (px - lo) / (hi - lo) * 100));
+  }
+
+  /* ---------- P/L bridge ---------- */
+  function waterfall(rows, s) {
+    var steps = [{ label: "Fees", value: -s.fees, kind: "fees" }];
+    rows.forEach(function (r) { steps.push({ label: r.ticker, value: r.plPre, kind: "price" }); });
+    var run = 0, out = [];
+    steps.forEach(function (st) {
+      out.push({ label: st.label, kind: st.kind, start: run, end: run + st.value, value: st.value });
+      run += st.value;
+    });
+    out.push({ label: "Net", kind: "total", start: 0, end: run, value: run });
+    return out;
+  }
+
+  /* ---------- history ---------- */
+  function valueSeries(trades, snaps) {
+    return snaps.slice().sort(byDate).map(function (s) {
+      var tr = trades.filter(function (t) { return t.date <= s.date; });
+      if (!tr.length) { return null; }
+      var res = buildPositions(tr, s.quotes);
+      if (!res.rows.length || res.rows.some(function (r) { return r.estimated; })) { return null; }
+      return { date: s.date, label: s.label, value: sum(res.rows, function (r) { return r.val; }), cost: sum(res.rows, function (r) { return r.cost; }) };
+    }).filter(Boolean);
+  }
+
+  function cumulativeBuys(trades) {
+    var run = 0, out = [], idx = {};
+    trades.slice().sort(byDate).forEach(function (t) {
+      if ((t.side || "buy") !== "buy") { return; }
+      run += t.total;
+      if (idx[t.date] === undefined) { idx[t.date] = out.length; out.push({ date: t.date, cum: run, added: t.total }); }
+      else { var o = out[idx[t.date]]; o.cum = run; o.added += t.total; }
+    });
+    return out;
+  }
+
+  /* ---------- fees ---------- */
+  function feeStats(trades) {
+    var rows = trades.slice().sort(byDate).map(function (t) {
+      var side = t.side || "buy", gross = t.qty * t.price;
+      var fee = side === "buy" ? t.total - gross : gross - t.total;
+      return { id: t.id, date: t.date, ticker: t.ticker, side: side, qty: t.qty, price: t.price, gross: gross, fee: fee, feePct: gross ? fee / gross * 100 : 0, total: t.total };
+    });
+    var totalFees = sum(rows, function (r) { return r.fee; });
+    var totalGross = sum(rows, function (r) { return r.gross; });
+    return { rows: rows, totalFees: totalFees, totalGross: totalGross, avgPct: totalGross ? totalFees / totalGross * 100 : 0 };
+  }
+
+  /* Average fee % on orders at or below `small` versus at or above `large` (zero-fee orders are ignored). */
+  function feeBySize(rows, small, large) {
+    function agg(list) {
+      var f = sum(list, function (r) { return r.fee; }), g = sum(list, function (r) { return r.gross; });
+      return { count: list.length, pct: g ? f / g * 100 : 0, min: list.length ? Math.min.apply(null, list.map(function (r) { return r.feePct; })) : 0, max: list.length ? Math.max.apply(null, list.map(function (r) { return r.feePct; })) : 0 };
+    }
+    var paid = rows.filter(function (r) { return r.fee > 0.005; });
+    return {
+      small: agg(paid.filter(function (r) { return r.gross <= small; })),
+      large: agg(paid.filter(function (r) { return r.gross >= large; }))
+    };
+  }
+
+  /* ---------- liquidity ---------- */
+  function sellImpact(bids, qty, ref) {
+    var left = qty, proceeds = 0, filled = 0, levels = [];
+    bids.slice().sort(function (a, b) { return b[0] - a[0]; }).forEach(function (b) {
+      if (left > 0) {
+        var k = Math.min(left, b[1]);
+        proceeds += k * b[0]; filled += k; left -= k; levels.push({ price: b[0], qty: k });
+      }
+    });
+    var base = ref * filled;
+    return {
+      qty: qty, filled: filled, unfilled: left, proceeds: proceeds,
+      avg: filled ? proceeds / filled : 0, shortfall: base - proceeds,
+      shortfallPct: base ? (base - proceeds) / base * 100 : 0, levels: levels
+    };
+  }
+
+  function depthSeries(bids) {
+    var run = 0;
+    return bids.slice().sort(function (a, b) { return b[0] - a[0]; }).map(function (b) {
+      run += b[1]; return { price: b[0], qty: b[1], cum: run };
+    });
+  }
+
+  /* ---------- dividends ---------- */
+  function dividendCalendar(rows, stocks, trades, asOf, months, wht) {
+    var end = addMonths(asOf, months), floor = addDays(asOf, -60), upcoming = [], missed = [];
+    rows.forEach(function (r) {
+      var divs = (stocks[r.ticker] && stocks[r.ticker].dividends) || [];
+      var buys = trades.filter(function (t) { return t.ticker === r.ticker && (t.side || "buy") === "buy"; }).map(function (t) { return t.date; }).sort();
+      var firstBuy = buys.length ? buys[0] : null;
+      divs.forEach(function (d) {
+        var exp = addYears(d.ex, 1), pay = addYears(d.pay, 1);
+        var gross = r.shares * d.amount;
+        if (exp > asOf && exp <= end) {
+          var pm = 0;
+          while (pm < 60 && addMonths(asOf, pm) < pay) { pm++; }
+          upcoming.push({ ticker: r.ticker, expectedEx: exp, expectedPay: pay, amount: d.amount, shares: r.shares, gross: gross, net: gross * (1 - wht / 100), payMonth: pm, basedOn: d.ex });
+        } else if (exp <= asOf && exp > floor && firstBuy && firstBuy > exp) {
+          missed.push({ ticker: r.ticker, expectedEx: exp, amount: d.amount, shares: r.shares, gross: gross, firstBuy: firstBuy });
+        }
+      });
+    });
+    upcoming.sort(function (a, b) { return a.expectedEx < b.expectedEx ? -1 : 1; });
+    return { upcoming: upcoming, missed: missed, end: end };
+  }
+
+  /* ---------- scenarios ---------- */
+  function scenarioPath(rows, shock, months, events, cash) {
+    var out = [];
+    for (var m = 0; m <= months; m++) {
+      var v = sum(rows, function (r) { return r.shares * r.px * (1 + ((shock[r.ticker] || 0) / 100) * m / months); });
+      var d = sum((events || []).filter(function (e) { return m >= e.payMonth; }), function (e) { return e.net; });
+      out.push({ month: m, holdings: v, dividends: d, total: v + d, account: v + d + cash });
+    }
+    return out;
+  }
+
+  /* Change in account value when the largest holding moves by `a` % and everything else by `b` %. */
+  function sensitivity(rows, cash, aList, bList) {
+    var top = rows[0], rest = sum(rows.slice(1), function (r) { return r.val; });
+    var account = sum(rows, function (r) { return r.val; }) + cash;
+    return {
+      ticker: top ? top.ticker : "", account: account,
+      cells: aList.map(function (a) {
+        return bList.map(function (b) {
+          var delta = (top ? top.val * a / 100 : 0) + rest * b / 100;
+          return { a: a, b: b, delta: delta, pct: account ? delta / account * 100 : 0 };
+        });
+      })
+    };
+  }
+
+  function round(v, d) { var m = Math.pow(10, d === undefined ? 2 : d); return Math.round((v + Number.EPSILON) * m) / m; }
+
+  return {
+    sum: sum, round: round, addDays: addDays, addMonths: addMonths, addYears: addYears, dayNumber: dayNumber,
+    buildPositions: buildPositions, summarize: summarize, dayChange: dayChange, concentration: concentration,
+    sectorExposure: sectorExposure, rangePosition: rangePosition, waterfall: waterfall, valueSeries: valueSeries,
+    cumulativeBuys: cumulativeBuys, feeStats: feeStats, feeBySize: feeBySize, sellImpact: sellImpact,
+    depthSeries: depthSeries, dividendCalendar: dividendCalendar, scenarioPath: scenarioPath, sensitivity: sensitivity
+  };
+});

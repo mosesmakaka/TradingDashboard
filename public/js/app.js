@@ -1,0 +1,560 @@
+/*
+ * app.js: loads the data, builds one model from it, and renders every section.
+ * Data comes from data/portfolio.json and data/prices.json (or inline JSON in the standalone build).
+ */
+(function () {
+  "use strict";
+
+  var calc = NSE.calc, insightsLib = NSE.insights, charts = NSE.charts, ai = NSE.ai;
+  var STORE = "nse-portfolio-v2";
+  var D = { portfolio: null, prices: null };
+  var state = { snap: "", cur: "KES", exitFee: 1.6, wht: 5, divOn: true, shocks: null, custom: {}, checks: {}, sellN: null };
+  var backend = { kind: "none", ai: false, refresh: false, label: "" };
+  var model = null;
+  var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  var FX_SYM = { KES: "KSh ", USD: "$", EUR: "\u20AC" };
+  var LEVEL_LABEL = { attention: "Needs attention", watch: "Worth watching", note: "For information", good: "Good news" };
+
+  /* ---------- small helpers ---------- */
+  function $(s) { return document.querySelector(s); }
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function esc(s) { return charts.esc(s); }
+  function nf(v, d) { return new Intl.NumberFormat("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }).format(v); }
+  function rate() {
+    if (state.cur === "KES") { return 1; }
+    var k = D.prices.fx && D.prices.fx.kesPer && D.prices.fx.kesPer[state.cur];
+    return k ? 1 / k : 1;
+  }
+  function conv(v) { return v * rate(); }
+  function sgn(x, plus) { return x < 0 ? "\u2212" : (plus && x > 0 ? "+" : ""); }
+  function money(v, o) {
+    o = o || {};
+    var x = conv(v), d = o.d === undefined ? 2 : o.d;
+    var neg = x < 0 && Math.abs(x) >= Math.pow(10, -d) / 2;
+    return (neg ? "\u2212" : (o.plus && x > 0 ? "+" : "")) + FX_SYM[state.cur] + nf(Math.abs(x), d);
+  }
+  function numFmt(vDisplay, plus, d) {
+    var x = vDisplay, dd = d === undefined ? 2 : d;
+    return sgn(x, plus && Math.abs(x) >= 0.005) + nf(Math.abs(x), dd);
+  }
+  function pct(v, plus) {
+    var x = Math.abs(v) < 0.005 ? 0 : v;
+    return (x < 0 ? "\u2212" : (plus !== false && x > 0 ? "+" : "")) + nf(Math.abs(x), 2) + "%";
+  }
+  function kes(v) { return "KSh " + nf(v, 2); }
+  function cls(v) { return v > 0.005 ? "pos" : (v < -0.005 ? "neg" : ""); }
+  function tcol(t) { return "var(--t-" + t.toLowerCase() + ")"; }
+  function dLabel(iso) { return (+iso.slice(8, 10)) + " " + MON[+iso.slice(5, 7) - 1]; }
+  function longDate(iso) {
+    var d = new Date(iso + "T00:00:00Z");
+    return DOW[d.getUTCDay()] + " " + (+iso.slice(8, 10)) + " " + MON[+iso.slice(5, 7) - 1] + " " + iso.slice(0, 4);
+  }
+  function width(el) { return Math.max(300, Math.floor(el.clientWidth || 340)); }
+  function dFull(iso) { return (+iso.slice(8, 10)) + " " + MON[+iso.slice(5, 7) - 1] + " " + iso.slice(0, 4); }
+  function fmtF() {
+    return { nf: nf, kes: kes, pct: function (v) { return pct(v); }, money: function (v) { return money(v); }, date: dFull };
+  }
+  function mdLite(text) {
+    function inline(s) { return esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>"); }
+    var html = "", inList = false;
+    String(text).split(/\n/).forEach(function (l) {
+      var m = l.match(/^\s*[-*\u2022]\s+(.*)$/);
+      if (m) { if (!inList) { html += "<ul>"; inList = true; } html += "<li>" + inline(m[1]) + "</li>"; }
+      else { if (inList) { html += "</ul>"; inList = false; } if (l.trim()) { html += "<p>" + inline(l) + "</p>"; } }
+    });
+    return html + (inList ? "</ul>" : "");
+  }
+
+  /* ---------- persistence ---------- */
+  function save() {
+    try {
+      localStorage.setItem(STORE, JSON.stringify({ cur: state.cur, exitFee: state.exitFee, wht: state.wht, divOn: state.divOn, shocks: state.shocks, custom: state.custom, checks: state.checks, sellN: state.sellN }));
+    } catch (e) { /* storage unavailable */ }
+  }
+  function snapshotsSorted() { return D.prices.snapshots.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }); }
+  function initState() {
+    var a = D.portfolio.assumptions, snaps = snapshotsSorted(), latest = snaps[snaps.length - 1];
+    state.exitFee = a.exitFeePct; state.wht = a.withholdingTaxPct; state.divOn = a.includeDividends; state.shocks = clone(a.shocks);
+    state.custom = {}; Object.keys(latest.quotes).forEach(function (t) { state.custom[t] = latest.quotes[t].price; });
+    state.snap = latest.date;
+    try {
+      var s = JSON.parse(localStorage.getItem(STORE) || "null");
+      if (s && typeof s === "object") {
+        if (s.cur && FX_SYM[s.cur]) { state.cur = s.cur; }
+        ["exitFee", "wht"].forEach(function (k) { if (typeof s[k] === "number") { state[k] = s[k]; } });
+        if (typeof s.divOn === "boolean") { state.divOn = s.divOn; }
+        if (s.shocks) { ["bear", "base", "bull"].forEach(function (k) { if (s.shocks[k]) { Object.assign(state.shocks[k], s.shocks[k]); } }); }
+        if (s.custom) { Object.assign(state.custom, s.custom); }
+        if (s.checks) { state.checks = s.checks; }
+        if (typeof s.sellN === "number") { state.sellN = s.sellN; }
+      }
+    } catch (e) { /* ignore */ }
+  }
+
+  /* ---------- model ---------- */
+  function currentSnap() {
+    var snaps = snapshotsSorted();
+    if (state.snap === "custom") {
+      var latest = snaps[snaps.length - 1], quotes = {};
+      Object.keys(state.custom).forEach(function (t) { quotes[t] = { price: state.custom[t] }; });
+      return { date: latest.date, label: "Custom prices", source: "Prices you typed in", quotes: quotes, custom: true };
+    }
+    return snaps.filter(function (s) { return s.date === state.snap; })[0] || snaps[snaps.length - 1];
+  }
+
+  function buildModel() {
+    var P = D.portfolio, X = D.prices, snap = currentSnap();
+    var rows = calc.buildPositions(P.trades, snap.quotes).rows;
+    var cash = P.account.cash;
+    var s = calc.summarize(rows, cash, { exitFeePct: state.exitFee });
+    var conc = calc.concentration(rows);
+    var fees = calc.feeStats(P.trades);
+    var months = P.assumptions.scenarioMonths, asOf = snap.date;
+    var cal = calc.dividendCalendar(rows, X.stocks, P.trades, asOf, months, state.wht);
+    var events = state.divOn ? cal.upcoming : [];
+    var scen = {
+      bear: calc.scenarioPath(rows, state.shocks.bear, months, events, cash),
+      base: calc.scenarioPath(rows, state.shocks.base, months, events, cash),
+      bull: calc.scenarioPath(rows, state.shocks.bull, months, events, cash)
+    };
+    var book = P.orderBook, top = conc.top;
+    var impact = (top && book && top.ticker === book.ticker) ? calc.sellImpact(book.bids, top.shares, top.px) : null;
+    var sens = calc.sensitivity(rows, cash, [-30, -20, -10, 0, 10, 20], [-10, -5, 0, 5, 10]);
+    var stale = snap.custom ? [] : rows.filter(function (r) { return r.quoteDate && r.quoteDate !== asOf; }).map(function (r) { return r.ticker; });
+    var m20 = null;
+    sens.cells.forEach(function (row) { row.forEach(function (c) { if (c.a === -20 && c.b === 0) { m20 = c; } }); });
+    var bearEnd = scen.bear[months];
+    var m = {
+      snap: snap, asOf: asOf, rows: rows, summary: s, conc: conc, fees: fees, feeSizes: calc.feeBySize(fees.rows, 300, 1000),
+      day: calc.dayChange(rows), calendar: cal, months: months, scen: scen, orderBook: book, impact: impact, sens: sens, stale: stale,
+      stocks: X.stocks, index: X.index, trades: P.trades, unreconciled: P.unreconciled || [], unfilled: P.unfilledOrders || [], watch: X.watch || {},
+      series: calc.valueSeries(P.trades, snapshotsSorted()),
+      stress: (sens.ticker && m20) ? { ticker: sens.ticker, pct: m20.pct, delta: m20.delta, bearDelta: bearEnd.account - s.account, bearPct: (bearEnd.account / s.account - 1) * 100 } : null,
+      scenarioSummary: {
+        bear: { account: scen.bear[months].account, changePct: (scen.bear[months].account / s.account - 1) * 100 },
+        base: { account: scen.base[months].account, changePct: (scen.base[months].account / s.account - 1) * 100 },
+        bull: { account: scen.bull[months].account, changePct: (scen.bull[months].account / s.account - 1) * 100 }
+      }
+    };
+    m.notes = insightsLib.generate(m, fmtF());
+    return m;
+  }
+
+  /* ---------- sections ---------- */
+  function renderBar() {
+    var m = model, snap = m.snap;
+    $("#acctName").textContent = D.portfolio.account.name + " on the " + D.portfolio.account.exchange.replace(/ \(NSE\)/, "");
+    var chip = $("#freshness");
+    chip.textContent = snap.custom ? "Your own prices" : ("Prices: " + dLabel(snap.date) + " " + snap.label.toLowerCase());
+    chip.className = "chip" + (m.stale.length ? " stale" : "");
+    var b = snap.custom
+      ? "<b>Custom prices.</b> These are the prices you typed in above. Nothing on this page is fetched, so update them whenever you like."
+      : "<b>" + longDate(snap.date) + ", " + esc(snap.label.toLowerCase()) + ".</b> " + esc(snap.source) + ". These are end-of-day prices, not a live stream. The NSE trades 09:00 to 15:00 Nairobi time, Monday to Friday." + (m.stale.length ? " The " + m.stale.join(", ") + " quote is from an earlier session." : "");
+    $("#banner").innerHTML = b;
+    $("#footNote").innerHTML = "Prices are end-of-day. A web page cannot stream NSE data on its own, so use <b>Custom prices</b> or run <code>npm run refresh</code> to update them. This is a personal tracking tool, not financial advice. Small NSE stocks can be thin and prices can move sharply, and the scenarios are assumptions, not predictions.";
+  }
+
+  function renderHero() {
+    var m = model, s = m.summary;
+    $("#heroVal").textContent = money(s.account);
+    $("#heroSplit").textContent = money(s.holdings) + " in shares and " + money(s.cash) + " in cash (" + nf(s.cashPct, 1) + "%)";
+    var pl = $("#heroPL");
+    pl.className = "hero-pl num " + cls(s.pl);
+    pl.textContent = "Shares " + money(s.pl, { plus: true }) + " (" + pct(s.plPct) + ") against the " + money(s.cost) + " paid";
+    var since = $("#heroSince"), first = m.series[0];
+    if (first && m.series.length > 1) {
+      var d = s.holdings - first.value;
+      since.textContent = "Shares are " + (d >= 0 ? "up " : "down ") + money(Math.abs(d)) + " (" + pct(Math.abs(d / first.value * 100), false) + ") since " + dLabel(first.date) + ", when they were worth " + money(first.value);
+    } else { since.textContent = ""; }
+    heroChart();
+  }
+
+  function heroChart() {
+    var m = model, host = $("#chHero"), pts = m.series;
+    $("#heroChartTitle").textContent = "Value of your shares against what you paid";
+    if (pts.length < 2) { host.innerHTML = '<p class="sub">Add another price snapshot to see the trend.</p>'; return; }
+    var W = width(host), vals = pts.map(function (p) { return conv(p.value); }), costs = pts.map(function (p) { return conv(p.cost); });
+    var all = vals.concat(costs), mn = Math.min.apply(null, all), mx = Math.max.apply(null, all), pad = (mx - mn) * 0.25 || mx * 0.01;
+    var x0 = calc.dayNumber(pts[0].date) - 1, x1 = calc.dayNumber(pts[pts.length - 1].date) + 1;
+    var d = state.cur === "KES" ? 0 : 1;
+    host.innerHTML = charts.line({
+      w: W, h: 215, x0: x0, x1: x1, yMin: mn - pad, yMax: mx + pad * 0.6,
+      aria: "Value of your shares at each price snapshot compared with the amount paid",
+      xTicks: pts.map(function (p, i) { return { x: calc.dayNumber(p.date), l: dLabel(p.date), a: i === 0 ? "start" : (i === pts.length - 1 ? "end" : "middle") }; }),
+      series: [
+        { pts: pts.map(function (p, i) { return { x: calc.dayNumber(p.date), y: costs[i] }; }), step: true, color: "var(--gold)", dash: true, w: 2 },
+        { pts: pts.map(function (p, i) { return { x: calc.dayNumber(p.date), y: vals[i], l: nf(vals[i], d), a: i === 0 ? "start" : (i === pts.length - 1 ? "end" : "middle"), t: dLabel(p.date) + ": " + money(p.value) }; }), color: "var(--green)", dots: true }
+      ],
+      notes: [{ x: x1, y: costs[costs.length - 1], t: "Paid " + nf(costs[costs.length - 1], d), a: "end", dy: -6 }]
+    });
+  }
+
+  function renderKpis() {
+    var m = model, s = m.summary, day = m.day;
+    var dayVal = day.count ? money(day.value, { plus: true }) : "n/a";
+    var daySub = day.count ? pct(day.pct) + (day.excluded.length ? ", without " + day.excluded.join(", ") : "") : "No daily change for this date";
+    var items = [
+      ["If you sold everything", money(s.netLiq), "After a " + nf(s.exitFeePct, 1) + "% exit fee", ""],
+      ["Shares", money(s.holdings), m.rows.length + " stocks, " + calc.sum(m.rows, function (r) { return r.shares; }) + " shares", ""],
+      ["Cash", money(s.cash), nf(s.cashPct, 1) + "% of the account", ""],
+      ["Gain or loss on shares", money(s.pl, { plus: true }), pct(s.plPct) + " on cost", cls(s.pl)],
+      ["Move on the day", dayVal, daySub, day.count ? cls(day.value) : ""],
+      ["Fees paid", money(s.fees), "Without them: " + money(s.plPre, { plus: true }), ""]
+    ];
+    $("#kpis").innerHTML = items.map(function (i) {
+      return "<div><dt>" + i[0] + '</dt><dd class="num ' + i[3] + '">' + i[1] + "<small>" + i[2] + "</small></dd></div>";
+    }).join("");
+  }
+
+  function renderInsights() {
+    var m = model;
+    $("#headline").textContent = insightsLib.headline(m, fmtF());
+    $("#notes").innerHTML = m.notes.map(function (n) {
+      var facts = n.facts && n.facts.length ? '<div class="facts num">' + n.facts.map(function (f) { return "<div><span>" + esc(f[0]) + "</span><b>" + esc(f[1]) + "</b></div>"; }).join("") + "</div>" : "";
+      var checks = n.checks && n.checks.length ? '<ul class="checks">' + n.checks.map(function (c) { return "<li>" + esc(c) + "</li>"; }).join("") + "</ul>" : "";
+      return '<article class="note-card" data-level="' + n.level + '"><div class="note-head"><span class="pill">' + LEVEL_LABEL[n.level] + '</span><span class="note-area">' + esc(n.area) + "</span></div><h3>" + esc(n.title) + "</h3><p>" + esc(n.body) + "</p>" + facts + checks + '<span class="src-line">Based on: ' + esc(n.source) + "</span></article>";
+    }).join("");
+  }
+
+  function renderWaterfall() {
+    var m = model, host = $("#chWaterfall"), steps = calc.waterfall(m.rows, m.summary).map(function (s) {
+      return { label: s.label, kind: s.kind, start: conv(s.start), end: conv(s.end), value: conv(s.value) };
+    });
+    $("#wfSub").textContent = "Net " + money(m.summary.pl, { plus: true }) + ": fees first, then each stock's price move before fees";
+    host.innerHTML = charts.waterfall({ w: width(host), h: 270, steps: steps, fmt: function (v) { return numFmt(v, true, 2); }, aria: "Bridge from fees and each stock's price move to the net gain or loss" });
+  }
+
+  function renderPlBars() {
+    var rows = model.rows, max = Math.max.apply(null, rows.map(function (r) { return Math.abs(r.pl); }).concat([1]));
+    $("#plBars").innerHTML = rows.map(function (r) {
+      var w = Math.abs(r.pl) / max * 50;
+      return '<div class="plrow"><b>' + r.ticker + '</b><div class="plbar"><i class="' + (r.pl < 0 ? "n" : "p") + '" style="' + (r.pl < 0 ? "right" : "left") + ":50%;width:" + w + '%"></i></div><span class="plval num ' + cls(r.pl) + '">' + money(r.pl, { plus: true }) + " (" + pct(r.plPct) + ")</span></div>";
+    }).join("");
+  }
+
+  function renderDeploy() {
+    var host = $("#chDeploy"), steps = calc.cumulativeBuys(D.portfolio.trades);
+    if (!steps.length) { host.innerHTML = ""; return; }
+    var first = steps[0].date, last = steps[steps.length - 1].date, asOf = model.asOf;
+    var x0 = calc.dayNumber(first) - 3, x1 = calc.dayNumber(asOf > last ? asOf : last) + 3;
+    var total = steps[steps.length - 1].cum, d = state.cur === "KES" ? 0 : 1;
+    var pts = [{ x: x0, y: 0 }];
+    steps.forEach(function (st, i) {
+      var y = conv(st.cum);
+      pts.push({ x: calc.dayNumber(st.date), y: y, l: (i === 0 || i === steps.length - 1 || i === steps.length - 3) ? nf(y, d) : "", a: i === 0 ? "start" : (i === steps.length - 1 ? "end" : "middle"), t: dLabel(st.date) + ": " + money(st.cum) + " paid in total" });
+    });
+    var tick = [], cur = new Date(x0 * 864e5); cur = new Date(Date.UTC(cur.getUTCFullYear(), cur.getUTCMonth() + 1, 1));
+    while (cur.getTime() / 864e5 < x1) { tick.push({ x: cur.getTime() / 864e5, l: MON[cur.getUTCMonth()] }); cur = new Date(Date.UTC(cur.getUTCFullYear(), cur.getUTCMonth() + 1, 1)); }
+    var cut = calc.addDays(last, -1), burst = calc.sum(steps.filter(function (s) { return s.date >= cut; }), function (s) { return s.added; });
+    host.innerHTML = charts.line({
+      w: width(host), h: 240, x0: x0, x1: x1, yMin: 0, yMax: conv(total) * 1.04,
+      aria: "Cumulative amount paid for shares by date",
+      xTicks: tick, series: [{ pts: pts, color: "var(--green)", step: true, area: true }, { pts: pts.slice(1), color: "var(--green)", dots: true, hidden: true }],
+      notes: [
+        { x: calc.dayNumber(cut) - 4, y: conv(total) * 0.64, t: nf(burst / total * 100, 0) + "% of the money", a: "end" },
+        { x: calc.dayNumber(cut) - 4, y: conv(total) * 0.64, t: "went in on " + dLabel(cut) + " to " + dLabel(last), a: "end", dy: 15 }
+      ]
+    });
+  }
+
+  function renderAllocation() {
+    var m = model, s = m.summary, slices = m.rows.map(function (r) { return { label: r.ticker, value: r.val, color: tcol(r.ticker) }; });
+    slices.push({ label: "Cash", value: s.cash, color: "var(--t-cash)" });
+    $("#chDonut").innerHTML = charts.donut({ size: 220, slices: slices, center: [money(s.account, { d: 0 }), "account"], aria: "Account split between stocks and cash" });
+    $("#legend").innerHTML = slices.map(function (x) {
+      return '<div><i class="dot" style="background:' + x.color + '"></i><span>' + x.label + ' <span class="sub num">' + money(x.value) + '</span></span><b class="num">' + nf(x.value / s.account * 100, 1) + "%</b></div>";
+    }).join("");
+    var sec = calc.sectorExposure(m.rows, m.stocks, s.cash);
+    $("#sectors").innerHTML = sec.map(function (x) {
+      var p = x.value / s.account * 100;
+      return '<div class="hbar"><span>' + esc(x.sector) + '</span><div class="track"><i class="' + (x.sector === "Cash" ? "cash" : "") + '" style="width:' + p + '%"></i></div><span class="num">' + nf(p, 1) + "%</span></div>";
+    }).join("");
+    var c = m.conc, top = c.top, two = m.rows.length > 1 ? m.rows[0].weight + m.rows[1].weight : 100;
+    var hhi = c.hhi * 10000, equal = 10000 / m.rows.length;
+    $("#conc").innerHTML = [
+      [top.ticker + ": " + nf(top.weight, 1) + "%", "of your holdings, and " + nf(top.val / s.account * 100, 1) + "% of the whole account"],
+      [nf(two, 1) + "%", "in the two largest positions"],
+      [nf(c.effective, 1) + " of " + m.rows.length, "effective positions: the portfolio acts like this many equal-sized holdings"],
+      [nf(hhi, 0), "Herfindahl index of holdings (" + nf(equal, 0) + " if all " + m.rows.length + " were equal, 10,000 if you held one)"]
+    ].map(function (x) { return '<div class="stat"><b class="num">' + x[0] + "</b><span>" + x[1] + "</span></div>"; }).join("");
+  }
+
+  function renderHoldings() {
+    var m = model, s = m.summary, maxW = Math.max.apply(null, m.rows.map(function (r) { return r.weight; })), cn = state.cur === "KES" ? "KSh" : state.cur;
+    var body = m.rows.map(function (r) {
+      var st = m.stocks[r.ticker] || {}, pos = calc.rangePosition(r.px, st.lo52, st.hi52);
+      var chg = r.changePct === null ? "" : ' <span class="' + cls(r.changePct) + '">' + pct(r.changePct) + "</span>";
+      var tag = (!m.snap.custom && r.quoteDate && r.quoteDate !== m.asOf) ? '<span class="tag">' + dLabel(r.quoteDate) + "</span>" : "";
+      var m6 = typeof st.chg6m === "number" ? '<span class="' + cls(st.chg6m) + '">' + pct(st.chg6m) + "</span>" : "n/a";
+      return "<tr>" +
+        '<td class="stk" data-label="Stock"><b>' + r.ticker + '</b><span class="sub">' + esc(st.name || "") + "</span></td>" +
+        '<td class="num" data-label="Shares">' + nf(r.shares, 0) + "</td>" +
+        '<td class="num" data-label="Average cost">' + nf(r.avg, 2) + "</td>" +
+        '<td class="num" data-label="Price (KSh)"><span>' + nf(r.px, 2) + chg + tag + "</span></td>" +
+        '<td class="num" data-label="Value (' + cn + ')">' + numFmt(conv(r.val), false, 2) + "</td>" +
+        '<td class="num" data-label="Share of holdings"><span><span class="wbar" style="width:' + (r.weight / maxW * 36) + 'px"></span>' + nf(r.weight, 1) + "%</span></td>" +
+        '<td class="num ' + cls(r.pl) + '" data-label="Gain or loss (' + cn + ')">' + numFmt(conv(r.pl), true, 2) + "</td>" +
+        '<td class="num ' + cls(r.pl) + '" data-label="Return on cost">' + pct(r.plPct) + "</td>" +
+        '<td data-label="52-week range"><span class="rng num">' + nf(st.lo52, 2) + '<span class="track"><b style="left:' + pos + '%"></b></span>' + nf(st.hi52, 2) + "</span></td>" +
+        '<td class="num" data-label="Six months">' + m6 + "</td></tr>";
+    }).join("");
+    var total = '<tr><td class="stk" data-label="Stock"><b>Total shares</b></td><td class="num" data-label="Shares">' + nf(calc.sum(m.rows, function (r) { return r.shares; }), 0) + '</td><td data-label="Average cost"></td><td data-label="Price"></td><td class="num" data-label="Value (' + cn + ')"><b>' + numFmt(conv(s.holdings), false, 2) + '</b></td><td class="num" data-label="Share">100%</td><td class="num ' + cls(s.pl) + '" data-label="Gain or loss"><b>' + numFmt(conv(s.pl), true, 2) + '</b></td><td class="num ' + cls(s.pl) + '" data-label="Return"><b>' + pct(s.plPct) + "</b></td><td></td><td></td></tr>";
+    $("#holdTable").innerHTML = "<thead><tr><th>Stock</th><th>Shares</th><th>Avg cost</th><th>Price (KSh)</th><th>Value (' + cn + ')</th><th>Share</th><th>Gain or loss (' + cn + ')</th><th>Return</th><th>52-week range</th><th>6 months</th></tr></thead><tbody>" + body + total + "</tbody>";
+  }
+
+  function renderScenarios() {
+    var m = model, s = m.summary, host = $("#chScen"), mo = m.months, net = 1 - state.exitFee / 100;
+    function mk(path, color) { return { pts: path.map(function (p) { return { x: p.month, y: conv(p.total), t: calc.addMonths(m.asOf, p.month) + ": " + money(p.total) }; }), color: color }; }
+    var bear = mk(m.scen.bear, "var(--red)"), base = mk(m.scen.base, "var(--blue)"), bull = mk(m.scen.bull, "var(--green)");
+    var costLine = { pts: [{ x: 0, y: conv(s.cost) }, { x: mo, y: conv(s.cost) }], color: "var(--gold)", dash: true, w: 2 };
+    var lo = Math.min(conv(m.scen.bear[mo].total), conv(s.cost)) * 0.985, hi = Math.max(conv(m.scen.bull[mo].total), conv(s.cost)) * 1.015;
+    var ticks = []; for (var i = 0; i <= mo; i++) { var iso = calc.addMonths(m.asOf, i); ticks.push({ x: i, l: MON[+iso.slice(5, 7) - 1], a: i === 0 ? "start" : (i === mo ? "end" : "middle") }); }
+    host.innerHTML = charts.line({ w: width(host), h: 270, ml: 58, x0: 0, x1: mo, yMin: lo, yMax: hi, xTicks: ticks, series: [bear, base, bull, costLine], band: [0, 2], aria: "Value of shares under bear, base and bull scenarios against what you paid" });
+    $("#scSub").textContent = "From " + dLabel(m.asOf) + " to " + dLabel(calc.addMonths(m.asOf, mo)) + ". Each stock moves in a straight line to its end figure. Value of shares plus dividends" + (state.divOn ? " (expected dividends counted)" : " (dividends not counted)") + ".";
+    function cell(k, fn, c) { var e = m.scen[k][mo]; return '<td class="num ' + (c ? cls(c(e)) : "") + '">' + fn(e) + "</td>"; }
+    function row(label, fn, c) { return "<tr><td>" + label + "</td>" + ["bear", "base", "bull"].map(function (k) { return cell(k, fn, c); }).join("") + "</tr>"; }
+    $("#scTable").innerHTML = "<thead><tr><th>On " + dLabel(calc.addMonths(m.asOf, mo)) + "</th><th class=\"sc-bear\">Bear</th><th class=\"sc-base\">Base</th><th class=\"sc-bull\">Bull</th></tr></thead><tbody>" +
+      row("Value of shares", function (e) { return money(e.holdings); }) +
+      row("Dividends, after tax", function (e) { return money(e.dividends); }) +
+      row("Cash", function (e) { return money(s.cash); }) +
+      row("<b>Account value</b>", function (e) { return "<b>" + money(e.account) + "</b>"; }) +
+      row("Account against today", function (e) { return money(e.account - s.account, { plus: true }) + " (" + pct((e.account / s.account - 1) * 100) + ")"; }, function (e) { return e.account - s.account; }) +
+      row("Shares against what you paid", function (e) { return money(e.total - s.cost, { plus: true }) + " (" + pct((e.total / s.cost - 1) * 100) + ")"; }, function (e) { return e.total - s.cost; }) +
+      row("Same, after exit fee", function (e) { return money(e.holdings * net + e.dividends - s.cost, { plus: true }); }, function (e) { return e.holdings * net + e.dividends - s.cost; }) +
+      "</tbody>";
+  }
+
+  function renderShockTable() {
+    var tickers = model.rows.map(function (r) { return r.ticker; });
+    $("#shockTable").innerHTML = "<thead><tr><th>Stock</th><th class=\"sc-bear\">Bear %</th><th class=\"sc-base\">Base %</th><th class=\"sc-bull\">Bull %</th></tr></thead><tbody>" + tickers.map(function (t) {
+      return "<tr><td><b>" + t + "</b></td>" + ["bear", "base", "bull"].map(function (k) {
+        return '<td><input type="number" inputmode="decimal" step="1" data-k="' + k + '" data-t="' + t + '" value="' + (state.shocks[k][t] || 0) + '" aria-label="' + k + " case for " + t + ' in percent"></td>';
+      }).join("") + "</tr>";
+    }).join("") + "</tbody>";
+    $("#exitFee").value = state.exitFee; $("#wht").value = state.wht; $("#divOn").checked = !!state.divOn;
+  }
+
+  function renderHeat() {
+    var m = model, g = m.sens, maxAbs = 0;
+    g.cells.forEach(function (r) { r.forEach(function (c) { maxAbs = Math.max(maxAbs, Math.abs(c.pct)); }); });
+    $("#heatSub").textContent = "Change in total account value (" + money(g.account) + ") when " + g.ticker + " moves by the amount on the left and every other holding by the amount on top. Cash stays flat.";
+    var head = "<thead><tr><th>" + g.ticker + " / rest</th>" + g.cells[0].map(function (c) { return "<th>" + (c.b > 0 ? "+" : (c.b < 0 ? "\u2212" : "")) + Math.abs(c.b) + "%</th>"; }).join("") + "</tr></thead>";
+    var body = g.cells.map(function (row) {
+      var a = row[0].a;
+      return "<tr><td class=\"rowh\">" + (a > 0 ? "+" : (a < 0 ? "\u2212" : "")) + Math.abs(a) + "%</td>" + row.map(function (c) {
+        var p = maxAbs ? Math.min(62, Math.abs(c.pct) / maxAbs * 62) : 0, col = c.pct < 0 ? "var(--red)" : "var(--green)";
+        return '<td class="num" style="background:color-mix(in srgb,' + col + " " + p + '%,var(--surface))"><b>' + pct(c.pct) + "</b><br><span class=\"sub\">" + money(c.delta, { plus: true, d: 0 }) + "</span></td>";
+      }).join("") + "</tr>";
+    }).join("");
+    $("#heat").innerHTML = head + "<tbody>" + body + "</tbody>";
+  }
+
+  function renderDepth() {
+    var m = model, book = m.orderBook, host = $("#chDepth");
+    if (!m.impact) { host.innerHTML = '<p class="sub">No order book is stored for your largest holding.</p>'; return; }
+    var top = m.conc.top, lv = calc.depthSeries(book.bids);
+    $("#bookSub").textContent = "Buyers waiting in " + book.ticker + ", from your screenshot taken at " + book.capturedAt + ". Treat it as a sketch.";
+    host.innerHTML = charts.depth({ w: width(host), h: 250, levels: lv, ref: top.px, refLabel: "Quote " + nf(top.px, 2), mine: top.shares, mineLabel: "Your " + top.shares + " shares", yMax: Math.max(top.shares * 2, 60), aria: "Cumulative buy orders in the " + book.ticker + " order book compared with your position" });
+    var input = $("#sellN");
+    if (document.activeElement !== input) { input.value = state.sellN || top.shares; }
+    renderSell();
+  }
+
+  function renderSell() {
+    var m = model, out = $("#sellOut");
+    if (!m.impact) { out.textContent = ""; return; }
+    var top = m.conc.top, n = Math.max(1, Math.floor(+$("#sellN").value || 0)), r = calc.sellImpact(m.orderBook.bids, n, top.px);
+    if (r.unfilled > 0) {
+      out.textContent = "The sketch has only " + nf(r.filled, 0) + " shares of buyers, so a market order for " + nf(n, 0) + " would not fully fill. Use a limit order.";
+      return;
+    }
+    out.textContent = "Selling " + nf(n, 0) + " at market would average KSh " + nf(r.avg, 2) + " a share. Against the KSh " + nf(top.px, 2) + " quote that is " + kes(r.shortfall) + " (" + nf(r.shortfallPct, 1) + "%) less, before fees. A limit order avoids it.";
+  }
+
+  function renderCosts() {
+    var m = model, f = m.fees, s = m.summary, buys = f.rows.filter(function (r) { return r.side === "buy"; });
+    var h1 = $("#chFees"), h2 = $("#chScatter"), narrow = width(h1) < 520;
+    $("#feeSub").textContent = "As a percentage of the share cost. The dashed line is your average, " + nf(f.avgPct, 2) + "%.";
+    h1.innerHTML = charts.columns({
+      w: width(h1), h: 250, aria: "Fee as a percentage of share cost on each buy", valFmt: function (v) { return nf(v, 2); }, yFmt: function (v) { return nf(v, 1); },
+      items: buys.map(function (r) { return { l1: r.ticker, l2: narrow ? (+r.date.slice(8, 10)) + "/" + (+r.date.slice(5, 7)) : dLabel(r.date), value: r.feePct, color: r.fee <= 0.005 ? "var(--muted)" : "var(--gold)", tip: r.ticker + " " + dLabel(r.date) + ": fee " + money(r.fee) + " on " + money(r.gross) }; }),
+      line: { value: f.avgPct, label: narrow ? "" : "Average " + nf(f.avgPct, 2) + "%" }
+    });
+    h2.innerHTML = charts.scatter({
+      w: width(h2), h: 250, aria: "Order size against fee percentage", xLabel: "Order size (" + (state.cur === "KES" ? "KSh" : state.cur) + ")", xFmt: function (v) { return nf(v, 0); }, yFmt: function (v) { return nf(v, 1) + "%"; },
+      points: buys.map(function (r) { return { x: conv(r.gross), y: r.feePct, label: r.ticker, color: r.fee <= 0.005 ? "var(--muted)" : "var(--gold)", t: r.ticker + ": " + money(r.gross) + " order, fee " + nf(r.feePct, 2) + "%" }; }),
+      lines: [{ y: f.avgPct, label: "Average" }]
+    });
+    var round = f.avgPct + state.exitFee;
+    $("#costStats").innerHTML = [
+      [money(f.totalFees), "paid in fees on " + buys.length + " buys, " + nf(f.avgPct, 2) + "% of what the shares cost"],
+      [nf(round, 1) + "%", "estimated round trip: this average on the way in plus your " + nf(state.exitFee, 1) + "% exit-fee assumption"],
+      ["+" + nf(Math.max(0, s.breakevenPct), 1) + "%", "rise the shares need from here to return what you paid, after the exit fee"],
+      [money(s.exitCost), "what selling everything now would cost at " + nf(state.exitFee, 1) + "%"]
+    ].map(function (x) { return '<div class="stat"><b class="num">' + x[0] + "</b><span>" + x[1] + "</span></div>"; }).join("");
+  }
+
+  function renderRecords() {
+    var m = model, P = D.portfolio, X = D.prices, px = {};
+    m.rows.forEach(function (r) { px[r.ticker] = r.px; });
+    var body = m.fees.rows.slice().reverse().map(function (r) {
+      var worth = r.side === "buy" && px[r.ticker] !== undefined ? r.qty * px[r.ticker] : null, pl = worth === null ? null : worth - r.total;
+      return "<tr><td>" + dLabel(r.date) + " " + r.date.slice(0, 4) + "</td><td class=\"left\"><b>" + r.ticker + "</b></td><td class=\"left\">" + r.side + "</td><td class=\"num\">" + r.qty + "</td><td class=\"num\">" + nf(r.price, 2) + "</td><td class=\"num\">" + nf(r.fee, 2) + "</td><td class=\"num\">" + nf(r.feePct, 2) + "%</td><td class=\"num\">" + nf(r.total, 2) + "</td><td class=\"num\">" + (worth === null ? "" : nf(worth, 2)) + "</td><td class=\"num " + (pl === null ? "" : cls(pl)) + "\">" + (pl === null ? "" : numFmt(pl, true, 2)) + "</td><td class=\"num " + (pl === null ? "" : cls(pl)) + "\">" + (pl === null ? "" : pct((worth / r.total - 1) * 100)) + "</td></tr>";
+    }).join("");
+    var tg = m.fees.totalGross, tf = m.fees.totalFees;
+    $("#ledger").innerHTML = "<thead><tr><th>Date</th><th class=\"left\">Stock</th><th class=\"left\">Side</th><th>Shares</th><th>Price</th><th>Fee</th><th>Fee %</th><th>Paid (KSh)</th><th>Worth now</th><th>Gain or loss</th><th>Return</th></tr></thead><tbody>" + body + "</tbody><tfoot><tr><td colspan=\"5\">All orders</td><td class=\"num\">" + nf(tf, 2) + "</td><td class=\"num\">" + nf(tg ? tf / tg * 100 : 0, 2) + "%</td><td class=\"num\">" + nf(m.summary.cost, 2) + "</td><td class=\"num\">" + nf(m.summary.holdings, 2) + "</td><td class=\"num " + cls(m.summary.pl) + "\">" + numFmt(m.summary.pl, true, 2) + "</td><td class=\"num " + cls(m.summary.pl) + "\">" + pct(m.summary.plPct) + "</td></tr></tfoot>";
+
+    var cal = m.calendar;
+    $("#calSub").textContent = "Dates and amounts repeat last year's pattern from the stock pages, applied to the shares you hold. None of this has been declared. Withholding tax of " + nf(state.wht, 0) + "% is deducted.";
+    var crow = cal.upcoming.map(function (u) { return "<tr><td class=\"left\"><b>" + u.ticker + "</b></td><td>" + dFull(u.expectedEx) + "</td><td>" + dFull(u.expectedPay) + "</td><td class=\"num\">" + nf(u.amount, 2) + "</td><td class=\"num\">" + u.shares + "</td><td class=\"num\">" + money(u.net) + "</td><td class=\"wrap\">Expected, based on the " + dFull(u.basedOn) + " dividend</td></tr>"; }).join("") +
+      cal.missed.map(function (x) { return "<tr><td class=\"left\"><b>" + x.ticker + "</b></td><td>" + dFull(x.expectedEx) + "</td><td></td><td class=\"num\">" + nf(x.amount, 2) + "</td><td class=\"num\">" + x.shares + "</td><td class=\"num\">" + money(0) + "</td><td class=\"wrap\">Likely missed: first bought " + dFull(x.firstBuy) + ", after the usual ex-date (about " + money(x.gross) + " forgone if declared)</td></tr>"; }).join("");
+    $("#calendar").innerHTML = "<thead><tr><th>Stock</th><th>Ex-date</th><th>Pay date</th><th>Per share</th><th>Shares</th><th>You would get</th><th class=\"left\">Note</th></tr></thead><tbody>" + (crow || "<tr><td colspan=\"7\" class=\"wrap\">No dividends are expected inside the window.</td></tr>") + "</tbody>";
+
+    var items = P.openItems || [];
+    $("#todo").innerHTML = items.map(function (it) {
+      var checked = state.checks[it.id] === undefined ? it.status === "resolved" : state.checks[it.id];
+      return '<label><input type="checkbox" data-id="' + esc(it.id) + '"' + (checked ? " checked" : "") + "><div><b>" + esc(it.title) + (it.status === "resolved" ? ' <span class="tag" style="background:var(--green-bg);color:var(--green)">Resolved</span>' : "") + "</b><span>" + esc(it.detail) + "</span></div></label>";
+    }).join("");
+
+    var orows = (P.unreconciled || []).map(function (u) { return "<tr><td class=\"left\"><b>" + u.ticker + "</b> receipt</td><td class=\"num\">" + u.qty + " shares</td><td class=\"num\">" + nf(u.total, 2) + "</td><td class=\"wrap\">" + esc(u.status) + "</td></tr>"; }).join("") +
+      (P.unfilledOrders || []).map(function (u) { return "<tr><td class=\"left\"><b>" + u.ticker + "</b> " + u.side + " limit " + nf(u.limit, 2) + "</td><td class=\"num\">" + u.qty + " shares</td><td class=\"num\">" + nf(u.reserved, 2) + "</td><td class=\"wrap\">" + esc(u.status) + "</td></tr>"; }).join("");
+    $("#orders").innerHTML = "<thead><tr><th>Item</th><th>Size</th><th>Amount (KSh)</th><th class=\"left\">Status</th></tr></thead><tbody>" + orows + "</tbody>";
+    $("#appSnaps").innerHTML = "<thead><tr><th>Time</th><th>Value (KSh)</th><th>Return shown</th><th class=\"left\">Detail</th></tr></thead><tbody>" + (P.appSnapshots || []).map(function (a) { return "<tr><td>" + esc(a.time) + "</td><td class=\"num\">" + nf(a.value, 2) + "</td><td class=\"num\">" + pct(a.returnPct) + "</td><td class=\"wrap\">" + esc(a.note || "") + "</td></tr>"; }).join("") + "</tbody>";
+
+    var fx = X.fx || {}, idx = X.index;
+    $("#sources").innerHTML = [
+      "Trades, the 30 Sep valuation, order receipts, the order book and your cash balance come from your own ZiiDi screenshots and confirmation.",
+      "Prices come from: " + esc(X.source) + " Latest snapshot: " + esc(snapshotsSorted().slice(-1)[0].date) + ".",
+      idx ? esc(idx.name) + " " + nf(idx.value, 2) + ", up " + nf(idx.ytdPct, 1) + "% this year (as of " + esc(idx.asOf) + ")." : "",
+      fx.kesPer ? "Exchange rates are indicative: USD/KES " + nf(fx.kesPer.USD, 2) + " and EUR/KES " + nf(fx.kesPer.EUR, 2) + " (as of " + esc(fx.asOf) + ")." : "",
+      "Analyst notes come from fixed rules in js/insights.js. The optional Ask Claude panel sends only a summary of these numbers."
+    ].filter(Boolean).map(function (t) { return "<li>" + t + "</li>"; }).join("");
+  }
+
+  function renderCustomInputs() {
+    var host = $("#custom"), tickers = model.rows.map(function (r) { return r.ticker; });
+    host.innerHTML = tickers.map(function (t) { return '<label class="field">' + t + ' price (KSh)<input type="number" inputmode="decimal" step="0.01" min="0" data-t="' + t + '" value="' + (state.custom[t] !== undefined ? state.custom[t] : "") + '"></label>'; }).join("");
+    host.hidden = state.snap !== "custom";
+  }
+
+  function renderAskPanel() {
+    $("#askStatus").textContent = backend.label || "";
+    $("#askBtn").disabled = !backend.ai;
+    $("#askHint").textContent = backend.ai ? "Only a summary of the numbers on this page is sent." : "";
+    $("#quick").innerHTML = ai.QUICK.map(function (q) { return '<button type="button" data-q="' + esc(q) + '">' + esc(q) + "</button>"; }).join("");
+  }
+
+  /* ---------- render orchestration ---------- */
+  function renderCharts() {
+    heroChart(); renderWaterfall(); renderDeploy(); renderScenarios(); renderDepth(); renderCosts();
+  }
+  function renderAll() {
+    model = buildModel();
+    renderBar(); renderHero(); renderKpis(); renderInsights(); renderPlBars(); renderAllocation(); renderHoldings(); renderHeat();
+    renderWaterfall(); renderDeploy(); renderScenarios(); renderDepth(); renderCosts(); renderRecords();
+  }
+
+  /* ---------- events ---------- */
+  function fillControls() {
+    var snaps = snapshotsSorted().slice().reverse();
+    $("#snap").innerHTML = snaps.map(function (s) { return '<option value="' + s.date + '">' + dLabel(s.date) + ", " + esc(s.label.toLowerCase()) + "</option>"; }).join("") + '<option value="custom">Custom prices</option>';
+    $("#snap").value = state.snap;
+    $("#cur").innerHTML = ["KES", "USD", "EUR"].map(function (c) { return '<option value="' + c + '">' + ({ KES: "Kenyan shillings (KSh)", USD: "US dollars", EUR: "Euros" })[c] + "</option>"; }).join("");
+    $("#cur").value = state.cur;
+    $("#refreshBtn").hidden = !backend.refresh;
+  }
+
+  function bind() {
+    $("#snap").addEventListener("change", function (e) { state.snap = e.target.value; renderCustomInputs(); renderAll(); });
+    $("#cur").addEventListener("change", function (e) { state.cur = e.target.value; save(); renderAll(); });
+    $("#custom").addEventListener("input", function (e) {
+      var t = e.target.getAttribute("data-t"), v = parseFloat(e.target.value);
+      if (t && v > 0) { state.custom[t] = v; save(); renderAll(); }
+    });
+    $("#shockTable").addEventListener("input", function (e) {
+      var k = e.target.getAttribute("data-k"), t = e.target.getAttribute("data-t"), v = parseFloat(e.target.value);
+      if (k && t && !isNaN(v)) { state.shocks[k][t] = v; save(); model = buildModel(); renderScenarios(); renderHeat(); renderInsights(); }
+    });
+    function num(id, key) {
+      $(id).addEventListener("input", function (e) { var v = parseFloat(e.target.value); if (!isNaN(v) && v >= 0) { state[key] = v; save(); renderAll(); } });
+    }
+    num("#exitFee", "exitFee"); num("#wht", "wht");
+    $("#divOn").addEventListener("change", function (e) { state.divOn = e.target.checked; save(); renderAll(); });
+    $("#sellN").addEventListener("input", function (e) { var v = Math.floor(+e.target.value); state.sellN = v > 0 ? v : null; save(); renderSell(); });
+    $("#todo").addEventListener("change", function (e) { var id = e.target.getAttribute("data-id"); if (id) { state.checks[id] = e.target.checked; save(); } });
+    $("#printBtn").addEventListener("click", function () { try { window.print(); } catch (err) { /* blocked */ } });
+    $("#quick").addEventListener("click", function (e) { var q = e.target.getAttribute("data-q"); if (q) { $("#question").value = q; askClaude(); } });
+    $("#askBtn").addEventListener("click", askClaude);
+    $("#question").addEventListener("keydown", function (e) { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { askClaude(); } });
+    $("#refreshBtn").addEventListener("click", refreshPrices);
+    var timer;
+    window.addEventListener("resize", function () { clearTimeout(timer); timer = setTimeout(renderCharts, 150); });
+    try {
+      if ("IntersectionObserver" in window) {
+        var links = {}; Array.prototype.forEach.call(document.querySelectorAll(".nav a"), function (a) { links[a.getAttribute("href").slice(1)] = a; });
+        var io = new IntersectionObserver(function (entries) {
+          entries.forEach(function (en) { if (en.isIntersecting && links[en.target.id]) { Object.keys(links).forEach(function (k) { links[k].classList.toggle("on", k === en.target.id); }); } });
+        }, { rootMargin: "-30% 0px -60% 0px" });
+        Object.keys(links).forEach(function (id) { var el = document.getElementById(id); if (el) { io.observe(el); } });
+      }
+    } catch (err) { /* optional */ }
+  }
+
+  async function askClaude() {
+    var q = $("#question").value.trim(), box = $("#answer"), btn = $("#askBtn");
+    if (!q || !backend.ai) { return; }
+    box.className = "answer"; box.innerHTML = "<p class=\"sub\">Thinking\u2026</p>"; btn.disabled = true;
+    try {
+      var text = await ai.ask(backend, q, ai.buildContext(model), function (t) { if (t) { box.innerHTML = mdLite(t); } });
+      box.innerHTML = mdLite(text);
+    } catch (err) {
+      box.className = "answer error"; box.textContent = (err && err.message) ? err.message : "The request failed.";
+    } finally { btn.disabled = !backend.ai; }
+  }
+
+  async function refreshPrices() {
+    var btn = $("#refreshBtn"), chip = $("#freshness");
+    btn.disabled = true; btn.textContent = "Refreshing\u2026";
+    try {
+      var res = await fetch("api/refresh", { method: "POST" }), data = await res.json();
+      if (!res.ok) { throw new Error(data.error || "Refresh failed"); }
+      D.prices = data.prices; state.snap = snapshotsSorted().slice(-1)[0].date;
+      fillControls(); renderCustomInputs(); renderAll();
+      var failed = (data.report && data.report.failed && data.report.failed.length) ? " " + data.report.failed.length + " could not be read." : "";
+      chip.textContent = "Refreshed. " + ((data.report && data.report.updated) ? data.report.updated.length : 0) + " quotes updated." + failed;
+    } catch (err) {
+      $("#banner").innerHTML = "<b>Refresh did not work.</b> " + esc(err.message) + " You can still type prices in under Custom prices.";
+    } finally { btn.disabled = false; btn.textContent = "Refresh prices"; }
+  }
+
+  async function loadData() {
+    var inline = document.getElementById("inline-data");
+    if (inline) { return JSON.parse(inline.textContent); }
+    var r = await Promise.all([fetch("data/portfolio.json", { cache: "no-store" }), fetch("data/prices.json", { cache: "no-store" })]);
+    if (!r[0].ok || !r[1].ok) { throw new Error("The data files could not be loaded."); }
+    return { portfolio: await r[0].json(), prices: await r[1].json() };
+  }
+
+  async function start() {
+    try {
+      var data = await loadData();
+      D.portfolio = data.portfolio; D.prices = data.prices;
+    } catch (err) {
+      var box = $("#loadError"); box.hidden = false; $("#app").hidden = true;
+      box.innerHTML = "<h3>The dashboard could not load its data</h3><p class=\"sub\" style=\"margin-top:6px\">Browsers block local files opened by double-clicking. Start the small local server instead: run <code>npm start</code> in this folder and open <code>http://localhost:5173</code>. Or open <code>dist/standalone.html</code>, which has the data built in.</p>";
+      return;
+    }
+    initState();
+    var hasInline = !!document.getElementById("inline-data");
+    backend = hasInline ? { kind: "none", ai: false, refresh: false, label: "" } : await ai.detect();
+    if (hasInline) {
+      var sampler = await (window.claude && typeof window.claude.use === "function" ? window.claude.use("sample").catch(function () { return null; }) : Promise.resolve(null));
+      backend = sampler ? { kind: "artifact", ai: true, refresh: false, sampler: sampler, label: "Claude, asked from this page. You will be asked to allow it the first time." } : { kind: "none", ai: false, refresh: false, label: "Not connected. Run the local server with an API key to enable this." };
+    }
+    fillControls(); model = buildModel(); renderCustomInputs(); renderAskPanel(); renderShockTable(); bind(); renderAll();
+    var firstLink = document.querySelector(".nav a"); if (firstLink) { firstLink.classList.add("on"); }
+  }
+
+  start();
+})();

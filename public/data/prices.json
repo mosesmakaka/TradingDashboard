@@ -1,0 +1,46 @@
+{
+  "updated": "2026-10-12",
+  "source": "Mansa Markets (end-of-day). Not a live feed.",
+  "fx": { "kesPer": { "USD": 129.63, "EUR": 146.63 }, "asOf": "2026-10-09" },
+  "index": { "name": "NSE All Share Index (NASI)", "value": 245.34, "ytdPct": 32.1, "asOf": "2026-10-06" },
+  "stocks": {
+    "PORT": { "name": "E.A. Portland Cement", "sector": "Construction & Allied", "lo52": 55.00, "hi52": 125.00, "chg6m": 45.63,
+      "dividends": [ { "ex": "2025-01-02", "amount": 1.00, "pay": "2025-03-31" } ] },
+    "KPLC": { "name": "Kenya Power & Lighting", "sector": "Energy & Petroleum", "lo52": 11.35, "hi52": 24.50, "chg6m": 33.82,
+      "dividends": [
+        { "ex": "2026-02-24", "amount": 0.30, "pay": "2026-03-27" },
+        { "ex": "2025-12-03", "amount": 0.80, "pay": "2026-01-30" },
+        { "ex": "2025-03-03", "amount": 0.20, "pay": "2025-04-11" } ] },
+    "ABSA": { "name": "Absa Bank Kenya", "sector": "Banking", "lo52": 21.75, "hi52": 36.00, "chg6m": 7.29,
+      "dividends": [
+        { "ex": "2026-05-04", "amount": 1.85, "pay": "2026-05-19" },
+        { "ex": "2025-09-22", "amount": 0.20, "pay": "2025-10-15" },
+        { "ex": "2025-05-02", "amount": 1.55, "pay": "2025-05-22" } ] },
+    "KPC":  { "name": "Kenya Pipeline Company", "sector": "Not classified", "lo52": 9.00, "hi52": 9.94, "chg6m": -2.80, "dividends": [] },
+    "UNGA": { "name": "Unga Group", "sector": "Manufacturing & Allied", "lo52": 21.85, "hi52": 46.40, "chg6m": 34.00, "dividends": [] }
+  },
+  "snapshots": [
+    { "date": "2026-09-30", "label": "Your app, 8:32 PM", "source": "ZiiDi screenshot",
+      "quotes": {
+        "PORT": { "price": 116.98 }, "KPLC": { "price": 22.12 }, "ABSA": { "price": 32.59 },
+        "KPC":  { "price": 8.89 },   "UNGA": { "price": 38.58 } } },
+    { "date": "2026-10-06", "label": "Close", "source": "Mansa Markets NSE board",
+      "quotes": {
+        "PORT": { "price": 119.50, "change": 2.50,  "changePct": 2.14,  "asOf": "2026-10-06" },
+        "KPLC": { "price": 22.70,  "change": -0.05, "changePct": -0.22, "asOf": "2026-10-06" },
+        "ABSA": { "price": 33.00,  "change": -0.05, "changePct": -0.15, "asOf": "2026-10-06" },
+        "KPC":  { "price": 9.02,   "change": 0,     "changePct": 0,     "asOf": "2026-10-06" },
+        "UNGA": { "price": 38.00,  "change": -1.25, "changePct": -3.18, "asOf": "2026-10-06" } } },
+    { "date": "2026-10-09", "label": "Close", "source": "Mansa Markets stock pages",
+      "quotes": {
+        "PORT": { "price": 119.00, "change": 1.50,  "changePct": 1.28,  "asOf": "2026-10-09" },
+        "KPLC": { "price": 22.70,  "asOf": "2026-10-06" },
+        "ABSA": { "price": 33.10,  "change": 0.05,  "changePct": 0.15,  "asOf": "2026-10-09" },
+        "KPC":  { "price": 9.04,   "change": 0.04,  "changePct": 0.44,  "asOf": "2026-10-09" },
+        "UNGA": { "price": 39.25,  "change": -0.55, "changePct": -1.38, "asOf": "2026-10-09" } } }
+  ],
+  "watch": {
+    "NBV": { "name": "Nairobi Business Ventures", "price": 1.37, "asOf": "2026-10-06" },
+    "BKG": { "name": "BK Group", "price": 61.00, "asOf": "2026-10-06" }
+  }
+}
