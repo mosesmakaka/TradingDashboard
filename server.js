@@ -16,6 +16,7 @@ const {
   verifyRegistrationResponse
 } = require("@simplewebauthn/server");
 const marketData = require("./scripts/market-data");
+const mpesaImport = require("./scripts/mpesa-import");
 const { SYSTEM } = require("./public/js/ai.js");
 
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
@@ -23,6 +24,7 @@ const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const INVITE_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_PASSKEYS = 2;
 const MAX_BODY_SIZE = 200 * 1024;
+const MAX_STATEMENT_BODY_SIZE = 256 * 1024;
 const OWNER_ID = "legacy-owner";
 
 function loadEnv() {
@@ -142,8 +144,8 @@ function createServer(options) {
     });
   }
 
-  async function readJson(req) {
-    try { return JSON.parse(await readBody(req, MAX_BODY_SIZE)); }
+  async function readJson(req, limit) {
+    try { return JSON.parse(await readBody(req, limit || MAX_BODY_SIZE)); }
     catch (e) {
       if (e.status) { throw e; }
       throw Object.assign(new Error("Send a valid JSON request."), { status: 400 });
@@ -369,6 +371,19 @@ function createServer(options) {
       fs.writeFileSync(pricesPath, JSON.stringify(prices), { mode: 0o600, flag: "wx" });
     }
     return targetDir;
+  }
+
+  function readTenantPortfolio(userId) {
+    const file = path.join(initializeTenantData(userId), "portfolio.json");
+    return JSON.parse(fs.readFileSync(file, "utf8"));
+  }
+
+  function writeTenantPortfolio(userId, portfolio) {
+    const file = path.join(initializeTenantData(userId), "portfolio.json");
+    const tmp = file + "." + crypto.randomBytes(8).toString("hex") + ".tmp";
+    fs.writeFileSync(tmp, JSON.stringify(portfolio), { mode: 0o600, flag: "wx" });
+    fs.renameSync(tmp, file);
+    fs.chmodSync(file, 0o600);
   }
 
   function serveStatic(req, res, pathname, userId) {
@@ -851,6 +866,55 @@ function createServer(options) {
         if (url.pathname === "/api/refresh" && req.method === "POST") {
           if (!trusted(req)) { return sendJson(res, 403, { error: "Request not allowed." }); }
           await marketData.refresh({ userId: current.userId, dataDir: tenantDataDir(current.userId) });
+        }
+        if (url.pathname === "/api/mpesa/preview" && req.method === "POST") {
+          if (!trusted(req)) { return sendJson(res, 403, { error: "Request not allowed." }); }
+          const body = await readJson(req, MAX_STATEMENT_BODY_SIZE);
+          if (!body || typeof body !== "object" || Array.isArray(body)) { return sendJson(res, 400, { error: "Send a valid CSV preview request." }); }
+          const transactions = mpesaImport.parseCsv(body.csv);
+          const portfolio = readTenantPortfolio(current.userId);
+          const existing = new Map((portfolio.mpesaImports || []).map((item) => [item.id, item]));
+          const duplicateIds = [];
+          for (const transaction of transactions) {
+            const previous = existing.get(transaction.id);
+            if (previous && !mpesaImport.sameTransaction(previous, transaction)) {
+              return sendJson(res, 409, { error: "An imported transaction ID already exists with different details. Check the statement before importing." });
+            }
+            if (previous) { duplicateIds.push(transaction.id); }
+          }
+          return sendJson(res, 200, { transactions, duplicateIds });
+        }
+        if (url.pathname === "/api/mpesa/import" && req.method === "POST") {
+          if (!trusted(req)) { return sendJson(res, 403, { error: "Request not allowed." }); }
+          const body = await readJson(req, MAX_STATEMENT_BODY_SIZE);
+          if (!body || typeof body !== "object" || Array.isArray(body)) { return sendJson(res, 400, { error: "Send a valid statement import request." }); }
+          if (body.consent !== true) { return sendJson(res, 400, { error: "Confirm that you chose this statement and want to store it in your private account." }); }
+          const transactions = mpesaImport.parseCsv(body.csv);
+          const portfolio = readTenantPortfolio(current.userId);
+          const result = mpesaImport.importTransactions(portfolio, transactions, new Date().toISOString());
+          if (result.imported) { writeTenantPortfolio(current.userId, portfolio); }
+          return sendJson(res, 200, { ...result, portfolio });
+        }
+        if (url.pathname === "/api/mpesa/reconcile" && req.method === "POST") {
+          if (!trusted(req)) { return sendJson(res, 403, { error: "Request not allowed." }); }
+          const body = await readJson(req);
+          if (!body || typeof body !== "object" || Array.isArray(body)) { return sendJson(res, 400, { error: "Send a valid reconciliation request." }); }
+          if (body.confirm !== true) { return sendJson(res, 400, { error: "Confirm the selected mappings before updating your ledger." }); }
+          const portfolio = readTenantPortfolio(current.userId);
+          const prices = JSON.parse(fs.readFileSync(path.join(initializeTenantData(current.userId), "prices.json"), "utf8"));
+          const result = mpesaImport.reconcile(portfolio, body.decisions, prices.stocks);
+          writeTenantPortfolio(current.userId, portfolio);
+          return sendJson(res, 200, { ...result, portfolio });
+        }
+        if (url.pathname === "/api/mpesa/delete" && req.method === "POST") {
+          if (!trusted(req)) { return sendJson(res, 403, { error: "Request not allowed." }); }
+          const body = await readJson(req);
+          if (!body || typeof body !== "object" || Array.isArray(body)) { return sendJson(res, 400, { error: "Send a valid deletion request." }); }
+          if (body.confirm !== true) { return sendJson(res, 400, { error: "Confirm deletion of imported statement data." }); }
+          const portfolio = readTenantPortfolio(current.userId);
+          const result = mpesaImport.deleteImports(portfolio);
+          if (result.deleted) { writeTenantPortfolio(current.userId, portfolio); }
+          return sendJson(res, 200, { ...result, portfolio });
         }
         if (url.pathname === "/api/insights" && req.method === "POST") {
           if (!trusted(req)) { return sendJson(res, 403, { error: "Request not allowed." }); }

@@ -41,6 +41,7 @@
     <a href="#risk">Risk</a>
     <a href="#costs">Costs</a>
     <a href="#records">Records</a>
+    <a href="#mpesa">M-Pesa import</a>
   </nav>
 
   <div id="loadError" class="panel" hidden></div>
@@ -151,6 +152,29 @@
       <header class="sec-head"><h2>Records</h2><p>The trade ledger, expected dividends, open items from your account, and the data behind this page.</p></header>
       <div class="grid">
         <div class="span-12"><h3 class="blockh">Trade ledger</h3><div class="tablewrap"><table id="ledger"></table></div></div>
+        <div class="panel span-12" id="mpesa">
+          <h3>M-Pesa statement import</h3>
+          <p class="sub">Import a CSV you downloaded yourself. This does not connect to Safaricom or access your account.</p>
+          <div id="mpesaTools" hidden>
+            <p class="mpesa-help">Accepted columns, in any order: <code>transaction_id,date,description,amount,currency</code>. Use one transaction per row, dates as <code>YYYY-MM-DD</code>, signed KES amounts with up to two decimals and no thousands separators or currency symbol (debits negative, credits positive), and <code>KES</code>. UTF-8 CSV only; maximum 100 KB and 500 transactions. Safaricom's native statement formats are not advertised as supported.</p>
+            <p class="mpesa-help">The file is read for preview and is not saved as an uploaded file. Imported rows are private to your account. Nothing changes your cash or trades until you review and apply each mapping.</p>
+            <div class="mpesa-actions">
+              <label class="field">CSV statement<input id="mpesaFile" type="file" accept=".csv,text/csv"></label>
+              <button type="button" class="btn" id="mpesaPreviewBtn">Preview statement</button>
+            </div>
+            <p id="mpesaStatus" class="answer" aria-live="polite"></p>
+            <div id="mpesaPreview" hidden></div>
+            <label class="check-inline mpesa-consent"><input type="checkbox" id="mpesaConsent"> I chose this statement and want to store its transactions in my private account.</label>
+            <button type="button" class="btn" id="mpesaImportBtn" disabled>Import reviewed transactions</button>
+            <div id="mpesaPending"></div>
+            <div class="mpesa-actions">
+              <button type="button" class="btn" id="mpesaApplyBtn" disabled>Apply selected mappings</button>
+              <button type="button" class="btn ghost" id="mpesaDeleteBtn" hidden>Delete imported data and reverse mapped entries</button>
+            </div>
+            <div id="mpesaHistory"></div>
+          </div>
+          <p id="mpesaStandalone" class="mpesa-help" hidden>Statement import requires the private Node or Cloudflare account service and is unavailable in this standalone file.</p>
+        </div>
         <div class="span-12"><h3 class="blockh">Dividend calendar</h3><p class="sub" id="calSub"></p><div class="tablewrap"><table id="calendar" style="min-width:0"></table></div></div>
         <div class="span-6"><h3 class="blockh">Open items</h3><div class="todo" id="todo"></div></div>
         <div class="span-6"><h3 class="blockh">Orders and receipts</h3><div class="tablewrap"><table id="orders" style="min-width:0"></table></div>
