@@ -11,9 +11,15 @@
     "start": "node server.js",
     "refresh": "node scripts/refresh-prices.js",
     "build": "node scripts/build-standalone.js",
+    "dev:cloudflare": "wrangler dev",
+    "db:apply": "wrangler d1 migrations apply nse-portfolio-dashboard --remote",
+    "deploy": "wrangler deploy",
     "test": "node --test"
   },
   "dependencies": {
     "@simplewebauthn/server": "^14.0.3"
+  },
+  "devDependencies": {
+    "wrangler": "^4.149.0"
   }
 }

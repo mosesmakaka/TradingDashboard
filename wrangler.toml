@@ -1,0 +1,16 @@
+name = "nse-portfolio-dashboard"
+main = "worker.mjs"
+compatibility_date = "2026-10-13"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nse-portfolio-dashboard"
+database_id = "00000000000000000000000000000000"
+migrations_dir = "migrations"
