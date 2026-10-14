@@ -20,10 +20,14 @@ function safeJson(obj) { return JSON.stringify(obj).replace(/</g, "\\u003c").rep
 function build() {
   let html = read("index.html");
   html = html.replace(/<link rel="stylesheet" href="css\/styles\.css">/, () => "<style>\n" + read("css/styles.css") + "\n</style>");
-  html = html.replace(/<script src="(js\/[^"]+)"><\/script>/g, (m, src) => "<script>\n" + safeScript(read(src)) + "\n</script>");
   const data = { portfolio: JSON.parse(read("data/portfolio.json")), prices: JSON.parse(read("data/prices.json")) };
-  // The data block goes before the app scripts so app.js can find it.
-  html = html.replace("<script>\n/*\n * calc.js", () => '<script type="application/json" id="inline-data">' + safeJson(data) + "</script>\n<script>\n/*\n * calc.js");
+  html = html.replace(/<script src="js\/calc\.js"><\/script>/, () => {
+    return '<script type="application/json" id="inline-data">' + safeJson(data) + '</script>\n<script>\n' + safeScript(read("js/calc.js")) + "\n</script>";
+  });
+  html = html.replace(/<script src="(js\/[^"]+)"><\/script>/g, (m, src) => {
+    if (src === "js/calc.js") { return ""; }
+    return "<script>\n" + safeScript(read(src)) + "\n</script>";
+  });
   if (!html.includes('id="inline-data"')) { throw new Error("Could not place the inline data block."); }
   return html;
 }
