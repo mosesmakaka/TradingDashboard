@@ -88,10 +88,12 @@ function createServer(options) {
     const target = path.join(dataDir, name);
     if (!fs.existsSync(target) || seedHashes[name] !== sourceHash) {
       fs.copyFileSync(source, target);
+      fs.chmodSync(target, 0o600);
       seedHashes[name] = sourceHash;
     }
   }
   fs.writeFileSync(seedFile, JSON.stringify(seedHashes), { mode: 0o600 });
+  fs.chmodSync(seedFile, 0o600);
 
   function readState() {
     if (!fs.existsSync(authFile)) {
@@ -368,6 +370,7 @@ function createServer(options) {
         orderBook: { ticker: "", capturedAt: "", last: 0, bids: [], offers: [] }
       };
       fs.writeFileSync(portfolioPath, JSON.stringify(portfolio), { mode: 0o600, flag: "wx" });
+      fs.chmodSync(portfolioPath, 0o600);
     }
     const pricesPath = path.join(targetDir, "prices.json");
     if (!fs.existsSync(pricesPath)) {
@@ -375,6 +378,7 @@ function createServer(options) {
       prices.watch = {};
       prices.snapshots = [{ date: new Date().toISOString().slice(0, 10), label: "No account prices yet", source: "Shared market reference data", quotes: {} }];
       fs.writeFileSync(pricesPath, JSON.stringify(prices), { mode: 0o600, flag: "wx" });
+      fs.chmodSync(pricesPath, 0o600);
     }
     return targetDir;
   }
