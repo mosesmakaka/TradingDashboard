@@ -124,6 +124,16 @@ section{margin-top:44px}
 .chart svg{display:block;width:100%;height:auto;max-width:100%}
 .chart-point{cursor:help;transition:filter .15s ease}
 .chart-point:focus-visible{outline:none;stroke:var(--blue)!important;stroke-width:3.5!important;filter:drop-shadow(0 0 2px var(--blue))}
+.chart-line:not(.chart-line-dashed){stroke-dasharray:1;stroke-dashoffset:1;animation:chart-draw .85s cubic-bezier(.2,.7,.2,1) forwards}
+.chart-bar{transform-box:fill-box;transform-origin:center bottom;animation:chart-rise .55s cubic-bezier(.2,.7,.2,1) both}
+.chart-bar:nth-of-type(2n){animation-delay:.06s}
+.chart-bar:nth-of-type(3n){animation-delay:.12s}
+.chart-slice{transform-box:fill-box;transform-origin:center;animation:chart-slice-in .55s cubic-bezier(.2,.7,.2,1) both}
+.chart-dot{transform-box:fill-box;transform-origin:center;animation:chart-dot-in .32s ease-out both}
+@keyframes chart-draw{to{stroke-dashoffset:0}}
+@keyframes chart-rise{from{transform:scaleY(.04);opacity:.55}to{transform:scaleY(1);opacity:1}}
+@keyframes chart-slice-in{from{opacity:.35}to{opacity:1}}
+@keyframes chart-dot-in{from{transform:scale(.45);opacity:.35}to{transform:scale(1);opacity:1}}
 .gl{stroke:var(--rule);stroke-width:1}
 .zero{stroke:var(--muted);stroke-width:1.2}
 .conn{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
@@ -220,6 +230,11 @@ td.wrap{white-space:normal;text-align:left}
 .checks{margin:0;padding-left:18px;font-size:14px;color:var(--muted)}
 .checks li{margin:2px 0}
 .src-line{font-size:12px;color:var(--muted)}
+.note-details{border-top:1px solid var(--rule);padding-top:8px}
+.note-details summary{width:fit-content;color:var(--blue);font-size:13px;font-weight:600;cursor:pointer}
+.note-details p{margin:8px 0;font-size:14px}
+.note-details .checks{margin-bottom:8px}
+.note-details[open] summary{margin-bottom:4px}
 
 /* ask */
 .ask{margin-top:18px}
@@ -1183,7 +1198,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
         d = s.pts.map(function (p, i) { return (i ? "L" : "M") + n(X(p.x)) + "," + n(Y(p.y)); }).join("");
       }
       if (!s.hidden) {
-        g += '<path d="' + d + '" fill="none" style="stroke:' + s.color + '" stroke-width="' + (s.w || 2.4) + '"' + (s.dash ? ' stroke-dasharray="5 4"' : "") + ' stroke-linejoin="round" stroke-linecap="round"/>';
+        g += '<path class="chart-line' + (s.dash ? " chart-line-dashed" : "") + '" pathLength="1" d="' + d + '" fill="none" style="stroke:' + s.color + '" stroke-width="' + (s.w || 2.4) + '"' + (s.dash ? ' stroke-dasharray="5 4"' : "") + ' stroke-linejoin="round" stroke-linecap="round"/>';
       }
       if (s.dots) {
         s.pts.forEach(function (p) {
@@ -1213,7 +1228,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
       var x = m.l + bw * i + (bw - barW) / 2, top = Math.max(s.start, s.end), bot = Math.min(s.start, s.end);
       var yTop = Y(top), h = Math.max(1.5, Y(bot) - Y(top));
       var color = s.kind === "total" ? "var(--ink)" : (s.kind === "fees" ? "var(--gold)" : (s.value >= 0 ? "var(--green)" : "var(--red)"));
-      g += '<rect x="' + n(x) + '" y="' + n(yTop) + '" width="' + n(barW) + '" height="' + n(h) + '" rx="2" style="fill:' + color + '"' + pointAttrs(s.label + ": " + o.fmt(s.value)) + "</rect>";
+      g += '<rect class="chart-bar" x="' + n(x) + '" y="' + n(yTop) + '" width="' + n(barW) + '" height="' + n(h) + '" rx="2" style="fill:' + color + '"' + pointAttrs(s.label + ": " + o.fmt(s.value)) + "</rect>";
       if (i < steps.length - 1) {
         var ny = Y(s.end);
         g += '<line class="conn" x1="' + n(x + barW) + '" x2="' + n(m.l + bw * (i + 1) + (bw - barW) / 2) + '" y1="' + n(ny) + '" y2="' + n(ny) + '"/>';
@@ -1239,7 +1254,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
         var gap = Math.min(0.025, sweep / 4), a0 = a + gap, a1 = a + sweep - gap, large = (a1 - a0) > Math.PI ? 1 : 0;
         d = "M" + pt(R, a0) + "A" + R + "," + R + " 0 " + large + " 1 " + pt(R, a1) + "L" + pt(r, a1) + "A" + r + "," + r + " 0 " + large + " 0 " + pt(r, a0) + "Z";
       }
-      g += '<path d="' + d + '" fill-rule="evenodd" style="fill:' + s.color + '"' + pointAttrs(s.label + ": " + (s.tip || nf(s.value / total * 100, 1) + "%")) + "</path>";
+      g += '<path class="chart-slice" d="' + d + '" fill-rule="evenodd" style="fill:' + s.color + '"' + pointAttrs(s.label + ": " + (s.tip || nf(s.value / total * 100, 1) + "%")) + "</path>";
       a += sweep;
     });
     var c = o.center || [];
@@ -1265,7 +1280,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
       if (i === lv.length - 1) { d += "L" + n(X(x0)) + "," + n(Y(l.cum)); }
     });
     g += '<path d="' + d + "L" + n(X(x0)) + "," + n(Y(0)) + 'Z" style="fill:var(--blue)" fill-opacity=".16" stroke="none"/>';
-    g += '<path d="' + d + '" fill="none" style="stroke:var(--blue)" stroke-width="2.2" stroke-linejoin="round"/>';
+    g += '<path class="chart-line" pathLength="1" d="' + d + '" fill="none" style="stroke:var(--blue)" stroke-width="2.2" stroke-linejoin="round"/>';
     var lastLabelX = -1e9;
     lv.forEach(function (l) {
       g += '<circle cx="' + n(X(l.price)) + '" cy="' + n(Y(l.cum)) + '" r="3.6" style="fill:var(--surface);stroke:var(--blue)" stroke-width="2"' + pointAttrs(nf(l.qty, 0) + " shares at " + nf(l.price, 2) + " (" + nf(l.cum, 0) + " cumulative)") + "</circle>";
@@ -1305,7 +1320,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
       g += '<text class="note" x="' + (m.l + 6) + '" y="' + n(Y(l.y) - 6) + '" text-anchor="start">' + esc(l.label) + "</text>";
     });
     pts.forEach(function (p) {
-      g += '<circle cx="' + n(X(p.x)) + '" cy="' + n(Y(p.y)) + '" r="' + (p.r || 6) + '" style="fill:' + (p.color || "var(--green)") + '" fill-opacity=".85"' + pointAttrs(p.t || "Data point: " + nf(p.x, 2) + ", " + nf(p.y, 2)) + "</circle>";
+      g += '<circle class="chart-dot" cx="' + n(X(p.x)) + '" cy="' + n(Y(p.y)) + '" r="' + (p.r || 6) + '" style="fill:' + (p.color || "var(--green)") + '" fill-opacity=".85"' + pointAttrs(p.t || "Data point: " + nf(p.x, 2) + ", " + nf(p.y, 2)) + "</circle>";
     });
     var placed = [];
     pts.slice().sort(function (a, b) { return a.x - b.x; }).forEach(function (p) {
@@ -1332,7 +1347,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
     var g = yAxis(ticks, m, W, Y, decimalsFor(ticks), o.yFmt);
     items.forEach(function (it, i) {
       var x = m.l + bw * i + (bw - barW) / 2, h = Math.max(1.5, Y(0) - Y(it.value));
-      g += '<rect x="' + n(x) + '" y="' + n(Y(it.value)) + '" width="' + n(barW) + '" height="' + n(h) + '" rx="2" style="fill:' + (it.color || "var(--green)") + '"' + pointAttrs(it.tip || it.l1 + ": " + nf(it.value, 2)) + "</rect>";
+      g += '<rect class="chart-bar" x="' + n(x) + '" y="' + n(Y(it.value)) + '" width="' + n(barW) + '" height="' + n(h) + '" rx="2" style="fill:' + (it.color || "var(--green)") + '"' + pointAttrs(it.tip || it.l1 + ": " + nf(it.value, 2)) + "</rect>";
       g += '<text class="pl" x="' + n(x + barW / 2) + '" y="' + n(Y(it.value) - 6) + '" text-anchor="middle">' + esc(o.valFmt ? o.valFmt(it.value) : nf(it.value, 1)) + "</text>";
       g += '<text class="xl" x="' + n(x + barW / 2) + '" y="' + (H - 24) + '" text-anchor="middle">' + esc(it.l1) + "</text>";
       if (it.l2) { g += '<text class="xl" x="' + n(x + barW / 2) + '" y="' + (H - 10) + '" text-anchor="middle">' + esc(it.l2) + "</text>"; }
@@ -1820,7 +1835,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
     $("#notes").innerHTML = m.notes.map(function (n) {
       var facts = n.facts && n.facts.length ? '<div class="facts num">' + n.facts.map(function (f) { return "<div><span>" + esc(f[0]) + "</span><b>" + esc(f[1]) + "</b></div>"; }).join("") + "</div>" : "";
       var checks = n.checks && n.checks.length ? '<ul class="checks">' + n.checks.map(function (c) { return "<li>" + esc(c) + "</li>"; }).join("") + "</ul>" : "";
-      return '<article class="note-card" data-level="' + n.level + '"><div class="note-head"><span class="pill">' + LEVEL_LABEL[n.level] + '</span><span class="note-area">' + esc(n.area) + "</span></div><h3>" + esc(n.title) + "</h3><p>" + esc(n.body) + "</p>" + facts + checks + '<span class="src-line">Based on: ' + esc(n.source) + "</span></article>";
+      return '<article class="note-card" data-level="' + n.level + '"><div class="note-head"><span class="pill">' + LEVEL_LABEL[n.level] + '</span><span class="note-area">' + esc(n.area) + "</span></div><h3>" + esc(n.title) + "</h3>" + facts + '<details class="note-details"><summary>Why it matters and what to check</summary><p>' + esc(n.body) + "</p>" + checks + '<span class="src-line">Based on: ' + esc(n.source) + "</span></details></article>";
     }).join("");
   }
 

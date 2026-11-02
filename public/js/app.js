@@ -277,7 +277,7 @@
     $("#notes").innerHTML = m.notes.map(function (n) {
       var facts = n.facts && n.facts.length ? '<div class="facts num">' + n.facts.map(function (f) { return "<div><span>" + esc(f[0]) + "</span><b>" + esc(f[1]) + "</b></div>"; }).join("") + "</div>" : "";
       var checks = n.checks && n.checks.length ? '<ul class="checks">' + n.checks.map(function (c) { return "<li>" + esc(c) + "</li>"; }).join("") + "</ul>" : "";
-      return '<article class="note-card" data-level="' + n.level + '"><div class="note-head"><span class="pill">' + LEVEL_LABEL[n.level] + '</span><span class="note-area">' + esc(n.area) + "</span></div><h3>" + esc(n.title) + "</h3><p>" + esc(n.body) + "</p>" + facts + checks + '<span class="src-line">Based on: ' + esc(n.source) + "</span></article>";
+      return '<article class="note-card" data-level="' + n.level + '"><div class="note-head"><span class="pill">' + LEVEL_LABEL[n.level] + '</span><span class="note-area">' + esc(n.area) + "</span></div><h3>" + esc(n.title) + "</h3>" + facts + '<details class="note-details"><summary>Why it matters and what to check</summary><p>' + esc(n.body) + "</p>" + checks + '<span class="src-line">Based on: ' + esc(n.source) + "</span></details></article>";
     }).join("");
   }
 

@@ -67,6 +67,10 @@ test("charts return well-formed SVG without NaN", () => {
   out.forEach((svg) => { assert.ok(svg.startsWith("<svg") && svg.endsWith("</svg>")); assert.ok(!/NaN|undefined|Infinity/.test(svg), svg.slice(0, 120)); });
   assert.match(out[0], /width="100%" height="auto" role="group"/);
   assert.match(out[0], /tabindex="0" focusable="true" role="img" aria-label="Data point: 1\.00"/);
+  assert.match(out[0], /class="chart-line" pathLength="1"/);
+  assert.match(out[1], /class="chart-bar"/);
+  assert.match(out[2], /class="chart-slice"/);
+  assert.match(out[5], /class="chart-dot"/);
 });
 
 test("history periods filter snapshot points and respond to accessible button interaction", () => {

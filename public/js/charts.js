@@ -75,7 +75,7 @@
         d = s.pts.map(function (p, i) { return (i ? "L" : "M") + n(X(p.x)) + "," + n(Y(p.y)); }).join("");
       }
       if (!s.hidden) {
-        g += '<path d="' + d + '" fill="none" style="stroke:' + s.color + '" stroke-width="' + (s.w || 2.4) + '"' + (s.dash ? ' stroke-dasharray="5 4"' : "") + ' stroke-linejoin="round" stroke-linecap="round"/>';
+        g += '<path class="chart-line' + (s.dash ? " chart-line-dashed" : "") + '" pathLength="1" d="' + d + '" fill="none" style="stroke:' + s.color + '" stroke-width="' + (s.w || 2.4) + '"' + (s.dash ? ' stroke-dasharray="5 4"' : "") + ' stroke-linejoin="round" stroke-linecap="round"/>';
       }
       if (s.dots) {
         s.pts.forEach(function (p) {
@@ -105,7 +105,7 @@
       var x = m.l + bw * i + (bw - barW) / 2, top = Math.max(s.start, s.end), bot = Math.min(s.start, s.end);
       var yTop = Y(top), h = Math.max(1.5, Y(bot) - Y(top));
       var color = s.kind === "total" ? "var(--ink)" : (s.kind === "fees" ? "var(--gold)" : (s.value >= 0 ? "var(--green)" : "var(--red)"));
-      g += '<rect x="' + n(x) + '" y="' + n(yTop) + '" width="' + n(barW) + '" height="' + n(h) + '" rx="2" style="fill:' + color + '"' + pointAttrs(s.label + ": " + o.fmt(s.value)) + "</rect>";
+      g += '<rect class="chart-bar" x="' + n(x) + '" y="' + n(yTop) + '" width="' + n(barW) + '" height="' + n(h) + '" rx="2" style="fill:' + color + '"' + pointAttrs(s.label + ": " + o.fmt(s.value)) + "</rect>";
       if (i < steps.length - 1) {
         var ny = Y(s.end);
         g += '<line class="conn" x1="' + n(x + barW) + '" x2="' + n(m.l + bw * (i + 1) + (bw - barW) / 2) + '" y1="' + n(ny) + '" y2="' + n(ny) + '"/>';
@@ -131,7 +131,7 @@
         var gap = Math.min(0.025, sweep / 4), a0 = a + gap, a1 = a + sweep - gap, large = (a1 - a0) > Math.PI ? 1 : 0;
         d = "M" + pt(R, a0) + "A" + R + "," + R + " 0 " + large + " 1 " + pt(R, a1) + "L" + pt(r, a1) + "A" + r + "," + r + " 0 " + large + " 0 " + pt(r, a0) + "Z";
       }
-      g += '<path d="' + d + '" fill-rule="evenodd" style="fill:' + s.color + '"' + pointAttrs(s.label + ": " + (s.tip || nf(s.value / total * 100, 1) + "%")) + "</path>";
+      g += '<path class="chart-slice" d="' + d + '" fill-rule="evenodd" style="fill:' + s.color + '"' + pointAttrs(s.label + ": " + (s.tip || nf(s.value / total * 100, 1) + "%")) + "</path>";
       a += sweep;
     });
     var c = o.center || [];
@@ -157,7 +157,7 @@
       if (i === lv.length - 1) { d += "L" + n(X(x0)) + "," + n(Y(l.cum)); }
     });
     g += '<path d="' + d + "L" + n(X(x0)) + "," + n(Y(0)) + 'Z" style="fill:var(--blue)" fill-opacity=".16" stroke="none"/>';
-    g += '<path d="' + d + '" fill="none" style="stroke:var(--blue)" stroke-width="2.2" stroke-linejoin="round"/>';
+    g += '<path class="chart-line" pathLength="1" d="' + d + '" fill="none" style="stroke:var(--blue)" stroke-width="2.2" stroke-linejoin="round"/>';
     var lastLabelX = -1e9;
     lv.forEach(function (l) {
       g += '<circle cx="' + n(X(l.price)) + '" cy="' + n(Y(l.cum)) + '" r="3.6" style="fill:var(--surface);stroke:var(--blue)" stroke-width="2"' + pointAttrs(nf(l.qty, 0) + " shares at " + nf(l.price, 2) + " (" + nf(l.cum, 0) + " cumulative)") + "</circle>";
@@ -197,7 +197,7 @@
       g += '<text class="note" x="' + (m.l + 6) + '" y="' + n(Y(l.y) - 6) + '" text-anchor="start">' + esc(l.label) + "</text>";
     });
     pts.forEach(function (p) {
-      g += '<circle cx="' + n(X(p.x)) + '" cy="' + n(Y(p.y)) + '" r="' + (p.r || 6) + '" style="fill:' + (p.color || "var(--green)") + '" fill-opacity=".85"' + pointAttrs(p.t || "Data point: " + nf(p.x, 2) + ", " + nf(p.y, 2)) + "</circle>";
+      g += '<circle class="chart-dot" cx="' + n(X(p.x)) + '" cy="' + n(Y(p.y)) + '" r="' + (p.r || 6) + '" style="fill:' + (p.color || "var(--green)") + '" fill-opacity=".85"' + pointAttrs(p.t || "Data point: " + nf(p.x, 2) + ", " + nf(p.y, 2)) + "</circle>";
     });
     var placed = [];
     pts.slice().sort(function (a, b) { return a.x - b.x; }).forEach(function (p) {
@@ -224,7 +224,7 @@
     var g = yAxis(ticks, m, W, Y, decimalsFor(ticks), o.yFmt);
     items.forEach(function (it, i) {
       var x = m.l + bw * i + (bw - barW) / 2, h = Math.max(1.5, Y(0) - Y(it.value));
-      g += '<rect x="' + n(x) + '" y="' + n(Y(it.value)) + '" width="' + n(barW) + '" height="' + n(h) + '" rx="2" style="fill:' + (it.color || "var(--green)") + '"' + pointAttrs(it.tip || it.l1 + ": " + nf(it.value, 2)) + "</rect>";
+      g += '<rect class="chart-bar" x="' + n(x) + '" y="' + n(Y(it.value)) + '" width="' + n(barW) + '" height="' + n(h) + '" rx="2" style="fill:' + (it.color || "var(--green)") + '"' + pointAttrs(it.tip || it.l1 + ": " + nf(it.value, 2)) + "</rect>";
       g += '<text class="pl" x="' + n(x + barW / 2) + '" y="' + n(Y(it.value) - 6) + '" text-anchor="middle">' + esc(o.valFmt ? o.valFmt(it.value) : nf(it.value, 1)) + "</text>";
       g += '<text class="xl" x="' + n(x + barW / 2) + '" y="' + (H - 24) + '" text-anchor="middle">' + esc(it.l1) + "</text>";
       if (it.l2) { g += '<text class="xl" x="' + n(x + barW / 2) + '" y="' + (H - 10) + '" text-anchor="middle">' + esc(it.l2) + "</text>"; }
