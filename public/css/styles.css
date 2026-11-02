@@ -109,6 +109,16 @@ section{margin-top:44px}
 .chart svg{display:block;width:100%;height:auto;max-width:100%}
 .chart-point{cursor:help;transition:filter .15s ease}
 .chart-point:focus-visible{outline:none;stroke:var(--blue)!important;stroke-width:3.5!important;filter:drop-shadow(0 0 2px var(--blue))}
+.chart-line:not(.chart-line-dashed){stroke-dasharray:1;stroke-dashoffset:1;animation:chart-draw .85s cubic-bezier(.2,.7,.2,1) forwards}
+.chart-bar{transform-box:fill-box;transform-origin:center bottom;animation:chart-rise .55s cubic-bezier(.2,.7,.2,1) both}
+.chart-bar:nth-of-type(2n){animation-delay:.06s}
+.chart-bar:nth-of-type(3n){animation-delay:.12s}
+.chart-slice{transform-box:fill-box;transform-origin:center;animation:chart-slice-in .55s cubic-bezier(.2,.7,.2,1) both}
+.chart-dot{transform-box:fill-box;transform-origin:center;animation:chart-dot-in .32s ease-out both}
+@keyframes chart-draw{to{stroke-dashoffset:0}}
+@keyframes chart-rise{from{transform:scaleY(.04);opacity:.55}to{transform:scaleY(1);opacity:1}}
+@keyframes chart-slice-in{from{opacity:.35}to{opacity:1}}
+@keyframes chart-dot-in{from{transform:scale(.45);opacity:.35}to{transform:scale(1);opacity:1}}
 .gl{stroke:var(--rule);stroke-width:1}
 .zero{stroke:var(--muted);stroke-width:1.2}
 .conn{stroke:var(--muted);stroke-width:1;stroke-dasharray:3 3}
@@ -205,6 +215,11 @@ td.wrap{white-space:normal;text-align:left}
 .checks{margin:0;padding-left:18px;font-size:14px;color:var(--muted)}
 .checks li{margin:2px 0}
 .src-line{font-size:12px;color:var(--muted)}
+.note-details{border-top:1px solid var(--rule);padding-top:8px}
+.note-details summary{width:fit-content;color:var(--blue);font-size:13px;font-weight:600;cursor:pointer}
+.note-details p{margin:8px 0;font-size:14px}
+.note-details .checks{margin-bottom:8px}
+.note-details[open] summary{margin-bottom:4px}
 
 /* ask */
 .ask{margin-top:18px}
