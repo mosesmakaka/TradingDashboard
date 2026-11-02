@@ -10,7 +10,7 @@
   var MARKET_SOURCES = ["MansaAPI Nairobi Securities Exchange", "RapidAPI Nairobi Securities Exchange"];
   function isMarketSnapshot(snapshot) { return MARKET_SOURCES.indexOf(snapshot.source) !== -1; }
   var D = { portfolio: null, prices: null };
-  var state = { snap: "latest", cur: "KES", exitFee: 1.6, wht: 5, divOn: true, shocks: null, custom: {}, checks: {}, sellN: null, theme: "system", density: "comfortable", colorblind: false, motion: "system", calmMode: false, watchlist: null, holdingSearch: "", holdingSort: "value", instrumentSearch: "", historyRange: "all" };
+  var state = { cur: "KES", exitFee: 1.6, wht: 5, divOn: true, shocks: null, checks: {}, sellN: null, theme: "system", density: "comfortable", colorblind: false, motion: "system", calmMode: false, watchlist: null, holdingSearch: "", holdingSort: "value", instrumentSearch: "", historyRange: "all" };
   var backend = { kind: "none", ai: false, refresh: false, label: "" };
   var installPrompt = null, swRegistration = null, activateOnUpdate = false, pwaDismissed = false, motionObserver = null, motionPreference = null, motionPreferenceListener = null;
   var model = null;
@@ -127,7 +127,7 @@
   /* ---------- persistence ---------- */
   function save() {
     try {
-      localStorage.setItem(STORE, JSON.stringify({ cur: state.cur, exitFee: state.exitFee, wht: state.wht, divOn: state.divOn, shocks: state.shocks, custom: state.custom, checks: state.checks, sellN: state.sellN, theme: state.theme, density: state.density, colorblind: state.colorblind, motion: state.motion, calmMode: state.calmMode, watchlist: state.watchlist, holdingSort: state.holdingSort, historyRange: state.historyRange }));
+      localStorage.setItem(STORE, JSON.stringify({ cur: state.cur, exitFee: state.exitFee, wht: state.wht, divOn: state.divOn, shocks: state.shocks, checks: state.checks, sellN: state.sellN, theme: state.theme, density: state.density, colorblind: state.colorblind, motion: state.motion, calmMode: state.calmMode, watchlist: state.watchlist, holdingSort: state.holdingSort, historyRange: state.historyRange }));
     } catch (e) { /* storage unavailable */ }
   }
   function snapshotsByDate() { return history.snapshotsByDate(D.prices.snapshots); }
@@ -152,8 +152,6 @@
     var a = D.portfolio.assumptions, latest = latestSnapshot();
     state.exitFee = a.exitFeePct; state.wht = a.withholdingTaxPct; state.divOn = a.includeDividends; state.shocks = clone(a.shocks);
     state.watchlist = Object.keys(D.prices.watch || {});
-    state.custom = {}; Object.keys(latest.quotes).forEach(function (t) { state.custom[t] = latest.quotes[t].price; });
-    state.snap = "latest";
     try {
       var s = JSON.parse(localStorage.getItem(STORE) || "null");
       if (s && typeof s === "object") {
@@ -161,7 +159,6 @@
         ["exitFee", "wht"].forEach(function (k) { if (typeof s[k] === "number") { state[k] = s[k]; } });
         if (typeof s.divOn === "boolean") { state.divOn = s.divOn; }
         if (s.shocks) { ["bear", "base", "bull"].forEach(function (k) { if (s.shocks[k]) { Object.assign(state.shocks[k], s.shocks[k]); } }); }
-        if (s.custom) { Object.assign(state.custom, s.custom); }
         if (s.checks) { state.checks = s.checks; }
         if (typeof s.sellN === "number") { state.sellN = s.sellN; }
         if (["system", "light", "dark"].indexOf(s.theme) >= 0) { state.theme = s.theme; }
@@ -192,13 +189,7 @@
 
   /* ---------- model ---------- */
   function currentSnap() {
-    var latest = latestSnapshot();
-    if (state.snap === "custom") {
-      var quotes = {};
-      Object.keys(state.custom).forEach(function (t) { quotes[t] = { price: state.custom[t] }; });
-      return { date: latest.date, label: "Custom prices", source: "Prices you typed in", quotes: quotes, custom: true };
-    }
-    return latest;
+    return latestSnapshot();
   }
 
   function buildModel() {
@@ -219,8 +210,8 @@
     var book = P.orderBook, top = conc.top;
     var impact = (top && book && top.ticker === book.ticker) ? calc.sellImpact(book.bids, top.shares, top.px) : null;
     var sens = calc.sensitivity(rows, cash, [-30, -20, -10, 0, 10, 20], [-10, -5, 0, 5, 10]);
-    var stale = snap.custom ? [] : rows.filter(function (r) { return r.quoteDate && r.quoteDate !== asOf; }).map(function (r) { return r.ticker; });
-    var missingQuotes = snap.custom ? [] : rows.filter(function (r) { return r.estimated; }).map(function (r) { return r.ticker; });
+    var stale = rows.filter(function (r) { return r.quoteDate && r.quoteDate !== asOf; }).map(function (r) { return r.ticker; });
+    var missingQuotes = rows.filter(function (r) { return r.estimated; }).map(function (r) { return r.ticker; });
     var m20 = null;
     sens.cells.forEach(function (row) { row.forEach(function (c) { if (c.a === -20 && c.b === 0) { m20 = c; } }); });
     var bearEnd = scen.bear[months];
@@ -245,32 +236,26 @@
     var m = model, snap = m.snap;
     $("#acctName").textContent = D.portfolio.account.name + " on the " + D.portfolio.account.exchange.replace(/ \(NSE\)/, "");
     var chip = $("#freshness");
-    chip.textContent = snap.custom ? "Custom prices · not a market feed" : "Latest · " + dLabel(snap.date);
+    chip.textContent = "Latest · " + dLabel(snap.date);
     chip.className = "chip" + (m.stale.length || m.missingQuotes.length ? " stale" : "");
     var timestamp = snap.asOf || snap.timestamp;
     var formattedTime = formatSnapshotTime(snap);
-    $("#snapshotTime").textContent = snap.custom
-      ? ""
-      : (formattedTime ? "Latest provider time: " + formattedTime : "");
+    $("#snapshotTime").textContent = formattedTime ? "Latest provider time: " + formattedTime : "";
     var provenance = timestamp ? " Provider timestamp: " + esc(timestamp) + "." : "";
     var cacheNote = snap.cachedAt ? " Shared quote cache fetched at " + esc(snap.cachedAt) + "." : "";
     var cadenceNote = isMarketSnapshot(snap)
       ? " Quotes are cached here for up to 30 minutes; this is not a tick-by-tick feed."
       : " These are dated snapshots, not a live stream.";
-    var b = snap.custom
-      ? "<b>Custom prices.</b> These are the prices you typed in above. Nothing on this page is fetched, so update them whenever you like."
-      : "<b>Latest available snapshot · " + longDate(snap.date) + ", " + esc(snap.label.toLowerCase()) + ".</b> " + esc(snap.source) + "." + provenance + cacheNote + cadenceNote
-        + (m.stale.length ? " Quotes for " + esc(m.stale.join(", ")) + " are from an earlier session." : "")
-        + (m.missingQuotes.length ? (isMarketSnapshot(snap) ? " The market API did not return a quote for " : " No quote is recorded for ") + esc(m.missingQuotes.join(", ")) + "; the displayed value uses the last recorded trade price and is estimated." : "");
+    var b = "<b>Latest available snapshot · " + longDate(snap.date) + ", " + esc(snap.label.toLowerCase()) + ".</b> " + esc(snap.source) + "." + provenance + cacheNote + cadenceNote
+      + (m.stale.length ? " Quotes for " + esc(m.stale.join(", ")) + " are from an earlier session." : "")
+      + (m.missingQuotes.length ? (isMarketSnapshot(snap) ? " The market API did not return a quote for " : " No quote is recorded for ") + esc(m.missingQuotes.join(", ")) + "; the displayed value uses the last recorded trade price and is estimated." : "");
     $("#banner").innerHTML = b;
-    $("#bannerSummary").textContent = snap.custom
-      ? "Custom prices · not independently verified"
-      : longDate(snap.date) + " · " + snap.source + (m.missingQuotes.length ? " · " + m.missingQuotes.length + " estimated" : (m.stale.length ? " · older quotes present" : " · quote coverage complete"));
-    chip.setAttribute("aria-label", snap.custom ? "Custom prices entered by you, not a market feed" : "Latest available stored price snapshot dated " + longDate(snap.date) + (formattedTime ? "; provider time " + formattedTime : "") + (m.stale.length ? "; some stock quotes are older" : "") + (m.missingQuotes.length ? "; no quote for " + m.missingQuotes.join(", ") + ", displayed values are estimates" : ""));
+    $("#bannerSummary").textContent = longDate(snap.date) + " · " + snap.source + (m.missingQuotes.length ? " · " + m.missingQuotes.length + " estimated" : (m.stale.length ? " · older quotes present" : " · quote coverage complete"));
+    chip.setAttribute("aria-label", "Latest available stored price snapshot dated " + longDate(snap.date) + (formattedTime ? "; provider time " + formattedTime : "") + (m.stale.length ? "; some stock quotes are older" : "") + (m.missingQuotes.length ? "; no quote for " + m.missingQuotes.join(", ") + ", displayed values are estimates" : ""));
     var feedNote = backend.marketData && backend.marketData.available
       ? "NSE quote refresh keeps the provider's timestamp and shared-cache time; each snapshot is stored to your account."
       : "This page uses only its stored price snapshots; refresh is unavailable until the server is configured.";
-    $("#footNote").innerHTML = "Prices are snapshots, not a tick-by-tick stream. " + feedNote + " Use <b>Custom prices</b> to enter a quote yourself. This is decision support, not financial advice; small NSE stocks can be thin and scenario figures are assumptions, not predictions.";
+    $("#footNote").innerHTML = "Prices are snapshots, not a tick-by-tick stream. " + feedNote + " When a quote is missing, the last recorded trade price is shown as an estimate. This is decision support, not financial advice; small NSE stocks can be thin and scenario figures are assumptions, not predictions.";
   }
 
   function renderHero() {
@@ -317,11 +302,9 @@
     $("#pulseCoverageBar").style.transform = "scaleX(" + coverage / 100 + ")";
     $("#pulseCoverageNote").textContent = !rowCount
       ? "No stock quotes are needed yet."
-      : (m.snap.custom
-        ? "Custom prices are entered by you and are not provider-verified."
-        : (pricedCount < rowCount
-          ? "Estimated from last trade: " + m.missingQuotes.join(", ") + "."
-          : "Every holding has a quote in this snapshot.")) + (m.stale.length ? " Older quote: " + m.stale.join(", ") + "." : "");
+      : (pricedCount < rowCount
+        ? "Estimated from last trade: " + m.missingQuotes.join(", ") + "."
+        : "Every holding has a quote in this snapshot.") + (m.stale.length ? " Older quote: " + m.stale.join(", ") + "." : "");
 
     var afterCosts = s.netLiq + s.cash;
     $("#pulseExit").textContent = money(afterCosts, { d: 0 });
@@ -526,7 +509,7 @@
       var chg = r.change === null ? "" : ' <span class="' + cls(r.change) + '" title="Provider-reported change per share">(' + numFmt(r.change, true, 2) + (r.changePct === null ? "" : " · " + pct(r.changePct)) + ")</span>";
       var tag = r.estimated
         ? '<span class="tag" title="The market API did not return a quote; this is the last recorded trade price">Estimated · no quote</span>'
-        : (!m.snap.custom && r.quoteDate && r.quoteDate !== m.asOf) ? '<span class="tag">' + dLabel(r.quoteDate) + "</span>" : "";
+        : (r.quoteDate && r.quoteDate !== m.asOf) ? '<span class="tag">' + dLabel(r.quoteDate) + "</span>" : "";
       var m6 = typeof st.chg6m === "number" ? '<span class="' + cls(st.chg6m) + '">' + pct(st.chg6m) + "</span>" : "n/a";
       var range = !hasRange
         ? '<span class="rng num" title="No valid saved 52-week range is available">n/a</span>'
@@ -570,7 +553,7 @@
     }).join("");
     $("#watchTable").innerHTML = "<thead><tr><th class=\"left\">Instrument</th><th>Saved price (KSh)</th><th>Move</th><th>Quote date</th><th class=\"left\">Reference</th><th>Watchlist</th><th>Explore</th></tr></thead><tbody>" + matches.map(function (item) {
       var q = (snap.quotes && snap.quotes[item.ticker]) || model.watch[item.ticker] || null;
-      var date = q && (q.asOf || q.date) || (!snap.custom && q ? snap.date : "");
+      var date = q && (q.asOf || q.date) || (q ? snap.date : "");
       var price = q && typeof q.price === "number" ? nf(q.price, 2) : "n/a";
       var move = q && typeof q.changePct === "number" ? '<span class="' + cls(q.changePct) + '">' + pct(q.changePct) + "</span>" : "n/a";
       var action = state.watchlist.indexOf(item.ticker) >= 0
@@ -806,12 +789,6 @@
       || !Array.prototype.some.call(document.querySelectorAll("[data-mpesa-action]"), function (select) { return select.value !== "pending"; });
   }
 
-  function renderCustomInputs() {
-    var host = $("#custom"), tickers = model.rows.map(function (r) { return r.ticker; });
-    host.innerHTML = tickers.map(function (t) { return '<label class="field">' + t + ' price (KSh)<input type="number" inputmode="decimal" step="0.01" min="0" data-t="' + t + '" value="' + (state.custom[t] !== undefined ? state.custom[t] : "") + '"></label>'; }).join("");
-    host.hidden = state.snap !== "custom";
-  }
-
   function renderAskPanel() {
     $("#askStatus").textContent = backend.label || "";
     $("#askBtn").disabled = !backend.ai;
@@ -922,8 +899,6 @@
 
   /* ---------- events ---------- */
   function fillControls() {
-    $("#customPricesBtn").setAttribute("aria-pressed", state.snap === "custom" ? "true" : "false");
-    $("#customPricesBtn").textContent = state.snap === "custom" ? "Use latest prices" : "Custom prices";
     $("#cur").innerHTML = ["KES", "USD", "EUR"].map(function (c) { return '<option value="' + c + '">' + ({ KES: "Kenyan shillings (KSh)", USD: "US dollars", EUR: "Euros" })[c] + "</option>"; }).join("");
     $("#cur").value = state.cur;
     $("#refreshBtn").hidden = !backend.refresh;
@@ -934,10 +909,6 @@
   }
 
   function bind() {
-    $("#customPricesBtn").addEventListener("click", function () {
-      state.snap = state.snap === "custom" ? "latest" : "custom";
-      $("#refreshStatus").textContent = ""; fillControls(); renderAll(); renderCustomInputs();
-    });
     $("#historyRangeControls").addEventListener("click", function (event) {
       var button = event.target.closest && event.target.closest("[data-history-range]");
       if (!button || button.disabled) { return; }
@@ -1013,10 +984,6 @@
       if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
         e.preventDefault(); document.getElementById("holdingSearch").focus();
       }
-    });
-    $("#custom").addEventListener("input", function (e) {
-      var t = e.target.getAttribute("data-t"), v = parseFloat(e.target.value);
-      if (t && v > 0) { state.custom[t] = v; save(); renderAll(); }
     });
     $("#shockTable").addEventListener("input", function (e) {
       var k = e.target.getAttribute("data-k"), t = e.target.getAttribute("data-t"), v = parseFloat(e.target.value);
@@ -1181,14 +1148,14 @@
     try {
       var res = await fetch("api/refresh", { method: "POST" }), data = await res.json();
       if (!res.ok) { throw new Error(data.error || "Refresh failed"); }
-      D.prices = data.prices; state.snap = "latest";
-      fillControls(); renderAll(); renderCustomInputs();
+      D.prices = data.prices;
+      fillControls(); renderAll();
       var refreshedSnapshot = latestSnapshot(), providerTime = formatSnapshotTime(refreshedSnapshot);
       $("#refreshStatus").textContent = "Dashboard updated across all sections with " + data.report.updated.length + " NSE quotes"
         + (providerTime ? " · provider time " + providerTime : " · provider time unavailable")
         + (data.report.cacheHit ? " · shared cache reused." : " · shared cache refreshed.");
     } catch (err) {
-      $("#banner").innerHTML = "<b>Refresh did not work.</b> " + esc(err.message) + " You can still type prices in under Custom prices.";
+      $("#banner").innerHTML = "<b>Refresh did not work.</b> " + esc(err.message) + " Your saved snapshot is unchanged; positions without a quote remain estimated from the last recorded trade.";
     } finally { btn.disabled = false; btn.textContent = "Refresh prices"; }
   }
 
@@ -1221,7 +1188,7 @@
       var sampler = await (window.claude && typeof window.claude.use === "function" ? window.claude.use("sample").catch(function () { return null; }) : Promise.resolve(null));
       backend = sampler ? { kind: "artifact", ai: true, refresh: false, sampler: sampler, label: "Claude, asked from this page. You will be asked to allow it the first time." } : { kind: "none", ai: false, refresh: false, label: "Not connected. Run the local server with an API key to enable this." };
     }
-    fillControls(); model = buildModel(); renderCustomInputs(); renderAskPanel(); renderShockTable(); bind(); renderAll(); initMotion();
+    fillControls(); model = buildModel(); renderAskPanel(); renderShockTable(); bind(); renderAll(); initMotion();
     var firstLink = document.querySelector(".nav a"); if (firstLink) { firstLink.classList.add("on"); }
     registerPwa(hasInline);
   }

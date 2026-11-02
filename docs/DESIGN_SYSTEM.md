@@ -23,8 +23,9 @@ The UI uses its existing local system-font stack and tabular numerals (`.num`). 
 ## Interaction patterns
 
 - **Controls:** native form elements with visible focus rings; preferences are saved in the current browser/device.
-- **Navigation:** a grouped, persistent section rail on wide screens; a compact anchored strip on tablets; and four primary destinations plus a searchable "More" sheet on phones. Ctrl/Cmd+K opens the same section palette; `/` focuses the holdings filter when focus is not already in a text control.
+- **Navigation:** a grouped, persistent section rail on wide screens; a compact anchored strip on tablets; and four primary destinations plus a searchable "More" sheet on phones. Floating navigation uses a restrained CSS glass-like approximation (translucent surface, border highlight, backdrop blur and saturation), not Apple's native refraction APIs; portfolio cards and data visualizations stay opaque. It falls back to solid surfaces when blur is unsupported or reduced transparency is requested. Ctrl/Cmd+K opens the same section palette; `/` focuses the holdings filter when focus is not already in a text control.
 - **Data states:** an initial skeleton appears while private account data loads; snapshot and quote dates remain visible; unavailable quotes are shown as `n/a`.
+- **Quote handling:** the latest provider snapshot is the only selectable valuation source. Missing quotes fall back to last recorded trade prices marked as estimates; users cannot enter manual overrides.
 - **Tables:** holdings can be filtered and sorted; the portfolio value-history chart has an adjacent table alternative.
 - **Records:** trade-ledger CSV export is an explicit user-initiated local download; it does not transmit data to a service.
 - **Charts:** current SVG chart builders remain in place. Chart marks have keyboard focus and labels. History defaults to All and can be viewed over 1M/3M/6M/1Y; these controls filter the view only. Snapshot history is not interpolated into invented daily data.

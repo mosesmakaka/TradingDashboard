@@ -234,7 +234,7 @@
       out.push({
         id: "stale", level: "watch", area: "Data", source: "Price feed",
         title: m.stale.join(", ") + (m.stale.length > 1 ? " quotes are" : " quote is") + " older than the rest",
-        body: "The prices for " + m.stale.join(", ") + " come from an earlier session than " + D(m.asOf) + ", so today's total mixes dates. Run a refresh, or choose Custom prices and type in the current quote.",
+        body: "The prices for " + m.stale.join(", ") + " come from an earlier session than " + D(m.asOf) + ", so today's total mixes dates. Refresh again when the provider has current quotes; until then, treat these older prices with caution.",
         facts: [],
         checks: []
       });

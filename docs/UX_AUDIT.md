@@ -10,7 +10,7 @@ The audit includes a source review, existing tests, targeted characterization te
 
 | Surface | Current purpose and interaction |
 |---|---|
-| Portfolio overview | Latest selected market snapshot, portfolio value/return and cost context, status/pulse cards, dated snapshot provenance, and explicit Custom prices override. There is no snapshot-date chooser; the history chart has 1M/3M/6M/1Y/All view controls and defaults to All. |
+| Portfolio overview | Latest market snapshot, portfolio value/return and cost context, status/pulse cards, and dated snapshot provenance. There is no manual price override or snapshot-date chooser; the history chart has 1M/3M/6M/1Y/All view controls and defaults to All. |
 | Portfolio signals | Rule-based insight cards with progressive disclosure, plus an optional portfolio Q&A area. |
 | Performance | Value-versus-cost history, contribution/waterfall, per-stock gain/loss, and money-deployed visualizations. Historical points come from stored dated data; incomplete quote coverage is excluded rather than filled with invented prices. |
 | Allocation | Account split, sectors, and concentration. |
@@ -67,7 +67,7 @@ These are source-file byte counts compressed as concatenated assets, not measure
 
 ## Characterization coverage added
 
-Before any calculation or screen refactor, tests now pin current behavior for an empty account, a single holding valued from a custom-price input, and a missing-quote fallback. Insight tests pin the empty-account message, single-position headline, insight ordering/titles, and concentration evidence. Existing calculation, history, and insight tests continue to cover the representative multi-holding portfolio and historical data. These tests are characterization only: financial formulas and insight behavior were not changed.
+Before any calculation or screen refactor, tests now pin current behavior for an empty account, a single holding valued from a quote, and a missing-quote fallback. Insight tests pin the empty-account message, single-position headline, insight ordering/titles, and concentration evidence. Existing calculation, history, and insight tests continue to cover the representative multi-holding portfolio and historical data. These tests are characterization only: financial formulas and insight behavior were not changed.
 
 ## Decision record and validation
 

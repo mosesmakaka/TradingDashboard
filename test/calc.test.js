@@ -32,7 +32,7 @@ test("positions at the 9 Oct close", () => {
   near(s.breakevenPct, 3.46, 0.01);
 });
 
-test("characterization: empty, one-position custom-price, and missing-quote portfolios", () => {
+test("characterization: empty, one-position quoted, and missing-quote portfolios", () => {
   const emptyRows = calc.buildPositions([], {}).rows;
   const emptySummary = calc.summarize(emptyRows, 25);
   assert.deepEqual(emptyRows, []);
@@ -42,14 +42,14 @@ test("characterization: empty, one-position custom-price, and missing-quote port
   assert.equal(calc.concentration(emptyRows).top, null);
 
   const trade = [{ date: "2026-01-01", ticker: "AAA", side: "buy", qty: 10, price: 10, total: 102 }];
-  const customRows = calc.buildPositions(trade, { AAA: { price: 12 } }).rows;
-  const customSummary = calc.summarize(customRows, 25, { exitFeePct: 1.6 });
+  const quotedRows = calc.buildPositions(trade, { AAA: { price: 12 } }).rows;
+  const quotedSummary = calc.summarize(quotedRows, 25, { exitFeePct: 1.6 });
   assert.deepEqual(
-    customRows.map(({ ticker, shares, cost, val, pl, estimated, px }) => ({ ticker, shares, cost, val, pl, estimated, px })),
+    quotedRows.map(({ ticker, shares, cost, val, pl, estimated, px }) => ({ ticker, shares, cost, val, pl, estimated, px })),
     [{ ticker: "AAA", shares: 10, cost: 102, val: 120, pl: 18, estimated: false, px: 12 }]
   );
   assert.deepEqual(
-    { account: customSummary.account, holdings: customSummary.holdings, cost: customSummary.cost, pl: customSummary.pl, fees: customSummary.fees, exitCost: customSummary.exitCost },
+    { account: quotedSummary.account, holdings: quotedSummary.holdings, cost: quotedSummary.cost, pl: quotedSummary.pl, fees: quotedSummary.fees, exitCost: quotedSummary.exitCost },
     { account: 145, holdings: 120, cost: 102, pl: 18, fees: 2, exitCost: 1.92 }
   );
 

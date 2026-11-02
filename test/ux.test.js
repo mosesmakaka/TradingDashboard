@@ -61,7 +61,8 @@ test("dashboard exposes device settings, watchlist, and keyboard navigation", ()
   for (const range of ["1m", "3m", "6m", "1y", "all"]) {
     assert.match(html, new RegExp('data-history-range="' + range + '"'));
   }
-  assert.match(app, /state\.snap === "custom" \? "Use latest prices" : "Custom prices"/);
+  assert.doesNotMatch(html, /Custom prices|customPricesBtn|id="custom"/);
+  assert.doesNotMatch(app, /state\.custom|customPricesBtn|renderCustomInputs|snap\.custom/);
   assert.match(html, /id="exportTrades"/);
   assert.match(app, /e\.metaKey \|\| e\.ctrlKey/);
   assert.match(app, /#navMore/);
@@ -93,7 +94,7 @@ test("dashboard exposes device settings, watchlist, and keyboard navigation", ()
   assert.match(app, /Provider-reported change per share/);
   assert.match(app, /See " \+ additional.length \+ " more/);
   assert.match(app, /Provider time<\/th>/);
-  assert.match(app, /state\.snap = "latest";[\s\S]{0,80}fillControls\(\); renderAll\(\); renderCustomInputs\(\);/);
+  assert.match(app, /Latest available snapshot/);
   assert.match(app, /Dashboard updated across all sections with/);
 });
 
@@ -111,7 +112,7 @@ test("mobile dashboard groups controls and provides an accessible animated glass
   assert.match(app, /No complete portfolio-value point is plotted/);
   assert.match(app, /estimated price for /);
   assert.match(app, /setAttribute\("aria-current", "location"\)/);
-  assert.match(tokens, /@media\(max-width:900px\)[\s\S]*?\.sidebar\{[\s\S]*?position:fixed;[\s\S]*?background:var\(--surface\);[\s\S]*?animation:dock-enter/);
+  assert.match(tokens, /@media\(max-width:900px\)[\s\S]*?\.sidebar\{[\s\S]*?position:fixed;[\s\S]*?background:var\(--glass-fill\);[\s\S]*?animation:dock-enter/);
   assert.match(tokens, /@supports \(\(backdrop-filter:blur\(1px\)\) or \(-webkit-backdrop-filter:blur\(1px\)\)\)/);
   assert.match(tokens, /@keyframes dock-enter/);
   assert.match(tokens, /@keyframes dock-icon-pop/);
@@ -119,6 +120,10 @@ test("mobile dashboard groups controls and provides an accessible animated glass
   assert.match(app, /motionObserver\.unobserve\(entry\.target\)/);
   assert.match(tokens, /@keyframes hero-halo/);
   assert.match(tokens, /@keyframes pulse-arrive/);
+  assert.match(tokens, /prefers-reduced-transparency:reduce/);
+  assert.match(tokens, /@media\(forced-colors:active\)/);
+  assert.match(tokens, /linear-gradient\(135deg,var\(--glass-highlight\),transparent 42%\)/);
+  assert.doesNotMatch(text("public/css/styles.css"), /\.pwa-status\{background:color-mix/);
   assert.match(tokens, /body\.motion-ready #app>\.reveal-section\.is-visible/);
   assert.match(tokens, /prefers-reduced-motion:reduce\)\{\.pulse-meter i,\.pulse-card\{transition:none\}\.hero-main::after\{animation:none\}/);
   assert.match(tokens, /\.brand-row\{display:flex/);

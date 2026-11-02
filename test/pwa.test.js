@@ -47,9 +47,9 @@ test("responsive dashboard exposes accessible landmarks and reduced-motion fallb
   assert.doesNotMatch(html, /<input type="date" id="snap"/);
   assert.doesNotMatch(html, /id="latestSnapBtn"/);
   assert.doesNotMatch(html, /class="period-control"|data-period="/);
-  assert.match(html, /id="customPricesBtn"/);
+  assert.doesNotMatch(html, /customPricesBtn|id="custom"/);
   assert.match(designTokens, /width:min\(540px,calc\(100vw - 24px\)\)/);
-  assert.match(designTokens, /backdrop-filter:blur\(24px\) saturate\(1\.45\)/);
+  assert.match(designTokens, /backdrop-filter:blur\(22px\) saturate\(1\.35\)/);
   assert.match(html, /<main id="app" tabindex="-1"/);
   assert.match(html, /<h1 class="sr-only">Portfolio dashboard<\/h1>/);
   assert.match(html, /role="status" aria-live="polite"/);
@@ -232,6 +232,6 @@ test("Worker exposes only generic PWA assets without a session", async () => {
     headers: { cookie: "__Host-admin_session=" + token }
   }), env);
   assert.equal(signedIn.status, 200);
-  assert.match(await signedIn.text(), /CACHE_NAME = CACHE_PREFIX \+ "8"/);
+  assert.match(await signedIn.text(), /CACHE_NAME = CACHE_PREFIX \+ "9"/);
   assert.ok(assets.every((pathname) => !pathname.startsWith("/data/") && !pathname.startsWith("/api/")));
 });

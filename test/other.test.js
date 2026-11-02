@@ -633,7 +633,6 @@ test("ai context is compact and contains no secrets", () => {
     cacheWindowSeconds: 1800,
     label: latest.label,
     source: latest.source,
-    manuallyEntered: false,
     olderQuotes: ["KPLC"]
   });
 });

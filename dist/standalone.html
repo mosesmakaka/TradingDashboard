@@ -70,7 +70,6 @@ select:focus-visible,input:focus-visible,button:focus-visible,a:focus-visible,su
 .chip.stale{background:var(--gold-bg);color:var(--gold)}
 
 .shell{max-width:1200px;margin:0 auto;padding:0 16px 72px}
-.customrow{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
 .banner{margin-top:12px;padding:10px 14px;border-left:4px solid var(--gold);background:var(--gold-bg);border-radius:0 10px 10px 0;font-size:14px}
 
 /* nav */
@@ -316,7 +315,7 @@ body.privacy-shield>:not(#privacyDialog){visibility:hidden!important;pointer-eve
 @media print{
   body.privacy-shield>:not(#privacyDialog){display:none!important}
   body.privacy-shield #privacyDialog[open]{position:fixed!important;inset:0!important;display:grid!important;width:100%!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important}
-  .appbar .bar-actions,.nav,.ask,#custom,.btn,.quick,#watchlist,.hold-controls{display:none!important}
+  .appbar .bar-actions,.nav,.ask,.btn,.quick,#watchlist,.hold-controls{display:none!important}
   body{background:#fff}
   .panel,.note-card{break-inside:avoid;box-shadow:none}
   section{margin-top:24px}
@@ -394,8 +393,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 .status-offline{border-color:var(--gold);background:var(--gold-bg);color:var(--ink)}
 .status-update{border-color:var(--green)}
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
-  .nav{background:color-mix(in srgb,var(--paper) 88%,transparent);backdrop-filter:blur(16px) saturate(1.15);-webkit-backdrop-filter:blur(16px) saturate(1.15)}
-  .pwa-status{background:color-mix(in srgb,var(--surface) 82%,transparent);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2)}
+  .nav{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
 }
 @media(min-width:1100px){.hero{grid-template-columns:minmax(330px,.88fr) minmax(0,1.4fr)}}
 @media(max-width:760px){
@@ -506,6 +504,10 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
   --motion-slow:480ms;
   --motion-halo:18s;
   --ease-standard:cubic-bezier(.2,.8,.2,1);
+  --glass-fill:var(--surface);
+  --glass-edge:var(--rule);
+  --glass-highlight:rgb(255 255 255 / .62);
+  --glass-shadow:rgb(17 35 50 / .14);
 }
 @media(max-width:420px){
   .chart-toolbar{align-items:flex-start}
@@ -554,6 +556,8 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
     --hero-secondary:#d4e4f3;
     --hero-gain:#a9f1d5;
     --hero-loss:#ffc0bd;
+    --glass-highlight:rgb(255 255 255 / .14);
+    --glass-shadow:rgb(0 0 0 / .32);
   }
 }
 :root[data-theme="dark"]{
@@ -581,6 +585,8 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
   --hero-secondary:#d4e4f3;
   --hero-gain:#a9f1d5;
   --hero-loss:#ffc0bd;
+  --glass-highlight:rgb(255 255 255 / .14);
+  --glass-shadow:rgb(0 0 0 / .32);
 }
 :root[data-colorblind="true"]{
   --green:#0072b2;
@@ -803,9 +809,8 @@ body{
     margin:0;
     padding:12px max(24px,calc((100vw - 1392px)/2));
     border-bottom:1px solid color-mix(in srgb,var(--rule) 78%,transparent);
-    background:color-mix(in srgb,var(--paper) 86%,transparent);
-    backdrop-filter:blur(20px) saturate(1.25);
-    -webkit-backdrop-filter:blur(20px) saturate(1.25);
+    background:var(--glass-fill);
+    box-shadow:0 8px 28px var(--glass-shadow),inset 0 1px 0 var(--glass-highlight);
   }
   .workspace{
     display:grid;
@@ -850,7 +855,7 @@ body{
     color:var(--text-secondary);
     font-size:13px;
     font-weight:650;
-    transition:transform var(--motion-fast) var(--ease-standard),opacity var(--motion-fast) ease;
+    transition:transform var(--motion-fast) var(--ease-standard),color var(--motion-fast) ease,background-color var(--motion-fast) ease,border-color var(--motion-fast) ease;
   }
   .nav a svg,.nav-more svg{
     width:18px;
@@ -865,9 +870,9 @@ body{
   .nav a:hover{border-color:var(--rule);background:var(--surface);color:var(--ink)}
   .nav a.on{
     border-color:color-mix(in srgb,var(--brand) 12%,transparent);
-    background:color-mix(in srgb,var(--brand-bg) 76%,var(--surface));
+    background:linear-gradient(145deg,color-mix(in srgb,var(--brand-bg) 82%,var(--surface)),var(--surface));
     color:var(--brand);
-    box-shadow:none;
+    box-shadow:inset 0 1px 0 var(--glass-highlight),0 2px 8px color-mix(in srgb,var(--brand) 12%,transparent);
   }
   .nav-more{display:none}
   .shell{max-width:none;min-width:0;padding:12px 0 64px}
@@ -882,9 +887,8 @@ body{
     margin:0 -24px;
     padding:8px 24px;
     border-bottom:1px solid var(--rule);
-    background:color-mix(in srgb,var(--paper) 91%,transparent);
-    backdrop-filter:blur(18px) saturate(1.2);
-    -webkit-backdrop-filter:blur(18px) saturate(1.2);
+    background:var(--glass-fill);
+    box-shadow:0 8px 24px var(--glass-shadow),inset 0 1px 0 var(--glass-highlight);
   }
   .nav{position:static;top:auto;right:auto;bottom:auto;left:auto;z-index:auto;display:flex;gap:14px;margin:0;padding:0;overflow-x:auto;border:0;background:transparent;box-shadow:none}
   .nav-group{display:flex;align-items:center;gap:4px;flex:none;margin:0;padding:0}
@@ -900,7 +904,7 @@ body{
   .nav{gap:8px}
 }
 @media(min-width:901px) and (max-width:1099px){
-  .nav-more{display:flex;align-items:center;gap:8px;min-height:38px;padding:8px 12px;border:1px solid var(--rule);border-radius:12px;background:var(--surface);color:var(--text-secondary);font-size:13px;font-weight:650;white-space:nowrap;cursor:pointer}
+  .nav-more{display:flex;align-items:center;gap:8px;min-height:38px;padding:8px 12px;border:1px solid var(--glass-edge);border-radius:12px;background:var(--glass-fill);color:var(--text-secondary);font-size:13px;font-weight:650;white-space:nowrap;cursor:pointer}
   .nav-more svg{width:16px;height:16px}
 }
 @media(max-width:900px){
@@ -918,10 +922,10 @@ body{
     margin:0;
     padding:6px;
     overflow:visible;
-    border:1px solid var(--rule);
+    border:1px solid var(--glass-edge);
     border-radius:22px;
-    background:var(--surface);
-    box-shadow:0 12px 40px rgb(10 25 36 / .2),inset 0 1px 0 rgb(255 255 255 / .45);
+    background:var(--glass-fill);
+    box-shadow:0 14px 36px var(--glass-shadow),inset 0 1px 0 var(--glass-highlight);
     transform:translateX(-50%);
     animation:dock-enter var(--motion-medium) var(--ease-standard) both;
   }
@@ -945,14 +949,14 @@ body{
     line-height:1.15;
     text-align:center;
     text-decoration:none;
-    transition:transform var(--motion-fast) var(--ease-standard),opacity var(--motion-fast) ease;
+    transition:transform var(--motion-fast) var(--ease-standard),color var(--motion-fast) ease,background-color var(--motion-fast) ease,border-color var(--motion-fast) ease;
   }
   .nav a svg,.nav-more svg{width:19px;height:19px}
   .nav a.on,.nav-more.on{
     border-color:color-mix(in srgb,var(--brand) 18%,transparent);
-    background:color-mix(in srgb,var(--brand-bg) 76%,var(--surface));
+    background:linear-gradient(145deg,color-mix(in srgb,var(--brand-bg) 82%,var(--surface)),var(--surface));
     color:var(--brand);
-    box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand) 10%,transparent);
+    box-shadow:inset 0 1px 0 var(--glass-highlight),0 2px 8px color-mix(in srgb,var(--brand) 12%,transparent);
   }
   .nav-more{display:grid;cursor:pointer}
   .nav a:hover,.nav-more:hover{transform:translateY(-2px);background:var(--tint);color:var(--ink)}
@@ -969,13 +973,38 @@ body{
   html{scroll-padding-bottom:100px}
 }
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
-  @media(max-width:900px){
-    .sidebar{
-      background:color-mix(in srgb,var(--surface) 74%,transparent);
-      backdrop-filter:blur(24px) saturate(1.45);
-      -webkit-backdrop-filter:blur(24px) saturate(1.45);
+  @media(min-width:1100px){
+    .appbar{
+      background:linear-gradient(180deg,var(--glass-highlight),transparent 90%),color-mix(in srgb,var(--surface) 78%,transparent);
+      backdrop-filter:blur(18px) saturate(1.3);
+      -webkit-backdrop-filter:blur(18px) saturate(1.3);
     }
   }
+  @media(min-width:901px) and (max-width:1099px){
+    .sidebar{
+      background:linear-gradient(135deg,var(--glass-highlight),transparent 42%),color-mix(in srgb,var(--surface) 78%,transparent);
+      backdrop-filter:blur(18px) saturate(1.3);
+      -webkit-backdrop-filter:blur(18px) saturate(1.3);
+    }
+  }
+  @media(max-width:900px){
+    .sidebar{
+      background:linear-gradient(135deg,var(--glass-highlight),transparent 42%),color-mix(in srgb,var(--surface) 76%,transparent);
+      backdrop-filter:blur(22px) saturate(1.35);
+      -webkit-backdrop-filter:blur(22px) saturate(1.35);
+    }
+  }
+}
+@media(prefers-reduced-transparency:reduce){
+  .appbar,.sidebar,.nav-more{background:var(--surface)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+}
+@media(prefers-contrast:more){
+  .appbar,.sidebar,.nav-more{border-color:var(--ink);box-shadow:none}
+  .nav a.on,.nav-more.on{border-color:var(--brand);box-shadow:inset 0 0 0 1px currentColor}
+}
+@media(forced-colors:active){
+  .appbar,.sidebar,.nav-more{border:1px solid CanvasText;background:Canvas;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+  .nav a.on,.nav-more.on{border:1px solid Highlight;background:Highlight;color:HighlightText;box-shadow:none}
 }
 @keyframes dock-enter{
   from{opacity:0;transform:translate(-50%,14px) scale(.96)}
@@ -994,13 +1023,14 @@ body{
   .account-controls .btn{min-height:34px;padding:0 9px;font-size:11px}
   .snapshot-controls{grid-template-columns:minmax(0,1fr) auto}
   .snapshot-controls .chip{grid-column:1;justify-content:center;max-width:100%;padding-right:8px;padding-left:8px}
-  #customPricesBtn{grid-column:2;grid-row:1}
   .snapshot-time{grid-column:1/-1}
   .display-controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
   .display-controls .field{grid-column:1/-1}
   .display-controls #settingsBtn,.display-controls #refreshBtn{width:100%;padding-right:8px;padding-left:8px}
   .display-controls .refresh-status{grid-column:1/-1}
 }
+body[data-calm="true"] .appbar,
+body[data-calm="true"] .sidebar{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
 }
@@ -1055,7 +1085,6 @@ body[data-calm="true"] .skeleton{animation:none}
   <div class="bar-actions">
     <div class="control-group snapshot-controls" role="group" aria-label="Current prices">
       <span class="chip" id="freshness"></span>
-      <button type="button" class="btn ghost snapshot-mode" id="customPricesBtn" aria-pressed="false">Custom prices</button>
       <div class="snapshot-meta">
         <span class="sub snapshot-time" id="snapshotTime" role="status" aria-live="polite"></span>
       </div>
@@ -1107,7 +1136,6 @@ body[data-calm="true"] .skeleton{animation:none}
       <button type="button" class="btn ghost" id="dismissPwaBtn" hidden>Dismiss</button>
     </div>
   </aside>
-  <div id="custom" class="customrow" hidden></div>
   <details class="snapshot-provenance" id="snapshotProvenance">
     <summary id="bannerSummary">Price snapshot details</summary>
     <div class="banner" id="banner"></div>
@@ -1893,7 +1921,7 @@ body[data-calm="true"] .skeleton{animation:none}
       out.push({
         id: "stale", level: "watch", area: "Data", source: "Price feed",
         title: m.stale.join(", ") + (m.stale.length > 1 ? " quotes are" : " quote is") + " older than the rest",
-        body: "The prices for " + m.stale.join(", ") + " come from an earlier session than " + D(m.asOf) + ", so today's total mixes dates. Run a refresh, or choose Custom prices and type in the current quote.",
+        body: "The prices for " + m.stale.join(", ") + " come from an earlier session than " + D(m.asOf) + ", so today's total mixes dates. Refresh again when the provider has current quotes; until then, treat these older prices with caution.",
         facts: [],
         checks: []
       });
@@ -2266,7 +2294,7 @@ body[data-calm="true"] .skeleton{animation:none}
 
   var SYSTEM = [
     "You are an analyst assistant inside a personal portfolio dashboard for a small retail investor trading on the Nairobi Securities Exchange through ZiiDi Trader.",
-    "Use only the data provided in the context. Treat quote dates, provider timestamps, shared-cache timestamps, sources, and custom prices as authoritative provenance; never claim a snapshot is live or current unless its timestamp and source prove it. NSE quotes are snapshots, not tick-by-tick, and provider update cadence is not guaranteed. If data is stale or missing, say so.",
+    "Use only the data provided in the context. Treat quote dates, provider timestamps, shared-cache timestamps, and sources as authoritative provenance; never claim a snapshot is live or current unless its timestamp and source prove it. NSE quotes are snapshots, not tick-by-tick, and provider update cadence is not guaranteed. If data is stale or missing, say so.",
     "Quote numbers exactly as given. Amounts are in Kenyan shillings (KSh) unless stated.",
     "Do not invent market events, technical patterns, professional consensus, or forecasts. Explain general financial concepts only as educational context and distinguish them from evidence in the portfolio data.",
     "Do not tell the user to buy or sell. Set out considerations, trade-offs, what to verify, and what would change the picture.",
@@ -2293,7 +2321,6 @@ body[data-calm="true"] .skeleton{animation:none}
         cacheWindowSeconds: snap.cacheTtlSeconds || null,
         label: snap.label,
         source: snap.source,
-        manuallyEntered: !!snap.custom,
         olderQuotes: m.stale || []
       },
       account: { value: s.account, holdings: s.holdings, cash: s.cash, cashPct: s.cashPct },
@@ -2365,7 +2392,7 @@ body[data-calm="true"] .skeleton{animation:none}
   var MARKET_SOURCES = ["MansaAPI Nairobi Securities Exchange", "RapidAPI Nairobi Securities Exchange"];
   function isMarketSnapshot(snapshot) { return MARKET_SOURCES.indexOf(snapshot.source) !== -1; }
   var D = { portfolio: null, prices: null };
-  var state = { snap: "latest", cur: "KES", exitFee: 1.6, wht: 5, divOn: true, shocks: null, custom: {}, checks: {}, sellN: null, theme: "system", density: "comfortable", colorblind: false, motion: "system", calmMode: false, watchlist: null, holdingSearch: "", holdingSort: "value", instrumentSearch: "", historyRange: "all" };
+  var state = { cur: "KES", exitFee: 1.6, wht: 5, divOn: true, shocks: null, checks: {}, sellN: null, theme: "system", density: "comfortable", colorblind: false, motion: "system", calmMode: false, watchlist: null, holdingSearch: "", holdingSort: "value", instrumentSearch: "", historyRange: "all" };
   var backend = { kind: "none", ai: false, refresh: false, label: "" };
   var installPrompt = null, swRegistration = null, activateOnUpdate = false, pwaDismissed = false, motionObserver = null, motionPreference = null, motionPreferenceListener = null;
   var model = null;
@@ -2482,7 +2509,7 @@ body[data-calm="true"] .skeleton{animation:none}
   /* ---------- persistence ---------- */
   function save() {
     try {
-      localStorage.setItem(STORE, JSON.stringify({ cur: state.cur, exitFee: state.exitFee, wht: state.wht, divOn: state.divOn, shocks: state.shocks, custom: state.custom, checks: state.checks, sellN: state.sellN, theme: state.theme, density: state.density, colorblind: state.colorblind, motion: state.motion, calmMode: state.calmMode, watchlist: state.watchlist, holdingSort: state.holdingSort, historyRange: state.historyRange }));
+      localStorage.setItem(STORE, JSON.stringify({ cur: state.cur, exitFee: state.exitFee, wht: state.wht, divOn: state.divOn, shocks: state.shocks, checks: state.checks, sellN: state.sellN, theme: state.theme, density: state.density, colorblind: state.colorblind, motion: state.motion, calmMode: state.calmMode, watchlist: state.watchlist, holdingSort: state.holdingSort, historyRange: state.historyRange }));
     } catch (e) { /* storage unavailable */ }
   }
   function snapshotsByDate() { return history.snapshotsByDate(D.prices.snapshots); }
@@ -2507,8 +2534,6 @@ body[data-calm="true"] .skeleton{animation:none}
     var a = D.portfolio.assumptions, latest = latestSnapshot();
     state.exitFee = a.exitFeePct; state.wht = a.withholdingTaxPct; state.divOn = a.includeDividends; state.shocks = clone(a.shocks);
     state.watchlist = Object.keys(D.prices.watch || {});
-    state.custom = {}; Object.keys(latest.quotes).forEach(function (t) { state.custom[t] = latest.quotes[t].price; });
-    state.snap = "latest";
     try {
       var s = JSON.parse(localStorage.getItem(STORE) || "null");
       if (s && typeof s === "object") {
@@ -2516,7 +2541,6 @@ body[data-calm="true"] .skeleton{animation:none}
         ["exitFee", "wht"].forEach(function (k) { if (typeof s[k] === "number") { state[k] = s[k]; } });
         if (typeof s.divOn === "boolean") { state.divOn = s.divOn; }
         if (s.shocks) { ["bear", "base", "bull"].forEach(function (k) { if (s.shocks[k]) { Object.assign(state.shocks[k], s.shocks[k]); } }); }
-        if (s.custom) { Object.assign(state.custom, s.custom); }
         if (s.checks) { state.checks = s.checks; }
         if (typeof s.sellN === "number") { state.sellN = s.sellN; }
         if (["system", "light", "dark"].indexOf(s.theme) >= 0) { state.theme = s.theme; }
@@ -2547,13 +2571,7 @@ body[data-calm="true"] .skeleton{animation:none}
 
   /* ---------- model ---------- */
   function currentSnap() {
-    var latest = latestSnapshot();
-    if (state.snap === "custom") {
-      var quotes = {};
-      Object.keys(state.custom).forEach(function (t) { quotes[t] = { price: state.custom[t] }; });
-      return { date: latest.date, label: "Custom prices", source: "Prices you typed in", quotes: quotes, custom: true };
-    }
-    return latest;
+    return latestSnapshot();
   }
 
   function buildModel() {
@@ -2574,8 +2592,8 @@ body[data-calm="true"] .skeleton{animation:none}
     var book = P.orderBook, top = conc.top;
     var impact = (top && book && top.ticker === book.ticker) ? calc.sellImpact(book.bids, top.shares, top.px) : null;
     var sens = calc.sensitivity(rows, cash, [-30, -20, -10, 0, 10, 20], [-10, -5, 0, 5, 10]);
-    var stale = snap.custom ? [] : rows.filter(function (r) { return r.quoteDate && r.quoteDate !== asOf; }).map(function (r) { return r.ticker; });
-    var missingQuotes = snap.custom ? [] : rows.filter(function (r) { return r.estimated; }).map(function (r) { return r.ticker; });
+    var stale = rows.filter(function (r) { return r.quoteDate && r.quoteDate !== asOf; }).map(function (r) { return r.ticker; });
+    var missingQuotes = rows.filter(function (r) { return r.estimated; }).map(function (r) { return r.ticker; });
     var m20 = null;
     sens.cells.forEach(function (row) { row.forEach(function (c) { if (c.a === -20 && c.b === 0) { m20 = c; } }); });
     var bearEnd = scen.bear[months];
@@ -2600,32 +2618,26 @@ body[data-calm="true"] .skeleton{animation:none}
     var m = model, snap = m.snap;
     $("#acctName").textContent = D.portfolio.account.name + " on the " + D.portfolio.account.exchange.replace(/ \(NSE\)/, "");
     var chip = $("#freshness");
-    chip.textContent = snap.custom ? "Custom prices · not a market feed" : "Latest · " + dLabel(snap.date);
+    chip.textContent = "Latest · " + dLabel(snap.date);
     chip.className = "chip" + (m.stale.length || m.missingQuotes.length ? " stale" : "");
     var timestamp = snap.asOf || snap.timestamp;
     var formattedTime = formatSnapshotTime(snap);
-    $("#snapshotTime").textContent = snap.custom
-      ? ""
-      : (formattedTime ? "Latest provider time: " + formattedTime : "");
+    $("#snapshotTime").textContent = formattedTime ? "Latest provider time: " + formattedTime : "";
     var provenance = timestamp ? " Provider timestamp: " + esc(timestamp) + "." : "";
     var cacheNote = snap.cachedAt ? " Shared quote cache fetched at " + esc(snap.cachedAt) + "." : "";
     var cadenceNote = isMarketSnapshot(snap)
       ? " Quotes are cached here for up to 30 minutes; this is not a tick-by-tick feed."
       : " These are dated snapshots, not a live stream.";
-    var b = snap.custom
-      ? "<b>Custom prices.</b> These are the prices you typed in above. Nothing on this page is fetched, so update them whenever you like."
-      : "<b>Latest available snapshot · " + longDate(snap.date) + ", " + esc(snap.label.toLowerCase()) + ".</b> " + esc(snap.source) + "." + provenance + cacheNote + cadenceNote
-        + (m.stale.length ? " Quotes for " + esc(m.stale.join(", ")) + " are from an earlier session." : "")
-        + (m.missingQuotes.length ? (isMarketSnapshot(snap) ? " The market API did not return a quote for " : " No quote is recorded for ") + esc(m.missingQuotes.join(", ")) + "; the displayed value uses the last recorded trade price and is estimated." : "");
+    var b = "<b>Latest available snapshot · " + longDate(snap.date) + ", " + esc(snap.label.toLowerCase()) + ".</b> " + esc(snap.source) + "." + provenance + cacheNote + cadenceNote
+      + (m.stale.length ? " Quotes for " + esc(m.stale.join(", ")) + " are from an earlier session." : "")
+      + (m.missingQuotes.length ? (isMarketSnapshot(snap) ? " The market API did not return a quote for " : " No quote is recorded for ") + esc(m.missingQuotes.join(", ")) + "; the displayed value uses the last recorded trade price and is estimated." : "");
     $("#banner").innerHTML = b;
-    $("#bannerSummary").textContent = snap.custom
-      ? "Custom prices · not independently verified"
-      : longDate(snap.date) + " · " + snap.source + (m.missingQuotes.length ? " · " + m.missingQuotes.length + " estimated" : (m.stale.length ? " · older quotes present" : " · quote coverage complete"));
-    chip.setAttribute("aria-label", snap.custom ? "Custom prices entered by you, not a market feed" : "Latest available stored price snapshot dated " + longDate(snap.date) + (formattedTime ? "; provider time " + formattedTime : "") + (m.stale.length ? "; some stock quotes are older" : "") + (m.missingQuotes.length ? "; no quote for " + m.missingQuotes.join(", ") + ", displayed values are estimates" : ""));
+    $("#bannerSummary").textContent = longDate(snap.date) + " · " + snap.source + (m.missingQuotes.length ? " · " + m.missingQuotes.length + " estimated" : (m.stale.length ? " · older quotes present" : " · quote coverage complete"));
+    chip.setAttribute("aria-label", "Latest available stored price snapshot dated " + longDate(snap.date) + (formattedTime ? "; provider time " + formattedTime : "") + (m.stale.length ? "; some stock quotes are older" : "") + (m.missingQuotes.length ? "; no quote for " + m.missingQuotes.join(", ") + ", displayed values are estimates" : ""));
     var feedNote = backend.marketData && backend.marketData.available
       ? "NSE quote refresh keeps the provider's timestamp and shared-cache time; each snapshot is stored to your account."
       : "This page uses only its stored price snapshots; refresh is unavailable until the server is configured.";
-    $("#footNote").innerHTML = "Prices are snapshots, not a tick-by-tick stream. " + feedNote + " Use <b>Custom prices</b> to enter a quote yourself. This is decision support, not financial advice; small NSE stocks can be thin and scenario figures are assumptions, not predictions.";
+    $("#footNote").innerHTML = "Prices are snapshots, not a tick-by-tick stream. " + feedNote + " When a quote is missing, the last recorded trade price is shown as an estimate. This is decision support, not financial advice; small NSE stocks can be thin and scenario figures are assumptions, not predictions.";
   }
 
   function renderHero() {
@@ -2672,11 +2684,9 @@ body[data-calm="true"] .skeleton{animation:none}
     $("#pulseCoverageBar").style.transform = "scaleX(" + coverage / 100 + ")";
     $("#pulseCoverageNote").textContent = !rowCount
       ? "No stock quotes are needed yet."
-      : (m.snap.custom
-        ? "Custom prices are entered by you and are not provider-verified."
-        : (pricedCount < rowCount
-          ? "Estimated from last trade: " + m.missingQuotes.join(", ") + "."
-          : "Every holding has a quote in this snapshot.")) + (m.stale.length ? " Older quote: " + m.stale.join(", ") + "." : "");
+      : (pricedCount < rowCount
+        ? "Estimated from last trade: " + m.missingQuotes.join(", ") + "."
+        : "Every holding has a quote in this snapshot.") + (m.stale.length ? " Older quote: " + m.stale.join(", ") + "." : "");
 
     var afterCosts = s.netLiq + s.cash;
     $("#pulseExit").textContent = money(afterCosts, { d: 0 });
@@ -2881,7 +2891,7 @@ body[data-calm="true"] .skeleton{animation:none}
       var chg = r.change === null ? "" : ' <span class="' + cls(r.change) + '" title="Provider-reported change per share">(' + numFmt(r.change, true, 2) + (r.changePct === null ? "" : " · " + pct(r.changePct)) + ")</span>";
       var tag = r.estimated
         ? '<span class="tag" title="The market API did not return a quote; this is the last recorded trade price">Estimated · no quote</span>'
-        : (!m.snap.custom && r.quoteDate && r.quoteDate !== m.asOf) ? '<span class="tag">' + dLabel(r.quoteDate) + "</span>" : "";
+        : (r.quoteDate && r.quoteDate !== m.asOf) ? '<span class="tag">' + dLabel(r.quoteDate) + "</span>" : "";
       var m6 = typeof st.chg6m === "number" ? '<span class="' + cls(st.chg6m) + '">' + pct(st.chg6m) + "</span>" : "n/a";
       var range = !hasRange
         ? '<span class="rng num" title="No valid saved 52-week range is available">n/a</span>'
@@ -2925,7 +2935,7 @@ body[data-calm="true"] .skeleton{animation:none}
     }).join("");
     $("#watchTable").innerHTML = "<thead><tr><th class=\"left\">Instrument</th><th>Saved price (KSh)</th><th>Move</th><th>Quote date</th><th class=\"left\">Reference</th><th>Watchlist</th><th>Explore</th></tr></thead><tbody>" + matches.map(function (item) {
       var q = (snap.quotes && snap.quotes[item.ticker]) || model.watch[item.ticker] || null;
-      var date = q && (q.asOf || q.date) || (!snap.custom && q ? snap.date : "");
+      var date = q && (q.asOf || q.date) || (q ? snap.date : "");
       var price = q && typeof q.price === "number" ? nf(q.price, 2) : "n/a";
       var move = q && typeof q.changePct === "number" ? '<span class="' + cls(q.changePct) + '">' + pct(q.changePct) + "</span>" : "n/a";
       var action = state.watchlist.indexOf(item.ticker) >= 0
@@ -3161,12 +3171,6 @@ body[data-calm="true"] .skeleton{animation:none}
       || !Array.prototype.some.call(document.querySelectorAll("[data-mpesa-action]"), function (select) { return select.value !== "pending"; });
   }
 
-  function renderCustomInputs() {
-    var host = $("#custom"), tickers = model.rows.map(function (r) { return r.ticker; });
-    host.innerHTML = tickers.map(function (t) { return '<label class="field">' + t + ' price (KSh)<input type="number" inputmode="decimal" step="0.01" min="0" data-t="' + t + '" value="' + (state.custom[t] !== undefined ? state.custom[t] : "") + '"></label>'; }).join("");
-    host.hidden = state.snap !== "custom";
-  }
-
   function renderAskPanel() {
     $("#askStatus").textContent = backend.label || "";
     $("#askBtn").disabled = !backend.ai;
@@ -3277,8 +3281,6 @@ body[data-calm="true"] .skeleton{animation:none}
 
   /* ---------- events ---------- */
   function fillControls() {
-    $("#customPricesBtn").setAttribute("aria-pressed", state.snap === "custom" ? "true" : "false");
-    $("#customPricesBtn").textContent = state.snap === "custom" ? "Use latest prices" : "Custom prices";
     $("#cur").innerHTML = ["KES", "USD", "EUR"].map(function (c) { return '<option value="' + c + '">' + ({ KES: "Kenyan shillings (KSh)", USD: "US dollars", EUR: "Euros" })[c] + "</option>"; }).join("");
     $("#cur").value = state.cur;
     $("#refreshBtn").hidden = !backend.refresh;
@@ -3289,10 +3291,6 @@ body[data-calm="true"] .skeleton{animation:none}
   }
 
   function bind() {
-    $("#customPricesBtn").addEventListener("click", function () {
-      state.snap = state.snap === "custom" ? "latest" : "custom";
-      $("#refreshStatus").textContent = ""; fillControls(); renderAll(); renderCustomInputs();
-    });
     $("#historyRangeControls").addEventListener("click", function (event) {
       var button = event.target.closest && event.target.closest("[data-history-range]");
       if (!button || button.disabled) { return; }
@@ -3368,10 +3366,6 @@ body[data-calm="true"] .skeleton{animation:none}
       if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
         e.preventDefault(); document.getElementById("holdingSearch").focus();
       }
-    });
-    $("#custom").addEventListener("input", function (e) {
-      var t = e.target.getAttribute("data-t"), v = parseFloat(e.target.value);
-      if (t && v > 0) { state.custom[t] = v; save(); renderAll(); }
     });
     $("#shockTable").addEventListener("input", function (e) {
       var k = e.target.getAttribute("data-k"), t = e.target.getAttribute("data-t"), v = parseFloat(e.target.value);
@@ -3536,14 +3530,14 @@ body[data-calm="true"] .skeleton{animation:none}
     try {
       var res = await fetch("api/refresh", { method: "POST" }), data = await res.json();
       if (!res.ok) { throw new Error(data.error || "Refresh failed"); }
-      D.prices = data.prices; state.snap = "latest";
-      fillControls(); renderAll(); renderCustomInputs();
+      D.prices = data.prices;
+      fillControls(); renderAll();
       var refreshedSnapshot = latestSnapshot(), providerTime = formatSnapshotTime(refreshedSnapshot);
       $("#refreshStatus").textContent = "Dashboard updated across all sections with " + data.report.updated.length + " NSE quotes"
         + (providerTime ? " · provider time " + providerTime : " · provider time unavailable")
         + (data.report.cacheHit ? " · shared cache reused." : " · shared cache refreshed.");
     } catch (err) {
-      $("#banner").innerHTML = "<b>Refresh did not work.</b> " + esc(err.message) + " You can still type prices in under Custom prices.";
+      $("#banner").innerHTML = "<b>Refresh did not work.</b> " + esc(err.message) + " Your saved snapshot is unchanged; positions without a quote remain estimated from the last recorded trade.";
     } finally { btn.disabled = false; btn.textContent = "Refresh prices"; }
   }
 
@@ -3576,7 +3570,7 @@ body[data-calm="true"] .skeleton{animation:none}
       var sampler = await (window.claude && typeof window.claude.use === "function" ? window.claude.use("sample").catch(function () { return null; }) : Promise.resolve(null));
       backend = sampler ? { kind: "artifact", ai: true, refresh: false, sampler: sampler, label: "Claude, asked from this page. You will be asked to allow it the first time." } : { kind: "none", ai: false, refresh: false, label: "Not connected. Run the local server with an API key to enable this." };
     }
-    fillControls(); model = buildModel(); renderCustomInputs(); renderAskPanel(); renderShockTable(); bind(); renderAll(); initMotion();
+    fillControls(); model = buildModel(); renderAskPanel(); renderShockTable(); bind(); renderAll(); initMotion();
     var firstLink = document.querySelector(".nav a"); if (firstLink) { firstLink.classList.add("on"); }
     registerPwa(hasInline);
   }
