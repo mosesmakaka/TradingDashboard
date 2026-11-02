@@ -8,7 +8,7 @@ const calc = require("../public/js/calc.js");
 const read = (f) => JSON.parse(fs.readFileSync(path.join(__dirname, "..", "public", "data", f), "utf8"));
 const portfolio = read("portfolio.json");
 const prices = read("prices.json");
-const latest = prices.snapshots[prices.snapshots.length - 1];
+const latest = prices.snapshots.find((snapshot) => snapshot.date === "2026-10-09");
 const near = (a, b, tol = 0.006) => assert.ok(Math.abs(a - b) <= tol, `${a} is not within ${tol} of ${b}`);
 
 test("positions at the 9 Oct close", () => {
@@ -16,20 +16,53 @@ test("positions at the 9 Oct close", () => {
   assert.deepEqual(rows.map((r) => r.ticker), ["PORT", "KPLC", "ABSA", "KPC", "UNGA"]);
   const port = rows[0];
   assert.equal(port.shares, 39);
-  near(port.cost, 4727.89);
+  near(port.cost, 4727.80);
   near(port.val, 4641.0);
-  near(port.avg, 121.2279, 0.001);
+  near(port.avg, 121.2256, 0.001);
   const s = calc.summarize(rows, portfolio.account.cash, { exitFeePct: 1.6 });
-  near(s.cost, 8982.58);
+  near(s.cost, 8997.65);
   near(s.gross, 8850.9);
-  near(s.fees, 131.68);
+  near(s.fees, 146.75);
   near(s.holdings, 8837.75);
-  near(s.pl, -144.83);
-  near(s.plPct, -1.6123, 0.001);
+  near(s.pl, -159.90);
+  near(s.plPct, -1.7771, 0.001);
   near(s.plPre, -13.15);
   near(s.account, 11032.21);
   near(s.cashPct, 19.89, 0.01);
-  near(s.breakevenPct, 3.30, 0.01);
+  near(s.breakevenPct, 3.46, 0.01);
+});
+
+test("characterization: empty, one-position custom-price, and missing-quote portfolios", () => {
+  const emptyRows = calc.buildPositions([], {}).rows;
+  const emptySummary = calc.summarize(emptyRows, 25);
+  assert.deepEqual(emptyRows, []);
+  assert.equal(emptySummary.account, 25);
+  assert.equal(emptySummary.holdings, 0);
+  assert.equal(emptySummary.pl, 0);
+  assert.equal(calc.concentration(emptyRows).top, null);
+
+  const trade = [{ date: "2026-01-01", ticker: "AAA", side: "buy", qty: 10, price: 10, total: 102 }];
+  const customRows = calc.buildPositions(trade, { AAA: { price: 12 } }).rows;
+  const customSummary = calc.summarize(customRows, 25, { exitFeePct: 1.6 });
+  assert.deepEqual(
+    customRows.map(({ ticker, shares, cost, val, pl, estimated, px }) => ({ ticker, shares, cost, val, pl, estimated, px })),
+    [{ ticker: "AAA", shares: 10, cost: 102, val: 120, pl: 18, estimated: false, px: 12 }]
+  );
+  assert.deepEqual(
+    { account: customSummary.account, holdings: customSummary.holdings, cost: customSummary.cost, pl: customSummary.pl, fees: customSummary.fees, exitCost: customSummary.exitCost },
+    { account: 145, holdings: 120, cost: 102, pl: 18, fees: 2, exitCost: 1.92 }
+  );
+
+  const missingRows = calc.buildPositions(trade, {}).rows;
+  const missingSummary = calc.summarize(missingRows, 25, { exitFeePct: 1.6 });
+  assert.deepEqual(
+    missingRows.map(({ ticker, shares, cost, val, pl, estimated, px }) => ({ ticker, shares, cost, val, pl, estimated, px })),
+    [{ ticker: "AAA", shares: 10, cost: 102, val: 100, pl: -2, estimated: true, px: 10 }]
+  );
+  assert.deepEqual(
+    { account: missingSummary.account, holdings: missingSummary.holdings, pl: missingSummary.pl, exitCost: missingSummary.exitCost },
+    { account: 125, holdings: 100, pl: -2, exitCost: 1.6 }
+  );
 });
 
 test("30 Sep snapshot reproduces the screenshot values", () => {
@@ -37,15 +70,15 @@ test("30 Sep snapshot reproduces the screenshot values", () => {
   const { rows } = calc.buildPositions(portfolio.trades, snap.quotes);
   const s = calc.summarize(rows, 0);
   near(s.holdings, 8676.24);
-  near(s.pl, -306.34);
-  near(s.plPct, -3.4104, 0.001);
+  near(s.pl, -321.41);
+  near(s.plPct, -3.5722, 0.001);
 });
 
 test("waterfall adds up to the net loss", () => {
   const { rows } = calc.buildPositions(portfolio.trades, latest.quotes);
   const s = calc.summarize(rows, 0);
   const w = calc.waterfall(rows, s);
-  near(w[0].value, -131.68);
+  near(w[0].value, -146.75);
   near(w[w.length - 1].end, s.pl);
   const price = w.filter((x) => x.kind === "price");
   near(calc.sum(price, (x) => x.value), s.plPre);
@@ -55,8 +88,16 @@ test("concentration", () => {
   const { rows } = calc.buildPositions(portfolio.trades, latest.quotes);
   const c = calc.concentration(rows);
   assert.equal(c.top.ticker, "PORT");
-  near(c.top.weight, 52.52, 0.01);
+  near(c.top.weight, 52.51, 0.01);
   near(c.effective, 2.96, 0.02);
+});
+
+test("52-week range position is unavailable for invalid or out-of-range quotes", () => {
+  assert.equal(calc.rangePosition(13.28, 9, 9.94), null);
+  assert.equal(calc.rangePosition(8, 9, 9.94), null);
+  assert.ok(Math.abs(calc.rangePosition(9.47, 9, 9.94) - 50) < 1e-10);
+  assert.equal(calc.rangePosition(9, 9, 9.94), 0);
+  assert.equal(calc.rangePosition(9.94, 9, 9.94), 100);
 });
 
 test("day change skips stale quotes", () => {
@@ -79,12 +120,12 @@ test("sell impact walks the bid book", () => {
 
 test("fee statistics", () => {
   const f = calc.feeStats(portfolio.trades);
-  near(f.totalFees, 131.68);
-  near(f.avgPct, 1.4878, 0.001);
+  near(f.totalFees, 146.75);
+  near(f.avgPct, 1.6580, 0.001);
   const sizes = calc.feeBySize(f.rows, 300, 1000);
   assert.equal(sizes.small.count, 2);
   near(sizes.small.pct, 2.664, 0.01);
-  near(sizes.large.pct, 1.596, 0.01);
+  near(sizes.large.pct, 1.592, 0.01);
 });
 
 test("dividend calendar finds KPLC payouts and the missed ABSA interim", () => {
@@ -120,13 +161,60 @@ test("sensitivity grid", () => {
 
 test("history series uses the trades held on each date", () => {
   const v = calc.valueSeries(portfolio.trades, prices.snapshots);
-  assert.equal(v.length, 3);
+  assert.equal(v.length, 4);
   near(v[0].value, 8676.24);
   near(v[2].value, 8837.75);
-  near(v[0].cost, 8982.58);
+  near(v[3].value, 8739.70);
+  near(v[0].cost, 8997.65);
   const steps = calc.cumulativeBuys(portfolio.trades);
   assert.equal(steps.length, 4);
-  near(steps[steps.length - 1].cum, 8982.58);
+  near(steps[steps.length - 1].cum, 8997.65);
+});
+
+test("MansaAPI value history excludes manual snapshots and values each date's held shares", () => {
+  const trades = [
+    { date: "2026-10-01", ticker: "PORT", side: "buy", qty: 2, price: 100, total: 202 },
+    { date: "2026-10-03", ticker: "PORT", side: "buy", qty: 1, price: 110, total: 111 }
+  ];
+  const source = "MansaAPI Nairobi Securities Exchange";
+  const snapshots = [
+    { date: "2026-10-02", source: "ZiiDi screenshot", quotes: { PORT: { price: 105 } } },
+    { date: "2026-10-02", source, asOf: "2026-10-02T10:30:00Z", quotes: { PORT: { price: 106, asOf: "2026-10-02T10:30:00Z" } } },
+    { date: "2026-10-04", source, asOf: "2026-10-04T10:30:00Z", quotes: { PORT: { price: 120, asOf: "2026-10-04T10:30:00Z" } } }
+  ];
+  const series = calc.valueSeries(trades, snapshots, source);
+  assert.deepEqual(series.map((point) => point.source), [source, source]);
+  assert.deepEqual(series.map((point) => point.date), ["2026-10-02", "2026-10-04"]);
+  near(series[0].value, 212);
+  near(series[0].cost, 202);
+  near(series[1].value, 360);
+  near(series[1].cost, 313);
+});
+
+test("MansaAPI value history omits dates missing a held-stock quote", () => {
+  const trades = [
+    { date: "2026-10-01", ticker: "PORT", side: "buy", qty: 2, price: 100, total: 202 },
+    { date: "2026-10-01", ticker: "KPC", side: "buy", qty: 3, price: 8, total: 25 }
+  ];
+  const source = "MansaAPI Nairobi Securities Exchange";
+  const snapshots = [
+    { date: "2026-10-02", source, quotes: { PORT: { price: 105 } } }
+  ];
+  assert.deepEqual(calc.valueSeries(trades, snapshots, source), []);
+});
+
+test("2 Nov screenshot snapshot matches the recorded holdings and valuation", () => {
+  const snapshot = prices.snapshots[prices.snapshots.length - 1];
+  assert.equal(snapshot.date, "2026-11-02");
+  assert.equal(snapshot.source, "ZiiDi Trader screenshots");
+  const { rows } = calc.buildPositions(portfolio.trades, snapshot.quotes);
+  assert.deepEqual(rows.map((row) => [row.ticker, row.shares]), [
+    ["PORT", 39], ["KPLC", 69], ["KPC", 100], ["ABSA", 32], ["UNGA", 17]
+  ]);
+  const summary = calc.summarize(rows, portfolio.account.cash, { exitFeePct: 1.6 });
+  near(summary.holdings, 8739.70);
+  near(summary.cost, 8997.65);
+  near(summary.pl, -257.95);
 });
 
 test("sells use average cost and realise P/L", () => {

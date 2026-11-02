@@ -17,11 +17,16 @@ test("PWA manifest and local icon assets are installable", () => {
   assert.equal(manifest.start_url, "/");
   assert.equal(manifest.scope, "/");
   assert.equal(manifest.display, "standalone");
-  assert.equal(manifest.theme_color, "#f4f6f2");
-  assert.deepEqual(manifest.icons.map((icon) => icon.sizes), ["192x192", "512x512", "512x512"]);
-  assert.equal(manifest.icons[2].purpose, "maskable");
+  assert.equal(manifest.theme_color, "#f3f6f5");
+  assert.deepEqual(manifest.icons.map((icon) => icon.sizes), ["any", "192x192", "512x512", "512x512"]);
+  assert.equal(manifest.icons.find((icon) => icon.purpose === "maskable").sizes, "512x512");
   for (const icon of manifest.icons) {
-    const png = fs.readFileSync(path.join(publicDir, icon.src.slice(1)));
+    const file = fs.readFileSync(path.join(publicDir, icon.src.slice(1)));
+    if (icon.type === "image/svg+xml") {
+      assert.match(file.toString("utf8"), /fill="#245b91"/);
+      continue;
+    }
+    const png = file;
     assert.equal(png.toString("ascii", 1, 4), "PNG");
     assert.equal(png.readUInt32BE(16), Number.parseInt(icon.sizes, 10));
     assert.equal(png.readUInt32BE(20), Number.parseInt(icon.sizes, 10));
@@ -31,11 +36,20 @@ test("PWA manifest and local icon assets are installable", () => {
 test("responsive dashboard exposes accessible landmarks and reduced-motion fallbacks", () => {
   const html = readPublic("index.html");
   const css = readPublic("css/styles.css");
+  const designTokens = readPublic("css/design-tokens.css");
   assert.match(html, /name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/);
   assert.doesNotMatch(html, /user-scalable\s*=\s*no|maximum-scale\s*=/i);
   assert.match(html, /rel="manifest" href="\/manifest\.webmanifest"/);
   assert.match(html, /class="skip-link" href="#app"/);
   assert.match(html, /<nav class="nav" aria-label="Sections">/);
+  assert.match(html, /id="navMore"/);
+  assert.match(html, /data-mobile="primary"/);
+  assert.doesNotMatch(html, /<input type="date" id="snap"/);
+  assert.doesNotMatch(html, /id="latestSnapBtn"/);
+  assert.doesNotMatch(html, /class="period-control"|data-period="/);
+  assert.match(html, /id="customPricesBtn"/);
+  assert.match(designTokens, /width:min\(540px,calc\(100vw - 24px\)\)/);
+  assert.match(designTokens, /backdrop-filter:blur\(24px\) saturate\(1\.45\)/);
   assert.match(html, /<main id="app" tabindex="-1"/);
   assert.match(html, /<h1 class="sr-only">Portfolio dashboard<\/h1>/);
   assert.match(html, /role="status" aria-live="polite"/);
@@ -53,6 +67,7 @@ function serviceWorkerHarness() {
   const stored = new Map();
   const networkCalls = [];
   const cacheWrites = [];
+  const cacheDeletions = [];
   let networkFails = false;
   const origin = "https://ziidi.example";
 
@@ -91,8 +106,8 @@ function serviceWorkerHarness() {
   };
   const caches = {
     async open() { return cache; },
-    async keys() { return ["ziidi-assist-shell-1"]; },
-    async delete() { return true; }
+    async keys() { return ["ziidi-assist-shell-3"]; },
+    async delete(name) { cacheDeletions.push(name); return true; }
   };
   const self = {
     location: new URL(origin + "/sw.js"),
@@ -111,11 +126,16 @@ function serviceWorkerHarness() {
   }, { filename: "public/sw.js" });
 
   return {
-    handlers, stored, networkCalls, cacheWrites, origin,
+    handlers, stored, networkCalls, cacheWrites, cacheDeletions, origin,
     setNetworkFails(value) { networkFails = value; },
     async install() {
       let task;
       handlers.get("install")({ waitUntil(value) { task = value; } });
+      await task;
+    },
+    async activate() {
+      let task;
+      handlers.get("activate")({ waitUntil(value) { task = value; } });
       await task;
     },
     async fetch(pathname, options = {}) {
@@ -135,7 +155,7 @@ test("service worker caches only the generic local shell and bypasses private ro
   await sw.install();
   const shell = [...sw.stored.keys()].sort();
   assert.deepEqual(shell, [
-    "/css/offline.css", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png",
+    "/css/design-tokens.css", "/css/offline.css", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png",
     "/icons/ziidi-mark.svg", "/manifest.webmanifest", "/offline.html"
   ]);
   const writesAfterInstall = sw.cacheWrites.length;
@@ -155,6 +175,12 @@ test("service worker caches only the generic local shell and bypasses private ro
   assert.equal(navigation.intercepted, true);
   assert.equal(await navigation.response.text(), "/offline.html");
   assert.equal(sw.cacheWrites.length, writesAfterInstall);
+});
+
+test("service worker activation retires the previous shell cache", async () => {
+  const sw = serviceWorkerHarness();
+  await sw.activate();
+  assert.deepEqual(sw.cacheDeletions, ["ziidi-assist-shell-3"]);
 });
 
 test("Worker exposes only generic PWA assets without a session", async () => {
@@ -188,7 +214,7 @@ test("Worker exposes only generic PWA assets without a session", async () => {
       }
     }
   };
-  for (const asset of ["/manifest.webmanifest", "/offline.html", "/css/offline.css", "/icons/ziidi-mark.svg", "/icons/icon-192.png"]) {
+  for (const asset of ["/manifest.webmanifest", "/offline.html", "/css/offline.css", "/css/design-tokens.css", "/icons/ziidi-mark.svg", "/icons/icon-192.png"]) {
     const response = await worker.fetch(new Request("https://ziidi.example" + asset), env);
     assert.equal(response.status, 200, asset);
   }
@@ -206,6 +232,6 @@ test("Worker exposes only generic PWA assets without a session", async () => {
     headers: { cookie: "__Host-admin_session=" + token }
   }), env);
   assert.equal(signedIn.status, 200);
-  assert.match(await signedIn.text(), /CACHE_PREFIX/);
+  assert.match(await signedIn.text(), /CACHE_NAME = CACHE_PREFIX \+ "8"/);
   assert.ok(assets.every((pathname) => !pathname.startsWith("/data/") && !pathname.startsWith("/api/")));
 });

@@ -166,7 +166,7 @@ test("Node import routes require consent, isolate tenants, reconcile and reverse
     assert.equal(imported.status, 200);
     assert.equal(JSON.parse(imported.body).imported, 2);
     const mode = fs.statSync(path.join(temp, "users", JSON.parse(fs.readFileSync(path.join(temp, "auth.json"), "utf8")).credentials.find((item) => item.id === "mpesa-user-key").userId, "portfolio.json")).mode & 0o777;
-    assert.equal(mode, 0o600);
+    if (process.platform !== "win32") { assert.equal(mode, 0o600); }
     const repeated = JSON.parse((await request(port, "POST", "/api/mpesa/import", JSON.stringify({ csv, consent: true }), Object.assign({ cookie: userCookie }, originHeaders))).body);
     assert.deepEqual({ imported: repeated.imported, duplicates: repeated.duplicates }, { imported: 0, duplicates: 2 });
     const denied = await request(port, "POST", "/api/mpesa/reconcile", JSON.stringify({

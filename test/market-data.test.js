@@ -29,9 +29,23 @@ test("MansaAPI adapter accepts the documented NSE quote envelope and rejects mal
   assert.equal(normalized.asOf, AS_OF);
   assert.deepEqual(normalized.quotes.PORT, { price: 120.5, changePct: 0.25, asOf: AS_OF });
   assert.deepEqual(normalized.quotes.KPLC, { price: 22.7, asOf: AS_OF });
+  assert.equal(marketData.normalizePayload({
+    success: true, meta: { updated_at: AS_OF }, data: fixture.data
+  }).asOf, AS_OF);
+  assert.equal(marketData.normalizePayload({
+    success: true, data: fixture.data.map((row) => ({ ...row, updated_at: AS_OF }))
+  }).asOf, AS_OF);
+  assert.equal(marketData.normalizePayload({
+    success: true, meta: { updated_at: Date.parse(AS_OF) }, data: fixture.data
+  }).asOf, AS_OF);
+  assert.equal(marketData.normalizePayload({
+    success: true, meta: { updated_at: "invalid" },
+    data: fixture.data.map((row) => ({ ...row, timestamp: Date.parse(AS_OF) / 1000 }))
+  }).asOf, AS_OF);
   for (const invalid of [
     { ...fixture, success: false },
     { ...fixture, updated_at: "not-a-time" },
+    { success: true, data: fixture.data },
     { ...fixture, data: {} },
     { ...fixture, data: [] },
     { ...fixture, data: [{ ticker: "PORT" }] },
@@ -43,7 +57,58 @@ test("MansaAPI adapter accepts the documented NSE quote envelope and rejects mal
   }
 });
 
-test("MansaAPI refresh shares only public quotes and writes a timestamped snapshot per account", async () => {
+test("RapidAPI adapter normalizes the documented all-stocks response without mislabeling absolute change", () => {
+  const rapidFixture = {
+    success: true,
+    data: [
+      { ticker: "scom", price: "37.05", change: "0.14" },
+      { ticker: "EQTY", price: "92.25", change: "-1.07" }
+    ],
+    meta: { lastUpdated: AS_OF, total: 70, returned: 2 },
+    timestamp: AS_OF
+  };
+  const normalized = marketData.normalizeRapidApiPayload(rapidFixture);
+  assert.equal(normalized.asOf, AS_OF);
+  assert.deepEqual(normalized.quotes.SCOM, {
+    price: 37.05, change: 0.14, changePct: 0.14 / (37.05 - 0.14) * 100, asOf: AS_OF
+  });
+  assert.equal(marketData.normalizeRapidApiPayload({
+    ...rapidFixture, data: [{ ticker: "NO-CHANGE", price: 100, change: "unavailable" }]
+  }).quotes["NO-CHANGE"].change, undefined);
+  const movement = calc.dayChange(calc.buildPositions([
+    { date: "2026-10-01", ticker: "SCOM", side: "buy", qty: 100, price: 30, total: 3000 },
+    { date: "2026-10-01", ticker: "EQTY", side: "buy", qty: 20, price: 80, total: 1600 }
+  ], normalized.quotes).rows);
+  assert.equal(movement.count, 2);
+  assert.equal(movement.value, -7.4);
+  assert.ok(movement.pct < 0);
+  const partiallyQuoted = marketData.normalizeRapidApiPayload({
+    ...rapidFixture,
+    data: [
+      ...rapidFixture.data,
+      { ticker: "NO-TRADE", price: null },
+      { ticker: "UNPRICED" },
+      null,
+      { name: "Incomplete row", price: 12.5 }
+    ]
+  });
+  assert.deepEqual(Object.keys(partiallyQuoted.quotes), ["SCOM", "EQTY"]);
+  for (const invalid of [
+    { ...rapidFixture, success: false },
+    { ...rapidFixture, meta: {}, timestamp: undefined },
+    { ...rapidFixture, data: [] },
+    { ...rapidFixture, data: [{ ticker: "NO-TRADE", price: null }] },
+    { ...rapidFixture, data: [{ ticker: "SCOM", price: "not-a-price" }] },
+    { ...rapidFixture, data: [{ ticker: "SCOM", price: 0 }] },
+    { ...rapidFixture, data: [{ ticker: "SCOM", price: 37 }, { ticker: "scom", price: 38 }] }
+  ]) {
+    assert.throws(() => marketData.normalizeRapidApiPayload(invalid), {
+      status: 502, code: "RAPIDAPI_INVALID_RESPONSE"
+    });
+  }
+});
+
+test("RapidAPI is preferred when configured and shares its public quote cache across accounts", async () => {
   const clock = { now: Date.parse(AS_OF) + 250 };
   const shared = { value: null, writes: 0 };
   const cacheStore = {
@@ -51,6 +116,75 @@ test("MansaAPI refresh shares only public quotes and writes a timestamped snapsh
     write: async (cache) => { shared.value = cache; shared.writes++; }
   };
   const users = new Map([["one", accountPrices("private-one")], ["two", accountPrices("private-two")]]);
+  const rapidFixture = {
+    success: true,
+    data: [
+      { ticker: "PORT", price: "120.50", change: "0.25" },
+      { ticker: "KPLC", price: "22.70", change: "-0.10" }
+    ],
+    meta: { lastUpdated: AS_OF },
+    timestamp: AS_OF
+  };
+  let calls = 0;
+  const fetchImpl = async (url, init) => {
+    calls++;
+    assert.equal(url, marketData.constants.RAPIDAPI_ENDPOINT);
+    assert.equal(init.headers["X-RapidAPI-Key"], API_KEY);
+    assert.equal(init.headers["X-RapidAPI-Host"], marketData.constants.RAPIDAPI_HOST);
+    assert.equal(init.headers.authorization, undefined);
+    return { ok: true, status: 200, json: async () => rapidFixture };
+  };
+  async function refresh(userId) {
+    return marketData.refresh({
+      env: { RAPIDAPI_NSE_KEY: API_KEY, MANSA_API_KEY: "not-selected" },
+      userId,
+      now: () => clock.now,
+      cacheStore,
+      fetchImpl,
+      readPrices: async () => structuredClone(users.get(userId)),
+      writePrices: async (prices) => users.set(userId, prices)
+    });
+  }
+
+  assert.deepEqual(marketData.status({ RAPIDAPI_NSE_KEY: API_KEY, MANSA_API_KEY: "not-selected" }), {
+    available: true,
+    provider: "RapidAPI",
+    exchange: "NSE",
+    updateCadence: "on demand; 30-minute shared cache",
+    cacheTtlSeconds: 1800,
+    message: "RapidAPI NSE snapshots are available; they are not tick-by-tick prices."
+  });
+  const first = await refresh("one");
+  const second = await refresh("two");
+  assert.equal(calls, 1);
+  assert.equal(shared.writes, 1);
+  assert.equal(first.report.cacheHit, false);
+  assert.equal(second.report.cacheHit, true);
+  for (const result of [first, second]) {
+    const snapshot = result.prices.snapshots.at(-1);
+    assert.equal(snapshot.source, marketData.constants.RAPIDAPI_SOURCE);
+    assert.equal(snapshot.label, "RapidAPI snapshot");
+    assert.equal(snapshot.asOf, AS_OF);
+    assert.equal(snapshot.quotes.PORT.price, 120.5);
+  }
+  assert.equal(shared.value.provider, "RapidAPI");
+  assert.doesNotMatch(JSON.stringify(shared.value), /private-one|private-two|portfolio|userId/i);
+});
+
+test("MansaAPI refresh shares only public quotes and writes a timestamped snapshot per account", async () => {
+  const clock = { now: Date.parse(AS_OF) + 250 };
+  const shared = { value: null, writes: 0 };
+  const cacheStore = {
+    read: async () => shared.value,
+    write: async (cache) => { shared.value = cache; shared.writes++; }
+  };
+  const firstAccount = accountPrices("private-one");
+  firstAccount.snapshots.push({
+    date: "2026-10-01",
+    source: marketData.constants.SOURCE,
+    quotes: { PORT: { price: 118 }, KPLC: { price: 21.9 } }
+  });
+  const users = new Map([["one", firstAccount], ["two", accountPrices("private-two")]]);
   let calls = 0;
   const fetchImpl = async (url, init) => {
     calls++;
@@ -81,6 +215,7 @@ test("MansaAPI refresh shares only public quotes and writes a timestamped snapsh
   assert.equal(first.report.cachedAt, new Date(clock.now).toISOString());
   assert.equal(first.prices.privateTag, "private-one");
   assert.equal(second.prices.privateTag, "private-two");
+  assert.ok(first.prices.snapshots.some((item) => item.date === "2026-10-01"), "refresh preserves older snapshots for full history");
   for (const [id, prices] of users) {
     const snapshot = prices.snapshots.at(-1);
     assert.equal(snapshot.source, marketData.constants.SOURCE);
@@ -97,7 +232,7 @@ test("MansaAPI refresh shares only public quotes and writes a timestamped snapsh
   assert.equal(history.at(-1).asOf, AS_OF);
   assert.equal(history.at(-1).source, marketData.constants.SOURCE);
   assert.equal(history.at(-1).cachedAt, first.report.cachedAt);
-  assert.deepEqual(Object.keys(shared.value).sort(), ["asOf", "fetchedAt", "quotes"]);
+  assert.deepEqual(Object.keys(shared.value).sort(), ["asOf", "fetchedAt", "provider", "quotes"]);
   assert.doesNotMatch(JSON.stringify(shared.value), /private-one|private-two|portfolio|userId/i);
 
   clock.now += marketData.constants.CACHE_TTL_MS + 1;

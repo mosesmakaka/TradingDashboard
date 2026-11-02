@@ -1,14 +1,30 @@
 "use strict";
 
-const PROVIDER = "MansaAPI";
 const EXCHANGE = "NSE";
-const CACHE_KEY = "mansa_nse_quotes_v1";
-const LOCK_KEY = "mansa_nse_quotes_lock";
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const LOCK_TTL_MS = 20 * 1000;
 const REQUEST_TIMEOUT_MS = 10 * 1000;
-const ENDPOINT = "https://mansaapi.com/api/v1/markets/exchanges/NSE/stocks?limit=200";
-const SOURCE = "MansaAPI Nairobi Securities Exchange";
+const MANSA = {
+  provider: "MansaAPI",
+  codePrefix: "MANSA",
+  keyName: "MANSA_API_KEY",
+  quotaCode: "MANSA_DAILY_QUOTA_EXCEEDED",
+  endpoint: "https://mansaapi.com/api/v1/markets/exchanges/NSE/stocks?limit=200",
+  source: "MansaAPI Nairobi Securities Exchange",
+  cacheKey: "mansa_nse_quotes_v1",
+  lockKey: "mansa_nse_quotes_lock"
+};
+const RAPIDAPI = {
+  provider: "RapidAPI",
+  codePrefix: "RAPIDAPI",
+  keyName: "RAPIDAPI_NSE_KEY",
+  quotaCode: "RAPIDAPI_QUOTA_EXCEEDED",
+  host: "nairobi-stock-exchange-nse.p.rapidapi.com",
+  endpoint: "https://nairobi-stock-exchange-nse.p.rapidapi.com/stocks?limit=1000",
+  source: "RapidAPI Nairobi Securities Exchange",
+  cacheKey: "rapidapi_nse_quotes_v1",
+  lockKey: "rapidapi_nse_quotes_lock"
+};
 
 const inFlightRefreshes = new Map();
 
@@ -16,35 +32,82 @@ function marketError(message, status, code) {
   return Object.assign(new Error(message), { status, code });
 }
 
+function selectedProvider(env) {
+  const rapidKey = env && typeof env[RAPIDAPI.keyName] === "string" ? env[RAPIDAPI.keyName].trim() : "";
+  return rapidKey ? RAPIDAPI : MANSA;
+}
+
+function providerKey(env, provider) {
+  return env && typeof env[provider.keyName] === "string" ? env[provider.keyName].trim() : "";
+}
+
 function status(env) {
-  const available = !!(env && typeof env.MANSA_API_KEY === "string" && env.MANSA_API_KEY.trim());
+  const provider = selectedProvider(env);
+  const available = !!providerKey(env, provider);
   return {
     available,
-    provider: PROVIDER,
+    provider: provider.provider,
     exchange: EXCHANGE,
-    updateCadence: "30 minutes during market hours",
+    updateCadence: "on demand; 30-minute shared cache",
     cacheTtlSeconds: CACHE_TTL_MS / 1000,
     message: available
-      ? "MansaAPI NSE snapshots are available; they are not tick-by-tick prices."
-      : "Configure MANSA_API_KEY as a server-side secret to enable MansaAPI NSE quotes."
+      ? provider.provider + " NSE snapshots are available; they are not tick-by-tick prices."
+      : "Configure RAPIDAPI_NSE_KEY or MANSA_API_KEY as a server-side secret to enable NSE quote refresh."
   };
 }
 
-function parseTimestamp(value, label) {
-  if (typeof value !== "string" || !value.trim() || !Number.isFinite(Date.parse(value))) {
-    throw marketError("MansaAPI returned an invalid " + label + " timestamp.", 502, "MANSA_INVALID_RESPONSE");
+function normalizedTimestamp(value) {
+  let timestamp = null;
+  if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+    timestamp = value < 1e12 ? value * 1000 : value;
+  } else if (typeof value === "string" && value.trim()) {
+    const text = value.trim();
+    if (/^\d{10}(?:\d{3})?$/.test(text)) {
+      const numeric = Number(text);
+      timestamp = text.length === 10 ? numeric * 1000 : numeric;
+    } else {
+      timestamp = Date.parse(text);
+    }
   }
-  return new Date(value).toISOString();
+  if (!Number.isFinite(timestamp) || !Number.isFinite(new Date(timestamp).getTime())) {
+    return null;
+  }
+  return new Date(timestamp).toISOString();
 }
 
-function normalizePayload(payload) {
+function providerTimestamp(payload, rows, provider) {
+  const metadata = payload.meta && typeof payload.meta === "object" ? payload.meta : {};
+  const candidates = [
+    payload.updated_at, metadata.updated_at,
+    payload.as_of, metadata.as_of,
+    payload.lastUpdated, metadata.lastUpdated,
+    payload.timestamp, metadata.timestamp,
+    payload.last_updated, metadata.last_updated
+  ];
+  for (const candidate of candidates) {
+    if (candidate !== undefined && candidate !== null) {
+      const timestamp = normalizedTimestamp(candidate);
+      if (timestamp) { return timestamp; }
+    }
+  }
+  const rowTimes = rows
+    .map((row) => row && typeof row === "object" ? row.updated_at ?? row.as_of ?? row.timestamp : null)
+    .filter((value) => value !== undefined && value !== null)
+    .map(normalizedTimestamp)
+    .filter(Boolean)
+    .sort();
+  if (rowTimes.length) { return rowTimes[0]; }
+  throw marketError(provider.provider + " returned no valid quote update timestamp.", 502, provider.codePrefix + "_INVALID_RESPONSE");
+}
+
+function normalizeMansaPayload(payload) {
   if (!payload || typeof payload !== "object" || Array.isArray(payload) || payload.success !== true) {
     throw marketError("MansaAPI returned an unsuccessful or malformed response.", 502, "MANSA_INVALID_RESPONSE");
   }
-  const asOf = parseTimestamp(payload.updated_at, "updated_at");
   if (!Array.isArray(payload.data) || payload.data.length === 0) {
     throw marketError("MansaAPI returned no NSE stock rows.", 502, "MANSA_INVALID_RESPONSE");
   }
+  const asOf = providerTimestamp(payload, payload.data, MANSA);
   const quotes = {};
   for (const row of payload.data) {
     if (!row || typeof row !== "object" || Array.isArray(row)
@@ -69,10 +132,56 @@ function normalizePayload(payload) {
   return { asOf, quotes };
 }
 
-function validCache(cache, now) {
+function normalizeRapidApiPayload(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload) || payload.success !== true) {
+    throw marketError("RapidAPI returned an unsuccessful or malformed response.", 502, "RAPIDAPI_INVALID_RESPONSE");
+  }
+  if (!Array.isArray(payload.data) || payload.data.length === 0) {
+    throw marketError("RapidAPI returned no NSE stock rows.", 502, "RAPIDAPI_INVALID_RESPONSE");
+  }
+  const asOf = providerTimestamp(payload, payload.data, RAPIDAPI);
+  const quotes = {};
+  for (const row of payload.data) {
+    const price = row && typeof row.price === "string" && row.price.trim()
+      ? Number(row.price.trim())
+      : row && row.price;
+    if (!row || typeof row !== "object" || Array.isArray(row)
+      || typeof row.ticker !== "string" || !row.ticker.trim()
+      || typeof price !== "number" || !Number.isFinite(price) || price <= 0) {
+      continue;
+    }
+    const rawChange = typeof row.change === "string" && row.change.trim() ? Number(row.change.trim()) : row.change;
+    const change = Number.isFinite(rawChange) ? rawChange : null;
+    const previousClose = change === null ? 0 : price - change;
+    const ticker = row.ticker.trim().toUpperCase();
+    if (ticker.length > 40 || /[\u0000-\u001f\u007f]/.test(ticker)) {
+      throw marketError("RapidAPI returned an invalid NSE ticker.", 502, "RAPIDAPI_INVALID_RESPONSE");
+    }
+    if (Object.prototype.hasOwnProperty.call(quotes, ticker)) {
+      throw marketError("RapidAPI returned a duplicate NSE ticker.", 502, "RAPIDAPI_INVALID_RESPONSE");
+    }
+    Object.defineProperty(quotes, ticker, { enumerable: true, configurable: false, writable: false, value: {
+      price,
+      ...(change === null ? {} : { change }),
+      ...(previousClose > 0 ? { changePct: change / previousClose * 100 } : {}),
+      asOf
+    } });
+  }
+  if (!Object.keys(quotes).length) {
+    throw marketError("RapidAPI returned no usable NSE ticker and price pairs.", 502, "RAPIDAPI_INVALID_RESPONSE");
+  }
+  return { asOf, quotes };
+}
+
+function normalizePayload(payload) {
+  return normalizeMansaPayload(payload);
+}
+
+function validCache(cache, now, provider) {
   return !!cache && typeof cache === "object"
     && Number.isFinite(cache.fetchedAt) && cache.fetchedAt <= now
     && now - cache.fetchedAt < CACHE_TTL_MS
+    && (!provider || cache.provider === provider.provider)
     && typeof cache.asOf === "string" && Number.isFinite(Date.parse(cache.asOf))
     && cache.quotes && typeof cache.quotes === "object" && !Array.isArray(cache.quotes)
     && Object.keys(cache.quotes).length > 0
@@ -80,6 +189,7 @@ function validCache(cache, now) {
       && quote && typeof quote === "object"
       && typeof quote.price === "number" && Number.isFinite(quote.price) && quote.price > 0
       && quote.asOf === cache.asOf
+      && (quote.change === undefined || (typeof quote.change === "number" && Number.isFinite(quote.change)))
       && (quote.changePct === undefined || (typeof quote.changePct === "number" && Number.isFinite(quote.changePct))));
 }
 
@@ -89,7 +199,8 @@ async function getNodeCache(options) {
 }
 
 async function getWorkerCache(env) {
-  const row = await env.DB.prepare("SELECT value FROM app_meta WHERE key = ?").bind(CACHE_KEY).first();
+  const provider = selectedProvider(env);
+  const row = await env.DB.prepare("SELECT value FROM app_meta WHERE key = ?").bind(provider.cacheKey).first();
   if (!row) { return null; }
   try { return JSON.parse(row.value); }
   catch (_) { throw marketError("The shared market quote cache is unreadable; stored account snapshots were not changed.", 503, "MARKET_CACHE_INVALID"); }
@@ -101,31 +212,34 @@ async function readCache(options) {
 
 async function writeCache(options, cache) {
   if (options.env && options.env.DB) {
+    const provider = selectedProvider(options.env);
     await options.env.DB.prepare("INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value")
-      .bind(CACHE_KEY, JSON.stringify(cache)).run();
+      .bind(provider.cacheKey, JSON.stringify(cache)).run();
     return;
   }
   if (!options.cacheStore) {
-    throw marketError("A shared cache directory is required for MansaAPI quotes.", 500, "MARKET_CACHE_UNAVAILABLE");
+    throw marketError("A shared cache directory is required for NSE quotes.", 500, "MARKET_CACHE_UNAVAILABLE");
   }
   await options.cacheStore.write(cache);
 }
 
 async function acquireWorkerLock(env, lockToken, now) {
+  const provider = selectedProvider(env);
   const lockValue = JSON.stringify({ token: lockToken, expiresAt: now + LOCK_TTL_MS });
   const result = await env.DB.prepare(
     "INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE CAST(json_extract(app_meta.value, '$.expiresAt') AS INTEGER) < ?"
-  ).bind(LOCK_KEY, lockValue, now).run();
+  ).bind(provider.lockKey, lockValue, now).run();
   return !!(result && result.meta && result.meta.changes === 1);
 }
 
 async function releaseWorkerLock(env, lockToken) {
-  const row = await env.DB.prepare("SELECT value FROM app_meta WHERE key = ?").bind(LOCK_KEY).first();
+  const provider = selectedProvider(env);
+  const row = await env.DB.prepare("SELECT value FROM app_meta WHERE key = ?").bind(provider.lockKey).first();
   if (!row) { return; }
   let lock;
   try { lock = JSON.parse(row.value); } catch (_) { return; }
   if (lock.token === lockToken) {
-    await env.DB.prepare("DELETE FROM app_meta WHERE key = ? AND value = ?").bind(LOCK_KEY, row.value).run();
+    await env.DB.prepare("DELETE FROM app_meta WHERE key = ? AND value = ?").bind(provider.lockKey, row.value).run();
   }
 }
 
@@ -133,46 +247,50 @@ async function waitForWorkerCache(env, nowFn) {
   for (let attempt = 0; attempt < 40; attempt++) {
     await new Promise((resolve) => setTimeout(resolve, 250));
     const cache = await getWorkerCache(env);
-    if (validCache(cache, nowFn())) { return cache; }
+    if (validCache(cache, nowFn(), selectedProvider(env))) { return cache; }
   }
-  throw marketError("Another request is refreshing the shared MansaAPI cache. Try again shortly.", 503, "MARKET_REFRESH_IN_PROGRESS");
+  throw marketError("Another request is refreshing the shared NSE quote cache. Try again shortly.", 503, "MARKET_REFRESH_IN_PROGRESS");
 }
 
 async function requestProvider(options) {
   const env = options.env || {};
-  const apiKey = typeof env.MANSA_API_KEY === "string" ? env.MANSA_API_KEY.trim() : "";
+  const provider = selectedProvider(env);
+  const apiKey = providerKey(env, provider);
   if (!apiKey) {
-    throw marketError("MansaAPI is not configured. Add the MANSA_API_KEY server-side secret; saved price snapshots were not changed.", 503, "MANSA_API_KEY_MISSING");
+    throw unavailableError(env);
   }
   const fetchImpl = options.fetchImpl || fetch;
   let response;
   try {
-    response = await fetchImpl(ENDPOINT, {
+    response = await fetchImpl(provider.endpoint, {
       method: "GET",
-      headers: { authorization: "Bearer " + apiKey, accept: "application/json" },
+      headers: provider === RAPIDAPI
+        ? { "X-RapidAPI-Key": apiKey, "X-RapidAPI-Host": provider.host, accept: "application/json" }
+        : { authorization: "Bearer " + apiKey, accept: "application/json" },
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
     });
   } catch (_) {
-    throw marketError("MansaAPI could not be reached. Saved price snapshots were not changed.", 502, "MANSA_UPSTREAM_UNAVAILABLE");
+    throw marketError(provider.provider + " could not be reached. Saved price snapshots were not changed.", 502, provider.codePrefix + "_UPSTREAM_UNAVAILABLE");
   }
   if (!response.ok) {
-    if (response.status === 401) {
-      throw marketError("MansaAPI rejected MANSA_API_KEY. Check the server-side secret; saved price snapshots were not changed.", 503, "MANSA_API_KEY_REJECTED");
+    if (response.status === 401 || (provider === RAPIDAPI && response.status === 403)) {
+      throw marketError(provider.provider + " rejected its server-side key or subscription. Check the secret and plan; saved price snapshots were not changed.", 503, provider.codePrefix + "_KEY_REJECTED");
     }
     if (response.status === 429) {
-      throw marketError("MansaAPI's daily request quota was reached. Saved price snapshots were not changed.", 429, "MANSA_DAILY_QUOTA_EXCEEDED");
+      throw marketError(provider.provider + "'s request quota was reached. Saved price snapshots were not changed.", 429, provider.quotaCode);
     }
-    throw marketError("MansaAPI returned HTTP " + response.status + ". Saved price snapshots were not changed.", 502, "MANSA_UPSTREAM_ERROR");
+    throw marketError(provider.provider + " returned HTTP " + response.status + ". Saved price snapshots were not changed.", 502, provider.codePrefix + "_UPSTREAM_ERROR");
   }
   let payload;
   try { payload = await response.json(); }
-  catch (_) { throw marketError("MansaAPI returned invalid JSON. Saved price snapshots were not changed.", 502, "MANSA_INVALID_RESPONSE"); }
-  return normalizePayload(payload);
+  catch (_) { throw marketError(provider.provider + " returned invalid JSON. Saved price snapshots were not changed.", 502, provider.codePrefix + "_INVALID_RESPONSE"); }
+  return provider === RAPIDAPI ? normalizeRapidApiPayload(payload) : normalizeMansaPayload(payload);
 }
 
 async function fetchAndCache(options) {
   const nowFn = options.now || Date.now;
   const env = options.env || {};
+  const provider = selectedProvider(env);
   let ownsLock = false, lockToken;
   if (env.DB) {
     lockToken = globalThis.crypto.randomUUID();
@@ -184,9 +302,9 @@ async function fetchAndCache(options) {
   }
   try {
     const cache = await readCache(options);
-    if (validCache(cache, nowFn())) { return { ...cache, cacheHit: true }; }
+    if (validCache(cache, nowFn(), provider)) { return { ...cache, cacheHit: true }; }
     const snapshot = await requestProvider(options);
-    const stored = { fetchedAt: nowFn(), asOf: snapshot.asOf, quotes: snapshot.quotes };
+    const stored = { provider: provider.provider, fetchedAt: nowFn(), asOf: snapshot.asOf, quotes: snapshot.quotes };
     await writeCache(options, stored);
     return { ...stored, cacheHit: false };
   } finally {
@@ -197,18 +315,27 @@ async function fetchAndCache(options) {
 async function sharedSnapshot(options) {
   const now = (options.now || Date.now)();
   const cached = await readCache(options);
-  if (validCache(cached, now)) { return { ...cached, cacheHit: true }; }
+  if (validCache(cached, now, selectedProvider(options.env || {}))) { return { ...cached, cacheHit: true }; }
+  const provider = selectedProvider(options.env || {});
   const scope = (options.env && options.env.DB) || (options.cacheStore && (options.cacheStore.scope || options.cacheStore))
     || (options.env || globalThis);
-  let inFlight = inFlightRefreshes.get(scope);
+  let flights = inFlightRefreshes.get(scope);
+  if (!flights) {
+    flights = new Map();
+    inFlightRefreshes.set(scope, flights);
+  }
+  let inFlight = flights.get(provider.provider);
   if (!inFlight) {
-    inFlight = fetchAndCache(options).finally(() => { inFlightRefreshes.delete(scope); });
-    inFlightRefreshes.set(scope, inFlight);
+    inFlight = fetchAndCache(options).finally(() => {
+      flights.delete(provider.provider);
+      if (!flights.size) { inFlightRefreshes.delete(scope); }
+    });
+    flights.set(provider.provider, inFlight);
   }
   return inFlight;
 }
 
-function applySnapshot(prices, cache, options) {
+function applySnapshot(prices, cache, options, provider) {
   if (!prices || typeof prices !== "object" || !Array.isArray(prices.snapshots)) {
     throw marketError("The account's stored price data is invalid; it was not changed.", 500, "ACCOUNT_PRICES_INVALID");
   }
@@ -219,11 +346,11 @@ function applySnapshot(prices, cache, options) {
     asOf: cache.asOf,
     cachedAt: new Date(cache.fetchedAt).toISOString(),
     cacheTtlSeconds: CACHE_TTL_MS / 1000,
-    label: "MansaAPI snapshot",
-    source: SOURCE,
+    label: provider.provider + " snapshot",
+    source: provider.source,
     quotes: cache.quotes
   };
-  const prior = prices.snapshots.findIndex((item) => item.date === date && item.source === SOURCE);
+  const prior = prices.snapshots.findIndex((item) => item.date === date && item.source === provider.source);
   if (prior >= 0) { prices.snapshots[prior] = snapshot; }
   else { prices.snapshots.push(snapshot); }
   prices.snapshots.sort((a, b) => a.date.localeCompare(b.date));
@@ -242,25 +369,24 @@ function applySnapshot(prices, cache, options) {
 async function refresh(options) {
   options = options || {};
   const env = options.env || {};
-  if (!status(env).available) {
-    throw marketError("MansaAPI is not configured. Add the MANSA_API_KEY server-side secret; saved price snapshots were not changed.", 503, "MANSA_API_KEY_MISSING");
-  }
+  const provider = selectedProvider(env);
+  if (!status(env).available) { throw unavailableError(env); }
   if (env.DB) {
     const prices = await readWorkerPrices(env, options.userId);
     const cache = await sharedSnapshot(options);
-    const result = applySnapshot(prices, cache, options);
+    const result = applySnapshot(prices, cache, options, provider);
     await env.DB.prepare("UPDATE user_dashboard_data SET value = ? WHERE user_id = ? AND key = 'prices'")
       .bind(JSON.stringify(result.prices), options.userId).run();
     return result;
   }
   if (typeof options.readPrices !== "function" || typeof options.writePrices !== "function") {
-    throw marketError("Secure account price storage is required for MansaAPI quotes.", 500, "ACCOUNT_PRICES_UNAVAILABLE");
+    throw marketError("Secure account price storage is required for NSE quotes.", 500, "ACCOUNT_PRICES_UNAVAILABLE");
   }
   let prices;
   try { prices = await options.readPrices(); }
   catch (_) { throw marketError("The account's stored price data could not be read; it was not changed.", 500, "ACCOUNT_PRICES_UNAVAILABLE"); }
   const cache = await sharedSnapshot(options);
-  const result = applySnapshot(prices, cache, options);
+  const result = applySnapshot(prices, cache, options, provider);
   try { await options.writePrices(result.prices); }
   catch (_) { throw marketError("The account's stored price data could not be saved; its previous snapshot remains available.", 500, "ACCOUNT_PRICES_UNAVAILABLE"); }
   return result;
@@ -274,8 +400,9 @@ async function readWorkerPrices(env, userId) {
   catch (_) { throw marketError("The account's stored price data is invalid; it was not changed.", 500, "ACCOUNT_PRICES_INVALID"); }
 }
 
-function unavailableError() {
-  return marketError("MansaAPI is not configured. Add the MANSA_API_KEY server-side secret; saved price snapshots were not changed.", 503, "MANSA_API_KEY_MISSING");
+function unavailableError(env) {
+  const provider = selectedProvider(env);
+  return marketError("NSE quote refresh is not configured. Add RAPIDAPI_NSE_KEY or MANSA_API_KEY as a server-side secret; saved price snapshots were not changed.", 503, provider === RAPIDAPI ? "RAPIDAPI_KEY_MISSING" : "MANSA_API_KEY_MISSING");
 }
 
 module.exports = {
@@ -283,5 +410,13 @@ module.exports = {
   refresh,
   unavailableError,
   normalizePayload,
-  constants: { CACHE_TTL_MS, ENDPOINT, SOURCE }
+  normalizeRapidApiPayload,
+  constants: {
+    CACHE_TTL_MS,
+    ENDPOINT: MANSA.endpoint,
+    SOURCE: MANSA.source,
+    RAPIDAPI_ENDPOINT: RAPIDAPI.endpoint,
+    RAPIDAPI_SOURCE: RAPIDAPI.source,
+    RAPIDAPI_HOST: RAPIDAPI.host
+  }
 };

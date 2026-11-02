@@ -1,11 +1,12 @@
 "use strict";
 
 const CACHE_PREFIX = "ziidi-assist-shell-";
-const CACHE_NAME = CACHE_PREFIX + "1";
+const CACHE_NAME = CACHE_PREFIX + "8";
 const OFFLINE_URL = "/offline.html";
 const SHELL_ASSETS = [
   OFFLINE_URL,
   "/css/offline.css",
+  "/css/design-tokens.css",
   "/icons/ziidi-mark.svg",
   "/icons/icon-192.png",
   "/icons/icon-512.png",

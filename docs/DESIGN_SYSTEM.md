@@ -1,0 +1,46 @@
+# Ziidi Assist design system
+
+The interface uses the existing HTML, CSS, and vanilla JavaScript stack. This keeps the private dashboard's bundle and dependency surface small; no component framework, icon dependency, external font, or chart package is introduced.
+
+## Tokens
+
+`public/css/design-tokens.css` is the shared semantic token layer. It is loaded after the dashboard's legacy palette and by the sign-in/account-management pages so semantic colors and shape/spacing aliases are shared.
+
+| Purpose | Tokens |
+| --- | --- |
+| Semantic status and brand | `--gain`, `--loss`, `--neutral`, `--accent`, `--brand`, `--warning` |
+| Layered surfaces and content | `--surface-1` through `--surface-4`, `--border-subtle`, `--text-primary`, `--text-secondary`, `--text-tertiary` |
+| Spacing | `--space-1`, `--space-2`, `--space-3`, `--space-4`, `--space-6`, `--space-8` |
+| Shape | `--radius-control`, `--radius-card` |
+| Motion | `--motion-fast`, `--motion-medium`, `--motion-slow`, `--motion-halo`, `--ease-standard` |
+
+These aliases map to a cool, paper-and-ink light palette and a deep blue-charcoal dark palette. The brand/action accent is blue and the logo uses that accent; green is reserved for positive portfolio values, while red denotes losses and amber marks caution. Theme mode follows the device by default and can be overridden in Display settings. A blue/orange colorblind-friendly status palette is also available. Gain/loss values retain signed text and therefore do not rely on color alone. Color is used to clarify the data, not to manufacture urgency or encourage trades.
+
+## Type and numeric presentation
+
+The UI uses its existing local system-font stack and tabular numerals (`.num`). No remote font is loaded. Account summaries and converted values use the user's selected display currency; exchange prices, average cost, trade ledger values, and fee records are denominated in KSh and labeled accordingly.
+
+## Interaction patterns
+
+- **Controls:** native form elements with visible focus rings; preferences are saved in the current browser/device.
+- **Navigation:** a grouped, persistent section rail on wide screens; a compact anchored strip on tablets; and four primary destinations plus a searchable "More" sheet on phones. Ctrl/Cmd+K opens the same section palette; `/` focuses the holdings filter when focus is not already in a text control.
+- **Data states:** an initial skeleton appears while private account data loads; snapshot and quote dates remain visible; unavailable quotes are shown as `n/a`.
+- **Tables:** holdings can be filtered and sorted; the portfolio value-history chart has an adjacent table alternative.
+- **Records:** trade-ledger CSV export is an explicit user-initiated local download; it does not transmit data to a service.
+- **Charts:** current SVG chart builders remain in place. Chart marks have keyboard focus and labels. History defaults to All and can be viewed over 1M/3M/6M/1Y; these controls filter the view only. Snapshot history is not interpolated into invented daily data.
+- **Motion:** chart entry and skeleton loading use opacity/transform only. Shared duration/easing tokens drive decorative motion; system preference follows OS changes, Reduced is near-instant, and Off disables animation/transition. Calm mode also removes decorative motion and emphasis without changing data.
+- **Privacy:** Hide values opens a temporary full-screen native dialog; the underlying dashboard is hidden, including when printing, and no preference or financial data is changed.
+- **Command actions:** the searchable More/Ctrl+K palette links directly to dashboard sections and can focus the holdings or market-reference search fields.
+- **Color:** `public/css/design-tokens.css` is the shared source for dashboard, auth, and offline colors. The brand aliases the blue accent; green remains a financial gain/status color. Light and dark surfaces have explicit semantic text/status colors; theme-color metadata, install surfaces, and brand marks follow the same palette.
+- **Density:** Comfortable and Compact modes adjust spacing only; the numbers and available information remain the same.
+- **Private account actions:** account sign-in, M-Pesa reconciliation, and passkey management retain their existing confirmation and privacy boundaries. Ziidi Assist is not an order-entry product.
+- **Visual hierarchy:** the account bar anchors a persistent navigation rail and a spacious main canvas. The portfolio total is the focal point, supported by a high-contrast blue-accent summary card, a softly layered history panel, and compact KPI tiles. Decorative gradients and chart animation never carry financial meaning.
+- **Reference integrity:** a selected quote outside its saved 52-week range is flagged instead of being clipped to a misleading 0–100% position.
+
+## Component review inventory
+
+There is no Storybook or component runtime in the repository. The native UI elements can be reviewed in the app at `public/index.html`: app bar and freshness chip, section navigation, portfolio hero/KPIs, SVG charts, analyst-note cards, sortable/filterable holdings, watchlist/reference table, scenario controls, record tables, M-Pesa review flow, display-settings dialog, and keyboard section palette. `docs/UX_AUDIT.md` records their current limitations.
+
+## Known gaps
+
+The tokens are an additive compatibility layer; existing CSS still contains legacy literal palette values and some page-specific inline styles. Login and manage pages share the token layer, but retain page-specific form layouts rather than shared components. Only the headline history chart currently has a complete table alternative. There is no browser visual-regression or Storybook harness. Do not treat this inventory as WCAG certification.

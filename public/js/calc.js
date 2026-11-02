@@ -118,8 +118,8 @@
   }
 
   function rangePosition(px, lo, hi) {
-    if (!(hi > lo)) { return 50; }
-    return Math.max(0, Math.min(100, (px - lo) / (hi - lo) * 100));
+    if (!Number.isFinite(px) || !Number.isFinite(lo) || !Number.isFinite(hi) || !(hi > lo) || px < lo || px > hi) { return null; }
+    return (px - lo) / (hi - lo) * 100;
   }
 
   /* ---------- P/L bridge ---------- */
@@ -136,9 +136,12 @@
   }
 
   /* ---------- history ---------- */
-  function valueSeries(trades, snaps) {
+  function valueSeries(trades, snaps, source) {
     var bySnapshotDate = {};
-    snaps.slice().sort(byDate).forEach(function (snapshot) { bySnapshotDate[snapshot.date] = snapshot; });
+    snaps.slice().sort(byDate).forEach(function (snapshot) {
+      if (source && snapshot.source !== source) { return; }
+      bySnapshotDate[snapshot.date] = snapshot;
+    });
     return Object.keys(bySnapshotDate).sort().map(function (date) {
       var s = bySnapshotDate[date];
       var tr = trades.filter(function (t) { return t.date <= s.date; });

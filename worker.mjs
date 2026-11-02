@@ -15,7 +15,7 @@ const MAX_BODY_SIZE = 200 * 1024;
 const MAX_STATEMENT_BODY_SIZE = 256 * 1024;
 const OWNER_ID = "legacy-owner";
 const PUBLIC_PWA_ASSETS = new Set([
-  "/manifest.webmanifest", "/offline.html", "/css/offline.css", "/icons/ziidi-mark.svg",
+  "/manifest.webmanifest", "/offline.html", "/css/offline.css", "/css/design-tokens.css", "/icons/ziidi-mark.svg",
   "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png"
 ]);
 let bootstrapPromise;

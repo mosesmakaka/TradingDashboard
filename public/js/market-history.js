@@ -1,5 +1,5 @@
 /*
- * market-history.js: period selection and provenance for stored price history.
+ * market-history.js: snapshot history and provenance for stored price history.
  */
 (function (root, factory) {
   var api = factory();
@@ -8,35 +8,38 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var PERIODS = { "7d": 7, "30d": 30, all: null };
-
-  function filterSeries(series, period) {
-    if (!Object.prototype.hasOwnProperty.call(PERIODS, period)) { return series.slice(); }
-    var days = PERIODS[period];
-    if (days === undefined || days === null || !series.length) { return series.slice(); }
-    var last = series.reduce(function (latest, point) {
-      return point.date > latest ? point.date : latest;
-    }, series[0].date);
-    var end = Date.parse(last + "T00:00:00Z");
-    if (!isFinite(end)) { return series.slice(); }
-    var cutoff = new Date(end - days * 864e5).toISOString().slice(0, 10);
-    return series.filter(function (point) { return point.date >= cutoff && point.date <= last; });
+  function snapshotsByDate(snapshots, include) {
+    var byDate = {};
+    snapshots.filter(function (snapshot) { return !include || include(snapshot); })
+      .slice()
+      .sort(function (a, b) {
+        if (a.date !== b.date) { return a.date < b.date ? -1 : 1; }
+        var aTime = Date.parse(a.asOf || a.timestamp || "") || 0;
+        var bTime = Date.parse(b.asOf || b.timestamp || "") || 0;
+        return aTime - bTime;
+      })
+      .forEach(function (snapshot) {
+        var previous = byDate[snapshot.date];
+        var currentTime = Date.parse(snapshot.asOf || snapshot.timestamp || "") || 0;
+        var previousTime = previous ? Date.parse(previous.asOf || previous.timestamp || "") || 0 : -1;
+        if (!previous || currentTime >= previousTime) { byDate[snapshot.date] = snapshot; }
+      });
+    return Object.keys(byDate).sort().map(function (date) { return byDate[date]; });
   }
 
-  function bindPeriodButtons(host, onSelect) {
-    host.addEventListener("click", function (event) {
-      var button = event.target;
-      while (button && button !== host && !(button.getAttribute && button.getAttribute("data-period"))) {
-        button = button.parentNode;
-      }
-      if (!button || button === host) { return; }
-      var period = button.getAttribute("data-period");
-      if (!Object.prototype.hasOwnProperty.call(PERIODS, period)) { return; }
-      Array.prototype.forEach.call(host.querySelectorAll("[data-period]"), function (item) {
-        item.setAttribute("aria-pressed", item === button ? "true" : "false");
-      });
-      onSelect(period);
-    });
+  function filterSeriesByRange(series, range) {
+    var monthsByRange = { "1m": 1, "3m": 3, "6m": 6, "1y": 12 };
+    var months = monthsByRange[range];
+    if (!months || !series.length) { return series.slice(); }
+
+    var latest = String(series[series.length - 1].date).slice(0, 10).split("-").map(Number);
+    var monthIndex = latest[0] * 12 + latest[1] - 1 - months;
+    var year = Math.floor(monthIndex / 12);
+    var month = monthIndex - year * 12 + 1;
+    var lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    var day = Math.min(latest[2], lastDay);
+    var cutoff = year + "-" + String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0");
+    return series.filter(function (point) { return point.date >= cutoff; });
   }
 
   function snapshotProvenance(snapshot, provider) {
@@ -73,13 +76,13 @@
       }).join("; ") + ". ";
     }
     return text + (provenance.providerAvailable
-      ? "MansaAPI updates about every 30 minutes during market hours; this is not tick-by-tick data."
-      : "MansaAPI refresh is not configured; this is stored snapshot data, not live.");
+      ? "NSE quote refresh is available; quotes are cached here for up to 30 minutes and are not tick-by-tick data."
+      : "NSE quote refresh is not configured; this is stored snapshot data, not live.");
   }
 
   return {
-    filterSeries: filterSeries,
-    bindPeriodButtons: bindPeriodButtons,
+    snapshotsByDate: snapshotsByDate,
+    filterSeriesByRange: filterSeriesByRange,
     snapshotProvenance: snapshotProvenance,
     statusText: statusText
   };

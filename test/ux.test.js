@@ -1,0 +1,202 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const read = require("node:fs").readFileSync;
+const path = require("node:path");
+const { build } = require("../scripts/build-standalone");
+const calc = require("../public/js/calc");
+const insights = require("../public/js/insights");
+
+const root = path.join(__dirname, "..");
+const text = (file) => read(path.join(root, file), "utf8");
+
+function tokenBlock(css, selector) {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = css.match(new RegExp(escaped + "\\s*\\{([^}]*)\\}"));
+  assert.ok(match, "expected color token block for " + selector);
+  return Object.fromEntries([...match[1].matchAll(/--([\w-]+):\s*(#[\da-f]{6})/gi)].map((item) => [item[1], item[2]]));
+}
+
+function contrastRatio(foreground, background) {
+  const luminance = (hex) => {
+    const channels = [1, 3, 5].map((index) => Number.parseInt(hex.slice(index, index + 2), 16) / 255)
+      .map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+  };
+  const first = luminance(foreground);
+  const second = luminance(background);
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+}
+
+test("dashboard exposes device settings, watchlist, and keyboard navigation", () => {
+  const html = text("public/index.html");
+  const app = text("public/js/app.js");
+  const tokens = text("public/css/design-tokens.css");
+  assert.doesNotMatch(text("public/css/styles.css"), /period-control/);
+  assert.match(html, /id="settingsDialog"/);
+  assert.match(html, /id="themeMode"/);
+  assert.match(html, /id="densityMode"/);
+  assert.match(html, /id="colorblindMode"/);
+  assert.match(html, /id="watchlist"/);
+  assert.match(html, /class="workspace"/);
+  assert.match(html, /<div class="brand-row">[\s\S]*class="control-group account-controls"/);
+  assert.match(html, /class="sidebar"/);
+  assert.match(html, /id="snapshotTime" role="status"/);
+  assert.match(html, /id="refreshStatus" role="status"/);
+  assert.match(html, /id="navMore"/);
+  assert.match(html, /id="holdingSearch"/);
+  assert.match(html, /id="historyData"/);
+  assert.match(html, /id="portfolioPulse"/);
+  assert.match(html, /id="pulseReturnGauge"/);
+  assert.match(html, /id="pulseExposureBar"/);
+  assert.match(html, /id="pulseCoverageBar"/);
+  assert.match(html, /id="pulseExit"/);
+  assert.match(html, /<details class="secondary-metrics">/);
+  assert.match(html, /id="moreNotes"/);
+  assert.match(html, /id="snapshotProvenance"/);
+  assert.doesNotMatch(html, /type="date" id="snap"/);
+  assert.doesNotMatch(html, /id="latestSnapBtn"/);
+  assert.match(html, /id="historyRangeControls" role="group" aria-label="Portfolio history range"/);
+  for (const range of ["1m", "3m", "6m", "1y", "all"]) {
+    assert.match(html, new RegExp('data-history-range="' + range + '"'));
+  }
+  assert.match(app, /state\.snap === "custom" \? "Use latest prices" : "Custom prices"/);
+  assert.match(html, /id="exportTrades"/);
+  assert.match(app, /e\.metaKey \|\| e\.ctrlKey/);
+  assert.match(app, /#navMore/);
+  assert.match(app, /data-watch-add/);
+  assert.match(app, /data-watch-remove/);
+  assert.match(app, /No holdings are recorded yet/);
+  assert.match(app, /No portfolio activity yet|No holdings yet/);
+  assert.match(app, /createObjectURL\(new Blob/);
+  assert.match(tokens, /--surface-1:/);
+  assert.match(tokens, /--brand:var\(--accent\)/);
+  assert.match(tokens, /--gain:/);
+  assert.match(tokens, /data-density="compact"/);
+  assert.match(tokens, /data-colorblind="true"/);
+  assert.match(tokens, /linear-gradient\(138deg/);
+  assert.match(html, /fill="var\(--brand\)"/);
+  assert.match(app, /Check range/);
+  assert.match(app, /saved range conflicts with quote/);
+  assert.match(app, /function latestSnapshot\(\)/);
+  assert.match(app, /function formatSnapshotTime\(snapshot\)/);
+  assert.match(app, /valueSeries\(P\.trades, marketSnapshotsByDate\(\)\)/);
+  assert.match(app, /function marketSnapshotsByDate\(\) \{ return history\.snapshotsByDate\(D\.prices\.snapshots, isMarketSnapshot\); \}/);
+  assert.match(app, /No API price snapshot has been saved yet/);
+  assert.match(app, /1 complete API snapshot · /);
+  assert.match(app, /history\.filterSeriesByRange\(allPts, state\.historyRange\)/);
+  assert.match(app, /state\.historyRange/);
+  assert.match(app, /function renderPulse\(\)/);
+  assert.match(app, /classList\.toggle\("awaiting-history", !allPts\.length\)/);
+  assert.match(app, /Reported market move/);
+  assert.match(app, /Provider-reported change per share/);
+  assert.match(app, /See " \+ additional.length \+ " more/);
+  assert.match(app, /Provider time<\/th>/);
+  assert.match(app, /state\.snap = "latest";[\s\S]{0,80}fillControls\(\); renderAll\(\); renderCustomInputs\(\);/);
+  assert.match(app, /Dashboard updated across all sections with/);
+});
+
+test("mobile dashboard groups controls and provides an accessible animated glass dock", () => {
+  const html = text("public/index.html");
+  const app = text("public/js/app.js");
+  const tokens = text("public/css/design-tokens.css");
+  assert.match(html, /class="control-group snapshot-controls" role="group"/);
+  assert.match(html, /class="control-group display-controls" role="group"/);
+  assert.match(html, /class="control-group account-controls" role="group"/);
+  assert.match(html, /id="refreshStatus" role="status" aria-live="polite"/);
+  assert.match(html, /href="#summary" data-mobile="primary" aria-current="location"/);
+  assert.match(app, /var snaps = marketSnapshotsByDate\(\)/);
+  assert.match(app, /The market API did not return a quote/);
+  assert.match(app, /No complete portfolio-value point is plotted/);
+  assert.match(app, /estimated price for /);
+  assert.match(app, /setAttribute\("aria-current", "location"\)/);
+  assert.match(tokens, /@media\(max-width:900px\)[\s\S]*?\.sidebar\{[\s\S]*?position:fixed;[\s\S]*?background:var\(--surface\);[\s\S]*?animation:dock-enter/);
+  assert.match(tokens, /@supports \(\(backdrop-filter:blur\(1px\)\) or \(-webkit-backdrop-filter:blur\(1px\)\)\)/);
+  assert.match(tokens, /@keyframes dock-enter/);
+  assert.match(tokens, /@keyframes dock-icon-pop/);
+  assert.match(app, /function initMotion\(\)/);
+  assert.match(app, /motionObserver\.unobserve\(entry\.target\)/);
+  assert.match(tokens, /@keyframes hero-halo/);
+  assert.match(tokens, /@keyframes pulse-arrive/);
+  assert.match(tokens, /body\.motion-ready #app>\.reveal-section\.is-visible/);
+  assert.match(tokens, /prefers-reduced-motion:reduce\)\{\.pulse-meter i,\.pulse-card\{transition:none\}\.hero-main::after\{animation:none\}/);
+  assert.match(tokens, /\.brand-row\{display:flex/);
+  assert.match(tokens, /\.bar-actions\{display:grid[^}]*border:1px solid var\(--rule\)/);
+  assert.match(tokens, /@media\(prefers-reduced-motion:reduce\)[\s\S]*?animation-duration:\.01ms!important/);
+});
+
+test("privacy shield, user motion controls, and command actions are wired", () => {
+  const html = text("public/index.html");
+  const app = text("public/js/app.js");
+  const styles = text("public/css/styles.css");
+  const tokens = text("public/css/design-tokens.css");
+  assert.match(html, /id="hideValuesBtn" aria-haspopup="dialog" aria-expanded="false"/);
+  assert.match(html, /<dialog id="privacyDialog" class="privacy-screen"/);
+  assert.match(html, /<option value="reduced">Reduced<\/option><option value="off">Off<\/option>/);
+  assert.match(html, /id="calmMode"/);
+  assert.match(html, /id="commandSearch"/);
+  assert.match(html, /data-command-focus="holdingSearch"/);
+  assert.match(html, /class="command-item" href="#mpesa">M-Pesa import/);
+  assert.match(app, /document\.body\.classList\.add\("privacy-shield"\)/);
+  assert.match(app, /motionPreference\.addEventListener\("change", motionPreferenceListener\)/);
+  assert.match(app, /style\.transform = "scaleX\("/);
+  assert.match(tokens, /--motion-fast:140ms/);
+  assert.match(tokens, /:root\[data-motion="reduced"\]/);
+  assert.match(tokens, /:root\[data-motion="off"\]/);
+  assert.match(tokens, /body\[data-calm="true"\] \*::before/);
+  assert.match(tokens, /\.pulse-meter i\{[^}]*transform:scaleX\(0\)[^}]*transition:transform/);
+  assert.match(styles, /body\.privacy-shield>:not\(#privacyDialog\)/);
+  assert.match(styles, /@media print\{[\s\S]*?body\.privacy-shield>:not\(#privacyDialog\)\{display:none!important\}/);
+  assert.doesNotMatch(styles, /background-position:-200% 0|stroke-dashoffset:1;animation:chart-draw/);
+});
+
+test("shared light and dark palettes provide readable semantic colors", () => {
+  const tokensCss = text("public/css/design-tokens.css");
+  const light = tokenBlock(tokensCss, ":root");
+  const dark = tokenBlock(tokensCss, ':root[data-theme="dark"]');
+  const lightColorblind = tokenBlock(tokensCss, ':root[data-colorblind="true"]');
+  const darkColorblind = tokenBlock(tokensCss, ':root[data-theme="dark"][data-colorblind="true"]');
+  for (const [name, tokens] of [["light", light], ["dark", dark]]) {
+    for (const [foreground, background] of [
+      [tokens.ink, tokens.paper], [tokens.muted, tokens.surface], [tokens["on-accent"], tokens.blue],
+      [tokens.red, tokens["red-bg"]], [tokens.gold, tokens["gold-bg"]], [tokens.blue, tokens.paper]
+    ]) {
+      assert.ok(contrastRatio(foreground, background) >= 4.5, name + " palette has a low-contrast semantic pair");
+    }
+    for (const [name, tokens] of [["light colorblind", lightColorblind], ["dark colorblind", darkColorblind]]) {
+      for (const [foreground, background] of [
+        [tokens.green, tokens["green-bg"]], [tokens.red, tokens["red-bg"]]
+      ]) {
+        assert.ok(contrastRatio(foreground, background) >= 4.5, name + " palette has a low-contrast status pair");
+      }
+    }
+  }
+  assert.match(tokensCss, /:root\[data-colorblind="true"\][\s\S]*?--hero-gain:#b4e4ff/);
+  assert.match(tokensCss, /:root\[data-theme="dark"\]\[data-colorblind="true"\][\s\S]*?--hero-gain:#91c9ff/);
+  assert.match(text("public/offline.html"), /\/css\/design-tokens\.css/);
+  assert.match(text("public/js/app.js"), /dark \? "#0c131b" : "#f3f6f5"/);
+});
+
+test("empty account calculations remain finite and explicitly have no top holding", () => {
+  const rows = calc.buildPositions([], {}).rows;
+  const summary = calc.summarize(rows, 0);
+  const concentration = calc.concentration(rows);
+  const stress = calc.sensitivity(rows, 0, [-20, 0], [-10, 0]);
+  assert.equal(concentration.top, null);
+  assert.equal(concentration.effective, 0);
+  assert.equal(summary.account, 0);
+  assert.equal(stress.ticker, "");
+  assert.ok(stress.cells.flat().every((cell) => Number.isFinite(cell.pct) && Number.isFinite(cell.delta)));
+  const notes = insights.generate({ rows, trades: [], summary, conc: concentration, fees: calc.feeStats([]), months: 6, calendar: { upcoming: [], missed: [] }, watch: [] });
+  assert.equal(notes[0].id, "empty-portfolio");
+  assert.doesNotMatch(notes.map((note) => note.body).join(" "), /NaN|undefined/);
+});
+
+test("standalone build includes shared tokens and preserves the no-trading boundary", () => {
+  const standalone = build();
+  assert.match(standalone, /--surface-1:/);
+  assert.match(standalone, /Watchlist and market reference/);
+  assert.match(standalone, /stored snapshot/);
+  assert.doesNotMatch(standalone, /Place order|Submit trade|Buy shares|Sell shares/i);
+});

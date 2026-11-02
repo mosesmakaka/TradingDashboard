@@ -20,13 +20,13 @@
   },
   "trades": [
     { "id": "T1", "date": "2026-04-30", "ticker": "KPLC", "side": "buy", "qty": 11,  "price": 17.80,  "total": 200.70 },
-    { "id": "T2", "date": "2026-04-30", "ticker": "KPC",  "side": "buy", "qty": 100, "price": 9.00,   "total": 900.00 },
+    { "id": "T2", "date": "2026-04-30", "ticker": "KPC",  "side": "buy", "qty": 100, "price": 9.00,   "total": 915.35 },
     { "id": "T3", "date": "2026-04-30", "ticker": "KPLC", "side": "buy", "qty": 8,   "price": 17.80,  "total": 146.51 },
-    { "id": "T4", "date": "2026-09-14", "ticker": "UNGA", "side": "buy", "qty": 17,  "price": 43.00,  "total": 743.82 },
+    { "id": "T4", "date": "2026-09-14", "ticker": "UNGA", "side": "buy", "qty": 17,  "price": 43.00,  "total": 743.85 },
     { "id": "T5", "date": "2026-09-29", "ticker": "PORT", "side": "buy", "qty": 14,  "price": 120.00, "total": 1706.86 },
-    { "id": "T6", "date": "2026-09-29", "ticker": "KPLC", "side": "buy", "qty": 50,  "price": 23.35,  "total": 1186.78 },
-    { "id": "T7", "date": "2026-09-29", "ticker": "ABSA", "side": "buy", "qty": 32,  "price": 33.10,  "total": 1076.88 },
-    { "id": "T8", "date": "2026-09-30", "ticker": "PORT", "side": "buy", "qty": 25,  "price": 119.00, "total": 3021.03 }
+    { "id": "T6", "date": "2026-09-29", "ticker": "KPLC", "side": "buy", "qty": 50,  "price": 23.35, "total": 1186.64 },
+    { "id": "T7", "date": "2026-09-29", "ticker": "ABSA", "side": "buy", "qty": 32,  "price": 33.10, "total": 1076.80 },
+    { "id": "T8", "date": "2026-09-30", "ticker": "PORT", "side": "buy", "qty": 25,  "price": 119.00, "total": 3020.94 }
   ],
   "unfilledOrders": [
     { "ticker": "KPC", "side": "buy", "qty": 112, "limit": 8.96,  "reserved": 1020.37, "status": "Expired or cancelled (inferred): limit sat below the market" },
@@ -45,7 +45,8 @@
   "appSnapshots": [
     { "time": "11:24 AM", "value": 5843.34, "returnPct": -2.65, "note": "PORT 28.3%, KPLC 26.7%, ABSA 17.8%, KPC 15.2%, UNGA 12.0%" },
     { "time": "12:31 PM", "value": 5744.61, "returnPct": -4.25, "note": "" },
-    { "time": "8:32 PM",  "value": 8676.24, "returnPct": -4.35, "note": "Loss shown as KSh 324.61 at 30 Sep prices" }
+    { "time": "8:32 PM",  "value": 8676.24, "returnPct": -4.35, "note": "Loss shown as KSh 324.61 at 30 Sep prices" },
+    { "time": "12:18 PM, 2 Nov 2026", "value": 8739.70, "returnPct": -2.87, "note": "Value lost KSh 257.95; ZiiDi Trader screenshot." }
   ],
   "orderBook": {
     "ticker": "PORT",

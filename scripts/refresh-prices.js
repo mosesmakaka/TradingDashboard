@@ -24,7 +24,7 @@ if (require.main === module) {
       fs.chmodSync(pricesFile, 0o600);
     }
   }).then((result) => {
-    console.log("MansaAPI snapshot updated: " + result.report.updated.length + " NSE quotes as of " + result.report.asOf + ".");
+    console.log(marketData.status(process.env).provider + " snapshot updated: " + result.report.updated.length + " NSE quotes as of " + result.report.asOf + ".");
   }).catch((error) => {
     console.error("Prices were not refreshed: " + error.message);
     process.exitCode = 1;
