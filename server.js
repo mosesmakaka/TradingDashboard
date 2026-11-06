@@ -48,7 +48,7 @@ const MIME = {
   ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon"
 };
 const PUBLIC_PWA_ASSETS = new Set([
-  "/manifest.webmanifest", "/offline.html", "/css/offline.css", "/icons/ziidi-mark.svg",
+  "/manifest.webmanifest", "/offline.html", "/css/offline.css", "/css/design-tokens.css", "/icons/ziidi-mark.svg",
   "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png"
 ]);
 

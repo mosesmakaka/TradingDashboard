@@ -7,10 +7,12 @@
 
   var calc = NSE.calc, insightsLib = NSE.insights, charts = NSE.charts, history = NSE.marketHistory, ai = NSE.ai;
   var STORE = "nse-portfolio-v2";
+  var MARKET_SOURCES = ["MansaAPI Nairobi Securities Exchange", "RapidAPI Nairobi Securities Exchange"];
+  function isMarketSnapshot(snapshot) { return MARKET_SOURCES.indexOf(snapshot.source) !== -1; }
   var D = { portfolio: null, prices: null };
-  var state = { snap: "", cur: "KES", historyPeriod: "all", exitFee: 1.6, wht: 5, divOn: true, shocks: null, custom: {}, checks: {}, sellN: null };
+  var state = { cur: "KES", exitFee: 1.6, wht: 5, divOn: true, shocks: null, checks: {}, sellN: null, theme: "system", density: "comfortable", colorblind: false, motion: "system", calmMode: false, watchlist: null, holdingSearch: "", holdingSort: "value", instrumentSearch: "", historyRange: "all" };
   var backend = { kind: "none", ai: false, refresh: false, label: "" };
-  var installPrompt = null, swRegistration = null, activateOnUpdate = false, pwaDismissed = false;
+  var installPrompt = null, swRegistration = null, activateOnUpdate = false, pwaDismissed = false, motionObserver = null, motionPreference = null, motionPreferenceListener = null;
   var model = null;
   var mpesaDraftCsv = "";
   var mpesaDraft = null;
@@ -91,6 +93,23 @@
   }
   function width(el) { return Math.max(300, Math.floor(el.clientWidth || 340)); }
   function dFull(iso) { return (+iso.slice(8, 10)) + " " + MON[+iso.slice(5, 7) - 1] + " " + iso.slice(0, 4); }
+  function historyTicks(points, chartWidth) {
+    var maxTicks = Math.max(2, Math.floor(chartWidth / 105));
+    var count = Math.min(points.length, maxTicks);
+    var days = points.length > 1 ? calc.dayNumber(points[points.length - 1].date) - calc.dayNumber(points[0].date) : 0;
+    var ticks = [];
+    for (var i = 0; i < count; i++) {
+      var index = count === 1 ? 0 : Math.round(i * (points.length - 1) / (count - 1));
+      var point = points[index];
+      var label = days > 45 ? MON[+point.date.slice(5, 7) - 1] + " '" + point.date.slice(2, 4) : dLabel(point.date);
+      ticks.push({
+        x: calc.dayNumber(point.date),
+        l: label,
+        a: index === 0 ? "start" : (index === points.length - 1 ? "end" : "middle")
+      });
+    }
+    return ticks;
+  }
   function fmtF() {
     return { nf: nf, kes: kes, pct: function (v) { return pct(v); }, money: function (v) { return money(v); }, date: dFull };
   }
@@ -108,20 +127,31 @@
   /* ---------- persistence ---------- */
   function save() {
     try {
-      localStorage.setItem(STORE, JSON.stringify({ cur: state.cur, exitFee: state.exitFee, wht: state.wht, divOn: state.divOn, shocks: state.shocks, custom: state.custom, checks: state.checks, sellN: state.sellN }));
+      localStorage.setItem(STORE, JSON.stringify({ cur: state.cur, exitFee: state.exitFee, wht: state.wht, divOn: state.divOn, shocks: state.shocks, checks: state.checks, sellN: state.sellN, theme: state.theme, density: state.density, colorblind: state.colorblind, motion: state.motion, calmMode: state.calmMode, watchlist: state.watchlist, holdingSort: state.holdingSort, historyRange: state.historyRange }));
     } catch (e) { /* storage unavailable */ }
   }
-  function snapshotsSorted() { return D.prices.snapshots.slice().sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); }); }
-  function snapshotsByDate() {
-    var byDate = {};
-    snapshotsSorted().forEach(function (snapshot) { byDate[snapshot.date] = snapshot; });
-    return Object.keys(byDate).sort().map(function (date) { return byDate[date]; });
+  function snapshotsByDate() { return history.snapshotsByDate(D.prices.snapshots); }
+  function marketSnapshotsByDate() { return history.snapshotsByDate(D.prices.snapshots, isMarketSnapshot); }
+  function latestSnapshot() {
+    var marketSnaps = marketSnapshotsByDate();
+    if (marketSnaps.length) { return marketSnaps[marketSnaps.length - 1]; }
+    var snaps = snapshotsByDate();
+    return snaps[snaps.length - 1];
+  }
+  function formatSnapshotTime(snapshot) {
+    var value = snapshot && (snapshot.asOf || snapshot.timestamp);
+    if (!value || (typeof value === "string" && !/[T ]\d{2}:\d{2}/.test(value))) { return ""; }
+    var date = new Date(value);
+    if (!Number.isFinite(date.getTime())) { return ""; }
+    return new Intl.DateTimeFormat("en-KE", {
+      timeZone: "Africa/Nairobi", day: "numeric", month: "short", year: "numeric",
+      hour: "numeric", minute: "2-digit", timeZoneName: "short"
+    }).format(date);
   }
   function initState() {
-    var a = D.portfolio.assumptions, snaps = snapshotsSorted(), latest = snaps[snaps.length - 1];
+    var a = D.portfolio.assumptions, latest = latestSnapshot();
     state.exitFee = a.exitFeePct; state.wht = a.withholdingTaxPct; state.divOn = a.includeDividends; state.shocks = clone(a.shocks);
-    state.custom = {}; Object.keys(latest.quotes).forEach(function (t) { state.custom[t] = latest.quotes[t].price; });
-    state.snap = latest.date;
+    state.watchlist = Object.keys(D.prices.watch || {});
     try {
       var s = JSON.parse(localStorage.getItem(STORE) || "null");
       if (s && typeof s === "object") {
@@ -129,23 +159,37 @@
         ["exitFee", "wht"].forEach(function (k) { if (typeof s[k] === "number") { state[k] = s[k]; } });
         if (typeof s.divOn === "boolean") { state.divOn = s.divOn; }
         if (s.shocks) { ["bear", "base", "bull"].forEach(function (k) { if (s.shocks[k]) { Object.assign(state.shocks[k], s.shocks[k]); } }); }
-        if (s.custom) { Object.assign(state.custom, s.custom); }
         if (s.checks) { state.checks = s.checks; }
         if (typeof s.sellN === "number") { state.sellN = s.sellN; }
+        if (["system", "light", "dark"].indexOf(s.theme) >= 0) { state.theme = s.theme; }
+        if (["comfortable", "compact"].indexOf(s.density) >= 0) { state.density = s.density; }
+        if (typeof s.colorblind === "boolean") { state.colorblind = s.colorblind; }
+        if (["system", "reduced", "off"].indexOf(s.motion) >= 0) { state.motion = s.motion; }
+        if (typeof s.calmMode === "boolean") { state.calmMode = s.calmMode; }
+        if (Array.isArray(s.watchlist)) { state.watchlist = s.watchlist.filter(function (t) { return /^[A-Z0-9.-]{1,12}$/.test(t); }); }
+        if (["value", "pl", "weight", "ticker"].indexOf(s.holdingSort) >= 0) { state.holdingSort = s.holdingSort; }
+        if (["1m", "3m", "6m", "1y", "all"].indexOf(s.historyRange) >= 0) { state.historyRange = s.historyRange; }
       }
     } catch (e) { /* ignore */ }
+    applyDisplaySettings();
+  }
+
+  function applyDisplaySettings() {
+    var root = document.documentElement;
+    if (state.theme === "system") { root.removeAttribute("data-theme"); }
+    else { root.setAttribute("data-theme", state.theme); }
+    root.setAttribute("data-colorblind", state.colorblind ? "true" : "false");
+    root.setAttribute("data-motion", state.motion);
+    document.body.setAttribute("data-density", state.density);
+    document.body.setAttribute("data-calm", state.calmMode ? "true" : "false");
+    var dark = state.theme === "dark" || (state.theme === "system" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    var themeColor = document.querySelector('meta[name="theme-color"]');
+    if (themeColor) { themeColor.setAttribute("content", dark ? "#0c131b" : "#f3f6f5"); }
   }
 
   /* ---------- model ---------- */
   function currentSnap() {
-    var snaps = snapshotsSorted();
-    if (state.snap === "custom") {
-      var latest = snaps[snaps.length - 1], quotes = {};
-      Object.keys(state.custom).forEach(function (t) { quotes[t] = { price: state.custom[t] }; });
-      return { date: latest.date, label: "Custom prices", source: "Prices you typed in", quotes: quotes, custom: true };
-    }
-    var matching = snaps.filter(function (s) { return s.date === state.snap; });
-    return matching[matching.length - 1] || snaps[snaps.length - 1];
+    return latestSnapshot();
   }
 
   function buildModel() {
@@ -166,15 +210,16 @@
     var book = P.orderBook, top = conc.top;
     var impact = (top && book && top.ticker === book.ticker) ? calc.sellImpact(book.bids, top.shares, top.px) : null;
     var sens = calc.sensitivity(rows, cash, [-30, -20, -10, 0, 10, 20], [-10, -5, 0, 5, 10]);
-    var stale = snap.custom ? [] : rows.filter(function (r) { return r.quoteDate && r.quoteDate !== asOf; }).map(function (r) { return r.ticker; });
+    var stale = rows.filter(function (r) { return r.quoteDate && r.quoteDate !== asOf; }).map(function (r) { return r.ticker; });
+    var missingQuotes = rows.filter(function (r) { return r.estimated; }).map(function (r) { return r.ticker; });
     var m20 = null;
     sens.cells.forEach(function (row) { row.forEach(function (c) { if (c.a === -20 && c.b === 0) { m20 = c; } }); });
     var bearEnd = scen.bear[months];
     var m = {
       snap: snap, asOf: asOf, rows: rows, summary: s, conc: conc, fees: fees, feeSizes: calc.feeBySize(fees.rows, 300, 1000),
-      day: calc.dayChange(rows), calendar: cal, months: months, scen: scen, orderBook: book, impact: impact, sens: sens, stale: stale,
+      day: calc.dayChange(rows), calendar: cal, months: months, scen: scen, orderBook: book, impact: impact, sens: sens, stale: stale, missingQuotes: missingQuotes,
       stocks: X.stocks, index: X.index, trades: P.trades, unreconciled: P.unreconciled || [], unfilled: P.unfilledOrders || [], watch: X.watch || {},
-      series: calc.valueSeries(P.trades, snapshotsSorted()),
+      series: calc.valueSeries(P.trades, marketSnapshotsByDate()),
       stress: (sens.ticker && m20) ? { ticker: sens.ticker, pct: m20.pct, delta: m20.delta, bearDelta: bearEnd.account - s.account, bearPct: (bearEnd.account / s.account - 1) * 100 } : null,
       scenarioSummary: {
         bear: { account: scen.bear[months].account, changePct: (scen.bear[months].account / s.account - 1) * 100 },
@@ -191,28 +236,33 @@
     var m = model, snap = m.snap;
     $("#acctName").textContent = D.portfolio.account.name + " on the " + D.portfolio.account.exchange.replace(/ \(NSE\)/, "");
     var chip = $("#freshness");
-    chip.textContent = snap.custom ? "Your own prices" : ("Prices: " + dLabel(snap.date) + " " + snap.label.toLowerCase());
-    chip.className = "chip" + (m.stale.length ? " stale" : "");
+    chip.textContent = "Latest · " + dLabel(snap.date);
+    chip.className = "chip" + (m.stale.length || m.missingQuotes.length ? " stale" : "");
     var timestamp = snap.asOf || snap.timestamp;
+    var formattedTime = formatSnapshotTime(snap);
+    $("#snapshotTime").textContent = formattedTime ? "Latest provider time: " + formattedTime : "";
     var provenance = timestamp ? " Provider timestamp: " + esc(timestamp) + "." : "";
     var cacheNote = snap.cachedAt ? " Shared quote cache fetched at " + esc(snap.cachedAt) + "." : "";
-    var cadenceNote = snap.source === "MansaAPI Nairobi Securities Exchange"
-      ? " MansaAPI updates about every 30 minutes during market hours; these are not tick-by-tick prices."
+    var cadenceNote = isMarketSnapshot(snap)
+      ? " Quotes are cached here for up to 30 minutes; this is not a tick-by-tick feed."
       : " These are dated snapshots, not a live stream.";
-    var b = snap.custom
-      ? "<b>Custom prices.</b> These are the prices you typed in above. Nothing on this page is fetched, so update them whenever you like."
-      : "<b>" + longDate(snap.date) + ", " + esc(snap.label.toLowerCase()) + ".</b> " + esc(snap.source) + "." + provenance + cacheNote + cadenceNote + (m.stale.length ? " The " + m.stale.join(", ") + " quote is from an earlier session." : "");
+    var b = "<b>Latest available snapshot · " + longDate(snap.date) + ", " + esc(snap.label.toLowerCase()) + ".</b> " + esc(snap.source) + "." + provenance + cacheNote + cadenceNote
+      + (m.stale.length ? " Quotes for " + esc(m.stale.join(", ")) + " are from an earlier session." : "")
+      + (m.missingQuotes.length ? (isMarketSnapshot(snap) ? " The market API did not return a quote for " : " No quote is recorded for ") + esc(m.missingQuotes.join(", ")) + "; the displayed value uses the last recorded trade price and is estimated." : "");
     $("#banner").innerHTML = b;
+    $("#bannerSummary").textContent = longDate(snap.date) + " · " + snap.source + (m.missingQuotes.length ? " · " + m.missingQuotes.length + " estimated" : (m.stale.length ? " · older quotes present" : " · quote coverage complete"));
+    chip.setAttribute("aria-label", "Latest available stored price snapshot dated " + longDate(snap.date) + (formattedTime ? "; provider time " + formattedTime : "") + (m.stale.length ? "; some stock quotes are older" : "") + (m.missingQuotes.length ? "; no quote for " + m.missingQuotes.join(", ") + ", displayed values are estimates" : ""));
     var feedNote = backend.marketData && backend.marketData.available
-      ? "MansaAPI refreshes about every 30 minutes during market hours; each snapshot keeps the provider's timestamp and shared-cache time."
+      ? "NSE quote refresh keeps the provider's timestamp and shared-cache time; each snapshot is stored to your account."
       : "This page uses only its stored price snapshots; refresh is unavailable until the server is configured.";
-    $("#footNote").innerHTML = "Prices are snapshots, not a tick-by-tick stream. " + feedNote + " Use <b>Custom prices</b> to enter a quote yourself. This is decision support, not financial advice; small NSE stocks can be thin and scenario figures are assumptions, not predictions.";
+    $("#footNote").innerHTML = "Prices are snapshots, not a tick-by-tick stream. " + feedNote + " When a quote is missing, the last recorded trade price is shown as an estimate. This is decision support, not financial advice; small NSE stocks can be thin and scenario figures are assumptions, not predictions.";
   }
 
   function renderHero() {
     var m = model, s = m.summary;
     $("#heroVal").textContent = money(s.account);
-    $("#heroSplit").textContent = money(s.holdings) + " in shares and " + money(s.cash) + " in cash (" + nf(s.cashPct, 1) + "%)";
+    $("#heroSplit").textContent = money(s.holdings) + " in shares and " + money(s.cash) + " in cash (" + nf(s.cashPct, 1) + "%)"
+      + (m.missingQuotes.length ? " · estimated price for " + m.missingQuotes.join(", ") : "");
     var pl = $("#heroPL");
     pl.className = "hero-pl num " + cls(s.pl);
     pl.textContent = "Shares " + money(s.pl, { plus: true }) + " (" + pct(s.plPct) + ") against the " + money(s.cost) + " paid";
@@ -224,21 +274,89 @@
     heroChart();
   }
 
+  function renderPulse() {
+    var m = model, s = m.summary, top = m.conc.top;
+    var returnValue = s.plPct, returnBar = $("#pulseReturnBar");
+    var returnWidth = Math.min(50, Math.abs(returnValue));
+    returnBar.style.width = returnWidth + "%";
+    returnBar.style.left = returnValue < 0 ? (50 - returnWidth) + "%" : "50%";
+    returnBar.className = returnValue < 0 ? "neg" : "pos";
+    $("#pulseReturn").textContent = pct(returnValue);
+    $("#pulseReturn").className = "pulse-value num " + cls(returnValue);
+    $("#pulseReturnGauge").setAttribute("aria-label", "Share return on recorded cost: " + pct(returnValue) + ". The gauge is scaled to plus or minus 50 percent.");
+    $("#pulseReturnNote").textContent = "Recorded trade fees total " + money(m.fees.totalFees) + "; selling-cost estimate is shown separately.";
+
+    var accountShare = s.account > 0 && top ? top.val / s.account * 100 : 0;
+    $("#pulseExposure").textContent = top ? top.ticker + " · " + nf(accountShare, 1) + "% of account" : "No stock positions";
+    $("#pulseExposure").className = "pulse-value" + (accountShare >= 35 ? " pulse-watch" : "");
+    $("#pulseExposureBar").style.transform = "scaleX(" + Math.max(0, Math.min(100, accountShare)) / 100 + ")";
+    $("#pulseExposureNote").textContent = top
+      ? "A 10% move up or down would change account value by about " + money(top.val * 0.1) + "."
+      : "Holdings appear after trades are recorded.";
+
+    var pricedCount = m.rows.filter(function (row) { return !row.estimated; }).length;
+    var rowCount = m.rows.length;
+    var coverage = rowCount ? pricedCount / rowCount * 100 : 0;
+    $("#pulseCoverage").textContent = rowCount ? pricedCount + " of " + rowCount + " positions priced" : "No stock positions";
+    $("#pulseCoverage").className = "pulse-value" + (pricedCount < rowCount || m.stale.length ? " pulse-watch" : "");
+    $("#pulseCoverageBar").style.transform = "scaleX(" + coverage / 100 + ")";
+    $("#pulseCoverageNote").textContent = !rowCount
+      ? "No stock quotes are needed yet."
+      : (pricedCount < rowCount
+        ? "Estimated from last trade: " + m.missingQuotes.join(", ") + "."
+        : "Every holding has a quote in this snapshot.") + (m.stale.length ? " Older quote: " + m.stale.join(", ") + "." : "");
+
+    var afterCosts = s.netLiq + s.cash;
+    $("#pulseExit").textContent = money(afterCosts, { d: 0 });
+    $("#pulseExitNote").textContent = rowCount
+      ? "Includes cash; subtracts about " + money(s.exitCost) + " in the assumed " + nf(s.exitFeePct, 1) + "% sale fee."
+      : "Cash balance only; no share-sale fee assumed.";
+  }
+
   function heroChart() {
-    var m = model, host = $("#chHero"), pts = history.filterSeries(m.series, state.historyPeriod);
-    $("#heroChartTitle").textContent = "Value of your shares against what you paid";
-    var snaps = snapshotsSorted(), latest = snaps[snaps.length - 1];
-    $("#historyStatus").textContent = history.statusText(latest, backend.marketData);
-    $("#historyRange").textContent = "Showing " + pts.length + " stored " + (pts.length === 1 ? "snapshot" : "snapshots") + " · " + ({ "7d": "7 days", "30d": "30 days", all: "all available history" })[state.historyPeriod] + (state.snap === "custom" ? ". Custom prices affect the summary only; they do not create a history point." : ".");
-    if (pts.length < 2) { host.innerHTML = '<p class="sub">Only one stored snapshot is available in this period. Choose a wider period to see a trend.</p>'; return; }
+    var m = model, host = $("#chHero"), allPts = m.series, pts = history.filterSeriesByRange(allPts, state.historyRange);
+    var chartPanel = host.closest(".hero-chart");
+    chartPanel.classList.toggle("awaiting-history", !allPts.length);
+    $("#historyData").parentElement.hidden = !allPts.length;
+    $("#heroChartTitle").textContent = "Share value history";
+    var snaps = marketSnapshotsByDate();
+    var latest = snaps[snaps.length - 1];
+    var missingChartQuotes = latest
+      ? calc.buildPositions(D.portfolio.trades.filter(function (trade) { return trade.date <= latest.date; }), latest.quotes || {}).rows.filter(function (row) { return row.estimated; }).map(function (row) { return row.ticker; })
+      : [];
+    $("#historyStatus").textContent = latest
+      ? history.statusText(latest, backend.marketData) + (missingChartQuotes.length ? " Missing market quotes for " + missingChartQuotes.join(", ") + "; incomplete portfolio values are not plotted." : "")
+      : (backend.marketData && backend.marketData.available
+        ? "No API price snapshot has been saved yet. Refresh prices to start building this history."
+        : "NSE quote refresh is not configured. This chart will start after it is configured and prices are refreshed.");
+    if (!m.series.length) {
+      var emptyHistory = missingChartQuotes.length
+        ? "No complete portfolio-value point is plotted because the latest market snapshot is missing quotes for " + esc(missingChartQuotes.join(", ")) + ". A point will appear when the API returns prices for every holding."
+        : (backend.marketData && backend.marketData.available
+          ? "Refresh prices to save your first complete API snapshot. New daily snapshots will build this chart against your recorded investment cost."
+          : "Once NSE quote refresh is configured, complete daily snapshots will build this chart against your recorded investment cost.");
+      host.innerHTML = '<p class="sub">' + emptyHistory + "</p>";
+      $("#historyData").innerHTML = "";
+      $("#historyRange").textContent = missingChartQuotes.length
+        ? "Waiting for complete market coverage · missing " + missingChartQuotes.join(", ")
+        : "No complete API portfolio value snapshots are available yet.";
+      return;
+    }
+    var selectedRange = state.historyRange === "all" ? "All available history" : state.historyRange.toUpperCase();
+    $("#historyRange").textContent = pts.length === 1
+      ? selectedRange + " · 1 complete API snapshot · " + dFull(pts[0].date) + (state.historyRange === "all" ? ". Later refreshes will extend the history." : ". Choose All to view every stored snapshot.")
+      : selectedRange + " · " + pts.length + (state.historyRange === "all" ? " complete API snapshots · " : " of " + allPts.length + " complete API snapshots · ")
+        + dFull(pts[0].date) + " to " + dFull(pts[pts.length - 1].date)
+        + (state.historyRange === "all" ? "." : ". Earlier snapshots remain available in All.");
     var W = width(host), vals = pts.map(function (p) { return conv(p.value); }), costs = pts.map(function (p) { return conv(p.cost); });
     var all = vals.concat(costs), mn = Math.min.apply(null, all), mx = Math.max.apply(null, all), pad = (mx - mn) * 0.25 || mx * 0.01;
-    var x0 = calc.dayNumber(pts[0].date) - 1, x1 = calc.dayNumber(pts[pts.length - 1].date) + 1;
+    var x0 = calc.dayNumber(pts[0].date), x1 = calc.dayNumber(pts[pts.length - 1].date);
+    if (x0 === x1) { x0 -= 1; x1 += 1; }
     var d = state.cur === "KES" ? 0 : 1;
     host.innerHTML = charts.line({
       w: W, h: 215, x0: x0, x1: x1, yMin: mn - pad, yMax: mx + pad * 0.6,
-      aria: "Value of your shares at each price snapshot compared with the amount paid",
-      xTicks: pts.map(function (p, i) { return { x: calc.dayNumber(p.date), l: dLabel(p.date), a: i === 0 ? "start" : (i === pts.length - 1 ? "end" : "middle") }; }),
+      aria: "Value of your shares from saved NSE API snapshots compared with your recorded investment cost, showing " + selectedRange,
+      xTicks: historyTicks(pts, W),
       series: [
         { pts: pts.map(function (p, i) { return { x: calc.dayNumber(p.date), y: costs[i] }; }), step: true, color: "var(--gold)", dash: true, w: 2 },
         { pts: pts.map(function (p, i) {
@@ -252,18 +370,21 @@
       ],
       notes: [{ x: x1, y: costs[costs.length - 1], t: "Paid " + nf(costs[costs.length - 1], d), a: "end", dy: -6 }]
     });
+    $("#historyData").innerHTML = '<div class="tablewrap"><table style="min-width:0"><thead><tr><th>Date</th><th>Provider time</th><th>Shares value (' + esc(state.cur) + ')</th><th>Cost (' + esc(state.cur) + ')</th><th class="left">Source</th></tr></thead><tbody>' + pts.map(function (p) {
+      return "<tr><td>" + esc(dFull(p.date)) + "</td><td>" + esc(formatSnapshotTime({ asOf: p.asOf }) || "Date only") + "</td><td class=\"num\">" + money(p.value) + "</td><td class=\"num\">" + money(p.cost) + "</td><td class=\"left\">" + esc(p.source || p.label || "Stored snapshot") + "</td></tr>";
+    }).join("") + "</tbody></table></div>";
   }
 
   function renderKpis() {
     var m = model, s = m.summary, day = m.day;
     var dayVal = day.count ? money(day.value, { plus: true }) : "n/a";
-    var daySub = day.count ? pct(day.pct) + (day.excluded.length ? ", without " + day.excluded.join(", ") : "") : "No daily change for this date";
+    var daySub = day.count ? pct(day.pct) + (day.excluded.length ? ", excluding " + day.excluded.join(", ") : "") : "No reported move in this snapshot";
     var items = [
-      ["If you sold everything", money(s.netLiq), "After a " + nf(s.exitFeePct, 1) + "% exit fee", ""],
+      ["Share-sale proceeds", money(s.netLiq), "After a " + nf(s.exitFeePct, 1) + "% exit-fee assumption", ""],
       ["Shares", money(s.holdings), m.rows.length + " stocks, " + calc.sum(m.rows, function (r) { return r.shares; }) + " shares", ""],
       ["Cash", money(s.cash), nf(s.cashPct, 1) + "% of the account", ""],
       ["Gain or loss on shares", money(s.pl, { plus: true }), pct(s.plPct) + " on cost", cls(s.pl)],
-      ["Move on the day", dayVal, daySub, day.count ? cls(day.value) : ""],
+      ["Reported market move", dayVal, daySub, day.count ? cls(day.value) : ""],
       ["Fees paid", money(s.fees), "Without them: " + money(s.plPre, { plus: true }), ""]
     ];
     $("#kpis").innerHTML = items.map(function (i) {
@@ -273,18 +394,34 @@
 
   function renderInsights() {
     var m = model;
+    if (!m.rows.length && !m.trades.length) {
+      $("#headline").textContent = "Your portfolio is ready when you are. No stock holdings or trades are recorded yet.";
+      $("#notes").innerHTML = '<div class="panel empty-state"><h3>No holdings yet</h3><p class="sub">No sample balance or trades have been added. ' + (m.summary.cash ? "Your recorded cash balance is " + money(m.summary.cash) + ". " : "") + 'Market-reference instruments below can be pinned to this device without changing your account.</p></div>';
+      $("#moreNotes").hidden = true;
+      $("#moreNotesContent").innerHTML = "";
+      return;
+    }
     $("#headline").textContent = insightsLib.headline(m, fmtF());
-    $("#notes").innerHTML = m.notes.map(function (n) {
+    function renderNote(n) {
       var facts = n.facts && n.facts.length ? '<div class="facts num">' + n.facts.map(function (f) { return "<div><span>" + esc(f[0]) + "</span><b>" + esc(f[1]) + "</b></div>"; }).join("") + "</div>" : "";
       var checks = n.checks && n.checks.length ? '<ul class="checks">' + n.checks.map(function (c) { return "<li>" + esc(c) + "</li>"; }).join("") + "</ul>" : "";
       return '<article class="note-card" data-level="' + n.level + '"><div class="note-head"><span class="pill">' + LEVEL_LABEL[n.level] + '</span><span class="note-area">' + esc(n.area) + "</span></div><h3>" + esc(n.title) + "</h3>" + facts + '<details class="note-details"><summary>Why it matters and what to check</summary><p>' + esc(n.body) + "</p>" + checks + '<span class="src-line">Based on: ' + esc(n.source) + "</span></details></article>";
-    }).join("");
+    }
+    var featured = m.notes.slice(0, 3), additional = m.notes.slice(3);
+    $("#notes").innerHTML = featured.map(renderNote).join("");
+    $("#moreNotes").hidden = !additional.length;
+    $("#moreNotesSummary").textContent = "See " + additional.length + " more " + (additional.length === 1 ? "signal" : "signals");
+    $("#moreNotesContent").innerHTML = additional.map(renderNote).join("");
   }
 
   function renderWaterfall() {
     var m = model, host = $("#chWaterfall"), steps = calc.waterfall(m.rows, m.summary).map(function (s) {
       return { label: s.label, kind: s.kind, start: conv(s.start), end: conv(s.end), value: conv(s.value) };
     });
+    if (!m.rows.length && !m.summary.fees) {
+      host.innerHTML = '<p class="sub">No holdings or fees are recorded yet.</p>';
+      return;
+    }
     $("#wfSub").textContent = "Net " + money(m.summary.pl, { plus: true }) + ": fees first, then each stock's price move before fees";
     host.innerHTML = charts.waterfall({ w: width(host), h: 270, steps: steps, fmt: function (v) { return numFmt(v, true, 2); }, aria: "Bridge from fees and each stock's price move to the net gain or loss" });
   }
@@ -299,7 +436,7 @@
 
   function renderDeploy() {
     var host = $("#chDeploy"), steps = calc.cumulativeBuys(D.portfolio.trades);
-    if (!steps.length) { host.innerHTML = ""; return; }
+    if (!steps.length) { host.innerHTML = '<p class="sub">The contribution history will appear after trades are recorded.</p>'; return; }
     var first = steps[0].date, last = steps[steps.length - 1].date, asOf = model.asOf;
     var x0 = calc.dayNumber(first) - 3, x1 = calc.dayNumber(asOf > last ? asOf : last) + 3;
     var total = steps[steps.length - 1].cum, d = state.cur === "KES" ? 0 : 1;
@@ -324,6 +461,12 @@
 
   function renderAllocation() {
     var m = model, s = m.summary, slices = m.rows.map(function (r) { return { label: r.ticker, value: r.val, color: tcol(r.ticker) }; });
+    if (!m.rows.length && !s.cash) {
+      $("#chDonut").innerHTML = '<p class="sub empty-state">Allocation will appear when this account has holdings or cash.</p>';
+      $("#legend").innerHTML = ""; $("#sectors").innerHTML = '<p class="sub">No sector exposure is recorded yet.</p>';
+      $("#conc").innerHTML = '<p class="sub">Concentration metrics need at least one holding.</p>';
+      return;
+    }
     slices.push({ label: "Cash", value: s.cash, color: "var(--t-cash)" });
     $("#chDonut").innerHTML = charts.donut({ size: 220, slices: slices, center: [money(s.account, { d: 0 }), "account"], aria: "Account split between stocks and cash" });
     $("#legend").innerHTML = slices.map(function (x) {
@@ -334,7 +477,9 @@
       var p = x.value / s.account * 100;
       return '<div class="hbar"><span>' + esc(x.sector) + '</span><div class="track"><i class="' + (x.sector === "Cash" ? "cash" : "") + '" style="width:' + p + '%"></i></div><span class="num">' + nf(p, 1) + "%</span></div>";
     }).join("");
-    var c = m.conc, top = c.top, two = m.rows.length > 1 ? m.rows[0].weight + m.rows[1].weight : 100;
+    var c = m.conc, top = c.top;
+    if (!top) { $("#conc").innerHTML = '<p class="sub">No stock holdings are recorded. Cash is shown separately.</p>'; return; }
+    var two = m.rows.length > 1 ? m.rows[0].weight + m.rows[1].weight : 100;
     var hhi = c.hhi * 10000, equal = 10000 / m.rows.length;
     $("#conc").innerHTML = [
       [top.ticker + ": " + nf(top.weight, 1) + "%", "of your holdings, and " + nf(top.val / s.account * 100, 1) + "% of the whole account"],
@@ -346,29 +491,94 @@
 
   function renderHoldings() {
     var m = model, s = m.summary, maxW = Math.max.apply(null, m.rows.map(function (r) { return r.weight; })), cn = state.cur === "KES" ? "KSh" : state.cur;
-    var body = m.rows.map(function (r) {
-      var st = m.stocks[r.ticker] || {}, pos = calc.rangePosition(r.px, st.lo52, st.hi52);
-      var chg = r.changePct === null ? "" : ' <span class="' + cls(r.changePct) + '">' + pct(r.changePct) + "</span>";
-      var tag = (!m.snap.custom && r.quoteDate && r.quoteDate !== m.asOf) ? '<span class="tag">' + dLabel(r.quoteDate) + "</span>" : "";
+    var query = state.holdingSearch.trim().toLowerCase();
+    var rows = m.rows.filter(function (r) {
+      var name = (m.stocks[r.ticker] && m.stocks[r.ticker].name) || "";
+      return !query || r.ticker.toLowerCase().indexOf(query) >= 0 || name.toLowerCase().indexOf(query) >= 0;
+    }).slice();
+    rows.sort(function (a, b) {
+      var av = state.holdingSort === "pl" ? a.pl : (state.holdingSort === "weight" ? a.weight : (state.holdingSort === "ticker" ? a.ticker : a.val));
+      var bv = state.holdingSort === "pl" ? b.pl : (state.holdingSort === "weight" ? b.weight : (state.holdingSort === "ticker" ? b.ticker : b.val));
+      if (state.holdingSort === "ticker") { return av < bv ? -1 : (av > bv ? 1 : 0); }
+      return bv - av;
+    });
+    $("#holdingCount").textContent = "Showing " + rows.length + " of " + m.rows.length + " holdings";
+    var body = rows.map(function (r) {
+      var st = m.stocks[r.ticker] || {}, hasRange = Number.isFinite(st.lo52) && Number.isFinite(st.hi52) && st.hi52 > st.lo52;
+      var pos = calc.rangePosition(r.px, st.lo52, st.hi52);
+      var chg = r.change === null ? "" : ' <span class="' + cls(r.change) + '" title="Provider-reported change per share">(' + numFmt(r.change, true, 2) + (r.changePct === null ? "" : " · " + pct(r.changePct)) + ")</span>";
+      var tag = r.estimated
+        ? '<span class="tag" title="The market API did not return a quote; this is the last recorded trade price">Estimated · no quote</span>'
+        : (r.quoteDate && r.quoteDate !== m.asOf) ? '<span class="tag">' + dLabel(r.quoteDate) + "</span>" : "";
       var m6 = typeof st.chg6m === "number" ? '<span class="' + cls(st.chg6m) + '">' + pct(st.chg6m) + "</span>" : "n/a";
+      var range = !hasRange
+        ? '<span class="rng num" title="No valid saved 52-week range is available">n/a</span>'
+        : pos === null
+        ? '<span class="rng num" title="The selected quote is outside the saved 52-week range">' + nf(st.lo52, 2) + "–" + nf(st.hi52, 2) + ' <span class="tag">Check range</span></span>'
+        : '<span class="rng num">' + nf(st.lo52, 2) + '<span class="track"><b style="left:' + pos + '%"></b></span>' + nf(st.hi52, 2) + "</span>";
       return "<tr>" +
         '<td class="stk" data-label="Stock"><b>' + r.ticker + '</b><span class="sub">' + esc(st.name || "") + "</span></td>" +
         '<td class="num" data-label="Shares">' + nf(r.shares, 0) + "</td>" +
-        '<td class="num" data-label="Average cost">' + nf(r.avg, 2) + "</td>" +
+        '<td class="num" data-label="Average cost (KSh)">' + nf(r.avg, 2) + "</td>" +
         '<td class="num" data-label="Price (KSh)"><span>' + nf(r.px, 2) + chg + tag + "</span></td>" +
         '<td class="num" data-label="Value (' + cn + ')">' + numFmt(conv(r.val), false, 2) + "</td>" +
         '<td class="num" data-label="Share of holdings"><span><span class="wbar" style="width:' + (r.weight / maxW * 36) + 'px"></span>' + nf(r.weight, 1) + "%</span></td>" +
         '<td class="num ' + cls(r.pl) + '" data-label="Gain or loss (' + cn + ')">' + numFmt(conv(r.pl), true, 2) + "</td>" +
         '<td class="num ' + cls(r.pl) + '" data-label="Return on cost">' + pct(r.plPct) + "</td>" +
-        '<td data-label="52-week range"><span class="rng num">' + nf(st.lo52, 2) + '<span class="track"><b style="left:' + pos + '%"></b></span>' + nf(st.hi52, 2) + "</span></td>" +
+        '<td data-label="52-week range">' + range + "</td>" +
         '<td class="num" data-label="Six months">' + m6 + "</td></tr>";
     }).join("");
-    var total = '<tr><td class="stk" data-label="Stock"><b>Total shares</b></td><td class="num" data-label="Shares">' + nf(calc.sum(m.rows, function (r) { return r.shares; }), 0) + '</td><td data-label="Average cost"></td><td data-label="Price"></td><td class="num" data-label="Value (' + cn + ')"><b>' + numFmt(conv(s.holdings), false, 2) + '</b></td><td class="num" data-label="Share">100%</td><td class="num ' + cls(s.pl) + '" data-label="Gain or loss"><b>' + numFmt(conv(s.pl), true, 2) + '</b></td><td class="num ' + cls(s.pl) + '" data-label="Return"><b>' + pct(s.plPct) + "</b></td><td></td><td></td></tr>";
-    $("#holdTable").innerHTML = "<thead><tr><th>Stock</th><th>Shares</th><th>Avg cost</th><th>Price (KSh)</th><th>Value (' + cn + ')</th><th>Share</th><th>Gain or loss (' + cn + ')</th><th>Return</th><th>52-week range</th><th>6 months</th></tr></thead><tbody>" + body + total + "</tbody>";
+    var total = query || !m.rows.length ? "" : '<tr><td class="stk" data-label="Stock"><b>Total shares</b></td><td class="num" data-label="Shares">' + nf(calc.sum(m.rows, function (r) { return r.shares; }), 0) + '</td><td data-label="Average cost"></td><td data-label="Price"></td><td class="num" data-label="Value (' + cn + ')"><b>' + numFmt(conv(s.holdings), false, 2) + '</b></td><td class="num" data-label="Share">100%</td><td class="num ' + cls(s.pl) + '" data-label="Gain or loss"><b>' + numFmt(conv(s.pl), true, 2) + '</b></td><td class="num ' + cls(s.pl) + '" data-label="Return"><b>' + pct(s.plPct) + "</b></td><td></td><td></td></tr>";
+    var empty = query ? "No holdings match this filter." : "No holdings are recorded yet.";
+    $("#holdTable").innerHTML = "<thead><tr><th>Stock</th><th>Shares</th><th>Avg cost (KSh)</th><th>Price (KSh)</th><th>Value (" + cn + ")</th><th>Share</th><th>Gain or loss (" + cn + ")</th><th>Return</th><th>52-week range (KSh)</th><th>6 months</th></tr></thead><tbody>" + (body || '<tr><td colspan="10" class="wrap">' + empty + "</td></tr>") + total + "</tbody>";
+  }
+
+  function renderWatchlist() {
+    var instruments = Object.keys(model.stocks).map(function (ticker) {
+      return { ticker: ticker, meta: model.stocks[ticker] || {}, watch: false };
+    });
+    Object.keys(model.watch).forEach(function (ticker) {
+      if (!model.stocks[ticker]) { instruments.push({ ticker: ticker, meta: model.watch[ticker] || {}, watch: true }); }
+    });
+    instruments.sort(function (a, b) { return a.ticker < b.ticker ? -1 : (a.ticker > b.ticker ? 1 : 0); });
+    var query = state.instrumentSearch.trim().toLowerCase();
+    var matches = instruments.filter(function (item) {
+      return !query || item.ticker.toLowerCase().indexOf(query) >= 0 || String(item.meta.name || "").toLowerCase().indexOf(query) >= 0;
+    });
+    var snap = model.snap;
+    $("#watchAdd").innerHTML = '<option value="">Pin an instrument…</option>' + instruments.filter(function (item) {
+      return state.watchlist.indexOf(item.ticker) < 0;
+    }).map(function (item) {
+      return '<option value="' + esc(item.ticker) + '">' + esc(item.ticker + " · " + (item.meta.name || "Name unavailable")) + "</option>";
+    }).join("");
+    $("#watchTable").innerHTML = "<thead><tr><th class=\"left\">Instrument</th><th>Saved price (KSh)</th><th>Move</th><th>Quote date</th><th class=\"left\">Reference</th><th>Watchlist</th><th>Explore</th></tr></thead><tbody>" + matches.map(function (item) {
+      var q = (snap.quotes && snap.quotes[item.ticker]) || model.watch[item.ticker] || null;
+      var date = q && (q.asOf || q.date) || (q ? snap.date : "");
+      var price = q && typeof q.price === "number" ? nf(q.price, 2) : "n/a";
+      var move = q && typeof q.changePct === "number" ? '<span class="' + cls(q.changePct) + '">' + pct(q.changePct) + "</span>" : "n/a";
+      var action = state.watchlist.indexOf(item.ticker) >= 0
+        ? '<button type="button" class="btn ghost watch-toggle" data-watch-remove="' + esc(item.ticker) + '">Remove</button>'
+        : '<button type="button" class="btn ghost watch-toggle" data-watch-add="' + esc(item.ticker) + '">Add</button>';
+      var hasRange = Number.isFinite(item.meta.lo52) && Number.isFinite(item.meta.hi52) && item.meta.hi52 > item.meta.lo52;
+      var quoteInRange = hasRange && q && typeof q.price === "number" && q.price >= item.meta.lo52 && q.price <= item.meta.hi52;
+      var rangeFact = hasRange
+        ? (quoteInRange ? "52-week range KSh " + nf(item.meta.lo52, 2) + "–" + nf(item.meta.hi52, 2) : (q && typeof q.price === "number" ? "52-week range unavailable: saved range conflicts with quote" : "Saved 52-week range KSh " + nf(item.meta.lo52, 2) + "–" + nf(item.meta.hi52, 2)))
+        : "";
+      var facts = [item.meta.sector || "", rangeFact, q && (q.source || item.watch ? "Saved reference quote" : "")].filter(Boolean).join(" · ");
+      var explain = '<button type="button" class="btn ghost watch-toggle" data-explain="' + esc(item.ticker) + '" aria-label="Explain saved data for ' + esc(item.ticker) + '">Explain</button>';
+      return '<tr><td class="left" data-label="Instrument"><b>' + esc(item.ticker) + '</b><span class="sub">' + esc(item.meta.name || "Company name unavailable") + "</span></td><td class=\"num\" data-label=\"Saved price (KSh)\">" + price + "</td><td class=\"num\" data-label=\"Move\">" + move + "</td><td data-label=\"Quote date\">" + (date ? esc(date) : "Not recorded") + '</td><td class="left" data-label="Reference">' + esc(facts || "Saved company metadata only") + "</td><td data-label=\"Watchlist\">" + action + "</td><td data-label=\"Explore\">" + explain + "</td></tr>";
+    }).join("") + (matches.length ? "" : '<tr><td colspan="7" class="wrap">No saved market-reference instruments match this search.</td></tr>') + "</tbody>";
+    $("#watchStatus").textContent = state.watchlist.length + " pinned on this device. Saved quote data only; a missing quote is shown as n/a.";
   }
 
   function renderScenarios() {
     var m = model, s = m.summary, host = $("#chScen"), mo = m.months, net = 1 - state.exitFee / 100;
+    if (!m.rows.length) {
+      host.innerHTML = '<p class="sub">Scenarios need at least one holding. Cash remains unchanged by stock-price assumptions.</p>';
+      $("#scSub").textContent = "No holdings are available for this scenario.";
+      $("#scTable").innerHTML = "";
+      return;
+    }
     function mk(path, color) { return { pts: path.map(function (p) { return { x: p.month, y: conv(p.total), t: calc.addMonths(m.asOf, p.month) + ": " + money(p.total) }; }), color: color }; }
     var bear = mk(m.scen.bear, "var(--red)"), base = mk(m.scen.base, "var(--blue)"), bull = mk(m.scen.bull, "var(--green)");
     var costLine = { pts: [{ x: 0, y: conv(s.cost) }, { x: mo, y: conv(s.cost) }], color: "var(--gold)", dash: true, w: 2 };
@@ -401,6 +611,7 @@
 
   function renderHeat() {
     var m = model, g = m.sens, maxAbs = 0;
+    if (!m.rows.length) { $("#heatSub").textContent = "Stress cells need at least one stock holding."; $("#heat").innerHTML = ""; return; }
     g.cells.forEach(function (r) { r.forEach(function (c) { maxAbs = Math.max(maxAbs, Math.abs(c.pct)); }); });
     $("#heatSub").textContent = "Change in total account value (" + money(g.account) + ") when " + g.ticker + " moves by the amount on the left and every other holding by the amount on top. Cash stays flat.";
     var head = "<thead><tr><th>" + g.ticker + " / rest</th>" + g.cells[0].map(function (c) { return "<th>" + (c.b > 0 ? "+" : (c.b < 0 ? "\u2212" : "")) + Math.abs(c.b) + "%</th>"; }).join("") + "</tr></thead>";
@@ -439,6 +650,13 @@
   function renderCosts() {
     var m = model, f = m.fees, s = m.summary, buys = f.rows.filter(function (r) { return r.side === "buy"; });
     var h1 = $("#chFees"), h2 = $("#chScatter"), narrow = width(h1) < 520;
+    if (!buys.length) {
+      $("#feeSub").textContent = "No buy transactions are recorded.";
+      h1.innerHTML = '<p class="sub">Fee comparisons will appear after a buy is recorded.</p>';
+      h2.innerHTML = '<p class="sub">There are no recorded buy orders to compare.</p>';
+      $("#costStats").innerHTML = '<p class="sub">Cost analysis is not available yet.</p>';
+      return;
+    }
     $("#feeSub").textContent = "As a percentage of the share cost. The dashed line is your average, " + nf(f.avgPct, 2) + "%.";
     h1.innerHTML = charts.columns({
       w: width(h1), h: 250, aria: "Fee as a percentage of share cost on each buy", valFmt: function (v) { return nf(v, 2); }, yFmt: function (v) { return nf(v, 1); },
@@ -461,13 +679,14 @@
 
   function renderRecords() {
     var m = model, P = D.portfolio, X = D.prices, px = {};
+    $("#exportTrades").disabled = !P.trades.length;
     m.rows.forEach(function (r) { px[r.ticker] = r.px; });
     var body = m.fees.rows.slice().reverse().map(function (r) {
       var worth = r.side === "buy" && px[r.ticker] !== undefined ? r.qty * px[r.ticker] : null, pl = worth === null ? null : worth - r.total;
       return "<tr><td>" + dLabel(r.date) + " " + r.date.slice(0, 4) + "</td><td class=\"left\"><b>" + r.ticker + "</b></td><td class=\"left\">" + r.side + "</td><td class=\"num\">" + r.qty + "</td><td class=\"num\">" + nf(r.price, 2) + "</td><td class=\"num\">" + nf(r.fee, 2) + "</td><td class=\"num\">" + nf(r.feePct, 2) + "%</td><td class=\"num\">" + nf(r.total, 2) + "</td><td class=\"num\">" + (worth === null ? "" : nf(worth, 2)) + "</td><td class=\"num " + (pl === null ? "" : cls(pl)) + "\">" + (pl === null ? "" : numFmt(pl, true, 2)) + "</td><td class=\"num " + (pl === null ? "" : cls(pl)) + "\">" + (pl === null ? "" : pct((worth / r.total - 1) * 100)) + "</td></tr>";
     }).join("");
     var tg = m.fees.totalGross, tf = m.fees.totalFees;
-    $("#ledger").innerHTML = "<thead><tr><th>Date</th><th class=\"left\">Stock</th><th class=\"left\">Side</th><th>Shares</th><th>Price</th><th>Fee</th><th>Fee %</th><th>Paid (KSh)</th><th>Worth now</th><th>Gain or loss</th><th>Return</th></tr></thead><tbody>" + body + "</tbody><tfoot><tr><td colspan=\"5\">All orders</td><td class=\"num\">" + nf(tf, 2) + "</td><td class=\"num\">" + nf(tg ? tf / tg * 100 : 0, 2) + "%</td><td class=\"num\">" + nf(m.summary.cost, 2) + "</td><td class=\"num\">" + nf(m.summary.holdings, 2) + "</td><td class=\"num " + cls(m.summary.pl) + "\">" + numFmt(m.summary.pl, true, 2) + "</td><td class=\"num " + cls(m.summary.pl) + "\">" + pct(m.summary.plPct) + "</td></tr></tfoot>";
+    $("#ledger").innerHTML = "<thead><tr><th>Date</th><th class=\"left\">Stock</th><th class=\"left\">Side</th><th>Shares</th><th>Price</th><th>Fee</th><th>Fee %</th><th>Paid (KSh)</th><th>Worth now</th><th>Gain or loss</th><th>Return</th></tr></thead><tbody>" + (body || '<tr><td colspan="11" class="wrap">No trades recorded yet.</td></tr>') + "</tbody>" + (body ? '<tfoot><tr><td colspan="5">All orders</td><td class="num">' + nf(tf, 2) + '</td><td class="num">' + nf(tg ? tf / tg * 100 : 0, 2) + '%</td><td class="num">' + nf(m.summary.cost, 2) + '</td><td class="num">' + nf(m.summary.holdings, 2) + '</td><td class="num ' + cls(m.summary.pl) + '">' + numFmt(m.summary.pl, true, 2) + '</td><td class="num ' + cls(m.summary.pl) + '">' + pct(m.summary.plPct) + "</td></tr></tfoot>" : "");
 
     var cal = m.calendar;
     $("#calSub").textContent = "Dates and amounts repeat last year's pattern from the stock pages, applied to the shares you hold. None of this has been declared. Withholding tax of " + nf(state.wht, 0) + "% is deducted.";
@@ -483,7 +702,7 @@
 
     var orows = (P.unreconciled || []).map(function (u) { return "<tr><td class=\"left\"><b>" + u.ticker + "</b> receipt</td><td class=\"num\">" + u.qty + " shares</td><td class=\"num\">" + nf(u.total, 2) + "</td><td class=\"wrap\">" + esc(u.status) + "</td></tr>"; }).join("") +
       (P.unfilledOrders || []).map(function (u) { return "<tr><td class=\"left\"><b>" + u.ticker + "</b> " + u.side + " limit " + nf(u.limit, 2) + "</td><td class=\"num\">" + u.qty + " shares</td><td class=\"num\">" + nf(u.reserved, 2) + "</td><td class=\"wrap\">" + esc(u.status) + "</td></tr>"; }).join("");
-    $("#orders").innerHTML = "<thead><tr><th>Item</th><th>Size</th><th>Amount (KSh)</th><th class=\"left\">Status</th></tr></thead><tbody>" + orows + "</tbody>";
+    $("#orders").innerHTML = "<thead><tr><th>Item</th><th>Size</th><th>Amount (KSh)</th><th class=\"left\">Status</th></tr></thead><tbody>" + (orows || '<tr><td colspan="4" class="wrap">No open order or receipt records.</td></tr>') + "</tbody>";
     $("#appSnaps").innerHTML = "<thead><tr><th>Time</th><th>Value (KSh)</th><th>Return shown</th><th class=\"left\">Detail</th></tr></thead><tbody>" + (P.appSnapshots || []).map(function (a) { return "<tr><td>" + esc(a.time) + "</td><td class=\"num\">" + nf(a.value, 2) + "</td><td class=\"num\">" + pct(a.returnPct) + "</td><td class=\"wrap\">" + esc(a.note || "") + "</td></tr>"; }).join("") + "</tbody>";
 
     var fx = X.fx || {}, idx = X.index, latestPriceSnapshot = snapshotsSorted().slice(-1)[0];
@@ -494,8 +713,8 @@
         + (latestPriceSnapshot.asOf ? " (provider timestamp " + esc(latestPriceSnapshot.asOf) + ")" : "")
         + (latestPriceSnapshot.cachedAt ? " (shared cache fetched " + esc(latestPriceSnapshot.cachedAt) + ")" : "") + ".",
       backend.marketData && backend.marketData.available
-        ? "MansaAPI updates about every 30 minutes during market hours. A single shared market cache is used across accounts; each account stores its own snapshot."
-        : "MansaAPI refresh is not configured. Stored quotes are not updated automatically.",
+        ? "A single shared market cache is used across accounts; each account stores its own NSE quote snapshot."
+        : "NSE quote refresh is not configured. Stored quotes are not updated automatically.",
       idx ? esc(idx.name) + " " + nf(idx.value, 2) + ", up " + nf(idx.ytdPct, 1) + "% this year (as of " + esc(idx.asOf) + ")." : "",
       fx.kesPer ? "Exchange rates are indicative: USD/KES " + nf(fx.kesPer.USD, 2) + " and EUR/KES " + nf(fx.kesPer.EUR, 2) + " (as of " + esc(fx.asOf) + ")." : "",
       "Analyst notes come from fixed rules in js/insights.js. The optional Ask Claude panel sends only a summary of these numbers."
@@ -570,16 +789,11 @@
       || !Array.prototype.some.call(document.querySelectorAll("[data-mpesa-action]"), function (select) { return select.value !== "pending"; });
   }
 
-  function renderCustomInputs() {
-    var host = $("#custom"), tickers = model.rows.map(function (r) { return r.ticker; });
-    host.innerHTML = tickers.map(function (t) { return '<label class="field">' + t + ' price (KSh)<input type="number" inputmode="decimal" step="0.01" min="0" data-t="' + t + '" value="' + (state.custom[t] !== undefined ? state.custom[t] : "") + '"></label>'; }).join("");
-    host.hidden = state.snap !== "custom";
-  }
-
   function renderAskPanel() {
     $("#askStatus").textContent = backend.label || "";
     $("#askBtn").disabled = !backend.ai;
     $("#askHint").textContent = backend.ai ? "Only a summary of the numbers on this page is sent." : "";
+    $("#askSources").textContent = "Available context: " + model.snap.source + " · prices dated " + model.asOf + " · portfolio ledger, saved transactions, and rule-based notes. This is not a live feed.";
     $("#quick").innerHTML = ai.QUICK.map(function (q) { return '<button type="button" data-q="' + esc(q) + '">' + esc(q) + "</button>"; }).join("");
   }
 
@@ -589,8 +803,37 @@
   }
   function renderAll() {
     model = buildModel();
-    renderBar(); renderHero(); renderKpis(); renderInsights(); renderPlBars(); renderAllocation(); renderHoldings(); renderHeat();
+    renderBar(); renderHero(); renderPulse(); renderKpis(); renderInsights(); renderPlBars(); renderAllocation(); renderWatchlist(); renderHoldings(); renderHeat();
     renderWaterfall(); renderDeploy(); renderScenarios(); renderDepth(); renderCosts(); renderRecords();
+  }
+
+  function initMotion() {
+    var sections = Array.prototype.slice.call(document.querySelectorAll("#app > section"));
+    sections.forEach(function (section) { section.classList.add("reveal-section"); });
+    if (motionObserver) { motionObserver.disconnect(); motionObserver = null; }
+    document.body.classList.remove("motion-ready");
+    if (!motionPreference && window.matchMedia) {
+      motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+      motionPreferenceListener = function () { if (state.motion === "system") { initMotion(); } };
+      if (motionPreference.addEventListener) { motionPreference.addEventListener("change", motionPreferenceListener); }
+      else if (motionPreference.addListener) { motionPreference.addListener(motionPreferenceListener); }
+    }
+    var systemReduced = motionPreference && motionPreference.matches;
+    var reduced = state.motion === "off" || state.motion === "reduced" || state.calmMode || (state.motion === "system" && systemReduced);
+    if (reduced || !("IntersectionObserver" in window)) {
+      sections.forEach(function (section) { section.classList.add("is-visible"); });
+      return;
+    }
+    motionObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          motionObserver.unobserve(entry.target);
+        }
+      });
+    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.04 });
+    document.body.classList.add("motion-ready");
+    sections.forEach(function (section) { motionObserver.observe(section); });
   }
 
   function renderPwaStatus(errorMessage) {
@@ -656,24 +899,91 @@
 
   /* ---------- events ---------- */
   function fillControls() {
-    var snaps = snapshotsByDate().slice().reverse();
-    $("#snap").innerHTML = snaps.map(function (s) { return '<option value="' + s.date + '">' + dLabel(s.date) + ", " + esc(s.label.toLowerCase()) + "</option>"; }).join("") + '<option value="custom">Custom prices</option>';
-    $("#snap").value = state.snap;
     $("#cur").innerHTML = ["KES", "USD", "EUR"].map(function (c) { return '<option value="' + c + '">' + ({ KES: "Kenyan shillings (KSh)", USD: "US dollars", EUR: "Euros" })[c] + "</option>"; }).join("");
     $("#cur").value = state.cur;
     $("#refreshBtn").hidden = !backend.refresh;
+    Array.prototype.forEach.call($("#historyRangeControls").querySelectorAll("[data-history-range]"), function (button) {
+      button.setAttribute("aria-pressed", button.getAttribute("data-history-range") === state.historyRange ? "true" : "false");
+      button.disabled = !model || !model.series.length;
+    });
   }
 
   function bind() {
-    $("#snap").addEventListener("change", function (e) { state.snap = e.target.value; renderCustomInputs(); renderAll(); });
-    $("#cur").addEventListener("change", function (e) { state.cur = e.target.value; save(); renderAll(); });
-    history.bindPeriodButtons($("#historyPeriods"), function (period) {
-      state.historyPeriod = period;
+    $("#historyRangeControls").addEventListener("click", function (event) {
+      var button = event.target.closest && event.target.closest("[data-history-range]");
+      if (!button || button.disabled) { return; }
+      state.historyRange = button.getAttribute("data-history-range");
+      save();
+      fillControls();
       heroChart();
     });
-    $("#custom").addEventListener("input", function (e) {
-      var t = e.target.getAttribute("data-t"), v = parseFloat(e.target.value);
-      if (t && v > 0) { state.custom[t] = v; save(); renderAll(); }
+    $("#cur").addEventListener("change", function (e) { state.cur = e.target.value; save(); renderAll(); });
+    $("#settingsBtn").addEventListener("click", function () { $("#settingsDialog").showModal(); });
+    $("#hideValuesBtn").addEventListener("click", function () {
+      document.body.classList.add("privacy-shield");
+      $("#hideValuesBtn").setAttribute("aria-expanded", "true");
+      $("#privacyDialog").showModal();
+    });
+    $("#privacyDialog").addEventListener("close", function () {
+      document.body.classList.remove("privacy-shield");
+      $("#hideValuesBtn").setAttribute("aria-expanded", "false");
+    });
+    $("#themeMode").addEventListener("change", function (e) { state.theme = e.target.value; applyDisplaySettings(); save(); });
+    $("#densityMode").addEventListener("change", function (e) { state.density = e.target.value; applyDisplaySettings(); save(); });
+    $("#colorblindMode").addEventListener("change", function (e) { state.colorblind = e.target.checked; applyDisplaySettings(); save(); });
+    $("#motionMode").addEventListener("change", function (e) { state.motion = e.target.value; applyDisplaySettings(); save(); initMotion(); });
+    $("#calmMode").addEventListener("change", function (e) { state.calmMode = e.target.checked; applyDisplaySettings(); save(); initMotion(); });
+    $("#themeMode").value = state.theme; $("#densityMode").value = state.density; $("#colorblindMode").checked = state.colorblind;
+    $("#motionMode").value = state.motion; $("#calmMode").checked = state.calmMode;
+    $("#holdingSearch").addEventListener("input", function (e) { state.holdingSearch = e.target.value; renderHoldings(); });
+    $("#holdingSort").value = state.holdingSort;
+    $("#holdingSort").addEventListener("change", function (e) { state.holdingSort = e.target.value; save(); renderHoldings(); });
+    $("#instrumentSearch").addEventListener("input", function (e) { state.instrumentSearch = e.target.value; renderWatchlist(); });
+    $("#watchAdd").addEventListener("change", function (e) {
+      var ticker = e.target.value;
+      if (ticker && state.watchlist.indexOf(ticker) < 0) { state.watchlist.push(ticker); save(); renderWatchlist(); }
+      e.target.value = "";
+    });
+    $("#watchTable").addEventListener("click", function (e) {
+      var add = e.target.getAttribute("data-watch-add"), remove = e.target.getAttribute("data-watch-remove");
+      if (add && state.watchlist.indexOf(add) < 0) { state.watchlist.push(add); save(); renderWatchlist(); }
+      if (remove) { state.watchlist = state.watchlist.filter(function (t) { return t !== remove; }); save(); renderWatchlist(); }
+      var explain = e.target.getAttribute("data-explain");
+      if (explain) {
+        $("#question").value = "Explain what the saved portfolio data shows about " + explain + ". Include the quote date and distinguish known figures from missing data.";
+        document.getElementById("insights").scrollIntoView({ behavior: "smooth" });
+        $("#question").focus();
+      }
+    });
+    $("#commandSearch").addEventListener("input", function (e) {
+      var q = e.target.value.trim().toLowerCase();
+      Array.prototype.forEach.call($("#commandDialog").querySelectorAll(".command-item"), function (item) {
+        item.hidden = item.textContent.toLowerCase().indexOf(q) < 0;
+      });
+    });
+    $("#commandDialog").addEventListener("click", function (e) {
+      var action = e.target.closest && e.target.closest("[data-command-focus]");
+      if (action) {
+        var target = document.getElementById(action.getAttribute("data-command-focus"));
+        $("#commandDialog").close();
+        if (target) { setTimeout(function () { target.scrollIntoView(); target.focus(); }, 0); }
+      } else if (e.target.closest && e.target.closest("a")) { $("#commandDialog").close(); }
+    });
+    $("#navMore").addEventListener("click", function () {
+      if (!$("#commandDialog").open) { $("#commandDialog").showModal(); }
+      $("#commandSearch").value = "";
+      $("#commandSearch").dispatchEvent(new Event("input"));
+      $("#commandSearch").focus();
+    });
+    document.addEventListener("keydown", function (e) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault(); if (!$("#commandDialog").open) { $("#commandDialog").showModal(); }
+        $("#commandSearch").value = ""; $("#commandSearch").dispatchEvent(new Event("input"));
+        $("#commandSearch").focus();
+      }
+      if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
+        e.preventDefault(); document.getElementById("holdingSearch").focus();
+      }
     });
     $("#shockTable").addEventListener("input", function (e) {
       var k = e.target.getAttribute("data-k"), t = e.target.getAttribute("data-t"), v = parseFloat(e.target.value);
@@ -687,6 +997,18 @@
     $("#sellN").addEventListener("input", function (e) { var v = Math.floor(+e.target.value); state.sellN = v > 0 ? v : null; save(); renderSell(); });
     $("#todo").addEventListener("change", function (e) { var id = e.target.getAttribute("data-id"); if (id) { state.checks[id] = e.target.checked; save(); } });
     $("#printBtn").addEventListener("click", function () { try { window.print(); } catch (err) { /* blocked */ } });
+    $("#exportTrades").addEventListener("click", function () {
+      function cell(value) { return '"' + String(value === undefined || value === null ? "" : value).replace(/"/g, '""') + '"'; }
+      var rows = [["trade_id", "date", "ticker", "side", "shares", "price_kes", "total_kes"]]
+        .concat(D.portfolio.trades.map(function (t) { return [t.id, t.date, t.ticker, t.side || "buy", t.qty, t.price, t.total]; }));
+      var csv = rows.map(function (row) { return row.map(cell).join(","); }).join("\r\n");
+      var url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      var link = document.createElement("a");
+      link.href = url; link.download = "ziidi-trade-ledger.csv"; link.hidden = true;
+      document.body.appendChild(link); link.click(); link.remove();
+      window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      $("#exportStatus").textContent = "Trade ledger exported to this device.";
+    });
     $("#quick").addEventListener("click", function (e) { var q = e.target.getAttribute("data-q"); if (q) { $("#question").value = q; askClaude(); } });
     $("#askBtn").addEventListener("click", askClaude);
     $("#logoutBtn").addEventListener("click", async function () {
@@ -789,7 +1111,18 @@
       if ("IntersectionObserver" in window) {
         var links = {}; Array.prototype.forEach.call(document.querySelectorAll(".nav a"), function (a) { links[a.getAttribute("href").slice(1)] = a; });
         var io = new IntersectionObserver(function (entries) {
-          entries.forEach(function (en) { if (en.isIntersecting && links[en.target.id]) { Object.keys(links).forEach(function (k) { links[k].classList.toggle("on", k === en.target.id); }); } });
+          entries.forEach(function (en) {
+            if (en.isIntersecting && links[en.target.id]) {
+            Object.keys(links).forEach(function (k) {
+              var active = k === en.target.id;
+              links[k].classList.toggle("on", active);
+              if (active) { links[k].setAttribute("aria-current", "location"); }
+              else { links[k].removeAttribute("aria-current"); }
+            });
+              var more = document.getElementById("navMore");
+              if (more) { more.classList.toggle("on", !links[en.target.id].hasAttribute("data-mobile")); }
+            }
+          });
         }, { rootMargin: "-30% 0px -60% 0px" });
         Object.keys(links).forEach(function (id) { var el = document.getElementById(id); if (el) { io.observe(el); } });
       }
@@ -810,17 +1143,19 @@
 
   async function refreshPrices() {
     var btn = $("#refreshBtn"), chip = $("#freshness");
+    $("#refreshStatus").textContent = "";
     btn.disabled = true; btn.textContent = "Refreshing\u2026";
     try {
       var res = await fetch("api/refresh", { method: "POST" }), data = await res.json();
       if (!res.ok) { throw new Error(data.error || "Refresh failed"); }
-      D.prices = data.prices; state.snap = data.report.asOf.slice(0, 10);
-      fillControls(); renderCustomInputs(); renderAll();
-      chip.textContent = (data.report.cacheHit ? "Shared cache used. " : "Shared cache refreshed. ")
-        + data.report.updated.length + " NSE quotes · provider time " + data.report.asOf
-        + " · cached " + data.report.cachedAt + ".";
+      D.prices = data.prices;
+      fillControls(); renderAll();
+      var refreshedSnapshot = latestSnapshot(), providerTime = formatSnapshotTime(refreshedSnapshot);
+      $("#refreshStatus").textContent = "Dashboard updated across all sections with " + data.report.updated.length + " NSE quotes"
+        + (providerTime ? " · provider time " + providerTime : " · provider time unavailable")
+        + (data.report.cacheHit ? " · shared cache reused." : " · shared cache refreshed.");
     } catch (err) {
-      $("#banner").innerHTML = "<b>Refresh did not work.</b> " + esc(err.message) + " You can still type prices in under Custom prices.";
+      $("#banner").innerHTML = "<b>Refresh did not work.</b> " + esc(err.message) + " Your saved snapshot is unchanged; positions without a quote remain estimated from the last recorded trade.";
     } finally { btn.disabled = false; btn.textContent = "Refresh prices"; }
   }
 
@@ -837,10 +1172,11 @@
       var data = await loadData();
       D.portfolio = data.portfolio; D.prices = data.prices;
     } catch (err) {
-      var box = $("#loadError"); box.hidden = false; $("#app").hidden = true;
+      var box = $("#loadError"); box.hidden = false; $("#app").hidden = true; $("#loadingState").hidden = true;
       box.innerHTML = "<h3>The dashboard could not load its data</h3><p class=\"sub\" style=\"margin-top:6px\">Browsers block local files opened by double-clicking. Start the small local server instead: run <code>npm start</code> in this folder and open <code>http://localhost:5173</code>. Or open <code>dist/standalone.html</code>, which has the data built in.</p>";
       return;
     }
+    $("#loadingState").hidden = true; $("#app").hidden = false; $("#app").setAttribute("aria-busy", "false");
     initState();
     var hasInline = !!document.getElementById("inline-data");
     $("#managePasskeys").hidden = hasInline;
@@ -852,7 +1188,7 @@
       var sampler = await (window.claude && typeof window.claude.use === "function" ? window.claude.use("sample").catch(function () { return null; }) : Promise.resolve(null));
       backend = sampler ? { kind: "artifact", ai: true, refresh: false, sampler: sampler, label: "Claude, asked from this page. You will be asked to allow it the first time." } : { kind: "none", ai: false, refresh: false, label: "Not connected. Run the local server with an API key to enable this." };
     }
-    fillControls(); model = buildModel(); renderCustomInputs(); renderAskPanel(); renderShockTable(); bind(); renderAll();
+    fillControls(); model = buildModel(); renderAskPanel(); renderShockTable(); bind(); renderAll(); initMotion();
     var firstLink = document.querySelector(".nav a"); if (firstLink) { firstLink.classList.add("on"); }
     registerPwa(hasInline);
   }

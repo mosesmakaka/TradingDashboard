@@ -40,6 +40,16 @@
     var D = f.date || function (x) { return x; };
     var stocks = m.stocks || {};
 
+    if (!rows.length && !(m.trades || []).length) {
+      return [{
+        id: "empty-portfolio", level: "note", area: "Getting started", source: "Your private account data",
+        title: "No holdings or trades are recorded yet",
+        body: "The dashboard will calculate portfolio performance after verified account data is added. No example balance or market value has been assumed.",
+        facts: [["Cash balance", f.money(s.cash)], ["Holdings", "0"]],
+        checks: []
+      }];
+    }
+
     /* 1. Concentration */
     if (top) {
       var acctW = top.val / s.account * 100;
@@ -66,11 +76,14 @@
 
     /* 3. Fee drag */
     var loss = -s.pl;
+    var currentFees = Math.max(0, s.fees);
+    var totalFees = m.fees ? m.fees.totalFees : currentFees;
+    var totalFeePct = m.fees ? m.fees.avgPct : 0;
     out.push({
-      id: "fees", level: (loss > 0 || s.fees / s.gross > 0.014) ? "watch" : "note", area: "Costs", source: "Your ledger",
-      title: loss > 0 ? "Fees explain " + f.nf(Math.min(100, s.fees / loss * 100), 0) + "% of your paper loss" : "Fees have cost you " + f.money(s.fees),
-      body: "You have paid " + f.money(s.fees) + " in fees, " + f.nf(s.fees / s.gross * 100, 2) + "% of what the shares cost. Before fees you are " + (s.plPre >= 0 ? "ahead" : "behind") + " by " + f.money(abs(s.plPre)) + ". Selling everything would cost about " + f.money(s.exitCost) + " more at a " + f.nf(s.exitFeePct, 1) + "% exit fee, so the shares would need to rise about " + f.nf(Math.max(0, s.breakevenPct), 1) + "% to return what you paid.",
-      facts: [["Fees paid", f.money(s.fees)], ["Before fees", f.money(s.plPre)], ["Break-even rise", f.nf(Math.max(0, s.breakevenPct), 1) + "%"]],
+      id: "fees", level: (loss > 0 || totalFeePct > 1.4) ? "watch" : "note", area: "Costs", source: "Your ledger",
+      title: loss > 0 ? "Recorded fees add " + f.money(currentFees) + " to current share cost" : "Trading fees total " + f.money(totalFees),
+      body: "Across all recorded buys and sells, fees total " + f.money(totalFees) + " (" + f.nf(totalFeePct, 2) + "% of traded value). Fees still included in your current share cost are about " + f.money(currentFees) + ". Before those remaining fees, current shares are " + (s.plPre >= 0 ? "ahead" : "behind") + " by " + f.money(abs(s.plPre)) + ". Estimated selling costs are another " + f.money(s.exitCost) + " at the " + f.nf(s.exitFeePct, 1) + "% assumption; current shares need to rise about " + f.nf(Math.max(0, s.breakevenPct), 1) + "% to cover their recorded cost.",
+      facts: [["Fees across trades", f.money(totalFees)], ["In current cost", f.money(currentFees)], ["Break-even rise", f.nf(Math.max(0, s.breakevenPct), 1) + "%"]],
       checks: ["Fewer, larger orders usually cost less per shilling than many small ones."]
     });
 
@@ -97,13 +110,25 @@
     /* 6. Range position and market context */
     var withPos = rows.map(function (r) {
       var st = stocks[r.ticker] || {};
-      var pos = st.hi52 > st.lo52 ? (r.px - st.lo52) / (st.hi52 - st.lo52) * 100 : 50;
+      var hasRange = Number.isFinite(st.lo52) && Number.isFinite(st.hi52) && st.hi52 > st.lo52;
+      var inRange = hasRange && r.px >= st.lo52 && r.px <= st.hi52;
+      var pos = inRange ? (r.px - st.lo52) / (st.hi52 - st.lo52) * 100 : null;
       return { r: r, pos: pos, st: st };
     });
-    var high = withPos.filter(function (x) { return x.pos >= 85; });
+    var invalidRanges = withPos.filter(function (x) { return x.pos === null && Number.isFinite(x.st.lo52) && Number.isFinite(x.st.hi52) && x.st.hi52 > x.st.lo52 && (x.r.px < x.st.lo52 || x.r.px > x.st.hi52); });
+    invalidRanges.forEach(function (x) {
+      out.push({
+        id: "range-unavailable-" + x.r.ticker, level: "watch", area: "Market data", source: "Saved quote and 52-week reference",
+        title: x.r.ticker + " quote is outside its saved 52-week range",
+        body: "The selected quote is " + f.kes(x.r.px) + ", while the saved range is " + f.kes(x.st.lo52) + " to " + f.kes(x.st.hi52) + ". This conflict makes the range position unavailable.",
+        facts: [["Selected quote", f.kes(x.r.px)], ["Saved range", f.kes(x.st.lo52) + "–" + f.kes(x.st.hi52)]],
+        checks: ["Verify the 52-week high and low against a current, trusted source before using this comparison."]
+      });
+    });
+    var high = withPos.filter(function (x) { return x.pos !== null && x.pos >= 85; });
     if (high.length) {
       var share = sum(high, function (x) { return x.r.weight; });
-      var low = withPos.filter(function (x) { return x.pos <= 15; });
+      var low = withPos.filter(function (x) { return x.pos !== null && x.pos <= 15; });
       var idx = m.index && typeof m.index.ytdPct === "number" ? " The NSE All Share Index is up " + f.nf(m.index.ytdPct, 1) + "% this year." : "";
       out.push({
         id: "near-highs", level: share >= 50 ? "watch" : "note", area: "Valuation context", source: "Market data",
@@ -209,7 +234,7 @@
       out.push({
         id: "stale", level: "watch", area: "Data", source: "Price feed",
         title: m.stale.join(", ") + (m.stale.length > 1 ? " quotes are" : " quote is") + " older than the rest",
-        body: "The prices for " + m.stale.join(", ") + " come from an earlier session than " + D(m.asOf) + ", so today's total mixes dates. Run a refresh, or choose Custom prices and type in the current quote.",
+        body: "The prices for " + m.stale.join(", ") + " come from an earlier session than " + D(m.asOf) + ", so today's total mixes dates. Refresh again when the provider has current quotes; until then, treat these older prices with caution.",
         facts: [],
         checks: []
       });
@@ -220,17 +245,10 @@
   }
 
   function headline(m, fmt) {
-    var f = fmt || plain, s = m.summary, parts = [];
-    parts.push("Your account is worth " + f.money(s.account) + ": " + f.money(s.holdings) + " in " + m.rows.length + " stocks and " + f.money(s.cash) + " in cash.");
-    if (s.pl < 0) {
-      parts.push("The shares are " + f.money(-s.pl) + " (" + f.nf(-s.plPct, 1) + "%) below what you paid" + (s.fees > 0 && s.fees >= -s.pl * 0.5 ? ", and fees explain " + f.nf(Math.min(100, s.fees / -s.pl * 100), 0) + "% of that gap." : "."));
-    } else {
-      parts.push("The shares are " + f.money(s.pl) + " (" + f.nf(s.plPct, 1) + "%) above what you paid, after fees.");
-    }
-    if (m.conc.top && m.conc.top.weight >= 35) {
-      parts.push("The biggest issue is that " + m.conc.top.ticker + " is " + f.nf(m.conc.top.weight, 0) + "% of your shares and trades thinly.");
-    }
-    return parts.join(" ");
+    var f = fmt || plain, s = m.summary;
+    if (Math.abs(s.pl) < 0.005) { return "Your shares are around their recorded cost after fees."; }
+    return "Your shares are " + f.money(Math.abs(s.pl)) + " (" + f.nf(Math.abs(s.plPct), 1) + "%) "
+      + (s.pl < 0 ? "below" : "above") + " recorded cost after fees.";
   }
 
   return { generate: generate, headline: headline, RANK: RANK };

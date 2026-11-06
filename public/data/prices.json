@@ -1,5 +1,5 @@
 {
-  "updated": "2026-10-12",
+  "updated": "2026-11-02",
   "source": "Mansa Markets (end-of-day). Not a live feed.",
   "fx": { "kesPer": { "USD": 129.63, "EUR": 146.63 }, "asOf": "2026-10-09" },
   "index": { "name": "NSE All Share Index (NASI)", "value": 245.34, "ytdPct": 32.1, "asOf": "2026-10-06" },
@@ -37,7 +37,14 @@
         "KPLC": { "price": 22.70,  "asOf": "2026-10-06" },
         "ABSA": { "price": 33.10,  "change": 0.05,  "changePct": 0.15,  "asOf": "2026-10-09" },
         "KPC":  { "price": 9.04,   "change": 0.04,  "changePct": 0.44,  "asOf": "2026-10-09" },
-        "UNGA": { "price": 39.25,  "change": -0.55, "changePct": -1.38, "asOf": "2026-10-09" } } }
+        "UNGA": { "price": 39.25,  "change": -0.55, "changePct": -1.38, "asOf": "2026-10-09" } } },
+    { "date": "2026-11-02", "label": "Your app, 12:18 PM", "source": "ZiiDi Trader screenshots",
+      "quotes": {
+        "PORT": { "price": 112.2602564103, "asOf": "2026-11-02" },
+        "KPLC": { "price": 21.6463768116, "asOf": "2026-11-02" },
+        "ABSA": { "price": 29.3453125, "asOf": "2026-11-02" },
+        "KPC":  { "price": 13.28, "asOf": "2026-11-02" },
+        "UNGA": { "price": 35.3470588235, "asOf": "2026-11-02" } } }
   ],
   "watch": {
     "NBV": { "name": "Nairobi Business Ventures", "price": 1.37, "asOf": "2026-10-06" },

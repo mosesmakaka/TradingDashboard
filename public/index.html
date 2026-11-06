@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ziidi Assist · NSE portfolio dashboard</title>
 <meta name="description" content="Personal portfolio dashboard for a ZiiDi Trader account on the Nairobi Securities Exchange.">
-<meta name="theme-color" content="#f4f6f2">
+<meta name="theme-color" content="#f3f6f5">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Ziidi Assist">
@@ -13,33 +13,75 @@
 <link rel="icon" href="/icons/ziidi-mark.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <link rel="stylesheet" href="css/styles.css">
+<link rel="stylesheet" href="css/design-tokens.css">
 </head>
 <body>
 <a class="skip-link" href="#app">Skip to dashboard</a>
 
 <header class="appbar">
-  <div class="brand">
-    <svg class="brand-mark" viewBox="0 0 128 128" aria-hidden="true" focusable="false">
-      <rect width="128" height="128" rx="30" fill="#155c43"/>
-      <path d="M24 92h80" fill="none" stroke="#d6f1df" stroke-linecap="round" stroke-width="7"/>
-      <path d="M36 88V65m20 23V48m20 40V58m20 30V35" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="10"/>
-      <path d="m31 52 22-17 19 8 27-22" fill="none" stroke="#9fe0b7" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
-      <path d="M87 21h12v12" fill="none" stroke="#9fe0b7" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
-    </svg>
-    <div><b>Ziidi Assist</b><span id="acctName">ZiiDi Trader</span></div>
+  <div class="brand-row">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 128 128" aria-hidden="true" focusable="false">
+        <rect width="128" height="128" rx="30" fill="var(--brand)"/>
+        <path d="M24 92h80" fill="none" stroke="var(--brand-mark-detail)" stroke-linecap="round" stroke-width="7"/>
+        <path d="M36 88V65m20 23V48m20 40V58m20 30V35" fill="none" stroke="var(--on-accent)" stroke-linecap="round" stroke-width="10"/>
+        <path d="m31 52 22-17 19 8 27-22" fill="none" stroke="var(--brand-mark-detail)" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
+        <path d="M87 21h12v12" fill="none" stroke="var(--brand-mark-detail)" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
+      </svg>
+      <div><b>Ziidi Assist</b><span id="acctName">ZiiDi Trader</span></div>
+    </div>
+    <div class="control-group account-controls" role="group" aria-label="Account actions">
+      <a class="btn" id="managePasskeys" href="/manage" hidden>Manage passkeys</a>
+      <button type="button" class="btn ghost" id="logoutBtn" hidden>Sign out</button>
+      <button type="button" class="btn ghost" id="printBtn">Print</button>
+    </div>
   </div>
   <div class="bar-actions">
-    <span class="chip" id="freshness"></span>
-    <label class="field">Prices as of <select id="snap" aria-label="Prices as of"></select></label>
-    <label class="field">Amounts in <select id="cur" aria-label="Currency"></select></label>
-    <button type="button" class="btn" id="refreshBtn" hidden>Refresh prices</button>
-    <a class="btn" id="managePasskeys" href="/manage" hidden>Manage passkeys</a>
-    <button type="button" class="btn ghost" id="logoutBtn" hidden>Sign out</button>
-    <button type="button" class="btn ghost" id="printBtn">Print</button>
+    <div class="control-group snapshot-controls" role="group" aria-label="Current prices">
+      <span class="chip" id="freshness"></span>
+      <div class="snapshot-meta">
+        <span class="sub snapshot-time" id="snapshotTime" role="status" aria-live="polite"></span>
+      </div>
+    </div>
+    <div class="control-group display-controls" role="group" aria-label="Display controls">
+      <label class="field">Display currency <select id="cur" aria-label="Display currency"></select></label>
+      <button type="button" class="btn ghost" id="settingsBtn" aria-haspopup="dialog">Display settings</button>
+      <button type="button" class="btn ghost" id="hideValuesBtn" aria-haspopup="dialog" aria-expanded="false">Hide values</button>
+      <button type="button" class="btn" id="refreshBtn" hidden>Refresh prices</button>
+      <span class="sub refresh-status" id="refreshStatus" role="status" aria-live="polite"></span>
+    </div>
   </div>
 </header>
 
-<div class="shell">
+<div class="workspace">
+  <aside class="sidebar" aria-label="Dashboard navigation">
+    <nav class="nav" aria-label="Sections">
+      <div class="nav-group">
+        <span class="nav-caption">OVERVIEW</span>
+        <a href="#summary" data-mobile="primary" aria-current="location"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10M9 20v-6h6v6"/></svg><span>Overview</span></a>
+        <a href="#insights" data-mobile="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3ZM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></svg><span>Insights</span></a>
+      </div>
+      <div class="nav-group">
+        <span class="nav-caption">PORTFOLIO</span>
+        <a href="#performance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h17M7 15l4-4 3 2 6-7"/></svg><span>Performance</span></a>
+        <a href="#allocation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9h9A9 9 0 1 1 12 3Zm3 0a9 9 0 0 1 6 6h-6V3Z"/></svg><span>Allocation</span></a>
+        <a href="#watchlist"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.3-6 9.5-6 9.5 6 9.5 6-3.3 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg><span>Watchlist</span></a>
+        <a href="#holdings" data-mobile="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Zm-9 9 9 4.5 9-4.5M3 16.5 12 21l9-4.5"/></svg><span>Holdings</span></a>
+      </div>
+      <div class="nav-group">
+        <span class="nav-caption">ANALYSIS</span>
+        <a href="#risk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 6v5c0 5-3.4 8.3-8 10-4.6-1.7-8-5-8-10V6l8-3Zm-3.5 9 2.3 2.3 4.8-5"/></svg><span>Risk &amp; scenarios</span></a>
+        <a href="#costs"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-13 5h4"/></svg><span>Costs</span></a>
+      </div>
+      <div class="nav-group">
+        <span class="nav-caption">ACTIVITY</span>
+        <a href="#records" data-mobile="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8m-8 4h8m-8 4h8m-8 4h5M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/></svg><span>Records</span></a>
+        <a href="#mpesa"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>M-Pesa import</span></a>
+      </div>
+      <button type="button" class="nav-more" id="navMore" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg><span>More</span></button>
+    </nav>
+  </aside>
+  <div class="shell">
   <aside class="pwa-status" id="pwaStatus" role="status" aria-live="polite" hidden>
     <p id="pwaMessage"></p>
     <div class="pwa-actions">
@@ -48,24 +90,19 @@
       <button type="button" class="btn ghost" id="dismissPwaBtn" hidden>Dismiss</button>
     </div>
   </aside>
-  <div id="custom" class="customrow" hidden></div>
-  <div class="banner" id="banner"></div>
-
-  <nav class="nav" aria-label="Sections">
-    <a href="#summary">Summary</a>
-    <a href="#insights">Insights</a>
-    <a href="#performance">Performance</a>
-    <a href="#allocation">Allocation</a>
-    <a href="#holdings">Holdings</a>
-    <a href="#risk">Risk</a>
-    <a href="#costs">Costs</a>
-    <a href="#records">Records</a>
-    <a href="#mpesa">M-Pesa import</a>
-  </nav>
+  <details class="snapshot-provenance" id="snapshotProvenance">
+    <summary id="bannerSummary">Price snapshot details</summary>
+    <div class="banner" id="banner"></div>
+  </details>
+  <div id="loadingState" class="loading-state" role="status" aria-live="polite">
+    <span class="skeleton skeleton-title"></span><span class="skeleton skeleton-value"></span>
+    <span class="skeleton skeleton-copy"></span><span class="skeleton skeleton-chart"></span>
+    <span class="loading-label">Loading your private portfolio…</span>
+  </div>
 
   <div id="loadError" class="panel" hidden></div>
 
-  <main id="app" tabindex="-1" aria-label="Portfolio dashboard">
+  <main id="app" tabindex="-1" aria-label="Portfolio dashboard" aria-busy="true" hidden>
     <h1 class="sr-only">Portfolio dashboard</h1>
     <section id="summary">
       <div class="hero">
@@ -78,32 +115,73 @@
         </div>
         <div class="hero-chart">
           <div class="chart-toolbar">
-            <div class="chart-title" id="heroChartTitle"></div>
-            <div class="period-control" id="historyPeriods" role="group" aria-label="Share value history period">
-              <button type="button" data-period="7d" aria-pressed="false">7D</button>
-              <button type="button" data-period="30d" aria-pressed="false">30D</button>
-              <button type="button" data-period="all" aria-pressed="true">All</button>
+            <div class="chart-title" id="heroChartTitle">Share value history</div>
+            <div class="history-range-controls" id="historyRangeControls" role="group" aria-label="Portfolio history range">
+              <button type="button" class="range-btn" data-history-range="1m" aria-label="Last month" aria-pressed="false">1M</button>
+              <button type="button" class="range-btn" data-history-range="3m" aria-label="Last 3 months" aria-pressed="false">3M</button>
+              <button type="button" class="range-btn" data-history-range="6m" aria-label="Last 6 months" aria-pressed="false">6M</button>
+              <button type="button" class="range-btn" data-history-range="1y" aria-label="Last year" aria-pressed="false">1Y</button>
+              <button type="button" class="range-btn" data-history-range="all" aria-label="All available history" aria-pressed="true">All</button>
             </div>
           </div>
           <p class="chart-meta" id="historyStatus"></p>
           <p class="chart-meta" id="historyRange" aria-live="polite"></p>
           <div class="chart" id="chHero"></div>
+          <details class="chart-data"><summary>View chart data as a table</summary><div id="historyData"></div></details>
         </div>
       </div>
-      <dl class="kpis" id="kpis"></dl>
+      <div class="pulse-grid" id="portfolioPulse" aria-label="Portfolio at a glance">
+        <article class="pulse-card" id="pulseReturnCard">
+          <span class="pulse-label">Shares vs cost</span>
+          <strong class="pulse-value num" id="pulseReturn">—</strong>
+          <div class="return-gauge" id="pulseReturnGauge" role="img" aria-label="Return on recorded share cost">
+            <i id="pulseReturnBar"></i>
+          </div>
+          <p class="pulse-note" id="pulseReturnNote"></p>
+        </article>
+        <article class="pulse-card" id="pulseExposureCard">
+          <span class="pulse-label">Largest exposure</span>
+          <strong class="pulse-value" id="pulseExposure">—</strong>
+          <div class="pulse-meter" aria-hidden="true"><i id="pulseExposureBar"></i></div>
+          <p class="pulse-note" id="pulseExposureNote"></p>
+          <a class="pulse-link" href="#allocation">Review allocation</a>
+        </article>
+        <article class="pulse-card" id="pulseCoverageCard">
+          <span class="pulse-label">Price coverage</span>
+          <strong class="pulse-value" id="pulseCoverage">—</strong>
+          <div class="pulse-meter" aria-hidden="true"><i id="pulseCoverageBar"></i></div>
+          <p class="pulse-note" id="pulseCoverageNote"></p>
+          <a class="pulse-link" href="#holdings">Review holdings</a>
+        </article>
+        <article class="pulse-card" id="pulseExitCard">
+          <span class="pulse-label">Estimated value after sale costs</span>
+          <strong class="pulse-value num" id="pulseExit">—</strong>
+          <p class="pulse-note" id="pulseExitNote"></p>
+          <a class="pulse-link" href="#costs">Review costs</a>
+        </article>
+      </div>
+      <details class="secondary-metrics">
+        <summary>More portfolio figures</summary>
+        <dl class="kpis" id="kpis"></dl>
+      </details>
     </section>
 
     <section id="insights">
       <header class="sec-head">
-        <h2>Analyst notes</h2>
-        <p>Plain-language readings of your own numbers, ranked by how much they deserve your attention. Each note shows its evidence. These are generated by rules from your data, with no model involved, and none of them tells you to buy or sell.</p>
+        <h2>Portfolio signals</h2>
+        <p>The most useful things to notice first, based on your saved prices and trade ledger. Expand a signal for the evidence and context.</p>
       </header>
       <p class="lede" id="headline"></p>
       <div class="notes" id="notes"></div>
+      <details class="more-notes" id="moreNotes" hidden>
+        <summary id="moreNotesSummary"></summary>
+        <div class="notes" id="moreNotesContent"></div>
+      </details>
       <div class="panel ask" id="ask">
         <h3>Ask Claude about this portfolio</h3>
         <p class="sub" id="askStatus"></p>
         <div class="quick" id="quick"></div>
+        <p class="chart-meta" id="askSources"></p>
         <label class="field grow">Your question
           <textarea id="question" rows="2" placeholder="For example: what would a 25% fall in PORT do to my account?"></textarea>
         </label>
@@ -130,8 +208,25 @@
       </div>
     </section>
 
+    <section id="watchlist">
+      <header class="sec-head"><h2>Watchlist and market reference</h2><p>Browse instruments in the saved reference data and pin names to this device. Quotes are dated snapshots where available; no prices are invented or streamed.</p></header>
+      <div class="panel watch-panel">
+        <div class="watch-controls">
+          <label class="field grow">Find an instrument<input id="instrumentSearch" type="search" autocomplete="off" placeholder="Search ticker or company name"></label>
+          <label class="field">Add to watchlist<select id="watchAdd" aria-label="Add instrument to watchlist"></select></label>
+        </div>
+        <p class="sub" id="watchStatus" role="status" aria-live="polite"></p>
+        <div class="tablewrap"><table id="watchTable" class="watchtable" style="min-width:0"></table></div>
+      </div>
+    </section>
+
     <section id="holdings">
       <header class="sec-head"><h2>Holdings</h2><p>Average cost includes the fees you paid. The strip shows where the selected quote sits inside its 52-week range.</p></header>
+      <div class="hold-controls">
+        <label class="field grow">Filter holdings<input id="holdingSearch" type="search" autocomplete="off" placeholder="Ticker or company name"></label>
+        <label class="field">Sort by<select id="holdingSort"><option value="value">Market value</option><option value="pl">Gain or loss</option><option value="weight">Portfolio weight</option><option value="ticker">Ticker</option></select></label>
+        <span class="sub" id="holdingCount" aria-live="polite"></span>
+      </div>
       <div class="tablewrap"><table class="holdtable" id="holdTable"></table></div>
     </section>
 
@@ -180,7 +275,11 @@
     <section id="records">
       <header class="sec-head"><h2>Records</h2><p>The trade ledger, expected dividends, open items from your account, and the data behind this page.</p></header>
       <div class="grid">
-        <div class="span-12"><h3 class="blockh">Trade ledger</h3><div class="tablewrap"><table id="ledger"></table></div></div>
+        <div class="span-12">
+          <h3 class="blockh">Trade ledger</h3>
+          <div class="record-actions"><button type="button" class="btn ghost" id="exportTrades">Export trades CSV</button><span class="sub" id="exportStatus" role="status" aria-live="polite"></span></div>
+          <div class="tablewrap"><table id="ledger"></table></div>
+        </div>
         <div class="panel span-12" id="mpesa">
           <h3>M-Pesa statement import</h3>
           <p class="sub">Import a CSV you downloaded yourself. This does not connect to Safaricom or access your account.</p>
@@ -216,7 +315,47 @@
   <footer>
     <p id="footNote"></p>
   </footer>
+  </div>
 </div>
+
+<dialog id="settingsDialog" class="app-dialog" aria-labelledby="settingsTitle">
+  <form method="dialog" class="dialog-close"><button type="submit" class="btn ghost" aria-label="Close display settings">Close</button></form>
+  <h2 id="settingsTitle">Display settings</h2>
+  <p class="sub">These preferences are saved in this browser on this device.</p>
+  <div class="settings-grid">
+    <label class="field">Theme<select id="themeMode"><option value="system">Use device setting</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+    <label class="field">Density<select id="densityMode"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
+    <label class="field">Motion<select id="motionMode"><option value="system">Use device setting</option><option value="reduced">Reduced</option><option value="off">Off</option></select></label>
+    <label class="check-inline"><input type="checkbox" id="colorblindMode"> Use a blue/orange gain and loss palette</label>
+    <label class="check-inline"><input type="checkbox" id="calmMode"> Calm mode — reduce decorative motion and emphasis</label>
+  </div>
+  <p class="sub">Gain and loss always include signed values; color is supplementary. Calm mode reduces decoration without changing data. Motion preferences are saved on this device.</p>
+</dialog>
+
+<dialog id="privacyDialog" class="privacy-screen" aria-labelledby="privacyTitle" aria-describedby="privacyDescription">
+  <div class="privacy-card">
+    <span class="privacy-eyebrow">Privacy view</span>
+    <h2 id="privacyTitle">Portfolio values are hidden</h2>
+    <p id="privacyDescription">This temporary on-screen shield covers the dashboard without changing stored data. Close it to show your values again.</p>
+    <form method="dialog"><button type="submit" class="btn">Show values</button></form>
+  </div>
+</dialog>
+
+<dialog id="commandDialog" class="app-dialog command-dialog" aria-labelledby="commandTitle">
+  <h2 id="commandTitle">Go to</h2>
+  <label class="field">Search dashboard<input id="commandSearch" type="search" autocomplete="off" placeholder="Search sections and quick actions"></label>
+  <nav class="command-links" aria-label="Dashboard sections">
+    <a class="command-item" href="#summary">Overview</a><a class="command-item" href="#insights">Portfolio signals</a><a class="command-item" href="#watchlist">Watchlist and market reference</a>
+    <a class="command-item" href="#performance">Performance</a><a class="command-item" href="#allocation">Allocation</a><a class="command-item" href="#holdings">Holdings</a>
+    <a class="command-item" href="#risk">Risk and scenarios</a><a class="command-item" href="#costs">Costs</a><a class="command-item" href="#records">Records</a>
+    <a class="command-item" href="#mpesa">M-Pesa import</a>
+  </nav>
+  <div class="command-actions" aria-label="Quick actions">
+    <button type="button" class="command-item" data-command-focus="holdingSearch">Search holdings</button>
+    <button type="button" class="command-item" data-command-focus="instrumentSearch">Search market reference</button>
+  </div>
+  <p class="sub">Keyboard shortcut: Ctrl+K or Cmd+K. Press Escape to close.</p>
+</dialog>
 
 <script src="js/calc.js"></script>
 <script src="js/insights.js"></script>

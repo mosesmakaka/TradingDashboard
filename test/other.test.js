@@ -19,7 +19,7 @@ const { build } = require("../scripts/build-standalone.js");
 const dataDir = path.join(__dirname, "..", "public", "data");
 const portfolio = JSON.parse(fs.readFileSync(path.join(dataDir, "portfolio.json"), "utf8"));
 const prices = JSON.parse(fs.readFileSync(path.join(dataDir, "prices.json"), "utf8"));
-const latest = prices.snapshots[prices.snapshots.length - 1];
+const latest = prices.snapshots.find((snapshot) => snapshot.date === "2026-10-09");
 
 function model() {
   const rows = calc.buildPositions(portfolio.trades, latest.quotes).rows;
@@ -50,8 +50,54 @@ test("insights: ranked, evidence-backed, no advice verbs", () => {
   const conc = notes.find((n) => n.id === "concentration");
   assert.match(conc.title, /PORT is 52\.5% of your holdings/);
   const fee = notes.find((n) => n.id === "fees");
-  assert.match(fee.title, /91%/);
-  assert.match(insights.headline(model()), /11032\.21/);
+  assert.equal(fee.facts[0][1], "KSh " + model().fees.totalFees.toFixed(2));
+  assert.match(fee.body, /Across all recorded buys and sells/);
+  assert.match(insights.headline(model()), /159\.90/);
+  assert.doesNotMatch(insights.headline(model()), /trades thinly/);
+});
+
+test("characterization: empty and single-position insight copy and evidence", () => {
+  const emptyRows = calc.buildPositions([], {}).rows;
+  const emptySummary = calc.summarize(emptyRows, 25);
+  const emptyNotes = insights.generate({
+    rows: emptyRows, trades: [], summary: emptySummary, conc: calc.concentration(emptyRows),
+    fees: calc.feeStats([]), months: 6, calendar: { upcoming: [], missed: [] }
+  });
+  assert.equal(emptyNotes[0].title, "No holdings or trades are recorded yet");
+  assert.equal(emptyNotes[0].body, "The dashboard will calculate portfolio performance after verified account data is added. No example balance or market value has been assumed.");
+
+  const trades = [{ id: "one", date: "2026-01-01", ticker: "AAA", side: "buy", qty: 10, price: 10, total: 102 }];
+  const rows = calc.buildPositions(trades, { AAA: { price: 12 } }).rows;
+  const summary = calc.summarize(rows, 25, { exitFeePct: 1.6 });
+  const fees = calc.feeStats(trades);
+  const singleNotes = insights.generate({
+    rows, trades, summary, conc: calc.concentration(rows), fees,
+    feeSizes: calc.feeBySize(fees.rows, 300, 1000), months: 6,
+    calendar: { upcoming: [], missed: [] }, stocks: {}, watch: {}, unreconciled: [], unfilled: []
+  });
+  assert.equal(insights.headline({ summary }), "Your shares are KSh 18.00 (17.6%) above recorded cost after fees.");
+  assert.deepEqual(singleNotes.map(({ id, title }) => ({ id, title })), [
+    { id: "concentration", title: "AAA is 100.0% of your holdings" },
+    { id: "fees", title: "Trading fees total KSh 2.00" },
+    { id: "cash", title: "Cash is 17.2% of the account" }
+  ]);
+  assert.deepEqual(singleNotes[0].facts, [
+    ["Share of holdings", "100.0%"],
+    ["Share of account", "82.8%"],
+    ["Effective positions", "1.0"]
+  ]);
+});
+
+test("insights flag a saved 52-week range that conflicts with the selected quote", () => {
+  const m = model();
+  const latestSnapshot = prices.snapshots.find((snapshot) => snapshot.date === "2026-11-02");
+  m.rows = calc.buildPositions(portfolio.trades, latestSnapshot.quotes).rows;
+  m.asOf = latestSnapshot.date;
+  const notes = insights.generate(m);
+  const kpc = notes.find((note) => note.id === "range-unavailable-KPC");
+  assert.ok(kpc);
+  assert.match(kpc.title, /outside its saved 52-week range/);
+  assert.doesNotMatch(notes.map((note) => note.title + " " + note.body).join(" "), /455%/);
 });
 
 test("charts return well-formed SVG without NaN", () => {
@@ -73,45 +119,34 @@ test("charts return well-formed SVG without NaN", () => {
   assert.match(out[5], /class="chart-dot"/);
 });
 
-test("history periods filter snapshot points and respond to accessible button interaction", () => {
+test("history includes every complete API snapshot and ignores newer non-market snapshots for the same date", () => {
   const series = calc.valueSeries(portfolio.trades, prices.snapshots);
-  const week = marketHistory.filterSeries(series, "7d");
-  assert.deepEqual(week.map((point) => point.date), ["2026-10-06", "2026-10-09"]);
-  assert.deepEqual(marketHistory.filterSeries(series, "30d").map((point) => point.date), ["2026-09-30", "2026-10-06", "2026-10-09"]);
-  assert.equal(marketHistory.filterSeries(series, "all").length, 3);
-  assert.equal(series.length, 3, "period filtering must not mutate stored history");
+  assert.equal(series.length, 4);
+  assert.equal(series[0].date, "2026-09-30");
+  assert.equal(series.at(-1).date, "2026-11-02");
+  assert.equal(calc.valueSeries(portfolio.trades, prices.snapshots).length, 4, "all stored complete snapshots remain available");
+  assert.deepEqual(marketHistory.filterSeriesByRange(series, "1m").map((point) => point.date), ["2026-10-06", "2026-10-09", "2026-11-02"]);
+  assert.equal(marketHistory.filterSeriesByRange(series, "all").length, 4, "the range filter does not truncate stored history");
 
-  let clickHandler, selected, rendered;
-  const host = {
-    addEventListener: (name, handler) => { assert.equal(name, "click"); clickHandler = handler; },
-    querySelectorAll: () => buttons
-  };
-  function periodButton(period) {
-    const attrs = { "data-period": period, "aria-pressed": "false" };
-    return {
-      parentNode: host,
-      getAttribute: (key) => attrs[key],
-      setAttribute: (key, value) => { attrs[key] = value; },
-      attrs
-    };
-  }
-  const buttons = [periodButton("7d"), periodButton("30d"), periodButton("all")];
-  marketHistory.bindPeriodButtons(host, (period) => {
-    selected = period;
-    const visible = marketHistory.filterSeries(series, period);
-    const points = visible.map((point) => ({
-      x: calc.dayNumber(point.date), y: point.value, t: point.date + ": " + point.value
-    }));
-    rendered = charts.line({
-      w: 360, x0: calc.dayNumber(visible[0].date) - 1, x1: calc.dayNumber(visible[visible.length - 1].date) + 1,
-      series: [{ pts: points, color: "var(--green)", dots: true }], aria: "Share value history"
-    });
-  });
-  clickHandler({ target: { parentNode: buttons[1] } });
-  assert.equal(selected, "30d");
-  assert.deepEqual(buttons.map((button) => button.attrs["aria-pressed"]), ["false", "true", "false"]);
-  assert.equal((rendered.match(/class="chart-point"/g) || []).length, 3);
-  assert.match(rendered, /2026-09-30/);
+  const sameDay = [
+    { date: "2026-11-02", asOf: "2026-11-02T10:00:00Z", source: "RapidAPI Nairobi Securities Exchange", label: "earlier market snapshot" },
+    { date: "2026-11-02", asOf: "2026-11-02T11:00:00Z", source: "Manual screenshot", label: "later non-market snapshot" },
+    { date: "2026-11-02", asOf: "2026-11-02T10:30:00Z", source: "MansaAPI Nairobi Securities Exchange", label: "latest market snapshot" }
+  ];
+  assert.equal(marketHistory.snapshotsByDate(sameDay, (snapshot) => snapshot.source.includes("Nairobi Securities Exchange"))[0].label, "latest market snapshot");
+});
+
+test("history range filters are relative to the newest complete point and keep month-end dates valid", () => {
+  const series = [
+    { date: "2023-02-28" }, { date: "2023-06-30" }, { date: "2024-01-31" },
+    { date: "2024-02-29" }, { date: "2024-03-31" }, { date: "2024-04-30" }, { date: "2024-05-31" }
+  ];
+  assert.deepEqual(marketHistory.filterSeriesByRange(series, "1m").map((point) => point.date), ["2024-04-30", "2024-05-31"]);
+  assert.deepEqual(marketHistory.filterSeriesByRange(series, "3m").map((point) => point.date), ["2024-02-29", "2024-03-31", "2024-04-30", "2024-05-31"]);
+  assert.deepEqual(marketHistory.filterSeriesByRange(series, "6m").map((point) => point.date), ["2024-01-31", "2024-02-29", "2024-03-31", "2024-04-30", "2024-05-31"]);
+  assert.deepEqual(marketHistory.filterSeriesByRange(series, "1y").map((point) => point.date), ["2023-06-30", "2024-01-31", "2024-02-29", "2024-03-31", "2024-04-30", "2024-05-31"]);
+  assert.equal(marketHistory.filterSeriesByRange(series, "all").length, series.length);
+  assert.equal(series.length, 7, "filtering does not mutate stored history");
 });
 
 test("history provenance shows exact source, stale quotes and no-live status", () => {
@@ -123,7 +158,7 @@ test("history provenance shows exact source, stale quotes and no-live status", (
   assert.match(text, /Latest stored snapshot: 2026-10-09/);
   assert.match(text, /Mansa Markets stock pages/);
   assert.match(text, /KPLC quote dated 2026-10-06/);
-  assert.match(text, /MansaAPI refresh is not configured; this is stored snapshot data, not live/);
+  assert.match(text, /NSE quote refresh is not configured; this is stored snapshot data, not live/);
 
   const providerSnapshot = {
     date: "2026-10-13",
@@ -149,9 +184,9 @@ test("MansaAPI refresh remains disabled without a server-side key and preserves 
     available: false,
     provider: "MansaAPI",
     exchange: "NSE",
-    updateCadence: "30 minutes during market hours",
+    updateCadence: "on demand; 30-minute shared cache",
     cacheTtlSeconds: 1800,
-    message: "Configure MANSA_API_KEY as a server-side secret to enable MansaAPI NSE quotes."
+    message: "Configure RAPIDAPI_NSE_KEY or MANSA_API_KEY as a server-side secret to enable NSE quote refresh."
   });
   await assert.rejects(refresh({
     env: {},
@@ -275,13 +310,14 @@ test("server: passkey-only access, private data, admin invites and Claude proxy"
     assert.equal(seen.init.headers.authorization, "Bearer test-market-key");
     assert.equal(new URL(seen.url).searchParams.has("api_key"), false);
     const storedPrices = JSON.parse((await request(port, "GET", "/data/prices.json", undefined, { cookie: adminCookie })).body);
-    const latestStored = storedPrices.snapshots.at(-1);
+    const latestStored = storedPrices.snapshots.find((snapshot) => snapshot.asOf === "2026-10-13T10:30:00.000Z");
     assert.equal(latestStored.source, "MansaAPI Nairobi Securities Exchange");
     assert.equal(latestStored.asOf, "2026-10-13T10:30:00.000Z");
     assert.equal(latestStored.quotes.PORT.price, 120.5);
     const sharedCache = JSON.parse(fs.readFileSync(path.join(tmp, "market-cache.json"), "utf8"));
-    assert.deepEqual(Object.keys(sharedCache).sort(), ["asOf", "fetchedAt", "quotes"]);
-    assert.equal(fs.statSync(path.join(tmp, "market-cache.json")).mode & 0o777, 0o600);
+    assert.deepEqual(Object.keys(sharedCache).sort(), ["asOf", "fetchedAt", "provider", "quotes"]);
+    const cacheMode = fs.statSync(path.join(tmp, "market-cache.json")).mode & 0o777;
+    if (process.platform !== "win32") { assert.equal(cacheMode, 0o600); }
     assert.equal((await request(port, "GET", "/..%2fserver.js", undefined, { cookie: adminCookie })).status, 403);
     assert.equal((await request(port, "GET", "/data/portfolio.json", undefined, { cookie: adminCookie })).status, 200);
     assert.equal((await request(port, "GET", "/data/auth.json", undefined, { cookie: adminCookie })).status, 404);
@@ -310,7 +346,8 @@ test("server: passkey-only access, private data, admin invites and Claude proxy"
     assert.equal(affiliateRefresh.status, 200);
     assert.equal(quoteRequests, 1, "the invited account reuses the owner's shared market-only cache");
     const affiliatePrices = JSON.parse((await request(port, "GET", "/data/prices.json", undefined, { cookie: affiliateCookie })).body);
-    assert.equal(affiliatePrices.snapshots.at(-1).source, "MansaAPI Nairobi Securities Exchange");
+    const affiliateMarketSnapshot = affiliatePrices.snapshots.find((snapshot) => snapshot.asOf === "2026-10-13T10:30:00.000Z");
+    assert.equal(affiliateMarketSnapshot.source, "MansaAPI Nairobi Securities Exchange");
     assert.equal((await request(port, "POST", "/auth/register/options", JSON.stringify({ inviteToken: invite.token }), originHeaders)).status, 409);
     const credentials = JSON.parse((await request(port, "GET", "/auth/credentials", undefined, { cookie: adminCookie })).body);
     assert.deepEqual(credentials.credentials.map((item) => item.label), ["Admin device", "Affiliate device"]);
@@ -510,7 +547,7 @@ test("worker: data routes select only the tenant bound to the session", async ()
     headers: { cookie: "__Host-admin_session=session-one", origin: "https://portfolio.example" }
   }), env);
   assert.equal(noProvider.status, 503);
-  assert.match((await noProvider.json()).error, /MANSA_API_KEY server-side secret/);
+  assert.match((await noProvider.json()).error, /RAPIDAPI_NSE_KEY or MANSA_API_KEY as a server-side secret/);
   assert.deepEqual(await getData("session-one", "prices.json"), firstPricesBeforeRefresh);
   assert.deepEqual(await getData("session-one", "portfolio.json"), users[0].portfolio);
   assert.deepEqual(await getData("session-two", "portfolio.json"), users[1].portfolio);
@@ -568,8 +605,10 @@ test("standalone build inlines everything", () => {
   const html = build();
   assert.ok(html.includes('id="inline-data"'));
   assert.ok(!html.includes('src="js/') && !html.includes('href="css/'));
-  assert.ok(html.includes('id="historyPeriods"'));
-  assert.ok(html.includes("MansaAPI refresh is not configured; this is stored snapshot data, not live."));
+  assert.ok(!html.includes('id="historyPeriods"'));
+  assert.ok(!html.includes('type="date" id="snap"'));
+  assert.ok(html.includes("All "));
+  assert.ok(html.includes("NSE quote refresh is not configured; this is stored snapshot data, not live."));
   const m = html.match(/<script type="application\/json" id="inline-data">([\s\S]*?)<\/script>/);
   const data = JSON.parse(m[1]);
   assert.equal(data.portfolio.trades.length, 8);
@@ -594,7 +633,6 @@ test("ai context is compact and contains no secrets", () => {
     cacheWindowSeconds: 1800,
     label: latest.label,
     source: latest.source,
-    manuallyEntered: false,
     olderQuotes: ["KPLC"]
   });
 });

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ziidi Assist · NSE portfolio dashboard</title>
 <meta name="description" content="Personal portfolio dashboard for a ZiiDi Trader account on the Nairobi Securities Exchange.">
-<meta name="theme-color" content="#f4f6f2">
+<meta name="theme-color" content="#f3f6f5">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Ziidi Assist">
@@ -45,7 +45,7 @@ p{margin:0}
 a{color:var(--blue)}
 button,select,input,textarea{font:inherit}
 .num{font-variant-numeric:tabular-nums}
-.pos{color:var(--green)}.neg{color:var(--red)}
+.pos{color:var(--gain)}.neg{color:var(--loss)}
 .sub{color:var(--muted);font-size:13px}
 
 /* app bar */
@@ -55,28 +55,27 @@ button,select,input,textarea{font:inherit}
 .brand span{color:var(--muted);font-size:13px}
 .bar-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
 .bar-actions .field{flex:1 1 150px;min-width:0}
-.bar-actions select{width:100%}
-@media(min-width:900px){.bar-actions .field{flex:0 0 auto}.bar-actions select{width:auto}}
+.bar-actions select,.bar-actions input[type=date]{width:100%}
+@media(min-width:900px){.bar-actions .field{flex:0 0 auto}.bar-actions select,.bar-actions input[type=date]{width:auto}}
 .field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
 .field.grow{flex:1;min-width:240px}
-select,input[type=number],textarea{color:var(--ink);background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:8px 10px;min-height:42px;font-size:15px}
+select,input[type=number],input[type=date],textarea{color:var(--ink);background:var(--surface);border:1px solid var(--rule);border-radius:10px;padding:8px 10px;min-height:42px;font-size:15px}
 textarea{resize:vertical;min-height:64px;line-height:1.45}
 input[type=number]{width:104px}
 select:focus-visible,input:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible,textarea:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
-.btn{min-height:42px;padding:0 16px;border-radius:10px;border:1px solid var(--green);background:var(--green);color:var(--on-accent);font-weight:600;cursor:pointer}
+.btn{min-height:42px;padding:0 16px;border-radius:10px;border:1px solid var(--brand);background:var(--brand);color:var(--on-accent);font-weight:600;cursor:pointer}
 .btn.ghost{background:transparent;color:var(--ink);border-color:var(--rule)}
 .btn:disabled{opacity:.5;cursor:not-allowed}
-.chip{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;border-radius:999px;font-size:13px;font-weight:500;background:var(--green-bg);color:var(--green)}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;border-radius:999px;font-size:13px;font-weight:500;background:var(--brand-bg);color:var(--brand)}
 .chip.stale{background:var(--gold-bg);color:var(--gold)}
 
 .shell{max-width:1200px;margin:0 auto;padding:0 16px 72px}
-.customrow{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
 .banner{margin-top:12px;padding:10px 14px;border-left:4px solid var(--gold);background:var(--gold-bg);border-radius:0 10px 10px 0;font-size:14px}
 
 /* nav */
 .nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;margin:14px -16px 0;padding:8px 16px;display:flex;gap:8px;overflow-x:auto;background:var(--paper);border-bottom:1px solid var(--rule)}
 .nav a{white-space:nowrap;text-decoration:none;color:var(--ink);font-size:14px;font-weight:500;padding:6px 14px;border-radius:999px;border:1px solid var(--rule);background:var(--surface)}
-.nav a.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.nav a.on{background:var(--brand);color:var(--on-accent);border-color:var(--brand)}
 
 section{margin-top:44px}
 .sec-head{margin-bottom:16px}
@@ -94,12 +93,6 @@ section{margin-top:44px}
 .chart-toolbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
 .chart-toolbar .chart-title{margin:0}
 .chart-meta{margin-top:5px;max-width:78ch;color:var(--muted);font-size:12px;line-height:1.45}
-.period-control{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--rule);border-radius:999px;background:color-mix(in srgb,var(--surface) 78%,transparent);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2)}
-.period-control button{min-width:44px;min-height:44px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:12px;font-weight:600;cursor:pointer}
-.period-control button[aria-pressed="true"]{background:color-mix(in srgb,var(--green) 14%,var(--surface));color:var(--green)}
-.period-control button:hover{color:var(--ink)}
-.period-control button:focus-visible{outline-offset:1px}
-
 /* KPI strip */
 .kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:0 20px;margin:26px 0 0}
 @media(min-width:760px){.kpis{grid-template-columns:repeat(3,1fr)}}
@@ -122,15 +115,15 @@ section{margin-top:44px}
 /* charts */
 .chart{width:100%;min-height:60px}
 .chart svg{display:block;width:100%;height:auto;max-width:100%}
-.chart-point{cursor:help;transition:filter .15s ease}
+.chart-point{cursor:help;transition:opacity var(--motion-fast) ease}
 .chart-point:focus-visible{outline:none;stroke:var(--blue)!important;stroke-width:3.5!important;filter:drop-shadow(0 0 2px var(--blue))}
-.chart-line:not(.chart-line-dashed){stroke-dasharray:1;stroke-dashoffset:1;animation:chart-draw .85s cubic-bezier(.2,.7,.2,1) forwards}
-.chart-bar{transform-box:fill-box;transform-origin:center bottom;animation:chart-rise .55s cubic-bezier(.2,.7,.2,1) both}
+.chart-line:not(.chart-line-dashed){animation:chart-line-in var(--motion-slow) ease both}
+.chart-bar{transform-box:fill-box;transform-origin:center bottom;animation:chart-rise var(--motion-slow) var(--ease-standard) both}
 .chart-bar:nth-of-type(2n){animation-delay:.06s}
 .chart-bar:nth-of-type(3n){animation-delay:.12s}
-.chart-slice{transform-box:fill-box;transform-origin:center;animation:chart-slice-in .55s cubic-bezier(.2,.7,.2,1) both}
-.chart-dot{transform-box:fill-box;transform-origin:center;animation:chart-dot-in .32s ease-out both}
-@keyframes chart-draw{to{stroke-dashoffset:0}}
+.chart-slice{transform-box:fill-box;transform-origin:center;animation:chart-slice-in var(--motion-slow) ease both}
+.chart-dot{transform-box:fill-box;transform-origin:center;animation:chart-dot-in var(--motion-medium) var(--ease-standard) both}
+@keyframes chart-line-in{from{opacity:0}to{opacity:1}}
 @keyframes chart-rise{from{transform:scaleY(.04);opacity:.55}to{transform:scaleY(1);opacity:1}}
 @keyframes chart-slice-in{from{opacity:.35}to{opacity:1}}
 @keyframes chart-dot-in{from{transform:scale(.45);opacity:.35}to{transform:scale(1);opacity:1}}
@@ -240,7 +233,7 @@ td.wrap{white-space:normal;text-align:left}
 .ask{margin-top:18px}
 .quick{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 12px}
 .quick button{border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}
-.quick button:hover{border-color:var(--green)}
+.quick button:hover{border-color:var(--brand)}
 .ask-row{display:flex;gap:12px;align-items:center;margin-top:10px;flex-wrap:wrap}
 .answer{margin-top:14px;max-width:72ch}
 .answer:empty{display:none}
@@ -273,8 +266,56 @@ details.assume summary{cursor:pointer;font-weight:600;font-size:14px}
 .check-inline{display:flex;align-items:center;gap:8px;font-size:14px;min-height:42px}
 footer{margin-top:52px;color:var(--muted);font-size:13px;max-width:78ch}
 
+/* Focused discovery, preferences, and loading states */
+.loading-state{display:grid;grid-template-columns:minmax(180px,.8fr) minmax(240px,1.2fr);gap:10px 24px;margin:22px 0;padding:20px;border:1px solid var(--border-subtle);border-radius:var(--radius-card);background:var(--surface-2)}
+.skeleton{display:block;border-radius:8px;background:var(--surface-3);animation:skeleton-pulse 1.4s ease-in-out infinite}
+.skeleton-title{height:16px;width:40%}.skeleton-value{height:42px;width:78%}.skeleton-copy{height:14px;width:90%}.skeleton-chart{grid-column:2;grid-row:1/4;min-height:130px}
+.loading-label{grid-column:1/-1;color:var(--text-secondary);font-size:13px}
+@keyframes skeleton-pulse{0%,100%{opacity:.55}50%{opacity:1}}
+.watch-controls,.hold-controls{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin:0 0 14px}
+.watch-controls .field,.hold-controls .field{min-width:min(100%,240px)}
+.watch-panel{margin-bottom:4px}
+.watch-panel .tablewrap{margin-top:10px}
+.watch-toggle{min-height:36px;padding:0 10px;font-size:13px}
+.record-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 10px}
+.watch-details summary{cursor:pointer;color:var(--accent);font-size:12px}
+.settings-grid{display:grid;gap:14px;margin:20px 0}
+.settings-grid .field select{min-width:220px}
+.app-dialog{width:min(92vw,540px);max-height:min(85vh,700px);padding:24px;border:1px solid var(--border-subtle);border-radius:var(--radius-card);background:var(--surface-2);color:var(--text-primary);box-shadow:0 20px 70px rgb(0 0 0 / .24)}
+.app-dialog::backdrop{background:rgb(8 14 11 / .55);backdrop-filter:blur(3px)}
+.app-dialog h2{margin-bottom:8px}
+.dialog-close{display:flex;justify-content:flex-end;margin-bottom:12px}
+.command-dialog{width:min(92vw,620px)}
+.command-dialog> .field{margin:16px 0}
+.command-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:16px 0}
+.command-item{display:block;padding:10px 12px;border:1px solid var(--border-subtle);border-radius:var(--radius-control);background:var(--surface-1);color:var(--text-primary);font:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.command-item:hover{border-color:var(--brand);color:var(--brand)}
+.command-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 16px}
+.privacy-screen{display:grid;place-items:center;width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:24px;border:0;background:var(--surface-1);color:var(--text-primary)}
+.privacy-screen::backdrop{background:var(--surface-1)}
+.privacy-card{width:min(100%,440px);padding:clamp(24px,6vw,40px);border:1px solid var(--border-subtle);border-radius:var(--radius-card);background:var(--surface-2);box-shadow:0 16px 48px rgb(15 35 55 / .12)}
+.privacy-eyebrow{display:block;margin-bottom:8px;color:var(--brand);font-size:12px;font-weight:750;letter-spacing:.1em;text-transform:uppercase}
+.privacy-card h2{margin-bottom:12px}
+.privacy-card p{color:var(--text-secondary)}
+.privacy-card form{margin-top:22px}
+body.privacy-shield>:not(#privacyDialog){visibility:hidden!important;pointer-events:none!important}
+.hold-controls select,.watch-controls select{min-width:220px}
+@media(max-width:600px){
+  .loading-state{grid-template-columns:1fr;padding:16px}
+  .skeleton-chart{grid-column:1;grid-row:auto;min-height:110px}
+  .command-links,.command-actions{grid-template-columns:1fr}
+  .app-dialog{padding:18px}
+  .app-dialog .settings-grid .field select{min-width:0;width:100%}
+  .nav{position:fixed;top:auto;right:0;bottom:0;left:0;z-index:20;margin:0;padding:8px 12px max(8px,env(safe-area-inset-bottom,0px));border-top:1px solid var(--border-subtle);border-bottom:0;background:var(--surface-2);box-shadow:0 -8px 24px rgb(0 0 0 / .1)}
+  .shell{padding-bottom:96px}
+  html{scroll-padding-bottom:84px}
+}
+@media(prefers-reduced-motion:reduce){.skeleton{animation:none}}
+
 @media print{
-  .appbar .bar-actions,.nav,.ask,#custom,.btn,.quick,.period-control{display:none!important}
+  body.privacy-shield>:not(#privacyDialog){display:none!important}
+  body.privacy-shield #privacyDialog[open]{position:fixed!important;inset:0!important;display:grid!important;width:100%!important;height:100vh!important;max-width:none!important;max-height:none!important;margin:0!important}
+  .appbar .bar-actions,.nav,.ask,.btn,.quick,#watchlist,.hold-controls{display:none!important}
   body{background:#fff}
   .panel,.note-card{break-inside:avoid;box-shadow:none}
   section{margin-top:24px}
@@ -315,22 +356,20 @@ h3{font-size:17px;line-height:1.3}
 .bar-actions{gap:8px 10px}
 .shell{max-width:1360px;padding:0 24px 72px}
 .nav{margin-left:-24px;margin-right:-24px;padding:10px 24px;background:var(--paper);border-color:var(--rule)}
-.nav a{padding:8px 15px;transition:background-color .16s ease,border-color .16s ease,color .16s ease}
-.nav a:hover{border-color:var(--green);color:var(--green)}
-.nav a.on{background:var(--ink);color:var(--paper)}
+.nav a{padding:8px 15px;transition:transform var(--motion-fast) var(--ease-standard),opacity var(--motion-fast) ease}
+.nav a:hover{border-color:var(--brand);color:var(--brand)}
+.nav a.on{background:var(--brand);color:var(--on-accent);border-color:var(--brand)}
 section{margin-top:clamp(36px,5vw,58px)}
 .sec-head{margin-bottom:20px}
 .sec-head p{max-width:74ch;font-size:14px;line-height:1.6}
 #summary{margin-top:28px}
 .hero{gap:16px;align-items:stretch}
 .hero-main,.hero-chart{min-width:0;padding:clamp(18px,3vw,28px);border:1px solid var(--rule);border-radius:22px;background:var(--surface)}
-.hero-main{display:flex;flex-direction:column;justify-content:center;background:linear-gradient(145deg,var(--surface),var(--green-bg))}
+.hero-main{display:flex;flex-direction:column;justify-content:center;background:linear-gradient(145deg,var(--surface),var(--brand-bg))}
 .hero-main .sub:first-child{text-transform:uppercase;letter-spacing:.09em;font-size:12px;font-weight:700}
 .big{font-size:clamp(36px,6vw,62px);overflow-wrap:anywhere;white-space:normal}
 .hero-chart{display:flex;flex-direction:column;justify-content:center}
 .chart-meta{font-size:12.5px}
-.period-control{background:var(--tint);backdrop-filter:none;-webkit-backdrop-filter:none}
-.period-control button[aria-pressed="true"]{background:var(--surface)}
 .kpis{gap:0 clamp(14px,2vw,28px);margin-top:18px}
 .kpis>div{padding:14px 2px;border-top-color:var(--rule)}
 .kpis dd{font-size:clamp(18px,2.2vw,23px);overflow-wrap:anywhere}
@@ -342,7 +381,7 @@ section{margin-top:clamp(36px,5vw,58px)}
 .chart{min-width:0}
 .tablewrap{border-radius:14px}
 .banner{padding:12px 16px;border-radius:0 12px 12px 0}
-.btn,.nav a,select,input[type=number],textarea{transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease}
+.btn,.nav a,select,input[type=number],textarea{transition:transform var(--motion-fast) var(--ease-standard),opacity var(--motion-fast) ease}
 .btn{border-radius:12px}
 .btn:hover:not(:disabled){filter:brightness(1.06)}
 button,select,input,textarea,a,summary{touch-action:manipulation}
@@ -354,8 +393,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 .status-offline{border-color:var(--gold);background:var(--gold-bg);color:var(--ink)}
 .status-update{border-color:var(--green)}
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
-  .nav{background:color-mix(in srgb,var(--paper) 88%,transparent);backdrop-filter:blur(16px) saturate(1.15);-webkit-backdrop-filter:blur(16px) saturate(1.15)}
-  .pwa-status{background:color-mix(in srgb,var(--surface) 82%,transparent);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2)}
+  .nav{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
 }
 @media(min-width:1100px){.hero{grid-template-columns:minmax(330px,.88fr) minmax(0,1.4fr)}}
 @media(max-width:760px){
@@ -392,9 +430,634 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
   html{scroll-behavior:auto}
   *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
 }
+@media(max-width:600px){
+  .nav{position:fixed;top:auto;right:0;bottom:0;left:0;z-index:20;margin:0;padding:8px 12px max(8px,env(safe-area-inset-bottom,0px));border-top:1px solid var(--border-subtle);border-bottom:0;background:var(--surface-2);box-shadow:0 -8px 24px rgb(0 0 0 / .1)}
+  .shell{padding-bottom:96px}
+  html{scroll-padding-bottom:84px}
+}
+@media(max-width:760px){
+  .watchtable{min-width:0}
+  .watchtable thead{display:none}
+  .watchtable,.watchtable tbody,.watchtable tr,.watchtable td{display:block}
+  .watchtable tr{padding:10px 12px;border-bottom:1px solid var(--border-subtle)}
+  .watchtable tr:last-child{border-bottom:0}
+  .watchtable td{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:5px 0;border:0;text-align:right;white-space:normal}
+  .watchtable td::before{content:attr(data-label);flex:none;color:var(--text-secondary);font-size:12px;text-align:left}
+  .watchtable td[data-label="Instrument"]{display:block;text-align:left}
+  .watchtable td[data-label="Instrument"]::before{content:none}
+}
 @media print{
   .skip-link,.pwa-status{display:none!important}
 }
+
+:root{
+  color-scheme:light;
+  --paper:#f3f6f5;
+  --surface:#ffffff;
+  --ink:#152537;
+  --muted:#526779;
+  --rule:#d8e2e8;
+  --tint:#edf3f6;
+  --green:#116b57;
+  --green-bg:#ddf3e9;
+  --red:#b42332;
+  --red-bg:#fbeaec;
+  --gold:#795400;
+  --gold-bg:#faf0d8;
+  --blue:#245b91;
+  --blue-bg:#e7f1fa;
+  --on-accent:#ffffff;
+  --hero-start:#132b45;
+  --hero-mid:#1b4770;
+  --hero-end:#245b91;
+  --hero-glow:rgb(145 201 255 / .22);
+  --hero-label:#d8eaff;
+  --hero-secondary:#e4efff;
+  --hero-gain:#a8f0cf;
+  --hero-loss:#ffc0b8;
+  --gain:var(--green);
+  --loss:var(--red);
+  --neutral:var(--muted);
+  --accent:var(--blue);
+  --brand:var(--accent);
+  --brand-bg:var(--blue-bg);
+  --brand-mark-detail:#d9e8f7;
+  --warning:var(--gold);
+  --surface-1:var(--paper);
+  --surface-2:var(--surface);
+  --surface-3:var(--tint);
+  --surface-4:color-mix(in srgb,var(--surface) 88%,var(--ink));
+  --border-subtle:var(--rule);
+  --text-primary:var(--ink);
+  --text-secondary:var(--muted);
+  --text-tertiary:color-mix(in srgb,var(--muted) 76%,var(--paper));
+  --space-1:4px;
+  --space-2:8px;
+  --space-3:12px;
+  --space-4:16px;
+  --space-6:24px;
+  --space-8:32px;
+  --radius-control:10px;
+  --radius-card:16px;
+  --motion-fast:140ms;
+  --motion-medium:220ms;
+  --motion-slow:480ms;
+  --motion-halo:18s;
+  --ease-standard:cubic-bezier(.2,.8,.2,1);
+  --glass-fill:var(--surface);
+  --glass-edge:var(--rule);
+  --glass-highlight:rgb(255 255 255 / .62);
+  --glass-shadow:rgb(17 35 50 / .14);
+}
+@media(max-width:420px){
+  .chart-toolbar{align-items:flex-start}
+  .history-range-controls{width:100%;justify-content:space-between}
+  .range-btn{flex:1}
+}
+.appbar{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.brand-row{display:flex;min-width:0;align-items:center;justify-content:space-between;gap:16px}
+.bar-actions{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--rule);border-radius:16px;background:color-mix(in srgb,var(--surface) 88%,var(--paper));box-shadow:0 6px 20px rgb(18 40 56 / .045)}
+.bar-actions .btn{min-height:38px;padding-right:12px;padding-left:12px}
+.control-group{display:flex;flex-wrap:wrap;min-width:0;gap:8px;align-items:center}
+.snapshot-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}
+.snapshot-meta{display:contents}
+.snapshot-time{grid-column:1/-1;font-size:11px;line-height:1.35}
+.snapshot-time:empty{display:none}
+.display-controls{display:grid;grid-template-columns:minmax(130px,1fr) repeat(3,auto);gap:8px;align-items:end}
+.display-controls .field{min-width:0;margin:0}
+.display-controls select{width:100%;min-width:0}
+.display-controls .refresh-status{grid-column:1/-1;min-width:0;margin:0;font-size:11px;line-height:1.35}
+.display-controls .refresh-status:empty{display:none}
+.account-controls{display:flex;flex-wrap:nowrap;justify-content:flex-end;gap:6px}
+.account-controls .btn{min-height:36px;padding:0 10px;font-size:12px;white-space:nowrap}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --paper:#0c131b;
+    --surface:#141f2a;
+    --ink:#edf4f8;
+    --muted:#a4b3c0;
+    --rule:#2b3a47;
+    --tint:#1d2a36;
+    --green:#58d6a5;
+    --green-bg:#18392f;
+    --red:#ff8c96;
+    --red-bg:#44272d;
+    --gold:#f4c66f;
+    --gold-bg:#403319;
+    --blue:#91c9ff;
+    --blue-bg:#20384d;
+    --on-accent:#082219;
+    --hero-start:#0e1e32;
+    --hero-mid:#102c49;
+    --hero-end:#173b5b;
+    --hero-glow:rgb(145 201 255 / .2);
+    --hero-label:#c9ddf1;
+    --hero-secondary:#d4e4f3;
+    --hero-gain:#a9f1d5;
+    --hero-loss:#ffc0bd;
+    --glass-highlight:rgb(255 255 255 / .14);
+    --glass-shadow:rgb(0 0 0 / .32);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --paper:#0c131b;
+  --surface:#141f2a;
+  --ink:#edf4f8;
+  --muted:#a4b3c0;
+  --rule:#2b3a47;
+  --tint:#1d2a36;
+  --green:#58d6a5;
+  --green-bg:#18392f;
+  --red:#ff8c96;
+  --red-bg:#44272d;
+  --gold:#f4c66f;
+  --gold-bg:#403319;
+  --blue:#91c9ff;
+  --blue-bg:#20384d;
+  --on-accent:#082219;
+  --hero-start:#0e1e32;
+  --hero-mid:#102c49;
+  --hero-end:#173b5b;
+  --hero-glow:rgb(145 201 255 / .2);
+  --hero-label:#c9ddf1;
+  --hero-secondary:#d4e4f3;
+  --hero-gain:#a9f1d5;
+  --hero-loss:#ffc0bd;
+  --glass-highlight:rgb(255 255 255 / .14);
+  --glass-shadow:rgb(0 0 0 / .32);
+}
+:root[data-colorblind="true"]{
+  --green:#0072b2;
+  --green-bg:#e4f2fb;
+  --red:#a33f00;
+  --red-bg:#fff1e8;
+  --hero-gain:#b4e4ff;
+  --hero-loss:#ffc18d;
+  --t-port:#0072b2;
+  --t-kplc:#d55e00;
+  --t-absa:#56b4e9;
+  --t-kpc:#cc79a7;
+  --t-unga:#e69f00;
+}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme="light"])[data-colorblind="true"]{
+    --green:#56b4e9;
+    --green-bg:#173447;
+    --red:#e69f00;
+    --red-bg:#413116;
+    --hero-gain:#91c9ff;
+    --hero-loss:#f0e442;
+    --t-port:#56b4e9;
+    --t-kplc:#e69f00;
+    --t-absa:#0072b2;
+    --t-kpc:#cc79a7;
+    --t-unga:#f0e442;
+  }
+}
+:root[data-theme="dark"][data-colorblind="true"]{
+  --green:#56b4e9;
+  --green-bg:#173447;
+  --red:#e69f00;
+  --red-bg:#413116;
+  --hero-gain:#91c9ff;
+  --hero-loss:#f0e442;
+  --t-port:#56b4e9;
+  --t-kplc:#e69f00;
+  --t-absa:#0072b2;
+  --t-kpc:#cc79a7;
+  --t-unga:#f0e442;
+}
+body[data-density="compact"] section{margin-top:30px}
+body[data-density="compact"] .panel{padding:14px;border-radius:12px}
+body[data-density="compact"] .sec-head{margin-bottom:12px}
+body[data-density="compact"] th,
+body[data-density="compact"] td{padding:7px 9px}
+body[data-density="compact"] .note-card{padding:13px 15px}
+body[data-density="compact"] .nav{gap:5px}
+
+.pulse-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.pulse-card{display:flex;flex-direction:column;align-items:flex-start;min-width:0;min-height:150px;padding:15px;border:1px solid var(--rule);border-radius:16px;background:linear-gradient(145deg,var(--surface),color-mix(in srgb,var(--surface) 91%,var(--brand-bg)));box-shadow:0 6px 20px rgb(22 42 32 / .035);transition:transform var(--motion-medium) var(--ease-standard),opacity var(--motion-medium) ease}
+.pulse-label{color:var(--text-secondary);font-size:11px;font-weight:750;letter-spacing:.08em;text-transform:uppercase}
+.pulse-value{display:block;max-width:100%;margin-top:5px;color:var(--text-primary);font-family:"Bricolage Grotesque",system-ui,sans-serif;font-size:clamp(18px,2.1vw,25px);font-weight:750;letter-spacing:-.025em;line-height:1.2;overflow-wrap:anywhere}
+.pulse-value.pos{color:var(--gain)}.pulse-value.neg{color:var(--loss)}.pulse-value.pulse-watch{color:var(--warning)}
+.pulse-note{min-height:3em;margin-top:7px;color:var(--text-secondary);font-size:12px;line-height:1.45}
+.pulse-link{margin-top:auto;padding-top:8px;font-size:12px;font-weight:650;text-decoration:none}
+.pulse-link:hover{text-decoration:underline}
+@media(hover:hover){
+  .pulse-card:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--accent) 25%,var(--rule));box-shadow:0 14px 30px rgb(22 42 32 / .1)}
+}
+.pulse-card:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 15%,transparent)}
+.pulse-meter,.return-gauge{position:relative;width:100%;height:6px;margin-top:12px;overflow:hidden;border-radius:999px;background:var(--surface-3)}
+.pulse-meter i{display:block;width:100%;height:100%;border-radius:inherit;background:var(--accent);transform:scaleX(0);transform-origin:left center;transition:transform var(--motion-medium) var(--ease-standard)}
+#pulseCoverageCard .pulse-meter i{background:var(--gain)}
+.return-gauge{height:8px;margin-top:14px;overflow:hidden}
+.return-gauge::after{position:absolute;top:-3px;bottom:-3px;left:50%;width:1px;background:var(--text-secondary);content:""}
+.return-gauge i{position:absolute;top:0;bottom:0;border-radius:999px}
+.return-gauge i.pos{background:var(--gain)}.return-gauge i.neg{background:var(--loss)}
+.secondary-metrics{margin-top:14px;border-top:1px solid var(--rule)}
+.secondary-metrics>summary,.more-notes>summary{width:fit-content;padding:10px 0;color:var(--accent);font-size:13px;font-weight:650;cursor:pointer}
+.secondary-metrics[open]>summary,.more-notes[open]>summary{margin-bottom:4px}
+.secondary-metrics .kpis{margin-top:0}
+.snapshot-provenance{margin-top:10px}
+.snapshot-provenance>summary{width:fit-content;padding:6px 0;color:var(--text-secondary);font-size:12px;cursor:pointer}
+.snapshot-provenance[open]>summary{color:var(--text-primary)}
+.snapshot-provenance .banner{margin-top:0}
+.hero-chart.awaiting-history{min-height:0;justify-content:flex-start;padding:8px 0 0;border:0;background:transparent;box-shadow:none}
+.hero-chart.awaiting-history #chHero,.hero-chart.awaiting-history #historyRange,.hero-chart.awaiting-history .chart-data{display:none}
+body.motion-ready #app>.reveal-section{opacity:0;transform:translateY(14px);transition:opacity var(--motion-slow) ease,transform var(--motion-slow) var(--ease-standard)}
+body.motion-ready #app>.reveal-section.is-visible{opacity:1;transform:none}
+body.motion-ready #portfolioPulse .pulse-card{animation:pulse-arrive var(--motion-slow) var(--ease-standard) both}
+body.motion-ready #portfolioPulse .pulse-card:nth-child(2){animation-delay:.06s}
+body.motion-ready #portfolioPulse .pulse-card:nth-child(3){animation-delay:.12s}
+body.motion-ready #portfolioPulse .pulse-card:nth-child(4){animation-delay:.18s}
+@keyframes pulse-arrive{from{opacity:0;transform:translateY(9px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+.more-notes{margin-top:14px;border-top:1px solid var(--rule)}
+.more-notes>.notes{padding-bottom:4px}
+.sec-head h2{scroll-margin-top:100px}
+@media(min-width:760px){.pulse-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.pulse-card{min-height:166px;padding:17px}}
+@media(max-width:420px){.pulse-grid{gap:8px}.pulse-card{min-height:164px;padding:12px;border-radius:13px}.pulse-label{font-size:10px}.pulse-value{font-size:18px}.pulse-note{font-size:11.5px}}
+@media(prefers-reduced-motion:reduce){.pulse-meter i,.pulse-card{transition:none}.hero-main::after{animation:none}body.motion-ready #app>.reveal-section{opacity:1;transform:none;transition:none}body.motion-ready #portfolioPulse .pulse-card{animation:none}}
+
+body{
+  background:
+    radial-gradient(ellipse at 4% 2%,color-mix(in srgb,var(--brand-bg) 48%,transparent),transparent 30rem),
+    radial-gradient(ellipse at 96% 28%,color-mix(in srgb,var(--blue-bg) 45%,transparent),transparent 34rem),
+    var(--paper);
+  background-attachment:fixed;
+}
+.brand-mark{filter:drop-shadow(0 5px 12px rgb(36 91 145 / .2))}
+.appbar{padding-top:20px;padding-bottom:12px}
+.brand b{letter-spacing:-.045em}
+.bar-actions .chip{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand) 12%,transparent)}
+.nav{scrollbar-width:none}
+.nav::-webkit-scrollbar{display:none}
+.nav a{font-weight:600}
+.nav a.on{box-shadow:0 4px 12px color-mix(in srgb,var(--ink) 16%,transparent)}
+#summary{margin-top:24px}
+.hero{gap:18px}
+.hero-main,.hero-chart{
+  border-color:color-mix(in srgb,var(--rule) 76%,transparent);
+  box-shadow:0 12px 34px rgb(29 51 39 / .07),inset 0 1px 0 rgb(255 255 255 / .45);
+}
+.hero-main{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  color:#f3fff7;
+  background:
+    radial-gradient(circle at 92% 18%,var(--hero-glow),transparent 35%),
+    linear-gradient(138deg,var(--hero-start) 0%,var(--hero-mid) 57%,var(--hero-end) 100%);
+  border-color:rgb(255 255 255 / .13);
+  box-shadow:0 20px 48px rgb(12 55 37 / .2),inset 0 1px 0 rgb(255 255 255 / .12);
+}
+.hero-main::after{
+  position:absolute;
+  z-index:-1;
+  right:-72px;
+  bottom:-126px;
+  width:280px;
+  height:280px;
+  border:1px solid rgb(226 255 236 / .18);
+  border-radius:50%;
+  box-shadow:0 0 0 22px rgb(226 255 236 / .045),0 0 0 48px rgb(226 255 236 / .035),0 0 0 76px rgb(226 255 236 / .025);
+  animation:hero-halo var(--motion-halo) ease-in-out infinite alternate;
+  content:"";
+  pointer-events:none;
+}
+@keyframes hero-halo{from{transform:translate3d(0,0,0) scale(.98);opacity:.72}to{transform:translate3d(-9px,-7px,0) scale(1.035);opacity:1}}
+.hero-main>*{position:relative;z-index:1}
+.hero-main .sub:first-child{color:var(--hero-label)}
+.hero-main .hero-split,.hero-main #heroSince{color:var(--hero-secondary)}
+.hero-main .hero-pl{font-weight:700}
+.hero-main .hero-pl.pos{color:var(--hero-gain)}
+.hero-main .hero-pl.neg{color:var(--hero-loss)}
+.hero-chart{background:linear-gradient(145deg,var(--surface),color-mix(in srgb,var(--surface) 82%,var(--blue-bg)))}
+.hero-chart .chart{margin-top:4px}
+.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:18px}
+.kpis>div{
+  min-width:0;
+  padding:15px 16px;
+  border:1px solid var(--rule);
+  border-radius:14px;
+  background:color-mix(in srgb,var(--surface) 88%,var(--brand-bg));
+  box-shadow:0 4px 14px rgb(29 51 39 / .035);
+}
+.kpis dt{font-weight:600}
+.kpis dd{margin-top:5px}
+.sec-head{position:relative;padding-left:14px}
+.sec-head::before{
+  position:absolute;
+  top:3px;
+  bottom:4px;
+  left:0;
+  width:3px;
+  border-radius:3px;
+  background:linear-gradient(180deg,var(--brand),color-mix(in srgb,var(--brand) 62%,var(--surface)));
+  content:"";
+}
+.panel,.note-card,.watch-panel,.app-dialog{
+  box-shadow:0 8px 26px rgb(29 51 39 / .045),inset 0 1px 0 rgb(255 255 255 / .48);
+}
+.panel{transition:transform var(--motion-fast) var(--ease-standard),opacity var(--motion-fast) ease}
+.panel:hover{
+  border-color:color-mix(in srgb,var(--brand) 20%,var(--rule));
+  box-shadow:0 12px 32px rgb(29 51 39 / .075),inset 0 1px 0 rgb(255 255 255 / .48);
+}
+.note-card{background:linear-gradient(145deg,var(--surface),color-mix(in srgb,var(--surface) 92%,var(--brand-bg)))}
+.chip{font-weight:650}
+.snapshot-mode[aria-pressed="true"]{border-color:color-mix(in srgb,var(--brand) 35%,var(--rule));background:var(--brand-bg);color:var(--brand)}
+.snapshot-time,.snapshot-help,.refresh-status{max-width:100%;font-size:12px;line-height:1.35}
+.snapshot-time{flex:1 1 220px;color:var(--text-primary)}
+.snapshot-help{flex-basis:100%;margin-top:-6px}
+.refresh-status{flex-basis:100%;color:var(--green)}
+.banner{box-shadow:0 6px 18px rgb(55 42 17 / .06)}
+.btn:not(.ghost){box-shadow:0 5px 13px color-mix(in srgb,var(--brand) 22%,transparent)}
+.btn.ghost:hover{border-color:var(--brand);background:var(--brand-bg)}
+.tablewrap{box-shadow:0 5px 16px rgb(29 51 39 / .035)}
+.tablewrap tbody tr:hover{background:color-mix(in srgb,var(--surface) 82%,var(--brand-bg))}
+.chart-data{margin-top:8px}
+.chart-data summary{width:fit-content;color:var(--accent);font-size:13px;font-weight:600}
+.app-dialog{box-shadow:0 28px 90px rgb(0 0 0 / .28)}
+.chart-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:9px}
+.history-range-controls{display:flex;align-items:center;gap:2px;padding:3px;border:1px solid var(--rule);border-radius:11px;background:var(--surface-3)}
+.range-btn{min-width:38px;min-height:32px;padding:4px 8px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--text-secondary);font:inherit;font-size:12px;font-weight:700;line-height:1;cursor:pointer}
+.range-btn:hover:not(:disabled){background:var(--surface-2);color:var(--text-primary)}
+.range-btn[aria-pressed="true"]{background:var(--brand);color:var(--on-accent)}
+.range-btn:disabled{opacity:.5;cursor:not-allowed}
+@media(min-width:760px){
+  .kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(min-width:1040px){
+  .kpis{grid-template-columns:repeat(6,minmax(0,1fr))}
+}
+@media(max-width:600px){
+  body{background-attachment:scroll}
+  .appbar{padding-top:14px}
+  .hero-main::after{right:-112px;bottom:-152px}
+  .kpis>div{padding:12px}
+  .nav{box-shadow:0 -10px 28px rgb(13 31 21 / .13)}
+  .panel:hover{transform:none}
+}
+@media(min-width:1100px){
+  .appbar{
+    position:sticky;
+    top:0;
+    z-index:15;
+    max-width:none;
+    margin:0;
+    padding:12px max(24px,calc((100vw - 1392px)/2));
+    border-bottom:1px solid color-mix(in srgb,var(--rule) 78%,transparent);
+    background:var(--glass-fill);
+    box-shadow:0 8px 28px var(--glass-shadow),inset 0 1px 0 var(--glass-highlight);
+  }
+  .workspace{
+    display:grid;
+    grid-template-columns:216px minmax(0,1fr);
+    align-items:start;
+    gap:30px;
+    max-width:1440px;
+    margin:0 auto;
+    padding:8px 24px 70px;
+  }
+  .sidebar{
+    position:sticky;
+    top:88px;
+    align-self:start;
+    height:calc(100vh - 104px);
+    min-height:340px;
+    overflow-y:auto;
+    padding:16px 10px 18px 0;
+    border-right:1px solid var(--rule);
+    scrollbar-width:thin;
+  }
+  .nav{
+    position:static;
+    display:block;
+    overflow:visible;
+    margin:0;
+    padding:0 12px 0 0;
+    border:0;
+    background:transparent;
+  }
+  .nav-group{display:grid;gap:4px;margin:0 0 18px}
+  .nav-caption{padding:0 12px 5px;color:var(--text-tertiary);font-size:10px;font-weight:800;letter-spacing:.13em}
+  .nav a{
+    display:flex;
+    align-items:center;
+    gap:11px;
+    min-height:42px;
+    padding:9px 12px;
+    border:1px solid transparent;
+    border-radius:12px;
+    background:transparent;
+    color:var(--text-secondary);
+    font-size:13px;
+    font-weight:650;
+    transition:transform var(--motion-fast) var(--ease-standard),color var(--motion-fast) ease,background-color var(--motion-fast) ease,border-color var(--motion-fast) ease;
+  }
+  .nav a svg,.nav-more svg{
+    width:18px;
+    height:18px;
+    flex:none;
+    fill:none;
+    stroke:currentColor;
+    stroke-width:1.75;
+    stroke-linecap:round;
+    stroke-linejoin:round;
+  }
+  .nav a:hover{border-color:var(--rule);background:var(--surface);color:var(--ink)}
+  .nav a.on{
+    border-color:color-mix(in srgb,var(--brand) 12%,transparent);
+    background:linear-gradient(145deg,color-mix(in srgb,var(--brand-bg) 82%,var(--surface)),var(--surface));
+    color:var(--brand);
+    box-shadow:inset 0 1px 0 var(--glass-highlight),0 2px 8px color-mix(in srgb,var(--brand) 12%,transparent);
+  }
+  .nav-more{display:none}
+  .shell{max-width:none;min-width:0;padding:12px 0 64px}
+  #summary{margin-top:8px}
+}
+@media(max-width:1099px){
+  .workspace{max-width:1360px;margin:0 auto;padding:0 24px 80px}
+  .sidebar{
+    position:sticky;
+    top:0;
+    z-index:8;
+    margin:0 -24px;
+    padding:8px 24px;
+    border-bottom:1px solid var(--rule);
+    background:var(--glass-fill);
+    box-shadow:0 8px 24px var(--glass-shadow),inset 0 1px 0 var(--glass-highlight);
+  }
+  .nav{position:static;top:auto;right:auto;bottom:auto;left:auto;z-index:auto;display:flex;gap:14px;margin:0;padding:0;overflow-x:auto;border:0;background:transparent;box-shadow:none}
+  .nav-group{display:flex;align-items:center;gap:4px;flex:none;margin:0;padding:0}
+  .nav-caption{display:none}
+  .nav a{display:flex;align-items:center;gap:8px;padding:8px 10px;border-color:transparent;background:transparent}
+  .nav a svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+  .nav-more{display:none}
+  .shell{max-width:none;padding:14px 0 56px}
+}
+@media(max-width:760px){
+  .workspace{padding-right:16px;padding-left:16px}
+  .sidebar{margin-right:-16px;margin-left:-16px;padding-right:16px;padding-left:16px}
+  .nav{gap:8px}
+}
+@media(min-width:901px) and (max-width:1099px){
+  .nav-more{display:flex;align-items:center;gap:8px;min-height:38px;padding:8px 12px;border:1px solid var(--glass-edge);border-radius:12px;background:var(--glass-fill);color:var(--text-secondary);font-size:13px;font-weight:650;white-space:nowrap;cursor:pointer}
+  .nav-more svg{width:16px;height:16px}
+}
+@media(max-width:900px){
+  .workspace{padding:0 0 104px}
+  .sidebar{
+    position:fixed;
+    top:auto;
+    right:auto;
+    bottom:max(10px,env(safe-area-inset-bottom,0px));
+    left:50%;
+    z-index:25;
+    width:min(540px,calc(100vw - 24px));
+    height:auto;
+    min-height:0;
+    margin:0;
+    padding:6px;
+    overflow:visible;
+    border:1px solid var(--glass-edge);
+    border-radius:22px;
+    background:var(--glass-fill);
+    box-shadow:0 14px 36px var(--glass-shadow),inset 0 1px 0 var(--glass-highlight);
+    transform:translateX(-50%);
+    animation:dock-enter var(--motion-medium) var(--ease-standard) both;
+  }
+  .nav{position:static;top:auto;right:auto;bottom:auto;left:auto;z-index:auto;display:flex;align-items:stretch;justify-content:space-around;gap:4px;margin:0;padding:0;overflow:visible;border:0;border-radius:16px;background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+  .nav-group{display:contents}
+  .nav a:not([data-mobile="primary"]){display:none}
+  .nav a,.nav-more{
+    display:grid;
+    flex:1 1 0;
+    place-items:center;
+    gap:3px;
+    min-width:0;
+    min-height:48px;
+    padding:4px 2px;
+    border:1px solid transparent;
+    border-radius:12px;
+    background:transparent;
+    color:var(--text-secondary);
+    font-size:10px;
+    font-weight:650;
+    line-height:1.15;
+    text-align:center;
+    text-decoration:none;
+    transition:transform var(--motion-fast) var(--ease-standard),color var(--motion-fast) ease,background-color var(--motion-fast) ease,border-color var(--motion-fast) ease;
+  }
+  .nav a svg,.nav-more svg{width:19px;height:19px}
+  .nav a.on,.nav-more.on{
+    border-color:color-mix(in srgb,var(--brand) 18%,transparent);
+    background:linear-gradient(145deg,color-mix(in srgb,var(--brand-bg) 82%,var(--surface)),var(--surface));
+    color:var(--brand);
+    box-shadow:inset 0 1px 0 var(--glass-highlight),0 2px 8px color-mix(in srgb,var(--brand) 12%,transparent);
+  }
+  .nav-more{display:grid;cursor:pointer}
+  .nav a:hover,.nav-more:hover{transform:translateY(-2px);background:var(--tint);color:var(--ink)}
+  .nav a:active,.nav-more:active{transform:scale(.96)}
+  .nav a.on svg,.nav-more.on svg{animation:dock-icon-pop var(--motion-medium) var(--ease-standard) both}
+  .appbar{gap:10px;padding:14px 20px 10px}
+  .bar-actions{width:100%;grid-template-columns:minmax(0,1fr);gap:8px;padding:10px}
+  .brand-row{gap:10px}
+  .control-group{min-width:0;gap:8px}
+  .snapshot-controls{grid-template-columns:minmax(0,1fr) auto}
+  .snapshot-controls .chip{max-width:160px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .display-controls .btn,.account-controls .btn{min-width:0;padding-right:12px;padding-left:12px}
+  .shell{padding:8px 16px 48px}
+  html{scroll-padding-bottom:100px}
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  @media(min-width:1100px){
+    .appbar{
+      background:linear-gradient(180deg,var(--glass-highlight),transparent 90%),color-mix(in srgb,var(--surface) 78%,transparent);
+      backdrop-filter:blur(18px) saturate(1.3);
+      -webkit-backdrop-filter:blur(18px) saturate(1.3);
+    }
+  }
+  @media(min-width:901px) and (max-width:1099px){
+    .sidebar{
+      background:linear-gradient(135deg,var(--glass-highlight),transparent 42%),color-mix(in srgb,var(--surface) 78%,transparent);
+      backdrop-filter:blur(18px) saturate(1.3);
+      -webkit-backdrop-filter:blur(18px) saturate(1.3);
+    }
+  }
+  @media(max-width:900px){
+    .sidebar{
+      background:linear-gradient(135deg,var(--glass-highlight),transparent 42%),color-mix(in srgb,var(--surface) 76%,transparent);
+      backdrop-filter:blur(22px) saturate(1.35);
+      -webkit-backdrop-filter:blur(22px) saturate(1.35);
+    }
+  }
+}
+@media(prefers-reduced-transparency:reduce){
+  .appbar,.sidebar,.nav-more{background:var(--surface)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+}
+@media(prefers-contrast:more){
+  .appbar,.sidebar,.nav-more{border-color:var(--ink);box-shadow:none}
+  .nav a.on,.nav-more.on{border-color:var(--brand);box-shadow:inset 0 0 0 1px currentColor}
+}
+@media(forced-colors:active){
+  .appbar,.sidebar,.nav-more{border:1px solid CanvasText;background:Canvas;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+  .nav a.on,.nav-more.on{border:1px solid Highlight;background:Highlight;color:HighlightText;box-shadow:none}
+}
+@keyframes dock-enter{
+  from{opacity:0;transform:translate(-50%,14px) scale(.96)}
+  to{opacity:1;transform:translate(-50%,0) scale(1)}
+}
+@keyframes dock-icon-pop{
+  0%{transform:scale(.84)}
+  72%{transform:scale(1.14)}
+  100%{transform:scale(1)}
+}
+@media(max-width:600px){
+  .appbar{gap:8px;padding:12px 16px 8px}
+  .brand-row{flex-wrap:wrap}
+  .brand-row .brand{flex:1 1 auto}
+  .account-controls{flex:1 1 100%;justify-content:flex-end}
+  .account-controls .btn{min-height:34px;padding:0 9px;font-size:11px}
+  .snapshot-controls{grid-template-columns:minmax(0,1fr) auto}
+  .snapshot-controls .chip{grid-column:1;justify-content:center;max-width:100%;padding-right:8px;padding-left:8px}
+  .snapshot-time{grid-column:1/-1}
+  .display-controls{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .display-controls .field{grid-column:1/-1}
+  .display-controls #settingsBtn,.display-controls #refreshBtn{width:100%;padding-right:8px;padding-left:8px}
+  .display-controls .refresh-status{grid-column:1/-1}
+}
+body[data-calm="true"] .appbar,
+body[data-calm="true"] .sidebar{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
+:root[data-motion="reduced"] *, :root[data-motion="reduced"] *::before, :root[data-motion="reduced"] *::after{
+  scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important
+}
+:root[data-motion="off"] *, :root[data-motion="off"] *::before, :root[data-motion="off"] *::after{
+  scroll-behavior:auto!important;transition:none!important;animation:none!important
+}
+body[data-calm="true"]{
+  background:var(--paper);
+  background-attachment:scroll;
+}
+body[data-calm="true"] *,
+body[data-calm="true"] *::before,
+body[data-calm="true"] *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+body[data-calm="true"] .hero-main{background:var(--hero-end);box-shadow:none}
+body[data-calm="true"] .hero-main::after{display:none}
+body[data-calm="true"] .panel,
+body[data-calm="true"] .pulse-card,
+body[data-calm="true"] .hero-chart{box-shadow:none;transform:none;transition:none}
+body[data-calm="true"] .pulse-card:hover{transform:none}
+body[data-calm="true"] .chart-line,
+body[data-calm="true"] .chart-bar,
+body[data-calm="true"] .chart-slice,
+body[data-calm="true"] .chart-dot{animation:none}
+body[data-calm="true"] .skeleton{animation:none}
 
 </style>
 </head>
@@ -402,28 +1065,69 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 <a class="skip-link" href="#app">Skip to dashboard</a>
 
 <header class="appbar">
-  <div class="brand">
-    <svg class="brand-mark" viewBox="0 0 128 128" aria-hidden="true" focusable="false">
-      <rect width="128" height="128" rx="30" fill="#155c43"/>
-      <path d="M24 92h80" fill="none" stroke="#d6f1df" stroke-linecap="round" stroke-width="7"/>
-      <path d="M36 88V65m20 23V48m20 40V58m20 30V35" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="10"/>
-      <path d="m31 52 22-17 19 8 27-22" fill="none" stroke="#9fe0b7" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
-      <path d="M87 21h12v12" fill="none" stroke="#9fe0b7" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
-    </svg>
-    <div><b>Ziidi Assist</b><span id="acctName">ZiiDi Trader</span></div>
+  <div class="brand-row">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 128 128" aria-hidden="true" focusable="false">
+        <rect width="128" height="128" rx="30" fill="var(--brand)"/>
+        <path d="M24 92h80" fill="none" stroke="var(--brand-mark-detail)" stroke-linecap="round" stroke-width="7"/>
+        <path d="M36 88V65m20 23V48m20 40V58m20 30V35" fill="none" stroke="var(--on-accent)" stroke-linecap="round" stroke-width="10"/>
+        <path d="m31 52 22-17 19 8 27-22" fill="none" stroke="var(--brand-mark-detail)" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
+        <path d="M87 21h12v12" fill="none" stroke="var(--brand-mark-detail)" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
+      </svg>
+      <div><b>Ziidi Assist</b><span id="acctName">ZiiDi Trader</span></div>
+    </div>
+    <div class="control-group account-controls" role="group" aria-label="Account actions">
+      <a class="btn" id="managePasskeys" href="/manage" hidden>Manage passkeys</a>
+      <button type="button" class="btn ghost" id="logoutBtn" hidden>Sign out</button>
+      <button type="button" class="btn ghost" id="printBtn">Print</button>
+    </div>
   </div>
   <div class="bar-actions">
-    <span class="chip" id="freshness"></span>
-    <label class="field">Prices as of <select id="snap" aria-label="Prices as of"></select></label>
-    <label class="field">Amounts in <select id="cur" aria-label="Currency"></select></label>
-    <button type="button" class="btn" id="refreshBtn" hidden>Refresh prices</button>
-    <a class="btn" id="managePasskeys" href="/manage" hidden>Manage passkeys</a>
-    <button type="button" class="btn ghost" id="logoutBtn" hidden>Sign out</button>
-    <button type="button" class="btn ghost" id="printBtn">Print</button>
+    <div class="control-group snapshot-controls" role="group" aria-label="Current prices">
+      <span class="chip" id="freshness"></span>
+      <div class="snapshot-meta">
+        <span class="sub snapshot-time" id="snapshotTime" role="status" aria-live="polite"></span>
+      </div>
+    </div>
+    <div class="control-group display-controls" role="group" aria-label="Display controls">
+      <label class="field">Display currency <select id="cur" aria-label="Display currency"></select></label>
+      <button type="button" class="btn ghost" id="settingsBtn" aria-haspopup="dialog">Display settings</button>
+      <button type="button" class="btn ghost" id="hideValuesBtn" aria-haspopup="dialog" aria-expanded="false">Hide values</button>
+      <button type="button" class="btn" id="refreshBtn" hidden>Refresh prices</button>
+      <span class="sub refresh-status" id="refreshStatus" role="status" aria-live="polite"></span>
+    </div>
   </div>
 </header>
 
-<div class="shell">
+<div class="workspace">
+  <aside class="sidebar" aria-label="Dashboard navigation">
+    <nav class="nav" aria-label="Sections">
+      <div class="nav-group">
+        <span class="nav-caption">OVERVIEW</span>
+        <a href="#summary" data-mobile="primary" aria-current="location"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5M5.5 10v10h13V10M9 20v-6h6v6"/></svg><span>Overview</span></a>
+        <a href="#insights" data-mobile="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3ZM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></svg><span>Insights</span></a>
+      </div>
+      <div class="nav-group">
+        <span class="nav-caption">PORTFOLIO</span>
+        <a href="#performance"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h17M7 15l4-4 3 2 6-7"/></svg><span>Performance</span></a>
+        <a href="#allocation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9h9A9 9 0 1 1 12 3Zm3 0a9 9 0 0 1 6 6h-6V3Z"/></svg><span>Allocation</span></a>
+        <a href="#watchlist"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.3-6 9.5-6 9.5 6 9.5 6-3.3 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg><span>Watchlist</span></a>
+        <a href="#holdings" data-mobile="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Zm-9 9 9 4.5 9-4.5M3 16.5 12 21l9-4.5"/></svg><span>Holdings</span></a>
+      </div>
+      <div class="nav-group">
+        <span class="nav-caption">ANALYSIS</span>
+        <a href="#risk"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 6v5c0 5-3.4 8.3-8 10-4.6-1.7-8-5-8-10V6l8-3Zm-3.5 9 2.3 2.3 4.8-5"/></svg><span>Risk &amp; scenarios</span></a>
+        <a href="#costs"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-13 5h4"/></svg><span>Costs</span></a>
+      </div>
+      <div class="nav-group">
+        <span class="nav-caption">ACTIVITY</span>
+        <a href="#records" data-mobile="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8m-8 4h8m-8 4h8m-8 4h5M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/></svg><span>Records</span></a>
+        <a href="#mpesa"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>M-Pesa import</span></a>
+      </div>
+      <button type="button" class="nav-more" id="navMore" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg><span>More</span></button>
+    </nav>
+  </aside>
+  <div class="shell">
   <aside class="pwa-status" id="pwaStatus" role="status" aria-live="polite" hidden>
     <p id="pwaMessage"></p>
     <div class="pwa-actions">
@@ -432,24 +1136,19 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
       <button type="button" class="btn ghost" id="dismissPwaBtn" hidden>Dismiss</button>
     </div>
   </aside>
-  <div id="custom" class="customrow" hidden></div>
-  <div class="banner" id="banner"></div>
-
-  <nav class="nav" aria-label="Sections">
-    <a href="#summary">Summary</a>
-    <a href="#insights">Insights</a>
-    <a href="#performance">Performance</a>
-    <a href="#allocation">Allocation</a>
-    <a href="#holdings">Holdings</a>
-    <a href="#risk">Risk</a>
-    <a href="#costs">Costs</a>
-    <a href="#records">Records</a>
-    <a href="#mpesa">M-Pesa import</a>
-  </nav>
+  <details class="snapshot-provenance" id="snapshotProvenance">
+    <summary id="bannerSummary">Price snapshot details</summary>
+    <div class="banner" id="banner"></div>
+  </details>
+  <div id="loadingState" class="loading-state" role="status" aria-live="polite">
+    <span class="skeleton skeleton-title"></span><span class="skeleton skeleton-value"></span>
+    <span class="skeleton skeleton-copy"></span><span class="skeleton skeleton-chart"></span>
+    <span class="loading-label">Loading your private portfolio…</span>
+  </div>
 
   <div id="loadError" class="panel" hidden></div>
 
-  <main id="app" tabindex="-1" aria-label="Portfolio dashboard">
+  <main id="app" tabindex="-1" aria-label="Portfolio dashboard" aria-busy="true" hidden>
     <h1 class="sr-only">Portfolio dashboard</h1>
     <section id="summary">
       <div class="hero">
@@ -462,32 +1161,73 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
         </div>
         <div class="hero-chart">
           <div class="chart-toolbar">
-            <div class="chart-title" id="heroChartTitle"></div>
-            <div class="period-control" id="historyPeriods" role="group" aria-label="Share value history period">
-              <button type="button" data-period="7d" aria-pressed="false">7D</button>
-              <button type="button" data-period="30d" aria-pressed="false">30D</button>
-              <button type="button" data-period="all" aria-pressed="true">All</button>
+            <div class="chart-title" id="heroChartTitle">Share value history</div>
+            <div class="history-range-controls" id="historyRangeControls" role="group" aria-label="Portfolio history range">
+              <button type="button" class="range-btn" data-history-range="1m" aria-label="Last month" aria-pressed="false">1M</button>
+              <button type="button" class="range-btn" data-history-range="3m" aria-label="Last 3 months" aria-pressed="false">3M</button>
+              <button type="button" class="range-btn" data-history-range="6m" aria-label="Last 6 months" aria-pressed="false">6M</button>
+              <button type="button" class="range-btn" data-history-range="1y" aria-label="Last year" aria-pressed="false">1Y</button>
+              <button type="button" class="range-btn" data-history-range="all" aria-label="All available history" aria-pressed="true">All</button>
             </div>
           </div>
           <p class="chart-meta" id="historyStatus"></p>
           <p class="chart-meta" id="historyRange" aria-live="polite"></p>
           <div class="chart" id="chHero"></div>
+          <details class="chart-data"><summary>View chart data as a table</summary><div id="historyData"></div></details>
         </div>
       </div>
-      <dl class="kpis" id="kpis"></dl>
+      <div class="pulse-grid" id="portfolioPulse" aria-label="Portfolio at a glance">
+        <article class="pulse-card" id="pulseReturnCard">
+          <span class="pulse-label">Shares vs cost</span>
+          <strong class="pulse-value num" id="pulseReturn">—</strong>
+          <div class="return-gauge" id="pulseReturnGauge" role="img" aria-label="Return on recorded share cost">
+            <i id="pulseReturnBar"></i>
+          </div>
+          <p class="pulse-note" id="pulseReturnNote"></p>
+        </article>
+        <article class="pulse-card" id="pulseExposureCard">
+          <span class="pulse-label">Largest exposure</span>
+          <strong class="pulse-value" id="pulseExposure">—</strong>
+          <div class="pulse-meter" aria-hidden="true"><i id="pulseExposureBar"></i></div>
+          <p class="pulse-note" id="pulseExposureNote"></p>
+          <a class="pulse-link" href="#allocation">Review allocation</a>
+        </article>
+        <article class="pulse-card" id="pulseCoverageCard">
+          <span class="pulse-label">Price coverage</span>
+          <strong class="pulse-value" id="pulseCoverage">—</strong>
+          <div class="pulse-meter" aria-hidden="true"><i id="pulseCoverageBar"></i></div>
+          <p class="pulse-note" id="pulseCoverageNote"></p>
+          <a class="pulse-link" href="#holdings">Review holdings</a>
+        </article>
+        <article class="pulse-card" id="pulseExitCard">
+          <span class="pulse-label">Estimated value after sale costs</span>
+          <strong class="pulse-value num" id="pulseExit">—</strong>
+          <p class="pulse-note" id="pulseExitNote"></p>
+          <a class="pulse-link" href="#costs">Review costs</a>
+        </article>
+      </div>
+      <details class="secondary-metrics">
+        <summary>More portfolio figures</summary>
+        <dl class="kpis" id="kpis"></dl>
+      </details>
     </section>
 
     <section id="insights">
       <header class="sec-head">
-        <h2>Analyst notes</h2>
-        <p>Plain-language readings of your own numbers, ranked by how much they deserve your attention. Each note shows its evidence. These are generated by rules from your data, with no model involved, and none of them tells you to buy or sell.</p>
+        <h2>Portfolio signals</h2>
+        <p>The most useful things to notice first, based on your saved prices and trade ledger. Expand a signal for the evidence and context.</p>
       </header>
       <p class="lede" id="headline"></p>
       <div class="notes" id="notes"></div>
+      <details class="more-notes" id="moreNotes" hidden>
+        <summary id="moreNotesSummary"></summary>
+        <div class="notes" id="moreNotesContent"></div>
+      </details>
       <div class="panel ask" id="ask">
         <h3>Ask Claude about this portfolio</h3>
         <p class="sub" id="askStatus"></p>
         <div class="quick" id="quick"></div>
+        <p class="chart-meta" id="askSources"></p>
         <label class="field grow">Your question
           <textarea id="question" rows="2" placeholder="For example: what would a 25% fall in PORT do to my account?"></textarea>
         </label>
@@ -514,8 +1254,25 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
       </div>
     </section>
 
+    <section id="watchlist">
+      <header class="sec-head"><h2>Watchlist and market reference</h2><p>Browse instruments in the saved reference data and pin names to this device. Quotes are dated snapshots where available; no prices are invented or streamed.</p></header>
+      <div class="panel watch-panel">
+        <div class="watch-controls">
+          <label class="field grow">Find an instrument<input id="instrumentSearch" type="search" autocomplete="off" placeholder="Search ticker or company name"></label>
+          <label class="field">Add to watchlist<select id="watchAdd" aria-label="Add instrument to watchlist"></select></label>
+        </div>
+        <p class="sub" id="watchStatus" role="status" aria-live="polite"></p>
+        <div class="tablewrap"><table id="watchTable" class="watchtable" style="min-width:0"></table></div>
+      </div>
+    </section>
+
     <section id="holdings">
       <header class="sec-head"><h2>Holdings</h2><p>Average cost includes the fees you paid. The strip shows where the selected quote sits inside its 52-week range.</p></header>
+      <div class="hold-controls">
+        <label class="field grow">Filter holdings<input id="holdingSearch" type="search" autocomplete="off" placeholder="Ticker or company name"></label>
+        <label class="field">Sort by<select id="holdingSort"><option value="value">Market value</option><option value="pl">Gain or loss</option><option value="weight">Portfolio weight</option><option value="ticker">Ticker</option></select></label>
+        <span class="sub" id="holdingCount" aria-live="polite"></span>
+      </div>
       <div class="tablewrap"><table class="holdtable" id="holdTable"></table></div>
     </section>
 
@@ -564,7 +1321,11 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
     <section id="records">
       <header class="sec-head"><h2>Records</h2><p>The trade ledger, expected dividends, open items from your account, and the data behind this page.</p></header>
       <div class="grid">
-        <div class="span-12"><h3 class="blockh">Trade ledger</h3><div class="tablewrap"><table id="ledger"></table></div></div>
+        <div class="span-12">
+          <h3 class="blockh">Trade ledger</h3>
+          <div class="record-actions"><button type="button" class="btn ghost" id="exportTrades">Export trades CSV</button><span class="sub" id="exportStatus" role="status" aria-live="polite"></span></div>
+          <div class="tablewrap"><table id="ledger"></table></div>
+        </div>
         <div class="panel span-12" id="mpesa">
           <h3>M-Pesa statement import</h3>
           <p class="sub">Import a CSV you downloaded yourself. This does not connect to Safaricom or access your account.</p>
@@ -600,9 +1361,49 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
   <footer>
     <p id="footNote"></p>
   </footer>
+  </div>
 </div>
 
-<script type="application/json" id="inline-data">{"portfolio":{"account":{"name":"ZiiDi Trader","exchange":"Nairobi Securities Exchange (NSE)","currency":"KES","cash":2194.46,"cashAsOf":"2026-10-12","cashNote":"Cash balance confirmed by the account owner. It matches the two expired pending orders (1,020.37 + 1,174.09)."},"assumptions":{"exitFeePct":1.6,"withholdingTaxPct":5,"scenarioMonths":6,"includeDividends":true,"shocks":{"bear":{"PORT":-20,"KPLC":-15,"ABSA":-12,"KPC":-3,"UNGA":-20},"base":{"PORT":0,"KPLC":0,"ABSA":0,"KPC":0,"UNGA":0},"bull":{"PORT":15,"KPLC":15,"ABSA":10,"KPC":3,"UNGA":15}}},"trades":[{"id":"T1","date":"2026-04-30","ticker":"KPLC","side":"buy","qty":11,"price":17.8,"total":200.7},{"id":"T2","date":"2026-04-30","ticker":"KPC","side":"buy","qty":100,"price":9,"total":900},{"id":"T3","date":"2026-04-30","ticker":"KPLC","side":"buy","qty":8,"price":17.8,"total":146.51},{"id":"T4","date":"2026-09-14","ticker":"UNGA","side":"buy","qty":17,"price":43,"total":743.82},{"id":"T5","date":"2026-09-29","ticker":"PORT","side":"buy","qty":14,"price":120,"total":1706.86},{"id":"T6","date":"2026-09-29","ticker":"KPLC","side":"buy","qty":50,"price":23.35,"total":1186.78},{"id":"T7","date":"2026-09-29","ticker":"ABSA","side":"buy","qty":32,"price":33.1,"total":1076.88},{"id":"T8","date":"2026-09-30","ticker":"PORT","side":"buy","qty":25,"price":119,"total":3021.03}],"unfilledOrders":[{"ticker":"KPC","side":"buy","qty":112,"limit":8.96,"reserved":1020.37,"status":"Expired or cancelled (inferred): limit sat below the market"},{"ticker":"BKG","side":"buy","qty":21,"limit":55,"reserved":1174.09,"status":"Expired or cancelled (inferred): limit sat about 10% below the market"}],"unreconciled":[{"ticker":"NBV","side":"buy","qty":300,"total":382.55,"receiptDate":"2026-09-29","receiptTime":"1:05 PM","status":"Receipt exists, but no matching trade or holding"}],"openItems":[{"id":"nbv","status":"open","title":"Find out what happened to the NBV order","detail":"A receipt shows 300 NBV shares for KSh 382.55 on 29 Sep at 1:05 PM, but they are not in My Trades or the holdings. A receipt can be issued for an order that never filled, so check order history before contacting support. NBV last traded near KSh 1.37."},{"id":"pct","status":"open","title":"Work out why the app shows -4.35% on 30 Sep","detail":"Holdings were worth KSh 8,676.24 against KSh 8,982.58 paid: a loss of KSh 306.34 (3.41%). The app showed a loss of KSh 324.61 and -4.35%, and those two figures do not match each other either. It may use a different base or a daily change."},{"id":"absa","status":"open","title":"Check whether ABSA declared a 2026 interim dividend","detail":"Past interims went ex around 22 Sep. If one was declared this year, the 29 Sep purchase came after that date and would not qualify."},{"id":"pending","status":"resolved","title":"Pending KPC and BKG orders","detail":"Both limits sat below the market and the cash is back: the KSh 2,194.46 balance equals the two reserved amounts exactly."},{"id":"cash","status":"resolved","title":"Cash balance","detail":"Confirmed as KSh 2,194.46, so account value is holdings plus this cash."}],"appSnapshots":[{"time":"11:24 AM","value":5843.34,"returnPct":-2.65,"note":"PORT 28.3%, KPLC 26.7%, ABSA 17.8%, KPC 15.2%, UNGA 12.0%"},{"time":"12:31 PM","value":5744.61,"returnPct":-4.25,"note":""},{"time":"8:32 PM","value":8676.24,"returnPct":-4.35,"note":"Loss shown as KSh 324.61 at 30 Sep prices"}],"orderBook":{"ticker":"PORT","capturedAt":"11:47 AM (the day is not stated)","last":118,"bids":[[118,16],[115,8],[114.75,1],[112,920]],"offers":[[120,8420],[121,885],[122,3658],[122.75,987]]}},"prices":{"updated":"2026-10-12","source":"Mansa Markets (end-of-day). Not a live feed.","fx":{"kesPer":{"USD":129.63,"EUR":146.63},"asOf":"2026-10-09"},"index":{"name":"NSE All Share Index (NASI)","value":245.34,"ytdPct":32.1,"asOf":"2026-10-06"},"stocks":{"PORT":{"name":"E.A. Portland Cement","sector":"Construction & Allied","lo52":55,"hi52":125,"chg6m":45.63,"dividends":[{"ex":"2025-01-02","amount":1,"pay":"2025-03-31"}]},"KPLC":{"name":"Kenya Power & Lighting","sector":"Energy & Petroleum","lo52":11.35,"hi52":24.5,"chg6m":33.82,"dividends":[{"ex":"2026-02-24","amount":0.3,"pay":"2026-03-27"},{"ex":"2025-12-03","amount":0.8,"pay":"2026-01-30"},{"ex":"2025-03-03","amount":0.2,"pay":"2025-04-11"}]},"ABSA":{"name":"Absa Bank Kenya","sector":"Banking","lo52":21.75,"hi52":36,"chg6m":7.29,"dividends":[{"ex":"2026-05-04","amount":1.85,"pay":"2026-05-19"},{"ex":"2025-09-22","amount":0.2,"pay":"2025-10-15"},{"ex":"2025-05-02","amount":1.55,"pay":"2025-05-22"}]},"KPC":{"name":"Kenya Pipeline Company","sector":"Not classified","lo52":9,"hi52":9.94,"chg6m":-2.8,"dividends":[]},"UNGA":{"name":"Unga Group","sector":"Manufacturing & Allied","lo52":21.85,"hi52":46.4,"chg6m":34,"dividends":[]}},"snapshots":[{"date":"2026-09-30","label":"Your app, 8:32 PM","source":"ZiiDi screenshot","quotes":{"PORT":{"price":116.98},"KPLC":{"price":22.12},"ABSA":{"price":32.59},"KPC":{"price":8.89},"UNGA":{"price":38.58}}},{"date":"2026-10-06","label":"Close","source":"Mansa Markets NSE board","quotes":{"PORT":{"price":119.5,"change":2.5,"changePct":2.14,"asOf":"2026-10-06"},"KPLC":{"price":22.7,"change":-0.05,"changePct":-0.22,"asOf":"2026-10-06"},"ABSA":{"price":33,"change":-0.05,"changePct":-0.15,"asOf":"2026-10-06"},"KPC":{"price":9.02,"change":0,"changePct":0,"asOf":"2026-10-06"},"UNGA":{"price":38,"change":-1.25,"changePct":-3.18,"asOf":"2026-10-06"}}},{"date":"2026-10-09","label":"Close","source":"Mansa Markets stock pages","quotes":{"PORT":{"price":119,"change":1.5,"changePct":1.28,"asOf":"2026-10-09"},"KPLC":{"price":22.7,"asOf":"2026-10-06"},"ABSA":{"price":33.1,"change":0.05,"changePct":0.15,"asOf":"2026-10-09"},"KPC":{"price":9.04,"change":0.04,"changePct":0.44,"asOf":"2026-10-09"},"UNGA":{"price":39.25,"change":-0.55,"changePct":-1.38,"asOf":"2026-10-09"}}}],"watch":{"NBV":{"name":"Nairobi Business Ventures","price":1.37,"asOf":"2026-10-06"},"BKG":{"name":"BK Group","price":61,"asOf":"2026-10-06"}}}}</script>
+<dialog id="settingsDialog" class="app-dialog" aria-labelledby="settingsTitle">
+  <form method="dialog" class="dialog-close"><button type="submit" class="btn ghost" aria-label="Close display settings">Close</button></form>
+  <h2 id="settingsTitle">Display settings</h2>
+  <p class="sub">These preferences are saved in this browser on this device.</p>
+  <div class="settings-grid">
+    <label class="field">Theme<select id="themeMode"><option value="system">Use device setting</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+    <label class="field">Density<select id="densityMode"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label>
+    <label class="field">Motion<select id="motionMode"><option value="system">Use device setting</option><option value="reduced">Reduced</option><option value="off">Off</option></select></label>
+    <label class="check-inline"><input type="checkbox" id="colorblindMode"> Use a blue/orange gain and loss palette</label>
+    <label class="check-inline"><input type="checkbox" id="calmMode"> Calm mode — reduce decorative motion and emphasis</label>
+  </div>
+  <p class="sub">Gain and loss always include signed values; color is supplementary. Calm mode reduces decoration without changing data. Motion preferences are saved on this device.</p>
+</dialog>
+
+<dialog id="privacyDialog" class="privacy-screen" aria-labelledby="privacyTitle" aria-describedby="privacyDescription">
+  <div class="privacy-card">
+    <span class="privacy-eyebrow">Privacy view</span>
+    <h2 id="privacyTitle">Portfolio values are hidden</h2>
+    <p id="privacyDescription">This temporary on-screen shield covers the dashboard without changing stored data. Close it to show your values again.</p>
+    <form method="dialog"><button type="submit" class="btn">Show values</button></form>
+  </div>
+</dialog>
+
+<dialog id="commandDialog" class="app-dialog command-dialog" aria-labelledby="commandTitle">
+  <h2 id="commandTitle">Go to</h2>
+  <label class="field">Search dashboard<input id="commandSearch" type="search" autocomplete="off" placeholder="Search sections and quick actions"></label>
+  <nav class="command-links" aria-label="Dashboard sections">
+    <a class="command-item" href="#summary">Overview</a><a class="command-item" href="#insights">Portfolio signals</a><a class="command-item" href="#watchlist">Watchlist and market reference</a>
+    <a class="command-item" href="#performance">Performance</a><a class="command-item" href="#allocation">Allocation</a><a class="command-item" href="#holdings">Holdings</a>
+    <a class="command-item" href="#risk">Risk and scenarios</a><a class="command-item" href="#costs">Costs</a><a class="command-item" href="#records">Records</a>
+    <a class="command-item" href="#mpesa">M-Pesa import</a>
+  </nav>
+  <div class="command-actions" aria-label="Quick actions">
+    <button type="button" class="command-item" data-command-focus="holdingSearch">Search holdings</button>
+    <button type="button" class="command-item" data-command-focus="instrumentSearch">Search market reference</button>
+  </div>
+  <p class="sub">Keyboard shortcut: Ctrl+K or Cmd+K. Press Escape to close.</p>
+</dialog>
+
+<script type="application/json" id="inline-data">{"portfolio":{"account":{"name":"ZiiDi Trader","exchange":"Nairobi Securities Exchange (NSE)","currency":"KES","cash":2194.46,"cashAsOf":"2026-10-12","cashNote":"Cash balance confirmed by the account owner. It matches the two expired pending orders (1,020.37 + 1,174.09)."},"assumptions":{"exitFeePct":1.6,"withholdingTaxPct":5,"scenarioMonths":6,"includeDividends":true,"shocks":{"bear":{"PORT":-20,"KPLC":-15,"ABSA":-12,"KPC":-3,"UNGA":-20},"base":{"PORT":0,"KPLC":0,"ABSA":0,"KPC":0,"UNGA":0},"bull":{"PORT":15,"KPLC":15,"ABSA":10,"KPC":3,"UNGA":15}}},"trades":[{"id":"T1","date":"2026-04-30","ticker":"KPLC","side":"buy","qty":11,"price":17.8,"total":200.7},{"id":"T2","date":"2026-04-30","ticker":"KPC","side":"buy","qty":100,"price":9,"total":915.35},{"id":"T3","date":"2026-04-30","ticker":"KPLC","side":"buy","qty":8,"price":17.8,"total":146.51},{"id":"T4","date":"2026-09-14","ticker":"UNGA","side":"buy","qty":17,"price":43,"total":743.85},{"id":"T5","date":"2026-09-29","ticker":"PORT","side":"buy","qty":14,"price":120,"total":1706.86},{"id":"T6","date":"2026-09-29","ticker":"KPLC","side":"buy","qty":50,"price":23.35,"total":1186.64},{"id":"T7","date":"2026-09-29","ticker":"ABSA","side":"buy","qty":32,"price":33.1,"total":1076.8},{"id":"T8","date":"2026-09-30","ticker":"PORT","side":"buy","qty":25,"price":119,"total":3020.94}],"unfilledOrders":[{"ticker":"KPC","side":"buy","qty":112,"limit":8.96,"reserved":1020.37,"status":"Expired or cancelled (inferred): limit sat below the market"},{"ticker":"BKG","side":"buy","qty":21,"limit":55,"reserved":1174.09,"status":"Expired or cancelled (inferred): limit sat about 10% below the market"}],"unreconciled":[{"ticker":"NBV","side":"buy","qty":300,"total":382.55,"receiptDate":"2026-09-29","receiptTime":"1:05 PM","status":"Receipt exists, but no matching trade or holding"}],"openItems":[{"id":"nbv","status":"open","title":"Find out what happened to the NBV order","detail":"A receipt shows 300 NBV shares for KSh 382.55 on 29 Sep at 1:05 PM, but they are not in My Trades or the holdings. A receipt can be issued for an order that never filled, so check order history before contacting support. NBV last traded near KSh 1.37."},{"id":"pct","status":"open","title":"Work out why the app shows -4.35% on 30 Sep","detail":"Holdings were worth KSh 8,676.24 against KSh 8,982.58 paid: a loss of KSh 306.34 (3.41%). The app showed a loss of KSh 324.61 and -4.35%, and those two figures do not match each other either. It may use a different base or a daily change."},{"id":"absa","status":"open","title":"Check whether ABSA declared a 2026 interim dividend","detail":"Past interims went ex around 22 Sep. If one was declared this year, the 29 Sep purchase came after that date and would not qualify."},{"id":"pending","status":"resolved","title":"Pending KPC and BKG orders","detail":"Both limits sat below the market and the cash is back: the KSh 2,194.46 balance equals the two reserved amounts exactly."},{"id":"cash","status":"resolved","title":"Cash balance","detail":"Confirmed as KSh 2,194.46, so account value is holdings plus this cash."}],"appSnapshots":[{"time":"11:24 AM","value":5843.34,"returnPct":-2.65,"note":"PORT 28.3%, KPLC 26.7%, ABSA 17.8%, KPC 15.2%, UNGA 12.0%"},{"time":"12:31 PM","value":5744.61,"returnPct":-4.25,"note":""},{"time":"8:32 PM","value":8676.24,"returnPct":-4.35,"note":"Loss shown as KSh 324.61 at 30 Sep prices"},{"time":"12:18 PM, 2 Nov 2026","value":8739.7,"returnPct":-2.87,"note":"Value lost KSh 257.95; ZiiDi Trader screenshot."}],"orderBook":{"ticker":"PORT","capturedAt":"11:47 AM (the day is not stated)","last":118,"bids":[[118,16],[115,8],[114.75,1],[112,920]],"offers":[[120,8420],[121,885],[122,3658],[122.75,987]]}},"prices":{"updated":"2026-11-02","source":"Mansa Markets (end-of-day). Not a live feed.","fx":{"kesPer":{"USD":129.63,"EUR":146.63},"asOf":"2026-10-09"},"index":{"name":"NSE All Share Index (NASI)","value":245.34,"ytdPct":32.1,"asOf":"2026-10-06"},"stocks":{"PORT":{"name":"E.A. Portland Cement","sector":"Construction & Allied","lo52":55,"hi52":125,"chg6m":45.63,"dividends":[{"ex":"2025-01-02","amount":1,"pay":"2025-03-31"}]},"KPLC":{"name":"Kenya Power & Lighting","sector":"Energy & Petroleum","lo52":11.35,"hi52":24.5,"chg6m":33.82,"dividends":[{"ex":"2026-02-24","amount":0.3,"pay":"2026-03-27"},{"ex":"2025-12-03","amount":0.8,"pay":"2026-01-30"},{"ex":"2025-03-03","amount":0.2,"pay":"2025-04-11"}]},"ABSA":{"name":"Absa Bank Kenya","sector":"Banking","lo52":21.75,"hi52":36,"chg6m":7.29,"dividends":[{"ex":"2026-05-04","amount":1.85,"pay":"2026-05-19"},{"ex":"2025-09-22","amount":0.2,"pay":"2025-10-15"},{"ex":"2025-05-02","amount":1.55,"pay":"2025-05-22"}]},"KPC":{"name":"Kenya Pipeline Company","sector":"Not classified","lo52":9,"hi52":9.94,"chg6m":-2.8,"dividends":[]},"UNGA":{"name":"Unga Group","sector":"Manufacturing & Allied","lo52":21.85,"hi52":46.4,"chg6m":34,"dividends":[]}},"snapshots":[{"date":"2026-09-30","label":"Your app, 8:32 PM","source":"ZiiDi screenshot","quotes":{"PORT":{"price":116.98},"KPLC":{"price":22.12},"ABSA":{"price":32.59},"KPC":{"price":8.89},"UNGA":{"price":38.58}}},{"date":"2026-10-06","label":"Close","source":"Mansa Markets NSE board","quotes":{"PORT":{"price":119.5,"change":2.5,"changePct":2.14,"asOf":"2026-10-06"},"KPLC":{"price":22.7,"change":-0.05,"changePct":-0.22,"asOf":"2026-10-06"},"ABSA":{"price":33,"change":-0.05,"changePct":-0.15,"asOf":"2026-10-06"},"KPC":{"price":9.02,"change":0,"changePct":0,"asOf":"2026-10-06"},"UNGA":{"price":38,"change":-1.25,"changePct":-3.18,"asOf":"2026-10-06"}}},{"date":"2026-10-09","label":"Close","source":"Mansa Markets stock pages","quotes":{"PORT":{"price":119,"change":1.5,"changePct":1.28,"asOf":"2026-10-09"},"KPLC":{"price":22.7,"asOf":"2026-10-06"},"ABSA":{"price":33.1,"change":0.05,"changePct":0.15,"asOf":"2026-10-09"},"KPC":{"price":9.04,"change":0.04,"changePct":0.44,"asOf":"2026-10-09"},"UNGA":{"price":39.25,"change":-0.55,"changePct":-1.38,"asOf":"2026-10-09"}}},{"date":"2026-11-02","label":"Your app, 12:18 PM","source":"ZiiDi Trader screenshots","quotes":{"PORT":{"price":112.2602564103,"asOf":"2026-11-02"},"KPLC":{"price":21.6463768116,"asOf":"2026-11-02"},"ABSA":{"price":29.3453125,"asOf":"2026-11-02"},"KPC":{"price":13.28,"asOf":"2026-11-02"},"UNGA":{"price":35.3470588235,"asOf":"2026-11-02"}}}],"watch":{"NBV":{"name":"Nairobi Business Ventures","price":1.37,"asOf":"2026-10-06"},"BKG":{"name":"BK Group","price":61,"asOf":"2026-10-06"}}}}</script>
 <script>
 /*
  * calc.js: pure portfolio maths. No DOM access, so it runs in the browser and in Node tests.
@@ -724,8 +1525,8 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
   }
 
   function rangePosition(px, lo, hi) {
-    if (!(hi > lo)) { return 50; }
-    return Math.max(0, Math.min(100, (px - lo) / (hi - lo) * 100));
+    if (!Number.isFinite(px) || !Number.isFinite(lo) || !Number.isFinite(hi) || !(hi > lo) || px < lo || px > hi) { return null; }
+    return (px - lo) / (hi - lo) * 100;
   }
 
   /* ---------- P/L bridge ---------- */
@@ -742,9 +1543,12 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
   }
 
   /* ---------- history ---------- */
-  function valueSeries(trades, snaps) {
+  function valueSeries(trades, snaps, source) {
     var bySnapshotDate = {};
-    snaps.slice().sort(byDate).forEach(function (snapshot) { bySnapshotDate[snapshot.date] = snapshot; });
+    snaps.slice().sort(byDate).forEach(function (snapshot) {
+      if (source && snapshot.source !== source) { return; }
+      bySnapshotDate[snapshot.date] = snapshot;
+    });
     return Object.keys(bySnapshotDate).sort().map(function (date) {
       var s = bySnapshotDate[date];
       var tr = trades.filter(function (t) { return t.date <= s.date; });
@@ -923,6 +1727,16 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
     var D = f.date || function (x) { return x; };
     var stocks = m.stocks || {};
 
+    if (!rows.length && !(m.trades || []).length) {
+      return [{
+        id: "empty-portfolio", level: "note", area: "Getting started", source: "Your private account data",
+        title: "No holdings or trades are recorded yet",
+        body: "The dashboard will calculate portfolio performance after verified account data is added. No example balance or market value has been assumed.",
+        facts: [["Cash balance", f.money(s.cash)], ["Holdings", "0"]],
+        checks: []
+      }];
+    }
+
     /* 1. Concentration */
     if (top) {
       var acctW = top.val / s.account * 100;
@@ -949,11 +1763,14 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 
     /* 3. Fee drag */
     var loss = -s.pl;
+    var currentFees = Math.max(0, s.fees);
+    var totalFees = m.fees ? m.fees.totalFees : currentFees;
+    var totalFeePct = m.fees ? m.fees.avgPct : 0;
     out.push({
-      id: "fees", level: (loss > 0 || s.fees / s.gross > 0.014) ? "watch" : "note", area: "Costs", source: "Your ledger",
-      title: loss > 0 ? "Fees explain " + f.nf(Math.min(100, s.fees / loss * 100), 0) + "% of your paper loss" : "Fees have cost you " + f.money(s.fees),
-      body: "You have paid " + f.money(s.fees) + " in fees, " + f.nf(s.fees / s.gross * 100, 2) + "% of what the shares cost. Before fees you are " + (s.plPre >= 0 ? "ahead" : "behind") + " by " + f.money(abs(s.plPre)) + ". Selling everything would cost about " + f.money(s.exitCost) + " more at a " + f.nf(s.exitFeePct, 1) + "% exit fee, so the shares would need to rise about " + f.nf(Math.max(0, s.breakevenPct), 1) + "% to return what you paid.",
-      facts: [["Fees paid", f.money(s.fees)], ["Before fees", f.money(s.plPre)], ["Break-even rise", f.nf(Math.max(0, s.breakevenPct), 1) + "%"]],
+      id: "fees", level: (loss > 0 || totalFeePct > 1.4) ? "watch" : "note", area: "Costs", source: "Your ledger",
+      title: loss > 0 ? "Recorded fees add " + f.money(currentFees) + " to current share cost" : "Trading fees total " + f.money(totalFees),
+      body: "Across all recorded buys and sells, fees total " + f.money(totalFees) + " (" + f.nf(totalFeePct, 2) + "% of traded value). Fees still included in your current share cost are about " + f.money(currentFees) + ". Before those remaining fees, current shares are " + (s.plPre >= 0 ? "ahead" : "behind") + " by " + f.money(abs(s.plPre)) + ". Estimated selling costs are another " + f.money(s.exitCost) + " at the " + f.nf(s.exitFeePct, 1) + "% assumption; current shares need to rise about " + f.nf(Math.max(0, s.breakevenPct), 1) + "% to cover their recorded cost.",
+      facts: [["Fees across trades", f.money(totalFees)], ["In current cost", f.money(currentFees)], ["Break-even rise", f.nf(Math.max(0, s.breakevenPct), 1) + "%"]],
       checks: ["Fewer, larger orders usually cost less per shilling than many small ones."]
     });
 
@@ -980,13 +1797,25 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
     /* 6. Range position and market context */
     var withPos = rows.map(function (r) {
       var st = stocks[r.ticker] || {};
-      var pos = st.hi52 > st.lo52 ? (r.px - st.lo52) / (st.hi52 - st.lo52) * 100 : 50;
+      var hasRange = Number.isFinite(st.lo52) && Number.isFinite(st.hi52) && st.hi52 > st.lo52;
+      var inRange = hasRange && r.px >= st.lo52 && r.px <= st.hi52;
+      var pos = inRange ? (r.px - st.lo52) / (st.hi52 - st.lo52) * 100 : null;
       return { r: r, pos: pos, st: st };
     });
-    var high = withPos.filter(function (x) { return x.pos >= 85; });
+    var invalidRanges = withPos.filter(function (x) { return x.pos === null && Number.isFinite(x.st.lo52) && Number.isFinite(x.st.hi52) && x.st.hi52 > x.st.lo52 && (x.r.px < x.st.lo52 || x.r.px > x.st.hi52); });
+    invalidRanges.forEach(function (x) {
+      out.push({
+        id: "range-unavailable-" + x.r.ticker, level: "watch", area: "Market data", source: "Saved quote and 52-week reference",
+        title: x.r.ticker + " quote is outside its saved 52-week range",
+        body: "The selected quote is " + f.kes(x.r.px) + ", while the saved range is " + f.kes(x.st.lo52) + " to " + f.kes(x.st.hi52) + ". This conflict makes the range position unavailable.",
+        facts: [["Selected quote", f.kes(x.r.px)], ["Saved range", f.kes(x.st.lo52) + "–" + f.kes(x.st.hi52)]],
+        checks: ["Verify the 52-week high and low against a current, trusted source before using this comparison."]
+      });
+    });
+    var high = withPos.filter(function (x) { return x.pos !== null && x.pos >= 85; });
     if (high.length) {
       var share = sum(high, function (x) { return x.r.weight; });
-      var low = withPos.filter(function (x) { return x.pos <= 15; });
+      var low = withPos.filter(function (x) { return x.pos !== null && x.pos <= 15; });
       var idx = m.index && typeof m.index.ytdPct === "number" ? " The NSE All Share Index is up " + f.nf(m.index.ytdPct, 1) + "% this year." : "";
       out.push({
         id: "near-highs", level: share >= 50 ? "watch" : "note", area: "Valuation context", source: "Market data",
@@ -1092,7 +1921,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
       out.push({
         id: "stale", level: "watch", area: "Data", source: "Price feed",
         title: m.stale.join(", ") + (m.stale.length > 1 ? " quotes are" : " quote is") + " older than the rest",
-        body: "The prices for " + m.stale.join(", ") + " come from an earlier session than " + D(m.asOf) + ", so today's total mixes dates. Run a refresh, or choose Custom prices and type in the current quote.",
+        body: "The prices for " + m.stale.join(", ") + " come from an earlier session than " + D(m.asOf) + ", so today's total mixes dates. Refresh again when the provider has current quotes; until then, treat these older prices with caution.",
         facts: [],
         checks: []
       });
@@ -1103,17 +1932,10 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
   }
 
   function headline(m, fmt) {
-    var f = fmt || plain, s = m.summary, parts = [];
-    parts.push("Your account is worth " + f.money(s.account) + ": " + f.money(s.holdings) + " in " + m.rows.length + " stocks and " + f.money(s.cash) + " in cash.");
-    if (s.pl < 0) {
-      parts.push("The shares are " + f.money(-s.pl) + " (" + f.nf(-s.plPct, 1) + "%) below what you paid" + (s.fees > 0 && s.fees >= -s.pl * 0.5 ? ", and fees explain " + f.nf(Math.min(100, s.fees / -s.pl * 100), 0) + "% of that gap." : "."));
-    } else {
-      parts.push("The shares are " + f.money(s.pl) + " (" + f.nf(s.plPct, 1) + "%) above what you paid, after fees.");
-    }
-    if (m.conc.top && m.conc.top.weight >= 35) {
-      parts.push("The biggest issue is that " + m.conc.top.ticker + " is " + f.nf(m.conc.top.weight, 0) + "% of your shares and trades thinly.");
-    }
-    return parts.join(" ");
+    var f = fmt || plain, s = m.summary;
+    if (Math.abs(s.pl) < 0.005) { return "Your shares are around their recorded cost after fees."; }
+    return "Your shares are " + f.money(Math.abs(s.pl)) + " (" + f.nf(Math.abs(s.plPct), 1) + "%) "
+      + (s.pl < 0 ? "below" : "above") + " recorded cost after fees.";
   }
 
   return { generate: generate, headline: headline, RANK: RANK };
@@ -1365,7 +2187,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 </script>
 <script>
 /*
- * market-history.js: period selection and provenance for stored price history.
+ * market-history.js: snapshot history and provenance for stored price history.
  */
 (function (root, factory) {
   var api = factory();
@@ -1374,35 +2196,38 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var PERIODS = { "7d": 7, "30d": 30, all: null };
-
-  function filterSeries(series, period) {
-    if (!Object.prototype.hasOwnProperty.call(PERIODS, period)) { return series.slice(); }
-    var days = PERIODS[period];
-    if (days === undefined || days === null || !series.length) { return series.slice(); }
-    var last = series.reduce(function (latest, point) {
-      return point.date > latest ? point.date : latest;
-    }, series[0].date);
-    var end = Date.parse(last + "T00:00:00Z");
-    if (!isFinite(end)) { return series.slice(); }
-    var cutoff = new Date(end - days * 864e5).toISOString().slice(0, 10);
-    return series.filter(function (point) { return point.date >= cutoff && point.date <= last; });
+  function snapshotsByDate(snapshots, include) {
+    var byDate = {};
+    snapshots.filter(function (snapshot) { return !include || include(snapshot); })
+      .slice()
+      .sort(function (a, b) {
+        if (a.date !== b.date) { return a.date < b.date ? -1 : 1; }
+        var aTime = Date.parse(a.asOf || a.timestamp || "") || 0;
+        var bTime = Date.parse(b.asOf || b.timestamp || "") || 0;
+        return aTime - bTime;
+      })
+      .forEach(function (snapshot) {
+        var previous = byDate[snapshot.date];
+        var currentTime = Date.parse(snapshot.asOf || snapshot.timestamp || "") || 0;
+        var previousTime = previous ? Date.parse(previous.asOf || previous.timestamp || "") || 0 : -1;
+        if (!previous || currentTime >= previousTime) { byDate[snapshot.date] = snapshot; }
+      });
+    return Object.keys(byDate).sort().map(function (date) { return byDate[date]; });
   }
 
-  function bindPeriodButtons(host, onSelect) {
-    host.addEventListener("click", function (event) {
-      var button = event.target;
-      while (button && button !== host && !(button.getAttribute && button.getAttribute("data-period"))) {
-        button = button.parentNode;
-      }
-      if (!button || button === host) { return; }
-      var period = button.getAttribute("data-period");
-      if (!Object.prototype.hasOwnProperty.call(PERIODS, period)) { return; }
-      Array.prototype.forEach.call(host.querySelectorAll("[data-period]"), function (item) {
-        item.setAttribute("aria-pressed", item === button ? "true" : "false");
-      });
-      onSelect(period);
-    });
+  function filterSeriesByRange(series, range) {
+    var monthsByRange = { "1m": 1, "3m": 3, "6m": 6, "1y": 12 };
+    var months = monthsByRange[range];
+    if (!months || !series.length) { return series.slice(); }
+
+    var latest = String(series[series.length - 1].date).slice(0, 10).split("-").map(Number);
+    var monthIndex = latest[0] * 12 + latest[1] - 1 - months;
+    var year = Math.floor(monthIndex / 12);
+    var month = monthIndex - year * 12 + 1;
+    var lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    var day = Math.min(latest[2], lastDay);
+    var cutoff = year + "-" + String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0");
+    return series.filter(function (point) { return point.date >= cutoff; });
   }
 
   function snapshotProvenance(snapshot, provider) {
@@ -1439,13 +2264,13 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
       }).join("; ") + ". ";
     }
     return text + (provenance.providerAvailable
-      ? "MansaAPI updates about every 30 minutes during market hours; this is not tick-by-tick data."
-      : "MansaAPI refresh is not configured; this is stored snapshot data, not live.");
+      ? "NSE quote refresh is available; quotes are cached here for up to 30 minutes and are not tick-by-tick data."
+      : "NSE quote refresh is not configured; this is stored snapshot data, not live.");
   }
 
   return {
-    filterSeries: filterSeries,
-    bindPeriodButtons: bindPeriodButtons,
+    snapshotsByDate: snapshotsByDate,
+    filterSeriesByRange: filterSeriesByRange,
     snapshotProvenance: snapshotProvenance,
     statusText: statusText
   };
@@ -1469,7 +2294,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 
   var SYSTEM = [
     "You are an analyst assistant inside a personal portfolio dashboard for a small retail investor trading on the Nairobi Securities Exchange through ZiiDi Trader.",
-    "Use only the data provided in the context. Treat quote dates, provider timestamps, shared-cache timestamps, sources, and custom prices as authoritative provenance; never claim a snapshot is live or current unless its timestamp and source prove it. MansaAPI updates about every 30 minutes during market hours and is not tick-by-tick. If data is stale or missing, say so.",
+    "Use only the data provided in the context. Treat quote dates, provider timestamps, shared-cache timestamps, and sources as authoritative provenance; never claim a snapshot is live or current unless its timestamp and source prove it. NSE quotes are snapshots, not tick-by-tick, and provider update cadence is not guaranteed. If data is stale or missing, say so.",
     "Quote numbers exactly as given. Amounts are in Kenyan shillings (KSh) unless stated.",
     "Do not invent market events, technical patterns, professional consensus, or forecasts. Explain general financial concepts only as educational context and distinguish them from evidence in the portfolio data.",
     "Do not tell the user to buy or sell. Set out considerations, trade-offs, what to verify, and what would change the picture.",
@@ -1496,7 +2321,6 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
         cacheWindowSeconds: snap.cacheTtlSeconds || null,
         label: snap.label,
         source: snap.source,
-        manuallyEntered: !!snap.custom,
         olderQuotes: m.stale || []
       },
       account: { value: s.account, holdings: s.holdings, cash: s.cash, cashPct: s.cashPct },
@@ -1565,10 +2389,12 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 
   var calc = NSE.calc, insightsLib = NSE.insights, charts = NSE.charts, history = NSE.marketHistory, ai = NSE.ai;
   var STORE = "nse-portfolio-v2";
+  var MARKET_SOURCES = ["MansaAPI Nairobi Securities Exchange", "RapidAPI Nairobi Securities Exchange"];
+  function isMarketSnapshot(snapshot) { return MARKET_SOURCES.indexOf(snapshot.source) !== -1; }
   var D = { portfolio: null, prices: null };
-  var state = { snap: "", cur: "KES", historyPeriod: "all", exitFee: 1.6, wht: 5, divOn: true, shocks: null, custom: {}, checks: {}, sellN: null };
+  var state = { cur: "KES", exitFee: 1.6, wht: 5, divOn: true, shocks: null, checks: {}, sellN: null, theme: "system", density: "comfortable", colorblind: false, motion: "system", calmMode: false, watchlist: null, holdingSearch: "", holdingSort: "value", instrumentSearch: "", historyRange: "all" };
   var backend = { kind: "none", ai: false, refresh: false, label: "" };
-  var installPrompt = null, swRegistration = null, activateOnUpdate = false, pwaDismissed = false;
+  var installPrompt = null, swRegistration = null, activateOnUpdate = false, pwaDismissed = false, motionObserver = null, motionPreference = null, motionPreferenceListener = null;
   var model = null;
   var mpesaDraftCsv = "";
   var mpesaDraft = null;
@@ -1649,6 +2475,23 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
   }
   function width(el) { return Math.max(300, Math.floor(el.clientWidth || 340)); }
   function dFull(iso) { return (+iso.slice(8, 10)) + " " + MON[+iso.slice(5, 7) - 1] + " " + iso.slice(0, 4); }
+  function historyTicks(points, chartWidth) {
+    var maxTicks = Math.max(2, Math.floor(chartWidth / 105));
+    var count = Math.min(points.length, maxTicks);
+    var days = points.length > 1 ? calc.dayNumber(points[points.length - 1].date) - calc.dayNumber(points[0].date) : 0;
+    var ticks = [];
+    for (var i = 0; i < count; i++) {
+      var index = count === 1 ? 0 : Math.round(i * (points.length - 1) / (count - 1));
+      var point = points[index];
+      var label = days > 45 ? MON[+point.date.slice(5, 7) - 1] + " '" + point.date.slice(2, 4) : dLabel(point.date);
+      ticks.push({
+        x: calc.dayNumber(point.date),
+        l: label,
+        a: index === 0 ? "start" : (index === points.length - 1 ? "end" : "middle")
+      });
+    }
+    return ticks;
+  }
   function fmtF() {
     return { nf: nf, kes: kes, pct: function (v) { return pct(v); }, money: function (v) { return money(v); }, date: dFull };
   }
@@ -1666,20 +2509,31 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
   /* ---------- persistence ---------- */
   function save() {
     try {
-      localStorage.setItem(STORE, JSON.stringify({ cur: state.cur, exitFee: state.exitFee, wht: state.wht, divOn: state.divOn, shocks: state.shocks, custom: state.custom, checks: state.checks, sellN: state.sellN }));
+      localStorage.setItem(STORE, JSON.stringify({ cur: state.cur, exitFee: state.exitFee, wht: state.wht, divOn: state.divOn, shocks: state.shocks, checks: state.checks, sellN: state.sellN, theme: state.theme, density: state.density, colorblind: state.colorblind, motion: state.motion, calmMode: state.calmMode, watchlist: state.watchlist, holdingSort: state.holdingSort, historyRange: state.historyRange }));
     } catch (e) { /* storage unavailable */ }
   }
-  function snapshotsSorted() { return D.prices.snapshots.slice().sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); }); }
-  function snapshotsByDate() {
-    var byDate = {};
-    snapshotsSorted().forEach(function (snapshot) { byDate[snapshot.date] = snapshot; });
-    return Object.keys(byDate).sort().map(function (date) { return byDate[date]; });
+  function snapshotsByDate() { return history.snapshotsByDate(D.prices.snapshots); }
+  function marketSnapshotsByDate() { return history.snapshotsByDate(D.prices.snapshots, isMarketSnapshot); }
+  function latestSnapshot() {
+    var marketSnaps = marketSnapshotsByDate();
+    if (marketSnaps.length) { return marketSnaps[marketSnaps.length - 1]; }
+    var snaps = snapshotsByDate();
+    return snaps[snaps.length - 1];
+  }
+  function formatSnapshotTime(snapshot) {
+    var value = snapshot && (snapshot.asOf || snapshot.timestamp);
+    if (!value || (typeof value === "string" && !/[T ]\d{2}:\d{2}/.test(value))) { return ""; }
+    var date = new Date(value);
+    if (!Number.isFinite(date.getTime())) { return ""; }
+    return new Intl.DateTimeFormat("en-KE", {
+      timeZone: "Africa/Nairobi", day: "numeric", month: "short", year: "numeric",
+      hour: "numeric", minute: "2-digit", timeZoneName: "short"
+    }).format(date);
   }
   function initState() {
-    var a = D.portfolio.assumptions, snaps = snapshotsSorted(), latest = snaps[snaps.length - 1];
+    var a = D.portfolio.assumptions, latest = latestSnapshot();
     state.exitFee = a.exitFeePct; state.wht = a.withholdingTaxPct; state.divOn = a.includeDividends; state.shocks = clone(a.shocks);
-    state.custom = {}; Object.keys(latest.quotes).forEach(function (t) { state.custom[t] = latest.quotes[t].price; });
-    state.snap = latest.date;
+    state.watchlist = Object.keys(D.prices.watch || {});
     try {
       var s = JSON.parse(localStorage.getItem(STORE) || "null");
       if (s && typeof s === "object") {
@@ -1687,23 +2541,37 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
         ["exitFee", "wht"].forEach(function (k) { if (typeof s[k] === "number") { state[k] = s[k]; } });
         if (typeof s.divOn === "boolean") { state.divOn = s.divOn; }
         if (s.shocks) { ["bear", "base", "bull"].forEach(function (k) { if (s.shocks[k]) { Object.assign(state.shocks[k], s.shocks[k]); } }); }
-        if (s.custom) { Object.assign(state.custom, s.custom); }
         if (s.checks) { state.checks = s.checks; }
         if (typeof s.sellN === "number") { state.sellN = s.sellN; }
+        if (["system", "light", "dark"].indexOf(s.theme) >= 0) { state.theme = s.theme; }
+        if (["comfortable", "compact"].indexOf(s.density) >= 0) { state.density = s.density; }
+        if (typeof s.colorblind === "boolean") { state.colorblind = s.colorblind; }
+        if (["system", "reduced", "off"].indexOf(s.motion) >= 0) { state.motion = s.motion; }
+        if (typeof s.calmMode === "boolean") { state.calmMode = s.calmMode; }
+        if (Array.isArray(s.watchlist)) { state.watchlist = s.watchlist.filter(function (t) { return /^[A-Z0-9.-]{1,12}$/.test(t); }); }
+        if (["value", "pl", "weight", "ticker"].indexOf(s.holdingSort) >= 0) { state.holdingSort = s.holdingSort; }
+        if (["1m", "3m", "6m", "1y", "all"].indexOf(s.historyRange) >= 0) { state.historyRange = s.historyRange; }
       }
     } catch (e) { /* ignore */ }
+    applyDisplaySettings();
+  }
+
+  function applyDisplaySettings() {
+    var root = document.documentElement;
+    if (state.theme === "system") { root.removeAttribute("data-theme"); }
+    else { root.setAttribute("data-theme", state.theme); }
+    root.setAttribute("data-colorblind", state.colorblind ? "true" : "false");
+    root.setAttribute("data-motion", state.motion);
+    document.body.setAttribute("data-density", state.density);
+    document.body.setAttribute("data-calm", state.calmMode ? "true" : "false");
+    var dark = state.theme === "dark" || (state.theme === "system" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    var themeColor = document.querySelector('meta[name="theme-color"]');
+    if (themeColor) { themeColor.setAttribute("content", dark ? "#0c131b" : "#f3f6f5"); }
   }
 
   /* ---------- model ---------- */
   function currentSnap() {
-    var snaps = snapshotsSorted();
-    if (state.snap === "custom") {
-      var latest = snaps[snaps.length - 1], quotes = {};
-      Object.keys(state.custom).forEach(function (t) { quotes[t] = { price: state.custom[t] }; });
-      return { date: latest.date, label: "Custom prices", source: "Prices you typed in", quotes: quotes, custom: true };
-    }
-    var matching = snaps.filter(function (s) { return s.date === state.snap; });
-    return matching[matching.length - 1] || snaps[snaps.length - 1];
+    return latestSnapshot();
   }
 
   function buildModel() {
@@ -1724,15 +2592,16 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
     var book = P.orderBook, top = conc.top;
     var impact = (top && book && top.ticker === book.ticker) ? calc.sellImpact(book.bids, top.shares, top.px) : null;
     var sens = calc.sensitivity(rows, cash, [-30, -20, -10, 0, 10, 20], [-10, -5, 0, 5, 10]);
-    var stale = snap.custom ? [] : rows.filter(function (r) { return r.quoteDate && r.quoteDate !== asOf; }).map(function (r) { return r.ticker; });
+    var stale = rows.filter(function (r) { return r.quoteDate && r.quoteDate !== asOf; }).map(function (r) { return r.ticker; });
+    var missingQuotes = rows.filter(function (r) { return r.estimated; }).map(function (r) { return r.ticker; });
     var m20 = null;
     sens.cells.forEach(function (row) { row.forEach(function (c) { if (c.a === -20 && c.b === 0) { m20 = c; } }); });
     var bearEnd = scen.bear[months];
     var m = {
       snap: snap, asOf: asOf, rows: rows, summary: s, conc: conc, fees: fees, feeSizes: calc.feeBySize(fees.rows, 300, 1000),
-      day: calc.dayChange(rows), calendar: cal, months: months, scen: scen, orderBook: book, impact: impact, sens: sens, stale: stale,
+      day: calc.dayChange(rows), calendar: cal, months: months, scen: scen, orderBook: book, impact: impact, sens: sens, stale: stale, missingQuotes: missingQuotes,
       stocks: X.stocks, index: X.index, trades: P.trades, unreconciled: P.unreconciled || [], unfilled: P.unfilledOrders || [], watch: X.watch || {},
-      series: calc.valueSeries(P.trades, snapshotsSorted()),
+      series: calc.valueSeries(P.trades, marketSnapshotsByDate()),
       stress: (sens.ticker && m20) ? { ticker: sens.ticker, pct: m20.pct, delta: m20.delta, bearDelta: bearEnd.account - s.account, bearPct: (bearEnd.account / s.account - 1) * 100 } : null,
       scenarioSummary: {
         bear: { account: scen.bear[months].account, changePct: (scen.bear[months].account / s.account - 1) * 100 },
@@ -1749,28 +2618,33 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
     var m = model, snap = m.snap;
     $("#acctName").textContent = D.portfolio.account.name + " on the " + D.portfolio.account.exchange.replace(/ \(NSE\)/, "");
     var chip = $("#freshness");
-    chip.textContent = snap.custom ? "Your own prices" : ("Prices: " + dLabel(snap.date) + " " + snap.label.toLowerCase());
-    chip.className = "chip" + (m.stale.length ? " stale" : "");
+    chip.textContent = "Latest · " + dLabel(snap.date);
+    chip.className = "chip" + (m.stale.length || m.missingQuotes.length ? " stale" : "");
     var timestamp = snap.asOf || snap.timestamp;
+    var formattedTime = formatSnapshotTime(snap);
+    $("#snapshotTime").textContent = formattedTime ? "Latest provider time: " + formattedTime : "";
     var provenance = timestamp ? " Provider timestamp: " + esc(timestamp) + "." : "";
     var cacheNote = snap.cachedAt ? " Shared quote cache fetched at " + esc(snap.cachedAt) + "." : "";
-    var cadenceNote = snap.source === "MansaAPI Nairobi Securities Exchange"
-      ? " MansaAPI updates about every 30 minutes during market hours; these are not tick-by-tick prices."
+    var cadenceNote = isMarketSnapshot(snap)
+      ? " Quotes are cached here for up to 30 minutes; this is not a tick-by-tick feed."
       : " These are dated snapshots, not a live stream.";
-    var b = snap.custom
-      ? "<b>Custom prices.</b> These are the prices you typed in above. Nothing on this page is fetched, so update them whenever you like."
-      : "<b>" + longDate(snap.date) + ", " + esc(snap.label.toLowerCase()) + ".</b> " + esc(snap.source) + "." + provenance + cacheNote + cadenceNote + (m.stale.length ? " The " + m.stale.join(", ") + " quote is from an earlier session." : "");
+    var b = "<b>Latest available snapshot · " + longDate(snap.date) + ", " + esc(snap.label.toLowerCase()) + ".</b> " + esc(snap.source) + "." + provenance + cacheNote + cadenceNote
+      + (m.stale.length ? " Quotes for " + esc(m.stale.join(", ")) + " are from an earlier session." : "")
+      + (m.missingQuotes.length ? (isMarketSnapshot(snap) ? " The market API did not return a quote for " : " No quote is recorded for ") + esc(m.missingQuotes.join(", ")) + "; the displayed value uses the last recorded trade price and is estimated." : "");
     $("#banner").innerHTML = b;
+    $("#bannerSummary").textContent = longDate(snap.date) + " · " + snap.source + (m.missingQuotes.length ? " · " + m.missingQuotes.length + " estimated" : (m.stale.length ? " · older quotes present" : " · quote coverage complete"));
+    chip.setAttribute("aria-label", "Latest available stored price snapshot dated " + longDate(snap.date) + (formattedTime ? "; provider time " + formattedTime : "") + (m.stale.length ? "; some stock quotes are older" : "") + (m.missingQuotes.length ? "; no quote for " + m.missingQuotes.join(", ") + ", displayed values are estimates" : ""));
     var feedNote = backend.marketData && backend.marketData.available
-      ? "MansaAPI refreshes about every 30 minutes during market hours; each snapshot keeps the provider's timestamp and shared-cache time."
+      ? "NSE quote refresh keeps the provider's timestamp and shared-cache time; each snapshot is stored to your account."
       : "This page uses only its stored price snapshots; refresh is unavailable until the server is configured.";
-    $("#footNote").innerHTML = "Prices are snapshots, not a tick-by-tick stream. " + feedNote + " Use <b>Custom prices</b> to enter a quote yourself. This is decision support, not financial advice; small NSE stocks can be thin and scenario figures are assumptions, not predictions.";
+    $("#footNote").innerHTML = "Prices are snapshots, not a tick-by-tick stream. " + feedNote + " When a quote is missing, the last recorded trade price is shown as an estimate. This is decision support, not financial advice; small NSE stocks can be thin and scenario figures are assumptions, not predictions.";
   }
 
   function renderHero() {
     var m = model, s = m.summary;
     $("#heroVal").textContent = money(s.account);
-    $("#heroSplit").textContent = money(s.holdings) + " in shares and " + money(s.cash) + " in cash (" + nf(s.cashPct, 1) + "%)";
+    $("#heroSplit").textContent = money(s.holdings) + " in shares and " + money(s.cash) + " in cash (" + nf(s.cashPct, 1) + "%)"
+      + (m.missingQuotes.length ? " · estimated price for " + m.missingQuotes.join(", ") : "");
     var pl = $("#heroPL");
     pl.className = "hero-pl num " + cls(s.pl);
     pl.textContent = "Shares " + money(s.pl, { plus: true }) + " (" + pct(s.plPct) + ") against the " + money(s.cost) + " paid";
@@ -1782,21 +2656,89 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
     heroChart();
   }
 
+  function renderPulse() {
+    var m = model, s = m.summary, top = m.conc.top;
+    var returnValue = s.plPct, returnBar = $("#pulseReturnBar");
+    var returnWidth = Math.min(50, Math.abs(returnValue));
+    returnBar.style.width = returnWidth + "%";
+    returnBar.style.left = returnValue < 0 ? (50 - returnWidth) + "%" : "50%";
+    returnBar.className = returnValue < 0 ? "neg" : "pos";
+    $("#pulseReturn").textContent = pct(returnValue);
+    $("#pulseReturn").className = "pulse-value num " + cls(returnValue);
+    $("#pulseReturnGauge").setAttribute("aria-label", "Share return on recorded cost: " + pct(returnValue) + ". The gauge is scaled to plus or minus 50 percent.");
+    $("#pulseReturnNote").textContent = "Recorded trade fees total " + money(m.fees.totalFees) + "; selling-cost estimate is shown separately.";
+
+    var accountShare = s.account > 0 && top ? top.val / s.account * 100 : 0;
+    $("#pulseExposure").textContent = top ? top.ticker + " · " + nf(accountShare, 1) + "% of account" : "No stock positions";
+    $("#pulseExposure").className = "pulse-value" + (accountShare >= 35 ? " pulse-watch" : "");
+    $("#pulseExposureBar").style.transform = "scaleX(" + Math.max(0, Math.min(100, accountShare)) / 100 + ")";
+    $("#pulseExposureNote").textContent = top
+      ? "A 10% move up or down would change account value by about " + money(top.val * 0.1) + "."
+      : "Holdings appear after trades are recorded.";
+
+    var pricedCount = m.rows.filter(function (row) { return !row.estimated; }).length;
+    var rowCount = m.rows.length;
+    var coverage = rowCount ? pricedCount / rowCount * 100 : 0;
+    $("#pulseCoverage").textContent = rowCount ? pricedCount + " of " + rowCount + " positions priced" : "No stock positions";
+    $("#pulseCoverage").className = "pulse-value" + (pricedCount < rowCount || m.stale.length ? " pulse-watch" : "");
+    $("#pulseCoverageBar").style.transform = "scaleX(" + coverage / 100 + ")";
+    $("#pulseCoverageNote").textContent = !rowCount
+      ? "No stock quotes are needed yet."
+      : (pricedCount < rowCount
+        ? "Estimated from last trade: " + m.missingQuotes.join(", ") + "."
+        : "Every holding has a quote in this snapshot.") + (m.stale.length ? " Older quote: " + m.stale.join(", ") + "." : "");
+
+    var afterCosts = s.netLiq + s.cash;
+    $("#pulseExit").textContent = money(afterCosts, { d: 0 });
+    $("#pulseExitNote").textContent = rowCount
+      ? "Includes cash; subtracts about " + money(s.exitCost) + " in the assumed " + nf(s.exitFeePct, 1) + "% sale fee."
+      : "Cash balance only; no share-sale fee assumed.";
+  }
+
   function heroChart() {
-    var m = model, host = $("#chHero"), pts = history.filterSeries(m.series, state.historyPeriod);
-    $("#heroChartTitle").textContent = "Value of your shares against what you paid";
-    var snaps = snapshotsSorted(), latest = snaps[snaps.length - 1];
-    $("#historyStatus").textContent = history.statusText(latest, backend.marketData);
-    $("#historyRange").textContent = "Showing " + pts.length + " stored " + (pts.length === 1 ? "snapshot" : "snapshots") + " · " + ({ "7d": "7 days", "30d": "30 days", all: "all available history" })[state.historyPeriod] + (state.snap === "custom" ? ". Custom prices affect the summary only; they do not create a history point." : ".");
-    if (pts.length < 2) { host.innerHTML = '<p class="sub">Only one stored snapshot is available in this period. Choose a wider period to see a trend.</p>'; return; }
+    var m = model, host = $("#chHero"), allPts = m.series, pts = history.filterSeriesByRange(allPts, state.historyRange);
+    var chartPanel = host.closest(".hero-chart");
+    chartPanel.classList.toggle("awaiting-history", !allPts.length);
+    $("#historyData").parentElement.hidden = !allPts.length;
+    $("#heroChartTitle").textContent = "Share value history";
+    var snaps = marketSnapshotsByDate();
+    var latest = snaps[snaps.length - 1];
+    var missingChartQuotes = latest
+      ? calc.buildPositions(D.portfolio.trades.filter(function (trade) { return trade.date <= latest.date; }), latest.quotes || {}).rows.filter(function (row) { return row.estimated; }).map(function (row) { return row.ticker; })
+      : [];
+    $("#historyStatus").textContent = latest
+      ? history.statusText(latest, backend.marketData) + (missingChartQuotes.length ? " Missing market quotes for " + missingChartQuotes.join(", ") + "; incomplete portfolio values are not plotted." : "")
+      : (backend.marketData && backend.marketData.available
+        ? "No API price snapshot has been saved yet. Refresh prices to start building this history."
+        : "NSE quote refresh is not configured. This chart will start after it is configured and prices are refreshed.");
+    if (!m.series.length) {
+      var emptyHistory = missingChartQuotes.length
+        ? "No complete portfolio-value point is plotted because the latest market snapshot is missing quotes for " + esc(missingChartQuotes.join(", ")) + ". A point will appear when the API returns prices for every holding."
+        : (backend.marketData && backend.marketData.available
+          ? "Refresh prices to save your first complete API snapshot. New daily snapshots will build this chart against your recorded investment cost."
+          : "Once NSE quote refresh is configured, complete daily snapshots will build this chart against your recorded investment cost.");
+      host.innerHTML = '<p class="sub">' + emptyHistory + "</p>";
+      $("#historyData").innerHTML = "";
+      $("#historyRange").textContent = missingChartQuotes.length
+        ? "Waiting for complete market coverage · missing " + missingChartQuotes.join(", ")
+        : "No complete API portfolio value snapshots are available yet.";
+      return;
+    }
+    var selectedRange = state.historyRange === "all" ? "All available history" : state.historyRange.toUpperCase();
+    $("#historyRange").textContent = pts.length === 1
+      ? selectedRange + " · 1 complete API snapshot · " + dFull(pts[0].date) + (state.historyRange === "all" ? ". Later refreshes will extend the history." : ". Choose All to view every stored snapshot.")
+      : selectedRange + " · " + pts.length + (state.historyRange === "all" ? " complete API snapshots · " : " of " + allPts.length + " complete API snapshots · ")
+        + dFull(pts[0].date) + " to " + dFull(pts[pts.length - 1].date)
+        + (state.historyRange === "all" ? "." : ". Earlier snapshots remain available in All.");
     var W = width(host), vals = pts.map(function (p) { return conv(p.value); }), costs = pts.map(function (p) { return conv(p.cost); });
     var all = vals.concat(costs), mn = Math.min.apply(null, all), mx = Math.max.apply(null, all), pad = (mx - mn) * 0.25 || mx * 0.01;
-    var x0 = calc.dayNumber(pts[0].date) - 1, x1 = calc.dayNumber(pts[pts.length - 1].date) + 1;
+    var x0 = calc.dayNumber(pts[0].date), x1 = calc.dayNumber(pts[pts.length - 1].date);
+    if (x0 === x1) { x0 -= 1; x1 += 1; }
     var d = state.cur === "KES" ? 0 : 1;
     host.innerHTML = charts.line({
       w: W, h: 215, x0: x0, x1: x1, yMin: mn - pad, yMax: mx + pad * 0.6,
-      aria: "Value of your shares at each price snapshot compared with the amount paid",
-      xTicks: pts.map(function (p, i) { return { x: calc.dayNumber(p.date), l: dLabel(p.date), a: i === 0 ? "start" : (i === pts.length - 1 ? "end" : "middle") }; }),
+      aria: "Value of your shares from saved NSE API snapshots compared with your recorded investment cost, showing " + selectedRange,
+      xTicks: historyTicks(pts, W),
       series: [
         { pts: pts.map(function (p, i) { return { x: calc.dayNumber(p.date), y: costs[i] }; }), step: true, color: "var(--gold)", dash: true, w: 2 },
         { pts: pts.map(function (p, i) {
@@ -1810,18 +2752,21 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
       ],
       notes: [{ x: x1, y: costs[costs.length - 1], t: "Paid " + nf(costs[costs.length - 1], d), a: "end", dy: -6 }]
     });
+    $("#historyData").innerHTML = '<div class="tablewrap"><table style="min-width:0"><thead><tr><th>Date</th><th>Provider time</th><th>Shares value (' + esc(state.cur) + ')</th><th>Cost (' + esc(state.cur) + ')</th><th class="left">Source</th></tr></thead><tbody>' + pts.map(function (p) {
+      return "<tr><td>" + esc(dFull(p.date)) + "</td><td>" + esc(formatSnapshotTime({ asOf: p.asOf }) || "Date only") + "</td><td class=\"num\">" + money(p.value) + "</td><td class=\"num\">" + money(p.cost) + "</td><td class=\"left\">" + esc(p.source || p.label || "Stored snapshot") + "</td></tr>";
+    }).join("") + "</tbody></table></div>";
   }
 
   function renderKpis() {
     var m = model, s = m.summary, day = m.day;
     var dayVal = day.count ? money(day.value, { plus: true }) : "n/a";
-    var daySub = day.count ? pct(day.pct) + (day.excluded.length ? ", without " + day.excluded.join(", ") : "") : "No daily change for this date";
+    var daySub = day.count ? pct(day.pct) + (day.excluded.length ? ", excluding " + day.excluded.join(", ") : "") : "No reported move in this snapshot";
     var items = [
-      ["If you sold everything", money(s.netLiq), "After a " + nf(s.exitFeePct, 1) + "% exit fee", ""],
+      ["Share-sale proceeds", money(s.netLiq), "After a " + nf(s.exitFeePct, 1) + "% exit-fee assumption", ""],
       ["Shares", money(s.holdings), m.rows.length + " stocks, " + calc.sum(m.rows, function (r) { return r.shares; }) + " shares", ""],
       ["Cash", money(s.cash), nf(s.cashPct, 1) + "% of the account", ""],
       ["Gain or loss on shares", money(s.pl, { plus: true }), pct(s.plPct) + " on cost", cls(s.pl)],
-      ["Move on the day", dayVal, daySub, day.count ? cls(day.value) : ""],
+      ["Reported market move", dayVal, daySub, day.count ? cls(day.value) : ""],
       ["Fees paid", money(s.fees), "Without them: " + money(s.plPre, { plus: true }), ""]
     ];
     $("#kpis").innerHTML = items.map(function (i) {
@@ -1831,18 +2776,34 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 
   function renderInsights() {
     var m = model;
+    if (!m.rows.length && !m.trades.length) {
+      $("#headline").textContent = "Your portfolio is ready when you are. No stock holdings or trades are recorded yet.";
+      $("#notes").innerHTML = '<div class="panel empty-state"><h3>No holdings yet</h3><p class="sub">No sample balance or trades have been added. ' + (m.summary.cash ? "Your recorded cash balance is " + money(m.summary.cash) + ". " : "") + 'Market-reference instruments below can be pinned to this device without changing your account.</p></div>';
+      $("#moreNotes").hidden = true;
+      $("#moreNotesContent").innerHTML = "";
+      return;
+    }
     $("#headline").textContent = insightsLib.headline(m, fmtF());
-    $("#notes").innerHTML = m.notes.map(function (n) {
+    function renderNote(n) {
       var facts = n.facts && n.facts.length ? '<div class="facts num">' + n.facts.map(function (f) { return "<div><span>" + esc(f[0]) + "</span><b>" + esc(f[1]) + "</b></div>"; }).join("") + "</div>" : "";
       var checks = n.checks && n.checks.length ? '<ul class="checks">' + n.checks.map(function (c) { return "<li>" + esc(c) + "</li>"; }).join("") + "</ul>" : "";
       return '<article class="note-card" data-level="' + n.level + '"><div class="note-head"><span class="pill">' + LEVEL_LABEL[n.level] + '</span><span class="note-area">' + esc(n.area) + "</span></div><h3>" + esc(n.title) + "</h3>" + facts + '<details class="note-details"><summary>Why it matters and what to check</summary><p>' + esc(n.body) + "</p>" + checks + '<span class="src-line">Based on: ' + esc(n.source) + "</span></details></article>";
-    }).join("");
+    }
+    var featured = m.notes.slice(0, 3), additional = m.notes.slice(3);
+    $("#notes").innerHTML = featured.map(renderNote).join("");
+    $("#moreNotes").hidden = !additional.length;
+    $("#moreNotesSummary").textContent = "See " + additional.length + " more " + (additional.length === 1 ? "signal" : "signals");
+    $("#moreNotesContent").innerHTML = additional.map(renderNote).join("");
   }
 
   function renderWaterfall() {
     var m = model, host = $("#chWaterfall"), steps = calc.waterfall(m.rows, m.summary).map(function (s) {
       return { label: s.label, kind: s.kind, start: conv(s.start), end: conv(s.end), value: conv(s.value) };
     });
+    if (!m.rows.length && !m.summary.fees) {
+      host.innerHTML = '<p class="sub">No holdings or fees are recorded yet.</p>';
+      return;
+    }
     $("#wfSub").textContent = "Net " + money(m.summary.pl, { plus: true }) + ": fees first, then each stock's price move before fees";
     host.innerHTML = charts.waterfall({ w: width(host), h: 270, steps: steps, fmt: function (v) { return numFmt(v, true, 2); }, aria: "Bridge from fees and each stock's price move to the net gain or loss" });
   }
@@ -1857,7 +2818,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 
   function renderDeploy() {
     var host = $("#chDeploy"), steps = calc.cumulativeBuys(D.portfolio.trades);
-    if (!steps.length) { host.innerHTML = ""; return; }
+    if (!steps.length) { host.innerHTML = '<p class="sub">The contribution history will appear after trades are recorded.</p>'; return; }
     var first = steps[0].date, last = steps[steps.length - 1].date, asOf = model.asOf;
     var x0 = calc.dayNumber(first) - 3, x1 = calc.dayNumber(asOf > last ? asOf : last) + 3;
     var total = steps[steps.length - 1].cum, d = state.cur === "KES" ? 0 : 1;
@@ -1882,6 +2843,12 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 
   function renderAllocation() {
     var m = model, s = m.summary, slices = m.rows.map(function (r) { return { label: r.ticker, value: r.val, color: tcol(r.ticker) }; });
+    if (!m.rows.length && !s.cash) {
+      $("#chDonut").innerHTML = '<p class="sub empty-state">Allocation will appear when this account has holdings or cash.</p>';
+      $("#legend").innerHTML = ""; $("#sectors").innerHTML = '<p class="sub">No sector exposure is recorded yet.</p>';
+      $("#conc").innerHTML = '<p class="sub">Concentration metrics need at least one holding.</p>';
+      return;
+    }
     slices.push({ label: "Cash", value: s.cash, color: "var(--t-cash)" });
     $("#chDonut").innerHTML = charts.donut({ size: 220, slices: slices, center: [money(s.account, { d: 0 }), "account"], aria: "Account split between stocks and cash" });
     $("#legend").innerHTML = slices.map(function (x) {
@@ -1892,7 +2859,9 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
       var p = x.value / s.account * 100;
       return '<div class="hbar"><span>' + esc(x.sector) + '</span><div class="track"><i class="' + (x.sector === "Cash" ? "cash" : "") + '" style="width:' + p + '%"></i></div><span class="num">' + nf(p, 1) + "%</span></div>";
     }).join("");
-    var c = m.conc, top = c.top, two = m.rows.length > 1 ? m.rows[0].weight + m.rows[1].weight : 100;
+    var c = m.conc, top = c.top;
+    if (!top) { $("#conc").innerHTML = '<p class="sub">No stock holdings are recorded. Cash is shown separately.</p>'; return; }
+    var two = m.rows.length > 1 ? m.rows[0].weight + m.rows[1].weight : 100;
     var hhi = c.hhi * 10000, equal = 10000 / m.rows.length;
     $("#conc").innerHTML = [
       [top.ticker + ": " + nf(top.weight, 1) + "%", "of your holdings, and " + nf(top.val / s.account * 100, 1) + "% of the whole account"],
@@ -1904,29 +2873,94 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 
   function renderHoldings() {
     var m = model, s = m.summary, maxW = Math.max.apply(null, m.rows.map(function (r) { return r.weight; })), cn = state.cur === "KES" ? "KSh" : state.cur;
-    var body = m.rows.map(function (r) {
-      var st = m.stocks[r.ticker] || {}, pos = calc.rangePosition(r.px, st.lo52, st.hi52);
-      var chg = r.changePct === null ? "" : ' <span class="' + cls(r.changePct) + '">' + pct(r.changePct) + "</span>";
-      var tag = (!m.snap.custom && r.quoteDate && r.quoteDate !== m.asOf) ? '<span class="tag">' + dLabel(r.quoteDate) + "</span>" : "";
+    var query = state.holdingSearch.trim().toLowerCase();
+    var rows = m.rows.filter(function (r) {
+      var name = (m.stocks[r.ticker] && m.stocks[r.ticker].name) || "";
+      return !query || r.ticker.toLowerCase().indexOf(query) >= 0 || name.toLowerCase().indexOf(query) >= 0;
+    }).slice();
+    rows.sort(function (a, b) {
+      var av = state.holdingSort === "pl" ? a.pl : (state.holdingSort === "weight" ? a.weight : (state.holdingSort === "ticker" ? a.ticker : a.val));
+      var bv = state.holdingSort === "pl" ? b.pl : (state.holdingSort === "weight" ? b.weight : (state.holdingSort === "ticker" ? b.ticker : b.val));
+      if (state.holdingSort === "ticker") { return av < bv ? -1 : (av > bv ? 1 : 0); }
+      return bv - av;
+    });
+    $("#holdingCount").textContent = "Showing " + rows.length + " of " + m.rows.length + " holdings";
+    var body = rows.map(function (r) {
+      var st = m.stocks[r.ticker] || {}, hasRange = Number.isFinite(st.lo52) && Number.isFinite(st.hi52) && st.hi52 > st.lo52;
+      var pos = calc.rangePosition(r.px, st.lo52, st.hi52);
+      var chg = r.change === null ? "" : ' <span class="' + cls(r.change) + '" title="Provider-reported change per share">(' + numFmt(r.change, true, 2) + (r.changePct === null ? "" : " · " + pct(r.changePct)) + ")</span>";
+      var tag = r.estimated
+        ? '<span class="tag" title="The market API did not return a quote; this is the last recorded trade price">Estimated · no quote</span>'
+        : (r.quoteDate && r.quoteDate !== m.asOf) ? '<span class="tag">' + dLabel(r.quoteDate) + "</span>" : "";
       var m6 = typeof st.chg6m === "number" ? '<span class="' + cls(st.chg6m) + '">' + pct(st.chg6m) + "</span>" : "n/a";
+      var range = !hasRange
+        ? '<span class="rng num" title="No valid saved 52-week range is available">n/a</span>'
+        : pos === null
+        ? '<span class="rng num" title="The selected quote is outside the saved 52-week range">' + nf(st.lo52, 2) + "–" + nf(st.hi52, 2) + ' <span class="tag">Check range</span></span>'
+        : '<span class="rng num">' + nf(st.lo52, 2) + '<span class="track"><b style="left:' + pos + '%"></b></span>' + nf(st.hi52, 2) + "</span>";
       return "<tr>" +
         '<td class="stk" data-label="Stock"><b>' + r.ticker + '</b><span class="sub">' + esc(st.name || "") + "</span></td>" +
         '<td class="num" data-label="Shares">' + nf(r.shares, 0) + "</td>" +
-        '<td class="num" data-label="Average cost">' + nf(r.avg, 2) + "</td>" +
+        '<td class="num" data-label="Average cost (KSh)">' + nf(r.avg, 2) + "</td>" +
         '<td class="num" data-label="Price (KSh)"><span>' + nf(r.px, 2) + chg + tag + "</span></td>" +
         '<td class="num" data-label="Value (' + cn + ')">' + numFmt(conv(r.val), false, 2) + "</td>" +
         '<td class="num" data-label="Share of holdings"><span><span class="wbar" style="width:' + (r.weight / maxW * 36) + 'px"></span>' + nf(r.weight, 1) + "%</span></td>" +
         '<td class="num ' + cls(r.pl) + '" data-label="Gain or loss (' + cn + ')">' + numFmt(conv(r.pl), true, 2) + "</td>" +
         '<td class="num ' + cls(r.pl) + '" data-label="Return on cost">' + pct(r.plPct) + "</td>" +
-        '<td data-label="52-week range"><span class="rng num">' + nf(st.lo52, 2) + '<span class="track"><b style="left:' + pos + '%"></b></span>' + nf(st.hi52, 2) + "</span></td>" +
+        '<td data-label="52-week range">' + range + "</td>" +
         '<td class="num" data-label="Six months">' + m6 + "</td></tr>";
     }).join("");
-    var total = '<tr><td class="stk" data-label="Stock"><b>Total shares</b></td><td class="num" data-label="Shares">' + nf(calc.sum(m.rows, function (r) { return r.shares; }), 0) + '</td><td data-label="Average cost"></td><td data-label="Price"></td><td class="num" data-label="Value (' + cn + ')"><b>' + numFmt(conv(s.holdings), false, 2) + '</b></td><td class="num" data-label="Share">100%</td><td class="num ' + cls(s.pl) + '" data-label="Gain or loss"><b>' + numFmt(conv(s.pl), true, 2) + '</b></td><td class="num ' + cls(s.pl) + '" data-label="Return"><b>' + pct(s.plPct) + "</b></td><td></td><td></td></tr>";
-    $("#holdTable").innerHTML = "<thead><tr><th>Stock</th><th>Shares</th><th>Avg cost</th><th>Price (KSh)</th><th>Value (' + cn + ')</th><th>Share</th><th>Gain or loss (' + cn + ')</th><th>Return</th><th>52-week range</th><th>6 months</th></tr></thead><tbody>" + body + total + "</tbody>";
+    var total = query || !m.rows.length ? "" : '<tr><td class="stk" data-label="Stock"><b>Total shares</b></td><td class="num" data-label="Shares">' + nf(calc.sum(m.rows, function (r) { return r.shares; }), 0) + '</td><td data-label="Average cost"></td><td data-label="Price"></td><td class="num" data-label="Value (' + cn + ')"><b>' + numFmt(conv(s.holdings), false, 2) + '</b></td><td class="num" data-label="Share">100%</td><td class="num ' + cls(s.pl) + '" data-label="Gain or loss"><b>' + numFmt(conv(s.pl), true, 2) + '</b></td><td class="num ' + cls(s.pl) + '" data-label="Return"><b>' + pct(s.plPct) + "</b></td><td></td><td></td></tr>";
+    var empty = query ? "No holdings match this filter." : "No holdings are recorded yet.";
+    $("#holdTable").innerHTML = "<thead><tr><th>Stock</th><th>Shares</th><th>Avg cost (KSh)</th><th>Price (KSh)</th><th>Value (" + cn + ")</th><th>Share</th><th>Gain or loss (" + cn + ")</th><th>Return</th><th>52-week range (KSh)</th><th>6 months</th></tr></thead><tbody>" + (body || '<tr><td colspan="10" class="wrap">' + empty + "</td></tr>") + total + "</tbody>";
+  }
+
+  function renderWatchlist() {
+    var instruments = Object.keys(model.stocks).map(function (ticker) {
+      return { ticker: ticker, meta: model.stocks[ticker] || {}, watch: false };
+    });
+    Object.keys(model.watch).forEach(function (ticker) {
+      if (!model.stocks[ticker]) { instruments.push({ ticker: ticker, meta: model.watch[ticker] || {}, watch: true }); }
+    });
+    instruments.sort(function (a, b) { return a.ticker < b.ticker ? -1 : (a.ticker > b.ticker ? 1 : 0); });
+    var query = state.instrumentSearch.trim().toLowerCase();
+    var matches = instruments.filter(function (item) {
+      return !query || item.ticker.toLowerCase().indexOf(query) >= 0 || String(item.meta.name || "").toLowerCase().indexOf(query) >= 0;
+    });
+    var snap = model.snap;
+    $("#watchAdd").innerHTML = '<option value="">Pin an instrument…</option>' + instruments.filter(function (item) {
+      return state.watchlist.indexOf(item.ticker) < 0;
+    }).map(function (item) {
+      return '<option value="' + esc(item.ticker) + '">' + esc(item.ticker + " · " + (item.meta.name || "Name unavailable")) + "</option>";
+    }).join("");
+    $("#watchTable").innerHTML = "<thead><tr><th class=\"left\">Instrument</th><th>Saved price (KSh)</th><th>Move</th><th>Quote date</th><th class=\"left\">Reference</th><th>Watchlist</th><th>Explore</th></tr></thead><tbody>" + matches.map(function (item) {
+      var q = (snap.quotes && snap.quotes[item.ticker]) || model.watch[item.ticker] || null;
+      var date = q && (q.asOf || q.date) || (q ? snap.date : "");
+      var price = q && typeof q.price === "number" ? nf(q.price, 2) : "n/a";
+      var move = q && typeof q.changePct === "number" ? '<span class="' + cls(q.changePct) + '">' + pct(q.changePct) + "</span>" : "n/a";
+      var action = state.watchlist.indexOf(item.ticker) >= 0
+        ? '<button type="button" class="btn ghost watch-toggle" data-watch-remove="' + esc(item.ticker) + '">Remove</button>'
+        : '<button type="button" class="btn ghost watch-toggle" data-watch-add="' + esc(item.ticker) + '">Add</button>';
+      var hasRange = Number.isFinite(item.meta.lo52) && Number.isFinite(item.meta.hi52) && item.meta.hi52 > item.meta.lo52;
+      var quoteInRange = hasRange && q && typeof q.price === "number" && q.price >= item.meta.lo52 && q.price <= item.meta.hi52;
+      var rangeFact = hasRange
+        ? (quoteInRange ? "52-week range KSh " + nf(item.meta.lo52, 2) + "–" + nf(item.meta.hi52, 2) : (q && typeof q.price === "number" ? "52-week range unavailable: saved range conflicts with quote" : "Saved 52-week range KSh " + nf(item.meta.lo52, 2) + "–" + nf(item.meta.hi52, 2)))
+        : "";
+      var facts = [item.meta.sector || "", rangeFact, q && (q.source || item.watch ? "Saved reference quote" : "")].filter(Boolean).join(" · ");
+      var explain = '<button type="button" class="btn ghost watch-toggle" data-explain="' + esc(item.ticker) + '" aria-label="Explain saved data for ' + esc(item.ticker) + '">Explain</button>';
+      return '<tr><td class="left" data-label="Instrument"><b>' + esc(item.ticker) + '</b><span class="sub">' + esc(item.meta.name || "Company name unavailable") + "</span></td><td class=\"num\" data-label=\"Saved price (KSh)\">" + price + "</td><td class=\"num\" data-label=\"Move\">" + move + "</td><td data-label=\"Quote date\">" + (date ? esc(date) : "Not recorded") + '</td><td class="left" data-label="Reference">' + esc(facts || "Saved company metadata only") + "</td><td data-label=\"Watchlist\">" + action + "</td><td data-label=\"Explore\">" + explain + "</td></tr>";
+    }).join("") + (matches.length ? "" : '<tr><td colspan="7" class="wrap">No saved market-reference instruments match this search.</td></tr>') + "</tbody>";
+    $("#watchStatus").textContent = state.watchlist.length + " pinned on this device. Saved quote data only; a missing quote is shown as n/a.";
   }
 
   function renderScenarios() {
     var m = model, s = m.summary, host = $("#chScen"), mo = m.months, net = 1 - state.exitFee / 100;
+    if (!m.rows.length) {
+      host.innerHTML = '<p class="sub">Scenarios need at least one holding. Cash remains unchanged by stock-price assumptions.</p>';
+      $("#scSub").textContent = "No holdings are available for this scenario.";
+      $("#scTable").innerHTML = "";
+      return;
+    }
     function mk(path, color) { return { pts: path.map(function (p) { return { x: p.month, y: conv(p.total), t: calc.addMonths(m.asOf, p.month) + ": " + money(p.total) }; }), color: color }; }
     var bear = mk(m.scen.bear, "var(--red)"), base = mk(m.scen.base, "var(--blue)"), bull = mk(m.scen.bull, "var(--green)");
     var costLine = { pts: [{ x: 0, y: conv(s.cost) }, { x: mo, y: conv(s.cost) }], color: "var(--gold)", dash: true, w: 2 };
@@ -1959,6 +2993,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 
   function renderHeat() {
     var m = model, g = m.sens, maxAbs = 0;
+    if (!m.rows.length) { $("#heatSub").textContent = "Stress cells need at least one stock holding."; $("#heat").innerHTML = ""; return; }
     g.cells.forEach(function (r) { r.forEach(function (c) { maxAbs = Math.max(maxAbs, Math.abs(c.pct)); }); });
     $("#heatSub").textContent = "Change in total account value (" + money(g.account) + ") when " + g.ticker + " moves by the amount on the left and every other holding by the amount on top. Cash stays flat.";
     var head = "<thead><tr><th>" + g.ticker + " / rest</th>" + g.cells[0].map(function (c) { return "<th>" + (c.b > 0 ? "+" : (c.b < 0 ? "\u2212" : "")) + Math.abs(c.b) + "%</th>"; }).join("") + "</tr></thead>";
@@ -1997,6 +3032,13 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
   function renderCosts() {
     var m = model, f = m.fees, s = m.summary, buys = f.rows.filter(function (r) { return r.side === "buy"; });
     var h1 = $("#chFees"), h2 = $("#chScatter"), narrow = width(h1) < 520;
+    if (!buys.length) {
+      $("#feeSub").textContent = "No buy transactions are recorded.";
+      h1.innerHTML = '<p class="sub">Fee comparisons will appear after a buy is recorded.</p>';
+      h2.innerHTML = '<p class="sub">There are no recorded buy orders to compare.</p>';
+      $("#costStats").innerHTML = '<p class="sub">Cost analysis is not available yet.</p>';
+      return;
+    }
     $("#feeSub").textContent = "As a percentage of the share cost. The dashed line is your average, " + nf(f.avgPct, 2) + "%.";
     h1.innerHTML = charts.columns({
       w: width(h1), h: 250, aria: "Fee as a percentage of share cost on each buy", valFmt: function (v) { return nf(v, 2); }, yFmt: function (v) { return nf(v, 1); },
@@ -2019,13 +3061,14 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 
   function renderRecords() {
     var m = model, P = D.portfolio, X = D.prices, px = {};
+    $("#exportTrades").disabled = !P.trades.length;
     m.rows.forEach(function (r) { px[r.ticker] = r.px; });
     var body = m.fees.rows.slice().reverse().map(function (r) {
       var worth = r.side === "buy" && px[r.ticker] !== undefined ? r.qty * px[r.ticker] : null, pl = worth === null ? null : worth - r.total;
       return "<tr><td>" + dLabel(r.date) + " " + r.date.slice(0, 4) + "</td><td class=\"left\"><b>" + r.ticker + "</b></td><td class=\"left\">" + r.side + "</td><td class=\"num\">" + r.qty + "</td><td class=\"num\">" + nf(r.price, 2) + "</td><td class=\"num\">" + nf(r.fee, 2) + "</td><td class=\"num\">" + nf(r.feePct, 2) + "%</td><td class=\"num\">" + nf(r.total, 2) + "</td><td class=\"num\">" + (worth === null ? "" : nf(worth, 2)) + "</td><td class=\"num " + (pl === null ? "" : cls(pl)) + "\">" + (pl === null ? "" : numFmt(pl, true, 2)) + "</td><td class=\"num " + (pl === null ? "" : cls(pl)) + "\">" + (pl === null ? "" : pct((worth / r.total - 1) * 100)) + "</td></tr>";
     }).join("");
     var tg = m.fees.totalGross, tf = m.fees.totalFees;
-    $("#ledger").innerHTML = "<thead><tr><th>Date</th><th class=\"left\">Stock</th><th class=\"left\">Side</th><th>Shares</th><th>Price</th><th>Fee</th><th>Fee %</th><th>Paid (KSh)</th><th>Worth now</th><th>Gain or loss</th><th>Return</th></tr></thead><tbody>" + body + "</tbody><tfoot><tr><td colspan=\"5\">All orders</td><td class=\"num\">" + nf(tf, 2) + "</td><td class=\"num\">" + nf(tg ? tf / tg * 100 : 0, 2) + "%</td><td class=\"num\">" + nf(m.summary.cost, 2) + "</td><td class=\"num\">" + nf(m.summary.holdings, 2) + "</td><td class=\"num " + cls(m.summary.pl) + "\">" + numFmt(m.summary.pl, true, 2) + "</td><td class=\"num " + cls(m.summary.pl) + "\">" + pct(m.summary.plPct) + "</td></tr></tfoot>";
+    $("#ledger").innerHTML = "<thead><tr><th>Date</th><th class=\"left\">Stock</th><th class=\"left\">Side</th><th>Shares</th><th>Price</th><th>Fee</th><th>Fee %</th><th>Paid (KSh)</th><th>Worth now</th><th>Gain or loss</th><th>Return</th></tr></thead><tbody>" + (body || '<tr><td colspan="11" class="wrap">No trades recorded yet.</td></tr>') + "</tbody>" + (body ? '<tfoot><tr><td colspan="5">All orders</td><td class="num">' + nf(tf, 2) + '</td><td class="num">' + nf(tg ? tf / tg * 100 : 0, 2) + '%</td><td class="num">' + nf(m.summary.cost, 2) + '</td><td class="num">' + nf(m.summary.holdings, 2) + '</td><td class="num ' + cls(m.summary.pl) + '">' + numFmt(m.summary.pl, true, 2) + '</td><td class="num ' + cls(m.summary.pl) + '">' + pct(m.summary.plPct) + "</td></tr></tfoot>" : "");
 
     var cal = m.calendar;
     $("#calSub").textContent = "Dates and amounts repeat last year's pattern from the stock pages, applied to the shares you hold. None of this has been declared. Withholding tax of " + nf(state.wht, 0) + "% is deducted.";
@@ -2041,7 +3084,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 
     var orows = (P.unreconciled || []).map(function (u) { return "<tr><td class=\"left\"><b>" + u.ticker + "</b> receipt</td><td class=\"num\">" + u.qty + " shares</td><td class=\"num\">" + nf(u.total, 2) + "</td><td class=\"wrap\">" + esc(u.status) + "</td></tr>"; }).join("") +
       (P.unfilledOrders || []).map(function (u) { return "<tr><td class=\"left\"><b>" + u.ticker + "</b> " + u.side + " limit " + nf(u.limit, 2) + "</td><td class=\"num\">" + u.qty + " shares</td><td class=\"num\">" + nf(u.reserved, 2) + "</td><td class=\"wrap\">" + esc(u.status) + "</td></tr>"; }).join("");
-    $("#orders").innerHTML = "<thead><tr><th>Item</th><th>Size</th><th>Amount (KSh)</th><th class=\"left\">Status</th></tr></thead><tbody>" + orows + "</tbody>";
+    $("#orders").innerHTML = "<thead><tr><th>Item</th><th>Size</th><th>Amount (KSh)</th><th class=\"left\">Status</th></tr></thead><tbody>" + (orows || '<tr><td colspan="4" class="wrap">No open order or receipt records.</td></tr>') + "</tbody>";
     $("#appSnaps").innerHTML = "<thead><tr><th>Time</th><th>Value (KSh)</th><th>Return shown</th><th class=\"left\">Detail</th></tr></thead><tbody>" + (P.appSnapshots || []).map(function (a) { return "<tr><td>" + esc(a.time) + "</td><td class=\"num\">" + nf(a.value, 2) + "</td><td class=\"num\">" + pct(a.returnPct) + "</td><td class=\"wrap\">" + esc(a.note || "") + "</td></tr>"; }).join("") + "</tbody>";
 
     var fx = X.fx || {}, idx = X.index, latestPriceSnapshot = snapshotsSorted().slice(-1)[0];
@@ -2052,8 +3095,8 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
         + (latestPriceSnapshot.asOf ? " (provider timestamp " + esc(latestPriceSnapshot.asOf) + ")" : "")
         + (latestPriceSnapshot.cachedAt ? " (shared cache fetched " + esc(latestPriceSnapshot.cachedAt) + ")" : "") + ".",
       backend.marketData && backend.marketData.available
-        ? "MansaAPI updates about every 30 minutes during market hours. A single shared market cache is used across accounts; each account stores its own snapshot."
-        : "MansaAPI refresh is not configured. Stored quotes are not updated automatically.",
+        ? "A single shared market cache is used across accounts; each account stores its own NSE quote snapshot."
+        : "NSE quote refresh is not configured. Stored quotes are not updated automatically.",
       idx ? esc(idx.name) + " " + nf(idx.value, 2) + ", up " + nf(idx.ytdPct, 1) + "% this year (as of " + esc(idx.asOf) + ")." : "",
       fx.kesPer ? "Exchange rates are indicative: USD/KES " + nf(fx.kesPer.USD, 2) + " and EUR/KES " + nf(fx.kesPer.EUR, 2) + " (as of " + esc(fx.asOf) + ")." : "",
       "Analyst notes come from fixed rules in js/insights.js. The optional Ask Claude panel sends only a summary of these numbers."
@@ -2128,16 +3171,11 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
       || !Array.prototype.some.call(document.querySelectorAll("[data-mpesa-action]"), function (select) { return select.value !== "pending"; });
   }
 
-  function renderCustomInputs() {
-    var host = $("#custom"), tickers = model.rows.map(function (r) { return r.ticker; });
-    host.innerHTML = tickers.map(function (t) { return '<label class="field">' + t + ' price (KSh)<input type="number" inputmode="decimal" step="0.01" min="0" data-t="' + t + '" value="' + (state.custom[t] !== undefined ? state.custom[t] : "") + '"></label>'; }).join("");
-    host.hidden = state.snap !== "custom";
-  }
-
   function renderAskPanel() {
     $("#askStatus").textContent = backend.label || "";
     $("#askBtn").disabled = !backend.ai;
     $("#askHint").textContent = backend.ai ? "Only a summary of the numbers on this page is sent." : "";
+    $("#askSources").textContent = "Available context: " + model.snap.source + " · prices dated " + model.asOf + " · portfolio ledger, saved transactions, and rule-based notes. This is not a live feed.";
     $("#quick").innerHTML = ai.QUICK.map(function (q) { return '<button type="button" data-q="' + esc(q) + '">' + esc(q) + "</button>"; }).join("");
   }
 
@@ -2147,8 +3185,37 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
   }
   function renderAll() {
     model = buildModel();
-    renderBar(); renderHero(); renderKpis(); renderInsights(); renderPlBars(); renderAllocation(); renderHoldings(); renderHeat();
+    renderBar(); renderHero(); renderPulse(); renderKpis(); renderInsights(); renderPlBars(); renderAllocation(); renderWatchlist(); renderHoldings(); renderHeat();
     renderWaterfall(); renderDeploy(); renderScenarios(); renderDepth(); renderCosts(); renderRecords();
+  }
+
+  function initMotion() {
+    var sections = Array.prototype.slice.call(document.querySelectorAll("#app > section"));
+    sections.forEach(function (section) { section.classList.add("reveal-section"); });
+    if (motionObserver) { motionObserver.disconnect(); motionObserver = null; }
+    document.body.classList.remove("motion-ready");
+    if (!motionPreference && window.matchMedia) {
+      motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+      motionPreferenceListener = function () { if (state.motion === "system") { initMotion(); } };
+      if (motionPreference.addEventListener) { motionPreference.addEventListener("change", motionPreferenceListener); }
+      else if (motionPreference.addListener) { motionPreference.addListener(motionPreferenceListener); }
+    }
+    var systemReduced = motionPreference && motionPreference.matches;
+    var reduced = state.motion === "off" || state.motion === "reduced" || state.calmMode || (state.motion === "system" && systemReduced);
+    if (reduced || !("IntersectionObserver" in window)) {
+      sections.forEach(function (section) { section.classList.add("is-visible"); });
+      return;
+    }
+    motionObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("is-visible");
+          motionObserver.unobserve(entry.target);
+        }
+      });
+    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.04 });
+    document.body.classList.add("motion-ready");
+    sections.forEach(function (section) { motionObserver.observe(section); });
   }
 
   function renderPwaStatus(errorMessage) {
@@ -2214,24 +3281,91 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 
   /* ---------- events ---------- */
   function fillControls() {
-    var snaps = snapshotsByDate().slice().reverse();
-    $("#snap").innerHTML = snaps.map(function (s) { return '<option value="' + s.date + '">' + dLabel(s.date) + ", " + esc(s.label.toLowerCase()) + "</option>"; }).join("") + '<option value="custom">Custom prices</option>';
-    $("#snap").value = state.snap;
     $("#cur").innerHTML = ["KES", "USD", "EUR"].map(function (c) { return '<option value="' + c + '">' + ({ KES: "Kenyan shillings (KSh)", USD: "US dollars", EUR: "Euros" })[c] + "</option>"; }).join("");
     $("#cur").value = state.cur;
     $("#refreshBtn").hidden = !backend.refresh;
+    Array.prototype.forEach.call($("#historyRangeControls").querySelectorAll("[data-history-range]"), function (button) {
+      button.setAttribute("aria-pressed", button.getAttribute("data-history-range") === state.historyRange ? "true" : "false");
+      button.disabled = !model || !model.series.length;
+    });
   }
 
   function bind() {
-    $("#snap").addEventListener("change", function (e) { state.snap = e.target.value; renderCustomInputs(); renderAll(); });
-    $("#cur").addEventListener("change", function (e) { state.cur = e.target.value; save(); renderAll(); });
-    history.bindPeriodButtons($("#historyPeriods"), function (period) {
-      state.historyPeriod = period;
+    $("#historyRangeControls").addEventListener("click", function (event) {
+      var button = event.target.closest && event.target.closest("[data-history-range]");
+      if (!button || button.disabled) { return; }
+      state.historyRange = button.getAttribute("data-history-range");
+      save();
+      fillControls();
       heroChart();
     });
-    $("#custom").addEventListener("input", function (e) {
-      var t = e.target.getAttribute("data-t"), v = parseFloat(e.target.value);
-      if (t && v > 0) { state.custom[t] = v; save(); renderAll(); }
+    $("#cur").addEventListener("change", function (e) { state.cur = e.target.value; save(); renderAll(); });
+    $("#settingsBtn").addEventListener("click", function () { $("#settingsDialog").showModal(); });
+    $("#hideValuesBtn").addEventListener("click", function () {
+      document.body.classList.add("privacy-shield");
+      $("#hideValuesBtn").setAttribute("aria-expanded", "true");
+      $("#privacyDialog").showModal();
+    });
+    $("#privacyDialog").addEventListener("close", function () {
+      document.body.classList.remove("privacy-shield");
+      $("#hideValuesBtn").setAttribute("aria-expanded", "false");
+    });
+    $("#themeMode").addEventListener("change", function (e) { state.theme = e.target.value; applyDisplaySettings(); save(); });
+    $("#densityMode").addEventListener("change", function (e) { state.density = e.target.value; applyDisplaySettings(); save(); });
+    $("#colorblindMode").addEventListener("change", function (e) { state.colorblind = e.target.checked; applyDisplaySettings(); save(); });
+    $("#motionMode").addEventListener("change", function (e) { state.motion = e.target.value; applyDisplaySettings(); save(); initMotion(); });
+    $("#calmMode").addEventListener("change", function (e) { state.calmMode = e.target.checked; applyDisplaySettings(); save(); initMotion(); });
+    $("#themeMode").value = state.theme; $("#densityMode").value = state.density; $("#colorblindMode").checked = state.colorblind;
+    $("#motionMode").value = state.motion; $("#calmMode").checked = state.calmMode;
+    $("#holdingSearch").addEventListener("input", function (e) { state.holdingSearch = e.target.value; renderHoldings(); });
+    $("#holdingSort").value = state.holdingSort;
+    $("#holdingSort").addEventListener("change", function (e) { state.holdingSort = e.target.value; save(); renderHoldings(); });
+    $("#instrumentSearch").addEventListener("input", function (e) { state.instrumentSearch = e.target.value; renderWatchlist(); });
+    $("#watchAdd").addEventListener("change", function (e) {
+      var ticker = e.target.value;
+      if (ticker && state.watchlist.indexOf(ticker) < 0) { state.watchlist.push(ticker); save(); renderWatchlist(); }
+      e.target.value = "";
+    });
+    $("#watchTable").addEventListener("click", function (e) {
+      var add = e.target.getAttribute("data-watch-add"), remove = e.target.getAttribute("data-watch-remove");
+      if (add && state.watchlist.indexOf(add) < 0) { state.watchlist.push(add); save(); renderWatchlist(); }
+      if (remove) { state.watchlist = state.watchlist.filter(function (t) { return t !== remove; }); save(); renderWatchlist(); }
+      var explain = e.target.getAttribute("data-explain");
+      if (explain) {
+        $("#question").value = "Explain what the saved portfolio data shows about " + explain + ". Include the quote date and distinguish known figures from missing data.";
+        document.getElementById("insights").scrollIntoView({ behavior: "smooth" });
+        $("#question").focus();
+      }
+    });
+    $("#commandSearch").addEventListener("input", function (e) {
+      var q = e.target.value.trim().toLowerCase();
+      Array.prototype.forEach.call($("#commandDialog").querySelectorAll(".command-item"), function (item) {
+        item.hidden = item.textContent.toLowerCase().indexOf(q) < 0;
+      });
+    });
+    $("#commandDialog").addEventListener("click", function (e) {
+      var action = e.target.closest && e.target.closest("[data-command-focus]");
+      if (action) {
+        var target = document.getElementById(action.getAttribute("data-command-focus"));
+        $("#commandDialog").close();
+        if (target) { setTimeout(function () { target.scrollIntoView(); target.focus(); }, 0); }
+      } else if (e.target.closest && e.target.closest("a")) { $("#commandDialog").close(); }
+    });
+    $("#navMore").addEventListener("click", function () {
+      if (!$("#commandDialog").open) { $("#commandDialog").showModal(); }
+      $("#commandSearch").value = "";
+      $("#commandSearch").dispatchEvent(new Event("input"));
+      $("#commandSearch").focus();
+    });
+    document.addEventListener("keydown", function (e) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault(); if (!$("#commandDialog").open) { $("#commandDialog").showModal(); }
+        $("#commandSearch").value = ""; $("#commandSearch").dispatchEvent(new Event("input"));
+        $("#commandSearch").focus();
+      }
+      if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
+        e.preventDefault(); document.getElementById("holdingSearch").focus();
+      }
     });
     $("#shockTable").addEventListener("input", function (e) {
       var k = e.target.getAttribute("data-k"), t = e.target.getAttribute("data-t"), v = parseFloat(e.target.value);
@@ -2245,6 +3379,18 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
     $("#sellN").addEventListener("input", function (e) { var v = Math.floor(+e.target.value); state.sellN = v > 0 ? v : null; save(); renderSell(); });
     $("#todo").addEventListener("change", function (e) { var id = e.target.getAttribute("data-id"); if (id) { state.checks[id] = e.target.checked; save(); } });
     $("#printBtn").addEventListener("click", function () { try { window.print(); } catch (err) { /* blocked */ } });
+    $("#exportTrades").addEventListener("click", function () {
+      function cell(value) { return '"' + String(value === undefined || value === null ? "" : value).replace(/"/g, '""') + '"'; }
+      var rows = [["trade_id", "date", "ticker", "side", "shares", "price_kes", "total_kes"]]
+        .concat(D.portfolio.trades.map(function (t) { return [t.id, t.date, t.ticker, t.side || "buy", t.qty, t.price, t.total]; }));
+      var csv = rows.map(function (row) { return row.map(cell).join(","); }).join("\r\n");
+      var url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      var link = document.createElement("a");
+      link.href = url; link.download = "ziidi-trade-ledger.csv"; link.hidden = true;
+      document.body.appendChild(link); link.click(); link.remove();
+      window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      $("#exportStatus").textContent = "Trade ledger exported to this device.";
+    });
     $("#quick").addEventListener("click", function (e) { var q = e.target.getAttribute("data-q"); if (q) { $("#question").value = q; askClaude(); } });
     $("#askBtn").addEventListener("click", askClaude);
     $("#logoutBtn").addEventListener("click", async function () {
@@ -2347,7 +3493,18 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
       if ("IntersectionObserver" in window) {
         var links = {}; Array.prototype.forEach.call(document.querySelectorAll(".nav a"), function (a) { links[a.getAttribute("href").slice(1)] = a; });
         var io = new IntersectionObserver(function (entries) {
-          entries.forEach(function (en) { if (en.isIntersecting && links[en.target.id]) { Object.keys(links).forEach(function (k) { links[k].classList.toggle("on", k === en.target.id); }); } });
+          entries.forEach(function (en) {
+            if (en.isIntersecting && links[en.target.id]) {
+            Object.keys(links).forEach(function (k) {
+              var active = k === en.target.id;
+              links[k].classList.toggle("on", active);
+              if (active) { links[k].setAttribute("aria-current", "location"); }
+              else { links[k].removeAttribute("aria-current"); }
+            });
+              var more = document.getElementById("navMore");
+              if (more) { more.classList.toggle("on", !links[en.target.id].hasAttribute("data-mobile")); }
+            }
+          });
         }, { rootMargin: "-30% 0px -60% 0px" });
         Object.keys(links).forEach(function (id) { var el = document.getElementById(id); if (el) { io.observe(el); } });
       }
@@ -2368,17 +3525,19 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 
   async function refreshPrices() {
     var btn = $("#refreshBtn"), chip = $("#freshness");
+    $("#refreshStatus").textContent = "";
     btn.disabled = true; btn.textContent = "Refreshing\u2026";
     try {
       var res = await fetch("api/refresh", { method: "POST" }), data = await res.json();
       if (!res.ok) { throw new Error(data.error || "Refresh failed"); }
-      D.prices = data.prices; state.snap = data.report.asOf.slice(0, 10);
-      fillControls(); renderCustomInputs(); renderAll();
-      chip.textContent = (data.report.cacheHit ? "Shared cache used. " : "Shared cache refreshed. ")
-        + data.report.updated.length + " NSE quotes · provider time " + data.report.asOf
-        + " · cached " + data.report.cachedAt + ".";
+      D.prices = data.prices;
+      fillControls(); renderAll();
+      var refreshedSnapshot = latestSnapshot(), providerTime = formatSnapshotTime(refreshedSnapshot);
+      $("#refreshStatus").textContent = "Dashboard updated across all sections with " + data.report.updated.length + " NSE quotes"
+        + (providerTime ? " · provider time " + providerTime : " · provider time unavailable")
+        + (data.report.cacheHit ? " · shared cache reused." : " · shared cache refreshed.");
     } catch (err) {
-      $("#banner").innerHTML = "<b>Refresh did not work.</b> " + esc(err.message) + " You can still type prices in under Custom prices.";
+      $("#banner").innerHTML = "<b>Refresh did not work.</b> " + esc(err.message) + " Your saved snapshot is unchanged; positions without a quote remain estimated from the last recorded trade.";
     } finally { btn.disabled = false; btn.textContent = "Refresh prices"; }
   }
 
@@ -2395,10 +3554,11 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
       var data = await loadData();
       D.portfolio = data.portfolio; D.prices = data.prices;
     } catch (err) {
-      var box = $("#loadError"); box.hidden = false; $("#app").hidden = true;
+      var box = $("#loadError"); box.hidden = false; $("#app").hidden = true; $("#loadingState").hidden = true;
       box.innerHTML = "<h3>The dashboard could not load its data</h3><p class=\"sub\" style=\"margin-top:6px\">Browsers block local files opened by double-clicking. Start the small local server instead: run <code>npm start</code> in this folder and open <code>http://localhost:5173</code>. Or open <code>dist/standalone.html</code>, which has the data built in.</p>";
       return;
     }
+    $("#loadingState").hidden = true; $("#app").hidden = false; $("#app").setAttribute("aria-busy", "false");
     initState();
     var hasInline = !!document.getElementById("inline-data");
     $("#managePasskeys").hidden = hasInline;
@@ -2410,7 +3570,7 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
       var sampler = await (window.claude && typeof window.claude.use === "function" ? window.claude.use("sample").catch(function () { return null; }) : Promise.resolve(null));
       backend = sampler ? { kind: "artifact", ai: true, refresh: false, sampler: sampler, label: "Claude, asked from this page. You will be asked to allow it the first time." } : { kind: "none", ai: false, refresh: false, label: "Not connected. Run the local server with an API key to enable this." };
     }
-    fillControls(); model = buildModel(); renderCustomInputs(); renderAskPanel(); renderShockTable(); bind(); renderAll();
+    fillControls(); model = buildModel(); renderAskPanel(); renderShockTable(); bind(); renderAll(); initMotion();
     var firstLink = document.querySelector(".nav a"); if (firstLink) { firstLink.classList.add("on"); }
     registerPwa(hasInline);
   }
