@@ -12,13 +12,21 @@ At `main` commit `4039a7c954a9ef914659e149e888df7c318c1bd6` (2026-11-09), the ap
 
 Later commits and `docs/PRODUCT_REDESIGN_PLAN.md` record text/table disclosures for additional charts, motion controls, a temporary privacy shield, and keyboard-navigation improvements as implemented. These items are not backlog work unless a fresh code-level review finds a regression. The earlier note that only the portfolio history chart has a table alternative is stale.
 
+## Audit summary (verified against main source)
+- Existing functionality already covers portfolio overview, holdings, performance, allocation/risk, costs, records and M-Pesa reconciliation. Keep the current API and D1 model unless the audit finds a specific gap.
+- All private data and app APIs sit behind passkey sessions; D1 data is user-scoped, with tenant-isolation coverage in the existing server and Worker tests.
+- Price refresh uses RapidAPI or MansaAPI, a 30-minute shared public-quote cache, and per-user dated snapshots. Keep stale, estimated and missing-price states explicit; do not imply live pricing.
+- Existing CI covers calculation, market-data, reconciliation, auth/isolation, PWA and UX behavior across Node 22 and 24.
+- Remaining evidence gaps: inspect authenticated screens using a safe staging account, validate the approved design with actual account data, and complete browser/accessibility checks on staging.
+- No OpenAI Ads Pixel/CAPI code was found. Ads measurement is deferred until its purpose, event boundaries, consent/opt-out, and exact shared data are explicitly approved.
+
 ## Now — readiness and audit
 
 1. **Keep design tooling optional and prepare the prototype from verified product behavior.** The user has said Figma is not required. Use the repository's existing design tokens and product redesign documentation; record any concrete access blocker only if a later design need depends on it.
    - Acceptance: a complete desktop/mobile prototype covers real-data and empty-account states, core workflows, and quote-source/freshness states. Obtain explicit user approval before implementation.
 2. **Review integration permissions.** ProductOS can discover the private GitHub repository, but the available integration tools do not reveal the connector's granted scopes.
    - Acceptance: only use a reviewed, appropriately limited grant. Do not change scopes, create a ProductOS project, or import the repository without separate explicit approval.
-3. **Reconcile the audit against current source.** Verify current screens, API routes, data shapes, calculation paths, providers, auth/tenant boundaries, privacy behavior, and test coverage before proposing backend work.
+3. **Close the source audit and review authenticated behavior on staging.** Routes, D1 data boundaries, providers, calculations, and automated coverage have been mapped from current main source. Real account screens and staging workflows remain to verify when an authorized staging account is available.
    - Acceptance: source-linked findings distinguish verified gaps from features already implemented; no API/schema migration is assumed.
 
 ## Next — design and approved implementation
