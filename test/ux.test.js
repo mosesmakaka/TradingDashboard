@@ -32,6 +32,27 @@ function contrastRatio(foreground, background) {
 
 
 
+
+test("trade ledger supports ticker and side filters with view-specific totals", () => {
+  const html = text("public/index.html");
+  const app = text("public/js/app.js");
+  const css = text("public/css/styles.css");
+  assert.match(html, /id="ledgerSearch"/);
+  assert.match(html, /id="ledgerSide"/);
+  assert.match(html, /id="ledgerSummary" aria-live="polite"/);
+  assert.match(html, /Export all trades CSV/);
+  assert.match(app, /var allRows = m\.fees\.rows\.slice\(\)\.reverse\(\)/);
+  assert.match(app, /r\.ticker\.toUpperCase\(\)\.indexOf\(query\) >= 0/);
+  assert.match(app, /side === "all" \|\| r\.side === side/);
+  assert.match(app, /filteredGross/);
+  assert.match(app, /filteredFees/);
+  assert.match(app, /No trades match these filters/);
+  assert.match(app, /scope="col"/);
+  assert.match(app, /\$\("#ledgerSearch"\)\.addEventListener\("input", renderRecords\)/);
+  assert.match(app, /\$\("#ledgerSide"\)\.addEventListener\("change", renderRecords\)/);
+  assert.match(css, /\.record-summary/);
+});
+
 test("risk scenarios explain assumptions and expose monthly values accessibly", () => {
   const html = text("public/index.html");
   const app = text("public/js/app.js");
