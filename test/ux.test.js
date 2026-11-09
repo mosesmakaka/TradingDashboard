@@ -46,6 +46,8 @@ test("trade ledger supports ticker and side filters with view-specific totals", 
   assert.match(app, /side === "all" \|\| r\.side === side/);
   assert.match(app, /filteredGross/);
   assert.match(app, /filteredFees/);
+  assert.match(app, /"gross_kes", "fee_kes", "fee_percent", "total_paid_or_received_kes"/);
+  assert.match(app, /model\.fees\.rows\.map/);
   assert.match(app, /No trades match these filters/);
   assert.match(app, /scope="col"/);
   assert.match(app, /\$\("#ledgerSearch"\)\.addEventListener\("input", renderRecords\)/);
