@@ -46,7 +46,7 @@ function parseFeed(xml) {
   if (typeof xml !== "string" || !xml.trim() || xml.length > MAX_FEED_BYTES) {
     throw Object.assign(new Error("Business Daily's feed was empty or too large."), { status: 502, code: "NEWS_FEED_INVALID" });
   }
-  const matches = xml.match(/<(?:[\\w-]+:)?item\\b[^>]*>[\\s\\S]*?<\\/(?:[\\w-]+:)?item\\s*>/gi) || [];
+  const matches = xml.match(/<(?:[\w-]+:)?item\b[^>]*>[\s\S]*?<\/(?:[\w-]+:)?item\s*>/gi) || [];
   const items = [];
   for (const item of matches) {
     const title = textOnly(field(item, "title"), 240);
