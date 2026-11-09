@@ -38,16 +38,16 @@ test("holdings expose per-position quote provenance without inventing freshness"
   const app = text("public/js/app.js");
   const css = text("public/css/styles.css");
   assert.match(html, /Quote status shows whether each price matches the latest saved snapshot/);
-  assert.match(app, /status-estimated[\\s\\S]*?last recorded trade price/);
-  assert.match(app, /status-unknown[\\s\\S]*?Date unavailable/);
-  assert.match(app, /status-stale[\\s\\S]*?r\\.quoteDate !== m\\.asOf/);
-  assert.match(app, /status-current[\\s\\S]*?Snapshot date/);
+  assert.match(app, /status-estimated[\s\S]*?last recorded trade price/);
+  assert.match(app, /status-unknown[\s\S]*?Date unavailable/);
+  assert.match(app, /status-stale[\s\S]*?r\.quoteDate !== m\.asOf/);
+  assert.match(app, /status-current[\s\S]*?Snapshot date/);
   assert.match(app, /Quote status/);
   assert.match(app, /data-label="Quote status"/);
   assert.match(app, /colspan="11"/);
-  assert.match(css, /\\.quote-status\\.status-current/);
-  assert.match(css, /\\.quote-status\\.status-estimated/);
-  assert.match(css, /@media\\(max-width:760px\\)[\\s\\S]*?data-label="Quote status"/);
+  assert.match(css, /\.quote-status\\.status-current/);
+  assert.match(css, /\.quote-status\\.status-estimated/);
+  assert.match(css, /@media\(max-width:760px\)[\s\S]*?data-label="Quote status"/);
 });
 
 test("trade ledger supports ticker and side filters with view-specific totals", () => {
