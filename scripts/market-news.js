@@ -10,13 +10,14 @@ let pending;
 function decodeEntities(value) {
   return String(value || "")
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (all, entity) => {
+    .replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (all, entity) => {
       const key = entity.toLowerCase();
       if (key === "amp") return "&";
       if (key === "lt") return "<";
       if (key === "gt") return ">";
       if (key === "quot") return '"';
       if (key === "apos") return "'";
+      if (key === "nbsp") return " ";
       const code = key.startsWith("#x") ? parseInt(key.slice(2), 16) : parseInt(key.slice(1), 10);
       return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : "";
     });
@@ -98,22 +99,21 @@ async function fetchFeed(options) {
   const fetchImpl = options.fetchImpl || fetch;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8_000);
-  let response;
   try {
-    response = await fetchImpl(FEED_URL, {
+    const response = await fetchImpl(FEED_URL, {
       headers: { accept: "application/rss+xml, application/xml, text/xml;q=0.9" },
       redirect: "follow",
       signal: controller.signal
     });
+    if (!response.ok) {
+      throw Object.assign(new Error("Business Daily's RSS feed is temporarily unavailable."), { status: 502, code: "NEWS_FEED_UNAVAILABLE" });
+    }
+    const text = await response.text();
+    if (text.length > MAX_FEED_BYTES) {
+      throw Object.assign(new Error("Business Daily's feed exceeded the size limit."), { status: 502, code: "NEWS_FEED_INVALID" });
+    }
+    return parseFeed(text);
   } finally { clearTimeout(timer); }
-  if (!response.ok) {
-    throw Object.assign(new Error("Business Daily's RSS feed is temporarily unavailable."), { status: 502, code: "NEWS_FEED_UNAVAILABLE" });
-  }
-  const text = await response.text();
-  if (text.length > MAX_FEED_BYTES) {
-    throw Object.assign(new Error("Business Daily's feed exceeded the size limit."), { status: 502, code: "NEWS_FEED_INVALID" });
-  }
-  return parseFeed(text);
 }
 
 async function getFeed(options) {
