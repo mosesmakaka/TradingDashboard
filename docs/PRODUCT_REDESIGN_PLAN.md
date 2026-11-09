@@ -83,11 +83,9 @@ Use the same destination labels everywhere: Overview, Insights, Performance, All
 ### Phase 1 — Product clarity and visual consistency
 - [x] Create the initial Ziidi Assist overview redesign concept in Figma.
 - [x] Replace the misleading "Where the loss comes from" title with neutral wording.
-- [ ] Align section headings, navigation labels, command dialog labels, and accessible names.
-- [x] Add a live-data holdings summary for market value, recorded cost, gain/loss, and price coverage.
-- [x] Improve holdings search reset, result announcements, and accessible table labeling.
+- [x] Add shared product styling across dashboard, sign-in, and account-management surfaces.\n- [ ] Align section headings, navigation labels, command dialog labels, and accessible names.
 - [ ] Review desktop and mobile hierarchy against real account data and empty-account states.
-- [ ] Align login and account-management styling with the dashboard token system.
+- [x] Align login and account-management styling with the dashboard token system.
 
 ### Phase 2 — Data comprehension and accessibility
 - [x] Add accessible text/table alternatives for allocation, performance, and monthly scenario visualizations.
