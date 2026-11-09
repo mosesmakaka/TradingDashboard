@@ -93,7 +93,7 @@ Use the same destination labels everywhere: Overview, Insights, Performance, All
 - [x] Add accessible text/table alternatives for allocation, performance, and monthly scenario visualizations.
 - [x] Add expandable data tables for account allocation and sector exposure.
 - [x] Add expandable data tables for the performance waterfall, stock gain/loss comparison, and dated contributions.
-- [ ] Make stale, estimated, missing, and conflicting quote states visible per holding.
+- [x] Make current-snapshot, older, estimated-from-last-trade, and undated quote states visible per holding. Conflicting quote detection remains dependent on source data that identifies conflicts.
 - [ ] Unify currency, date, decimal, and source formatting across tables, charts, exports, and notes.
 - [ ] Validate keyboard navigation, focus return, screen-reader labels, zoom, forced-colors, and reduced-motion behavior.
 
@@ -124,4 +124,4 @@ Use the same destination labels everywhere: Overview, Insights, Performance, All
 
 ## Current implementation note
 
-The Figma overview concept uses illustrative portfolio figures solely to communicate layout. It is not connected to the private account or market-data API and must never be used as a source of financial truth. The product styling foundation and a live-data holdings summary have been implemented on feature branches. The holdings summary reads from the existing portfolio model and explicitly distinguishes estimated and older quotes. Automated tests and browser/device checks remain to be run; the broader plan is staged work, not a claim that all redesign phases are implemented.
+The Figma overview concept uses illustrative portfolio figures solely to communicate layout. It is not connected to the private account or market-data API and must never be used as a source of financial truth. The product styling foundation, live-data holdings summary, and per-holding quote provenance labels have been implemented on the feature branch. The holdings summary reads from the existing portfolio model and explicitly distinguishes estimated and older quotes. Automated tests and browser/device checks remain to be run; the broader plan is staged work, not a claim that all redesign phases are implemented.
