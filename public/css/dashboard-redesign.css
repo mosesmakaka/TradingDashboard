@@ -506,3 +506,23 @@ input,select,textarea{border-color:#cfdfdc;background:#fbfdfc;color:#17272a}
  :root:not([data-theme="light"]) .market-search input{background:#152833;color:#eaf2f3;border-color:#38515a}
  :root:not([data-theme="light"]) .market-empty-chart,:root:not([data-theme="light"]) .market-empty{background:#14212b;border-color:#38515a;color:#a8bec0}
 }
+
+
+:root[data-theme="dark"] .sidebar .nav a{color:#c0d0d2}
+:root[data-theme="dark"] .sidebar .nav a:hover{background:#1b3541;color:#f4f8f8}
+:root[data-theme="dark"] .sidebar .nav a.on,:root[data-theme="dark"] .sidebar .nav a[aria-current="location"]{border-color:#41687a;background:#1b3541;color:#a8d8ff}
+:root[data-theme="dark"] .sidebar .nav-caption{color:#9eb1b5}
+:root[data-theme="dark"] .hero-main .sub:first-child,:root[data-theme="dark"] .hero-main .hero-split,:root[data-theme="dark"] .hero-main #heroSince{color:#b9cdce}
+:root[data-theme="dark"] .hero-main .big{color:#f2f8f7}
+:root[data-theme="dark"] .market-research-meta,:root[data-theme="dark"] .market-mover,:root[data-theme="dark"] .market-mover-empty,:root[data-theme="dark"] .market-reference-item,:root[data-theme="dark"] .market-article{background:#14212b;border-color:#2d424a;color:#d7e5e4}
+:root[data-theme="dark"] .market-mover.pos{background:#183729;border-color:#2b5944;color:#a8dfbf}
+:root[data-theme="dark"] .market-mover.neg{background:#3a2428;border-color:#60363a;color:#f0b5b0}
+:root[data-theme="dark"] .market-range-controls{background:#1a2b34;border-color:#2d424a}
+:root[data-theme="dark"] .market-range-controls button{color:#a8bec0}
+:root[data-theme="dark"] .market-range-controls button[aria-pressed="true"],:root[data-theme="dark"] .market-select-listing[aria-current="true"]{background:#193249;color:#a8d8ff}
+:root[data-theme="dark"] .market-price-line strong,:root[data-theme="dark"] .market-reference-item strong{color:#eaf2f3}
+:root[data-theme="dark"] .market-research-note{background:#1a2b34;color:#d7e5e4}
+:root[data-theme="dark"] .market-research-note p,:root[data-theme="dark"] .market-article p,:root[data-theme="dark"] .market-chart-note,:root[data-theme="dark"] .market-research-disclaimer{color:#a8bec0}
+:root[data-theme="dark"] .market-article a{color:#9bc8ee}
+:root[data-theme="dark"] .market-search{color:#a8bec0}
+:root[data-theme="dark"] .market-empty-chart,:root[data-theme="dark"] .market-empty{background:#14212b;border-color:#38515a;color:#a8bec0}
