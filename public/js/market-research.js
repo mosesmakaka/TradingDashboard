@@ -22,28 +22,26 @@
     return list.length ? list[list.length - 1].quotes : {};
   }
   function listingMap() {
-    var result = {}, catalog = prices && prices.stocks || {}, history = snapshots();
-    Object.keys(catalog).forEach(function (ticker) {
-      var item = catalog[ticker] || {};
-      result[ticker] = { ticker: ticker, name: item.name || ticker, sector: item.sector || "Sector not provided", reference: item };
-    });
+    var catalog = prices && prices.stocks || {}, history = snapshots(), latestSnapshot = history[history.length - 1] || null;
+    var latest = latestSnapshot ? latestSnapshot.quotes || {} : {}, metadata = {};
     history.forEach(function (snapshot) {
       Object.keys(snapshot.quotes || {}).forEach(function (ticker) {
         var quote = snapshot.quotes[ticker] || {};
-        if (!result[ticker]) result[ticker] = { ticker: ticker, name: ticker, sector: "Sector not provided", reference: {} };
-        if (quote.name && result[ticker].name === ticker) result[ticker].name = quote.name;
-        if (quote.sector && result[ticker].sector === "Sector not provided") result[ticker].sector = quote.sector;
+        metadata[ticker] = metadata[ticker] || {};
+        if (quote.name) metadata[ticker].name = quote.name;
+        if (quote.sector) metadata[ticker].sector = quote.sector;
       });
     });
-    var latest = latestQuotes();
-    Object.keys(latest).forEach(function (ticker) {
-      var quote = latest[ticker] || {};
-      if (!result[ticker]) result[ticker] = { ticker: ticker, name: quote.name || ticker, sector: quote.sector || "Sector not provided", reference: {} };
-      if (quote.name && result[ticker].name === ticker) result[ticker].name = quote.name;
-      if (quote.sector && result[ticker].sector === "Sector not provided") result[ticker].sector = quote.sector;
-    });
-    return Object.keys(result).sort().map(function (ticker) {
-      var item = result[ticker]; item.quote = latest[ticker] || null; return item;
+    var universe = latestSnapshot ? Object.keys(latest) : Object.keys(catalog);
+    return universe.sort().map(function (ticker) {
+      var item = catalog[ticker] || {}, quote = latest[ticker] || {}, known = metadata[ticker] || {};
+      return {
+        ticker: ticker,
+        name: item.name || quote.name || known.name || ticker,
+        sector: item.sector || quote.sector || known.sector || "Sector not provided",
+        reference: item,
+        quote: latestSnapshot ? quote : null
+      };
     });
   }
   function quoteHistory(ticker) {
@@ -283,7 +281,10 @@
     if (location.hash === "#marketResearch") loadNews();
   }
   function setPrices(value) {
-    prices = value || null; renderCoverage(); renderSelected(); renderNews();
+    prices = value || null;
+    var map = listingMap();
+    if (!map.some(function (item) { return item.ticker === selected; })) selected = map.length ? map[0].ticker : "";
+    renderCoverage(); renderSelected(); renderNews();
   }
   function init(value, isStandalone) {
     prices = value || null; standalone = !!isStandalone;
