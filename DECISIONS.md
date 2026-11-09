@@ -34,6 +34,15 @@
 - Staging verification uses paper/sandbox data only. No live trade.
 - Production changes, DNS, spending, and real-user messaging each require their own approval.
 
+### Product and technical audit (main at 4039a7c954a9ef914659e149e888df7c318c1bd6)
+- **Screens/workflows:** README and `public/index.html` document summary, analyst notes, performance, allocation, watchlist/reference, holdings, risk, costs, records/M-Pesa reconciliation, login, and account management. The user supplied a preferred soft mint/sky/lilac visual reference; the review prototype adapts its visual language while retaining Ziidi's blue action color and financial status semantics.
+- **Runtime/contracts:** Browser-native HTML/CSS/JavaScript is served by both `server.js` and Cloudflare `worker.mjs`; dashboard root, private account data, and `/api/*` require a passkey session. Worker endpoints include `/api/health`, `POST /api/refresh`, `POST /api/mpesa/preview|import|reconcile|delete`, and `POST /api/insights`; `/data/portfolio.json` and `/data/prices.json` are authenticated. Mutating browser requests check same-origin; M-Pesa import/reconcile/delete require explicit consent/confirmation.
+- **Data/auth:** D1 migrations define users, per-user `user_dashboard_data`, passkey credentials, hashed sessions, challenges, invites, email tokens, rate limits, and shared market-cache metadata. Session tokens are hashed in storage; browser cookies are HttpOnly and SameSite=Strict (Secure on HTTPS), with a 12-hour session TTL. Current audit found no assumed schema change.
+- **Market data/calculations:** RapidAPI is preferred when its server-side key exists; MansaAPI is fallback. Public NSE quotes use a 30-minute shared cache; refreshed snapshots are stored per account with provider timestamps. Missing quotes fall back to a clearly estimated last-trade price; historical snapshot gaps are omitted rather than interpolated. Calculation coverage includes positions, cash and returns, waterfall, concentration/sector exposure, ranges, daily moves, fees, dividends, scenarios/sensitivity, order-book sell impact, and dated history.
+- **Privacy/external services:** Passkey-protected account data is not cached by the service worker; only allowlisted generic shell assets are cached. The optional Anthropic insight route sends the supplied portfolio context and question server-side when used. No OpenAI Ads Pixel or Conversions API pattern was found; do not add ad measurement until purpose, success events, consent/opt-out behavior, and the exact data shared with OpenAI are approved.
+- **Verification evidence:** Six existing suites cover calculations, market data, M-Pesa import/reconciliation, server/auth/tenant isolation, PWA cache boundaries, and UX/accessibility contracts. CI runs build and tests on Node 22.x and 24.x. The deployed Worker is still version 32 at 100%; Cloudflare reports Wrangler as deployment source, but not its Git SHA. A read-only browser visit to the live root redirected to the passkey sign-in screen; no account credentials or portfolio data were accessed.
+- **Remaining audit/design checks:** The real signed-in UI, first-run onboarding, desktop/mobile behavior with actual account data, assistive technology, and staging workflows remain unverified. The local review prototype uses labeled illustrative values and is awaiting the user's explicit design approval.
+
 ### Backlog correction
 - The brief `docs/NEXT_IMPROVEMENTS.md` was stale against later commits and `docs/PRODUCT_REDESIGN_PLAN.md`: accessible data-table disclosures and the motion/privacy/navigation updates are already recorded as implemented. Do not reopen completed work without a fresh code-level gap.
 - Retain current open gaps as candidates for audit and design: consistent currency/date/source formatting, navigation label consistency, empty-account and real-data layout review, and real-browser accessibility/visual/performance evidence. Verify each against current source before implementation.
@@ -42,5 +51,6 @@
 - GitHub: repository metadata, main branch, branches, open-PR search, README, package/configuration, CI workflow, test inventory, and product documentation (read-only).
 - ProductOS: organization/project/repository discovery (read-only).
 - Figma: authenticated account/plan status (read-only).
-- Cloudflare: account, Worker, deployment, version, and binding metadata (read-only).
+- Cloudflare: account, Worker script, deployment/version metadata, Workers subdomain, and public deployment routing (read-only).
+- Browser: read-only visit to the public Worker root confirmed a passkey sign-in redirect; no sign-in or private account access.
 - Linear: created the TradingDashboard roadmap project and five milestones.
