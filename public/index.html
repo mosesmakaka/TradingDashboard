@@ -254,15 +254,15 @@
       <div class="grid">
         <div class="panel span-12">
           <h3>Six-month scenarios</h3><p class="sub" id="scSub"></p>
-          <div class="chart" id="chScen"></div>
+          <div class="chart" id="chScen"></div><details class="chart-data"><summary>View scenario path by month as a table</summary><div id="scenarioPathData"></div></details>
           <div class="legend-inline">
             <span><i style="background:var(--red)"></i>Bear</span><span><i style="background:var(--blue)"></i>Base</span><span><i style="background:var(--green)"></i>Bull</span><span><i style="background:var(--gold)"></i>What you paid</span>
           </div>
           <div class="tablewrap" style="margin-top:14px"><table id="scTable" style="min-width:0"></table></div>
           <details class="assume"><summary>Change the scenario assumptions</summary>
-            <p class="sub" style="margin:8px 0">Six-month price change per stock, in percent. Saved on this device.</p>
+            <p class="sub" style="margin:8px 0">End-point price change per stock over the full scenario period, in percent. The model applies each change gradually and linearly each month. Saved on this device.</p>
             <div class="tablewrap"><table class="inputs" id="shockTable" style="min-width:0"></table></div>
-            <div class="assume-grid">
+            <div class="scenario-method"><p><strong>How this stress test works</strong></p><ul><li>Each stock moves in a straight line from its current saved quote to the percentage change you set at the end of the scenario period.</li><li>Cash stays unchanged; it is not exposed to stock-price shocks.</li><li>Expected dividends are based on the prior-year dividend record and your current share count. They are estimates, not declared or guaranteed payments.</li><li>With dividends enabled, estimated withholding tax is applied to those payments. The exit fee is applied only in the after-exit-fee comparison.</li><li>These scenarios do not model volatility, trading during the period, inflation, taxes beyond the selected withholding assumption, or changes in dividend policy.</li></ul></div><div class="assume-grid">
               <label class="field">Exit fee when you sell (%)<input type="number" id="exitFee" inputmode="decimal" step="0.1" min="0" max="10"></label>
               <label class="field">Dividend withholding tax (%)<input type="number" id="wht" inputmode="decimal" step="0.5" min="0" max="30"></label>
               <label class="check-inline"><input type="checkbox" id="divOn"> Count expected dividends</label>
