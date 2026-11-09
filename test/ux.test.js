@@ -50,6 +50,22 @@ test("holdings expose per-position quote provenance without inventing freshness"
   assert.match(css, /@media\(max-width:760px\)[\s\S]*?data-label="Quote status"/);
 });
 
+test("M-Pesa reconciliation reveals trade fields only when needed and summarizes selected mappings", () => {
+  const app = text("public/js/app.js");
+  const css = text("public/css/styles.css");
+  assert.match(app, /id="mpesaReviewSummary" aria-live="polite"/);
+  assert.match(app, /data-mpesa-trade-only hidden/);
+  assert.match(app, /cell\.hidden = action !== "trade"/);
+  assert.match(app, /invalidTrades/);
+  assert.match(app, /button\.disabled = !consent \|\| !consent\.checked \|\| selected === 0 \|\| invalidTrades > 0/);
+  assert.match(app, /Awaiting review/);
+  assert.match(app, /Cash applied/);
+  assert.match(app, /Trade recorded/);
+  assert.match(app, /Ignored/);
+  assert.match(css, /\.mpesa-review-summary/);
+  assert.match(css, /\.mpesa-state-ignored/);
+});
+
 test("trade ledger supports ticker and side filters with view-specific totals", () => {
   const html = text("public/index.html");
   const app = text("public/js/app.js");
