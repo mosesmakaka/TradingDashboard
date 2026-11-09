@@ -1073,8 +1073,10 @@
     $("#ledgerSide").addEventListener("change", renderRecords);
     $("#exportTrades").addEventListener("click", function () {
       function cell(value) { return '"' + String(value === undefined || value === null ? "" : value).replace(/"/g, '""') + '"'; }
-      var rows = [["trade_id", "date", "ticker", "side", "shares", "price_kes", "total_kes"]]
-        .concat(D.portfolio.trades.map(function (t) { return [t.id, t.date, t.ticker, t.side || "buy", t.qty, t.price, t.total]; }));
+      var rows = [["trade_id", "date", "ticker", "side", "shares", "price_kes", "gross_kes", "fee_kes", "fee_percent", "total_paid_or_received_kes"]]
+        .concat(model.fees.rows.map(function (t) {
+          return [t.id, t.date, t.ticker, t.side, t.qty, t.price, t.gross, t.fee, t.feePct, t.total];
+        }));
       var csv = rows.map(function (row) { return row.map(cell).join(","); }).join("\r\n");
       var url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
       var link = document.createElement("a");
