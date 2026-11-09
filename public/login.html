@@ -27,6 +27,12 @@
   [role=status]{min-height:1.5em;overflow-wrap:anywhere}
   .muted{font-size:.9rem}
   @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+  body{background:radial-gradient(ellipse at 8% 4%,#b8e6d7 0,transparent 38rem),radial-gradient(ellipse at 95% 3%,#d9d2f4 0,transparent 40rem),linear-gradient(135deg,#e4f4ec,#e8f0f8 58%,#f0ebfa);background-attachment:fixed}
+  main{border-color:rgb(255 255 255 / .8);background:rgb(249 252 251 / .9);box-shadow:0 26px 74px rgb(37 91 89 / .12);backdrop-filter:blur(16px)}
+  button{border-radius:999px}
+  @media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#0d1720;--surface:#14212b;--ink:#eaf2f3;--muted:#9eb1b5;--rule:#2d424a;--brand:#83b9e8;--brand-bg:#193249;--blue:#83b9e8} :root:not([data-theme="light"]) body{background:radial-gradient(ellipse at 10% 8%,#193b42 0,transparent 36rem),#0d1720} :root:not([data-theme="light"]) main{background:#14212b;border-color:#2d424a}}
+  @media(forced-colors:active){main,button,input{forced-color-adjust:auto}}
 </style>
 <link rel="stylesheet" href="/css/auth-redesign.css?v=20261109-1">
 </head>
