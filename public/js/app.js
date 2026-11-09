@@ -1069,6 +1069,8 @@
     $("#sellN").addEventListener("input", function (e) { var v = Math.floor(+e.target.value); state.sellN = v > 0 ? v : null; save(); renderSell(); });
     $("#todo").addEventListener("change", function (e) { var id = e.target.getAttribute("data-id"); if (id) { state.checks[id] = e.target.checked; save(); } });
     $("#printBtn").addEventListener("click", function () { try { window.print(); } catch (err) { /* blocked */ } });
+    $("#ledgerSearch").addEventListener("input", renderRecords);
+    $("#ledgerSide").addEventListener("change", renderRecords);
     $("#exportTrades").addEventListener("click", function () {
       function cell(value) { return '"' + String(value === undefined || value === null ? "" : value).replace(/"/g, '""') + '"'; }
       var rows = [["trade_id", "date", "ticker", "side", "shares", "price_kes", "total_kes"]]
