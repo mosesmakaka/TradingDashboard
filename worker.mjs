@@ -5,6 +5,7 @@ import {
   verifyRegistrationResponse
 } from "@simplewebauthn/server";
 import marketData from "./scripts/market-data.js";
+import marketNews from "./scripts/market-news.js";
 import mpesaImport from "./scripts/mpesa-import.js";
 
 const SESSION_TTL = 12 * 60 * 60 * 1000;
@@ -724,6 +725,10 @@ export default {
           }));
         }
         await ensureUserData(env, request, current.userId);
+        if (url.pathname === "/api/market/news" && request.method === "GET") {
+          const feed = await marketNews.getFeed({ env });
+          return withSecurityHeaders(request, json(200, feed));
+        }
         if (url.pathname === "/api/refresh" && request.method === "POST") {
           if (!sameOrigin(request)) { return withSecurityHeaders(request, json(403, { error: "Request origin not allowed." })); }
           const result = await marketData.refresh({ env, userId: current.userId });
