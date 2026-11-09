@@ -328,3 +328,17 @@ test("standalone build includes shared tokens and preserves the no-trading bound
   assert.match(standalone, /stored snapshot/);
   assert.doesNotMatch(standalone, /Place order|Submit trade|Buy shares|Sell shares/i);
 });
+
+
+test("command dialog trigger exposes its controlled state to assistive technology", () => {
+  const html = text("public/index.html");
+  const app = text("public/js/app.js");
+  assert.match(html, /id="navMore" aria-haspopup="dialog" aria-controls="commandDialog" aria-expanded="false"/);
+  assert.match(html, /<dialog id="commandDialog"[^>]*aria-labelledby="commandTitle"/);
+  assert.match(app, /function openCommandDialog\(\)/);
+  assert.match(app, /\$\("#navMore"\)\.setAttribute\("aria-expanded", "true"\)/);
+  assert.match(app, /\$\("#commandDialog"\)\.addEventListener\("close"/);
+  assert.match(app, /\$\("#navMore"\)\.setAttribute\("aria-expanded", "false"\)/);
+  assert.match(app, /\$\("#navMore"\)\.addEventListener\("click", openCommandDialog\)/);
+  assert.match(app, /e\.preventDefault\(\);\s*openCommandDialog\(\)/);
+});
