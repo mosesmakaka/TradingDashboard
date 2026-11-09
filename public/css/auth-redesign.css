@@ -1,0 +1,49 @@
+/* Shared visual language for sign-in and account management. */
+:root{
+  color-scheme:light;
+  --paper:#f1f5f8;--surface:#fff;--ink:#172d43;--muted:#728397;--rule:#e0e8ef;
+  --brand:#2879b9;--brand-bg:#eaf3fa;--blue:#2879b9;--on-accent:#fff;
+}
+body{
+  min-height:100vh;min-height:100svh;margin:0;padding:28px 18px;
+  display:grid;place-items:center;
+  background:radial-gradient(ellipse at 10% 8%,#dcecf7 0,transparent 36rem),#f1f5f8;
+  color:var(--ink);font:15px/1.6 "Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+main{
+  width:min(100%,480px);margin:0;padding:clamp(25px,5vw,40px);
+  border:1px solid #e1e9ef;border-radius:20px;background:#fff;
+  box-shadow:0 24px 70px rgb(22 47 69 / .12);
+}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:30px}
+.brand img{width:44px;height:44px;flex:none;border-radius:12px}
+.brand b{display:block;font-size:19px;line-height:1.25;letter-spacing:-.04em}
+.brand span{display:block;margin-top:2px;color:#728397;font-size:11px}
+h1{margin:0 0 8px;color:#172d43;font-size:25px;line-height:1.25;letter-spacing:-.04em}
+p{color:#728397}
+label{display:block;margin:17px 0 6px;color:#34495e;font-size:12px;font-weight:700}
+input{
+  width:100%;min-height:46px;padding:10px 12px;border:1px solid #dfe7ed;
+  border-radius:9px;background:#fff;color:#172d43;font:inherit;
+}
+button,a.button{
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:44px;margin:10px 8px 4px 0;padding:0 17px;
+  border:1px solid #2879b9;border-radius:9px;background:#2879b9;
+  color:#fff;font:inherit;font-size:13px;font-weight:700;text-decoration:none;cursor:pointer;
+}
+button:disabled{opacity:.6;cursor:wait}
+button.danger{border-color:#b43b42;background:#b43b42}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #2879b9;outline-offset:3px}
+[role=status]{min-height:1.5em;overflow-wrap:anywhere}
+.muted{font-size:12px;line-height:1.55}
+form{margin-top:14px}
+@media(min-width:700px){main{padding:40px}}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){color-scheme:dark;--paper:#0d1722;--surface:#152333;--ink:#eaf2f8;--muted:#9eb0c0;--rule:#2b4053}
+  :root:not([data-theme="light"]) body{background:#0d1722;color:#eaf2f8}
+  :root:not([data-theme="light"]) main{background:#152333;border-color:#2b4053}
+  :root:not([data-theme="light"]) h1{color:#eaf2f8}
+  :root:not([data-theme="light"]) input{background:#102031;border-color:#385067;color:#eaf2f8}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
