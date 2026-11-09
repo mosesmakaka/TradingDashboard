@@ -26,7 +26,7 @@
 ### Integration gates
 - ProductOS repository discovery returns the private TradingDashboard repository, so discovery is functioning. The available ProductOS interface does not expose the GitHub grant's exact scopes. Do not change permissions, create a ProductOS project, or import the repository without separate explicit approval.
 - ProductOS reports no projects in the granted organization.
-- Figma is optional at the user's direction. The review prototype is ready from existing repository tokens and verified behavior, refined with the user's preferred soft pastel reference; it awaits explicit approval before app implementation.
+- Figma is optional at the user's direction. The user approved the soft mint/sky/lilac design direction on 2026-11-09; implementation began on feature branches after that approval.
 
 ### Roadmap gates
 - No frontend redesign implementation before explicit approval of the complete desktop and mobile design prototype.
@@ -41,7 +41,7 @@
 - **Market data/calculations:** RapidAPI is preferred when its server-side key exists; MansaAPI is fallback. Public NSE quotes use a 30-minute shared cache; refreshed snapshots are stored per account with provider timestamps. Missing quotes fall back to a clearly estimated last-trade price; historical snapshot gaps are omitted rather than interpolated. Calculation coverage includes positions, cash and returns, waterfall, concentration/sector exposure, ranges, daily moves, fees, dividends, scenarios/sensitivity, order-book sell impact, and dated history.
 - **Privacy/external services:** Passkey-protected account data is not cached by the service worker; only allowlisted generic shell assets are cached. The optional Anthropic insight route sends the supplied portfolio context and question server-side when used. No OpenAI Ads Pixel or Conversions API pattern was found; do not add ad measurement until purpose, success events, consent/opt-out behavior, and the exact data shared with OpenAI are approved.
 - **Verification evidence:** Six existing suites cover calculations, market data, M-Pesa import/reconciliation, server/auth/tenant isolation, PWA cache boundaries, and UX/accessibility contracts. CI runs build and tests on Node 22.x and 24.x. The deployed Worker is still version 32 at 100%; Cloudflare reports Wrangler as deployment source, but not its Git SHA. A read-only browser visit to the live root redirected to the passkey sign-in screen; no account credentials or portfolio data were accessed.
-- **Remaining audit/design checks:** The real signed-in UI, first-run onboarding, desktop/mobile behavior with actual account data, assistive technology, and staging workflows remain unverified. The local review prototype uses labeled illustrative values and is awaiting the user's explicit design approval.
+- **Remaining audit/design checks:** The real signed-in UI, first-run onboarding, desktop/mobile behavior with actual account data, assistive technology, and authenticated staging workflows remain unverified. The user approved the responsive prototype direction on 2026-11-09; the all-listings research page was added from the user's sketch.
 
 - **Browser review:** direct rendered-browser inspection of the public Worker root showed a redirect to the passkey login screen. No credentials were entered and no portfolio records were accessed. BrowserAct CLI is not installed and `uv` is unavailable; ProductOS's browser actions require a project execution context, which remains intentionally uncreated. The user environment's browser was used for the read-only check.
 - **Ads conversions:** the named setup guidance applies to advertiser event measurement, but the product brief defines a private personal financial dashboard and no ad-conversion purpose or consent/opt-out path. No Pixel/CAPI code or analytics package matched in the reviewed app/config files. Defer instrumentation until the user approves purpose, events, and exact data sent.
@@ -57,3 +57,28 @@
 - Cloudflare: account, Worker script, deployment/version metadata, Workers subdomain, and public deployment routing (read-only).
 - Browser: read-only visit to the public Worker root confirmed a passkey sign-in redirect; no sign-in or private account access.
 - Linear: created the TradingDashboard roadmap project and five milestones.
+
+
+## 2026-11-09 — Design approval, preview isolation, and tool review
+
+### Design and implementation
+- The user approved the soft mint/sky/lilac direction and confirmed Figma is optional. The design gate is passed.
+- [PR #18](https://github.com/mosesmakaka/TradingDashboard/pull/18) contains the approved dashboard restyle. [PR #19](https://github.com/mosesmakaka/TradingDashboard/pull/19) adds the NSE market-research page and Business Daily headlines. Both remain open; neither is merged.
+- PR #19's latest GitHub Actions run is Node.js CI run #96 and passed on Node 22 and 24.
+- Themely displayed the "NSE Portfolio — Soft Mint Analytics" token set as a visual direction check. It did not introduce a new API, data, or production change.
+
+### Staging and privacy
+- A Cloudflare Worker Preview is live at https://tradingdashboard-market-research-nse-portfolio-dashboard.moseskax.workers.dev. Its build uses `wrangler.preview.toml` and the generated `dist/preview-public` assets, not the production Wrangler configuration.
+- Created a dedicated D1 database named `nse-portfolio-dashboard-staging` and applied the existing `0001_initial.sql` and `0002_multi_user.sql` migrations. The stage contains one legacy owner row and zero portfolio-data, credential, or session rows.
+- The repository's bundled portfolio data contains account-specific trades, so the preview asset builder replaces it with an empty sandbox portfolio and removes stored quote, watchlist, and price-history data before deployment. The preview files are visibly labeled "Sandbox preview only".
+- A one-time `AUTH_SETUP_TOKEN` is stored only in Cloudflare's secret preview-build settings. It is not committed or recorded here. The user can use the token shared in this task to create a passkey for this isolated preview.
+- The latest production deployment remains the pre-existing Worker version at 100% traffic. No production deploy, DNS change, or live trade occurred. Cloudflare D1 pricing includes this second database on both Free and Paid plans; the staging checks use only included capacity.
+
+### Named tool review
+- The standalone BrowserAct CLI and `uv` are unavailable. ProductOS's built-in browser actions require a ProductOS project execution context; none was created or imported under the user's restriction. Use the available browser UI for the preview instead.
+- No OpenAI Ads Pixel or Conversions API pattern exists in the reviewed repository. No measurement was added: the app is a private financial dashboard, and there is no approved advertising purpose, conversion event, or consent/opt-out path. Current OpenAI Ads documentation instructs advertisers to load the measurement pixel only after collecting any consent required for measurement.
+- Figma was not used, as the user explicitly said it was unnecessary.
+
+### Current release gates
+- Authenticated staging verification still needs a first sandbox passkey and browser review of the signed-in dashboard and market page.
+- PR review/merge, production release, DNS, spending beyond included platform capacity, and messaging real users remain separate gates.
