@@ -47,3 +47,11 @@ form{margin-top:14px}
   :root:not([data-theme="light"]) input{background:#102031;border-color:#385067;color:#eaf2f8}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+/* The account-access surface is intentionally wider than the sign-in card. */
+body:has(#keys) main{width:min(100%,760px)}
+body:has(#keys) #keys{margin:20px 0;padding:16px;border:1px solid var(--rule);border-radius:12px;background:#f7fafc}
+body:has(#keys) form{margin-top:14px;padding:16px;border:1px solid var(--rule);border-radius:12px;background:#fbfcfd}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) body:has(#keys) #keys,
+  :root:not([data-theme="light"]) body:has(#keys) form{background:#102031;border-color:#2b4053}
+}
