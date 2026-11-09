@@ -502,7 +502,24 @@
       if (state.holdingSort === "ticker") { return av < bv ? -1 : (av > bv ? 1 : 0); }
       return bv - av;
     });
-    $("#holdingCount").textContent = "Showing " + rows.length + " of " + m.rows.length + " holdings";
+    var pricedCount = m.rows.filter(function (row) { return !row.estimated; }).length;
+    var rowCount = m.rows.length;
+    var staleCount = m.stale.length;
+    $("#holdingsMarketValue").textContent = money(s.holdings);
+    $("#holdingsMarketNote").textContent = "Shares only · " + money(s.cash) + " cash shown in account value";
+    $("#holdingsCost").textContent = money(s.cost);
+    $("#holdingsReturn").textContent = money(s.pl, { plus: true });
+    $("#holdingsReturn").className = "num " + cls(s.pl);
+    $("#holdingsReturnNote").textContent = pct(s.plPct) + " against recorded cost";
+    $("#holdingsCoverage").textContent = rowCount ? pricedCount + " / " + rowCount : "—";
+    $("#holdingsCoverage").className = "num" + (pricedCount < rowCount || staleCount ? " coverage-warning" : "");
+    $("#holdingsCoverageNote").textContent = !rowCount
+      ? "No stock positions recorded"
+      : (rowCount - pricedCount) + " estimated · " + staleCount + " older quote" + (staleCount === 1 ? "" : "s") + (m.asOf ? " · snapshot " + dFull(m.asOf) : "");
+    $("#holdingCount").textContent = query
+      ? "Showing " + rows.length + " of " + rowCount + " holdings"
+      : rowCount + " holding" + (rowCount === 1 ? "" : "s");
+    $("#clearHoldingSearch").hidden = !query;
     var body = rows.map(function (r) {
       var st = m.stocks[r.ticker] || {}, hasRange = Number.isFinite(st.lo52) && Number.isFinite(st.hi52) && st.hi52 > st.lo52;
       var pos = calc.rangePosition(r.px, st.lo52, st.hi52);
@@ -530,7 +547,8 @@
     }).join("");
     var total = query || !m.rows.length ? "" : '<tr><td class="stk" data-label="Stock"><b>Total shares</b></td><td class="num" data-label="Shares">' + nf(calc.sum(m.rows, function (r) { return r.shares; }), 0) + '</td><td data-label="Average cost"></td><td data-label="Price"></td><td class="num" data-label="Value (' + cn + ')"><b>' + numFmt(conv(s.holdings), false, 2) + '</b></td><td class="num" data-label="Share">100%</td><td class="num ' + cls(s.pl) + '" data-label="Gain or loss"><b>' + numFmt(conv(s.pl), true, 2) + '</b></td><td class="num ' + cls(s.pl) + '" data-label="Return"><b>' + pct(s.plPct) + "</b></td><td></td><td></td></tr>";
     var empty = query ? "No holdings match this filter." : "No holdings are recorded yet.";
-    $("#holdTable").innerHTML = "<thead><tr><th>Stock</th><th>Shares</th><th>Avg cost (KSh)</th><th>Price (KSh)</th><th>Value (" + cn + ")</th><th>Share</th><th>Gain or loss (" + cn + ")</th><th>Return</th><th>52-week range (KSh)</th><th>6 months</th></tr></thead><tbody>" + (body || '<tr><td colspan="10" class="wrap">' + empty + "</td></tr>") + total + "</tbody>";
+    $("#holdTable").setAttribute("aria-label", "Portfolio holdings and quote details");
+    $("#holdTable").innerHTML = "<caption class=\"sr-only\">Portfolio holdings with share quantity, average cost, saved price, market value, weight, return and reference range</caption><thead><tr><th scope=\"col\">Stock</th><th scope=\"col\">Shares</th><th scope=\"col\">Avg cost (KSh)</th><th scope=\"col\">Price (KSh)</th><th scope=\"col\">Value (" + cn + ")</th><th scope=\"col\">Share</th><th scope=\"col\">Gain or loss (" + cn + ")</th><th scope=\"col\">Return</th><th scope=\"col\">52-week range (KSh)</th><th scope=\"col\">6 months</th></tr></thead><tbody>" + (body || '<tr><td colspan="10" class="wrap">' + empty + "</td></tr>") + total + "</tbody>";
   }
 
   function renderWatchlist() {
@@ -936,6 +954,12 @@
     $("#themeMode").value = state.theme; $("#densityMode").value = state.density; $("#colorblindMode").checked = state.colorblind;
     $("#motionMode").value = state.motion; $("#calmMode").checked = state.calmMode;
     $("#holdingSearch").addEventListener("input", function (e) { state.holdingSearch = e.target.value; renderHoldings(); });
+    $("#clearHoldingSearch").addEventListener("click", function () {
+      state.holdingSearch = "";
+      $("#holdingSearch").value = "";
+      renderHoldings();
+      $("#holdingSearch").focus();
+    });
     $("#holdingSort").value = state.holdingSort;
     $("#holdingSort").addEventListener("change", function (e) { state.holdingSort = e.target.value; save(); renderHoldings(); });
     $("#instrumentSearch").addEventListener("input", function (e) { state.instrumentSearch = e.target.value; renderWatchlist(); });
