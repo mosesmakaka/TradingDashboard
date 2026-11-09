@@ -29,6 +29,117 @@ function contrastRatio(foreground, background) {
   return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 }
 
+
+
+
+
+test("holdings expose per-position quote provenance without inventing freshness", () => {
+  const html = text("public/index.html");
+  const app = text("public/js/app.js");
+  const css = text("public/css/styles.css");
+  assert.match(html, /Quote status shows whether each price matches the latest saved snapshot/);
+  assert.match(app, /status-estimated[\s\S]*?last recorded trade price/);
+  assert.match(app, /status-unknown[\s\S]*?Date unavailable/);
+  assert.ok(app.includes("r.quoteDate !== m.asOf"), "older quote state compares the quote date with the latest snapshot");
+  assert.match(app, /status-current[\s\S]*?Snapshot date/);
+  assert.match(app, /Quote status/);
+  assert.match(app, /data-label="Quote status"/);
+  assert.match(app, /colspan="11"/);
+  assert.ok(css.includes(".quote-status.status-current") || css.includes(".quote-status\\.status-current"));
+  assert.match(css, /@media\(max-width:760px\)[\s\S]*?data-label="Quote status"/);
+});
+
+test("M-Pesa reconciliation reveals trade fields only when needed and summarizes selected mappings", () => {
+  const app = text("public/js/app.js");
+  const css = text("public/css/styles.css");
+  assert.match(app, /id="mpesaReviewSummary" aria-live="polite"/);
+  assert.match(app, /data-mpesa-trade-only hidden/);
+  assert.match(app, /cell\.hidden = action !== "trade"/);
+  assert.match(app, /data-mpesa-trade-head hidden/);
+  assert.match(app, /cell\.hidden = !showTradeColumns/);
+  assert.match(app, /stateLabels\[stateName\] \|\| stateName/);
+  assert.match(app, /invalidTrades/);
+  assert.match(app, /button\.disabled = !consent \|\| !consent\.checked \|\| selected === 0 \|\| invalidTrades > 0/);
+  assert.match(app, /Awaiting review/);
+  assert.match(app, /Cash applied/);
+  assert.match(app, /Trade recorded/);
+  assert.match(app, /Ignored/);
+  assert.match(css, /\.mpesa-review-summary/);
+  assert.match(css, /\.mpesa-state-ignored/);
+});
+
+test("trade ledger supports ticker and side filters with view-specific totals", () => {
+  const html = text("public/index.html");
+  const app = text("public/js/app.js");
+  const css = text("public/css/styles.css");
+  assert.match(html, /id="ledgerSearch"/);
+  assert.match(html, /id="ledgerSide"/);
+  assert.match(html, /id="ledgerSummary" aria-live="polite"/);
+  assert.match(html, /Export all trades CSV/);
+  assert.match(app, /var allRows = m\.fees\.rows\.slice\(\)\.reverse\(\)/);
+  assert.match(app, /r\.ticker\.toUpperCase\(\)\.indexOf\(query\) >= 0/);
+  assert.match(app, /side === "all" \|\| r\.side === side/);
+  assert.match(app, /filteredGross/);
+  assert.match(app, /filteredFees/);
+  assert.match(app, /"gross_kes", "fee_kes", "fee_percent", "total_paid_or_received_kes"/);
+  assert.match(app, /model\.fees\.rows\.map/);
+  assert.match(app, /No trades match these filters/);
+  assert.match(app, /scope="col"/);
+  assert.match(app, /\$\("#ledgerSearch"\)\.addEventListener\("input", renderRecords\)/);
+  assert.match(app, /\$\("#ledgerSide"\)\.addEventListener\("change", renderRecords\)/);
+  assert.match(css, /\.record-summary/);
+});
+
+test("risk scenarios explain assumptions and expose monthly values accessibly", () => {
+  const html = text("public/index.html");
+  const app = text("public/js/app.js");
+  const css = text("public/css/styles.css");
+  assert.match(html, /scenarioPathData/);
+  assert.match(html, /End-point price change per stock over the full scenario period/);
+  assert.match(html, /Cash stays unchanged/);
+  assert.match(html, /prior-year dividend record/);
+  assert.match(html, /not declared or guaranteed payments/);
+  assert.match(html, /do not model volatility/);
+  assert.match(app, /Monthly scenario values: share value plus dividends and total account value/);
+  assert.match(app, /scope="colgroup"/);
+  assert.match(app, /s\.account \? \(e\.account \/ s\.account - 1\) \* 100 : 0/);
+  assert.match(app, /s\.cost \? \(e\.total \/ s\.cost - 1\) \* 100 : 0/);
+  assert.match(css, /\.scenario-method/);
+});
+
+test("allocation exposes account and sector data tables with concentration guidance", () => {
+  const html = text("public/index.html");
+  const app = text("public/js/app.js");
+  for (const id of ["allocationData", "sectorData"]) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  assert.match(html, /View account allocation as a table/);
+  assert.match(html, /View sector exposure as a table/);
+  assert.match(html, /How to interpret these measures/);
+  assert.match(html, /Cash is excluded from holdings concentration/);
+  assert.match(app, /Account allocation by holding and cash/);
+  assert.match(app, /Sector exposure as a share of total account value/);
+  assert.match(app, /s\.account > 0 \? x\.value \/ s\.account \* 100 : 0/);
+  assert.match(app, /effective positions, equivalent to this many equal-sized holdings/);
+});
+
+test("performance charts expose equivalent accessible data tables", () => {
+  const html = text("public/index.html");
+  const app = text("public/js/app.js");
+  for (const id of ["waterfallData", "plBarsData", "deployData"]) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  assert.match(html, /View contribution data as a table/);
+  assert.match(html, /View stock performance as a table/);
+  assert.match(html, /View contributions by date as a table/);
+  assert.match(app, /Portfolio value change contributions/);
+  assert.match(app, /Gain or loss by stock against recorded cost/);
+  assert.match(app, /Cumulative amount paid for shares by date/);
+  assert.match(app, /steps\.map\(function \(step\)/);
+  assert.match(app, /rawSteps\.map\(function \(step\)/);
+  assert.match(app, /rows\.slice\(\)\.sort\(function \(a, b\) \{ return b\.pl - a\.pl; \}\)/);
+});
+
 test("dashboard exposes device settings, watchlist, and keyboard navigation", () => {
   const html = text("public/index.html");
   const app = text("public/js/app.js");
@@ -46,6 +157,13 @@ test("dashboard exposes device settings, watchlist, and keyboard navigation", ()
   assert.match(html, /id="refreshStatus" role="status"/);
   assert.match(html, /id="navMore"/);
   assert.match(html, /id="holdingSearch"/);
+  assert.match(html, /id="holdingsOverview" aria-label="Holdings summary"/);
+  assert.match(html, /id="holdingsMarketValue"/);
+  assert.match(html, /id="holdingsCost"/);
+  assert.match(html, /id="holdingsReturn"/);
+  assert.match(html, /id="holdingsCoverage"/);
+  assert.match(html, /id="clearHoldingSearch"/);
+  assert.match(html, /aria-controls="holdTable"/);
   assert.match(html, /id="historyData"/);
   assert.match(html, /id="portfolioPulse"/);
   assert.match(html, /id="pulseReturnGauge"/);
@@ -71,6 +189,9 @@ test("dashboard exposes device settings, watchlist, and keyboard navigation", ()
   assert.match(app, /data-watch-add/);
   assert.match(app, /data-watch-remove/);
   assert.match(app, /No holdings are recorded yet/);
+  assert.match(app, /holdingsCoverageNote/);
+  assert.match(app, /Portfolio holdings with share quantity/);
+  assert.match(app, /clearHoldingSearch/);
   assert.match(app, /No portfolio activity yet|No holdings yet/);
   assert.match(app, /createObjectURL\(new Blob/);
   assert.match(tokens, /--surface-1:/);
@@ -214,4 +335,39 @@ test("standalone build includes shared tokens and preserves the no-trading bound
   assert.match(standalone, /Watchlist and market reference/);
   assert.match(standalone, /stored snapshot/);
   assert.doesNotMatch(standalone, /Place order|Submit trade|Buy shares|Sell shares/i);
+});
+
+
+test("command dialog trigger exposes its controlled state to assistive technology", () => {
+  const html = text("public/index.html");
+  const app = text("public/js/app.js");
+  assert.match(html, /id="navMore" aria-haspopup="dialog" aria-controls="commandDialog" aria-expanded="false"/);
+  assert.match(html, /<dialog id="commandDialog"[^>]*aria-labelledby="commandTitle"/);
+  assert.match(app, /function openCommandDialog\(\)/);
+  assert.match(app, /\$\("#navMore"\)\.setAttribute\("aria-expanded", "true"\)/);
+  assert.match(app, /\$\("#commandDialog"\)\.addEventListener\("close"/);
+  assert.match(app, /\$\("#navMore"\)\.setAttribute\("aria-expanded", "false"\)/);
+  assert.match(app, /\$\("#navMore"\)\.addEventListener\("click", openCommandDialog\)/);
+  assert.match(app, /e\.preventDefault\(\);\s*openCommandDialog\(\)/);
+});
+
+
+test("dashboard uses the full responsive Ziidi Assist redesign across entry points", () => {
+  const html = text("public/index.html");
+  const css = text("public/css/dashboard-redesign.css");
+  const login = text("public/login.html");
+  const manage = text("public/manage.html");
+  const authCss = text("public/css/auth-redesign.css");
+
+  assert.ok(html.includes("dashboard-redesign.css?v="));
+  assert.ok(html.includes('class="sidebar-brand"'));
+  assert.ok(html.includes('class="page-intro"'));
+  assert.ok(css.includes(".sidebar{") && css.includes("position:fixed"));
+  assert.ok(css.includes(".hero-main{") && css.includes(".hero-chart{"));
+  assert.ok(css.includes("@media(max-width:760px)") && css.includes("inset:auto 0 0"));
+  assert.ok(css.includes(".appbar .brand-row{display:contents}"));
+  assert.ok(css.includes("prefers-color-scheme:dark"));
+  assert.ok(login.includes("auth-redesign.css?v="));
+  assert.ok(manage.includes("auth-redesign.css?v="));
+  assert.ok(authCss.includes(".brand img{width:44px;height:44px"));
 });

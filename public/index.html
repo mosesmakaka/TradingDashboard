@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="css/styles.css">
 <link rel="stylesheet" href="css/design-tokens.css">
 <link rel="stylesheet" href="css/product-shell.css">
+<link rel="stylesheet" href="css/dashboard-redesign.css?v=20261109-1">
 </head>
 <body>
 <a class="skip-link" href="#app">Skip to dashboard</a>
@@ -56,6 +57,10 @@
 
 <div class="workspace">
   <aside class="sidebar" aria-label="Dashboard navigation">
+    <a class="sidebar-brand" href="#summary" aria-label="Ziidi Assist overview">
+      <span class="sidebar-brand-mark" aria-hidden="true">Z</span>
+      <span><strong>Ziidi Assist</strong><small>NSE PORTFOLIO</small></span>
+    </a>
     <nav class="nav" aria-label="Sections">
       <div class="nav-group">
         <span class="nav-caption">OVERVIEW</span>
@@ -79,7 +84,7 @@
         <a href="#records" data-mobile="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8m-8 4h8m-8 4h8m-8 4h5M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/></svg><span>Records</span></a>
         <a href="#mpesa"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>M-Pesa import</span></a>
       </div>
-      <button type="button" class="nav-more" id="navMore" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg><span>More</span></button>
+      <button type="button" class="nav-more" id="navMore" aria-haspopup="dialog" aria-controls="commandDialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg><span>More</span></button>
     </nav>
   </aside>
   <div class="shell">
@@ -105,6 +110,11 @@
 
   <main id="app" tabindex="-1" aria-label="Portfolio dashboard" aria-busy="true" hidden>
     <h1 class="sr-only">Portfolio dashboard</h1>
+    <header class="page-intro">
+      <p class="eyebrow">PORTFOLIO / OVERVIEW</p>
+      <h2>Portfolio overview</h2>
+      <p>A clear view of your holdings, performance and market-data freshness.</p>
+    </header>
     <section id="summary">
       <div class="hero">
         <div class="hero-main">
@@ -194,18 +204,18 @@
     <section id="performance">
       <header class="sec-head"><h2>Performance</h2><p>What you paid, what it is worth, and where the difference comes from.</p></header>
       <div class="grid">
-        <div class="panel span-7"><h3>What changed your portfolio value</h3><p class="sub" id="wfSub"></p><div class="chart" id="chWaterfall"></div></div>
-        <div class="panel span-5"><h3>Gain or loss by stock</h3><p class="sub">Against what you paid, fees included</p><div id="plBars"></div></div>
-        <div class="panel span-12"><h3>When the money went in</h3><p class="sub">Total paid for all buys, including fees, by date</p><div class="chart" id="chDeploy"></div></div>
+        <div class="panel span-7"><h3>What changed your portfolio value</h3><p class="sub" id="wfSub"></p><div class="chart" id="chWaterfall"></div><details class="chart-data"><summary>View contribution data as a table</summary><div id="waterfallData"></div></details></div>
+        <div class="panel span-5"><h3>Gain or loss by stock</h3><p class="sub">Against what you paid, fees included</p><div id="plBars"></div><details class="chart-data"><summary>View stock performance as a table</summary><div id="plBarsData"></div></details></div>
+        <div class="panel span-12"><h3>When the money went in</h3><p class="sub">Total paid for all buys, including fees, by date</p><div class="chart" id="chDeploy"></div><details class="chart-data"><summary>View contributions by date as a table</summary><div id="deployData"></div></details></div>
       </div>
     </section>
 
     <section id="allocation">
       <header class="sec-head"><h2>Allocation</h2><p>How the account is split between stocks, sectors and cash.</p></header>
       <div class="grid">
-        <div class="panel span-5 donut-panel"><h3>Account split</h3><div class="donut-wrap"><div id="chDonut"></div><div class="legend" id="legend"></div></div></div>
-        <div class="panel span-7"><h3>Sector exposure</h3><p class="sub">Share of the whole account</p><div id="sectors"></div></div>
-        <div class="panel span-12"><h3>Concentration</h3><div class="conc" id="conc"></div></div>
+        <div class="panel span-5 donut-panel"><h3>Account split</h3><p class="sub">Share positions and cash as a proportion of total account value</p><div class="donut-wrap"><div id="chDonut"></div><div class="legend" id="legend"></div></div><details class="chart-data"><summary>View account allocation as a table</summary><div id="allocationData"></div></details></div>
+        <div class="panel span-7"><h3>Sector exposure</h3><p class="sub">Share of the whole account, including cash as its own category</p><div id="sectors"></div><details class="chart-data"><summary>View sector exposure as a table</summary><div id="sectorData"></div></details></div>
+        <div class="panel span-12"><h3>Concentration</h3><p class="sub">Measures how much the share portfolio depends on a small number of positions. Cash is excluded from holdings concentration.</p><div class="conc" id="conc"></div><details class="chart-data"><summary>How to interpret these measures</summary><div class="concentration-guide"><p><strong>Largest position:</strong> the biggest holding as a share of all share holdings; the account percentage also reflects cash.</p><p><strong>Top two:</strong> combined share of the two largest holdings. A higher figure means more of the share portfolio sits in fewer names.</p><p><strong>Effective positions:</strong> an intuitive equivalent number of equally sized holdings, derived from the concentration index. It is not the literal number of stocks held.</p><p><strong>Herfindahl index:</strong> sum of squared holding weights on a 0–10,000 scale. It is 10,000 for one holding and falls as holdings become more evenly distributed.</p></div></details></div>
       </div>
     </section>
 
@@ -222,11 +232,30 @@
     </section>
 
     <section id="holdings">
-      <header class="sec-head"><h2>Holdings</h2><p>Average cost includes the fees you paid. The strip shows where the selected quote sits inside its 52-week range.</p></header>
+      <header class="sec-head"><h2>Holdings</h2><p>Average cost includes recorded buy fees. Quote status shows whether each price matches the latest saved snapshot, is older, or is an estimate based on your last recorded trade.</p></header>
+      <div class="holdings-overview" id="holdingsOverview" aria-label="Holdings summary">
+        <article class="holding-metric">
+          <span>Market value</span><strong class="num" id="holdingsMarketValue">—</strong>
+          <small id="holdingsMarketNote">Share positions only</small>
+        </article>
+        <article class="holding-metric">
+          <span>Recorded cost</span><strong class="num" id="holdingsCost">—</strong>
+          <small>Includes recorded buy fees</small>
+        </article>
+        <article class="holding-metric">
+          <span>Gain or loss</span><strong class="num" id="holdingsReturn">—</strong>
+          <small id="holdingsReturnNote">Against recorded cost</small>
+        </article>
+        <article class="holding-metric">
+          <span>Price coverage</span><strong class="num" id="holdingsCoverage">—</strong>
+          <small id="holdingsCoverageNote">Based on saved quote data</small>
+        </article>
+      </div>
       <div class="hold-controls">
-        <label class="field grow">Filter holdings<input id="holdingSearch" type="search" autocomplete="off" placeholder="Ticker or company name"></label>
-        <label class="field">Sort by<select id="holdingSort"><option value="value">Market value</option><option value="pl">Gain or loss</option><option value="weight">Portfolio weight</option><option value="ticker">Ticker</option></select></label>
-        <span class="sub" id="holdingCount" aria-live="polite"></span>
+        <label class="field grow">Find a holding<input id="holdingSearch" type="search" autocomplete="off" placeholder="Search by ticker or company name" aria-controls="holdTable"></label>
+        <button type="button" class="btn ghost" id="clearHoldingSearch" hidden>Clear filter</button>
+        <label class="field">Sort by<select id="holdingSort" aria-label="Sort holdings"><option value="value">Market value</option><option value="pl">Gain or loss</option><option value="weight">Portfolio weight</option><option value="ticker">Ticker</option></select></label>
+        <span class="sub" id="holdingCount" role="status" aria-live="polite"></span>
       </div>
       <div class="tablewrap"><table class="holdtable" id="holdTable"></table></div>
     </section>
@@ -236,15 +265,15 @@
       <div class="grid">
         <div class="panel span-12">
           <h3>Six-month scenarios</h3><p class="sub" id="scSub"></p>
-          <div class="chart" id="chScen"></div>
+          <div class="chart" id="chScen"></div><details class="chart-data"><summary>View scenario path by month as a table</summary><div id="scenarioPathData"></div></details>
           <div class="legend-inline">
             <span><i style="background:var(--red)"></i>Bear</span><span><i style="background:var(--blue)"></i>Base</span><span><i style="background:var(--green)"></i>Bull</span><span><i style="background:var(--gold)"></i>What you paid</span>
           </div>
           <div class="tablewrap" style="margin-top:14px"><table id="scTable" style="min-width:0"></table></div>
           <details class="assume"><summary>Change the scenario assumptions</summary>
-            <p class="sub" style="margin:8px 0">Six-month price change per stock, in percent. Saved on this device.</p>
+            <p class="sub" style="margin:8px 0">End-point price change per stock over the full scenario period, in percent. The model applies each change gradually and linearly each month. Saved on this device.</p>
             <div class="tablewrap"><table class="inputs" id="shockTable" style="min-width:0"></table></div>
-            <div class="assume-grid">
+            <div class="scenario-method"><p><strong>How this stress test works</strong></p><ul><li>Each stock moves in a straight line from its current saved quote to the percentage change you set at the end of the scenario period.</li><li>Cash stays unchanged; it is not exposed to stock-price shocks.</li><li>Expected dividends are based on the prior-year dividend record and your current share count. They are estimates, not declared or guaranteed payments.</li><li>With dividends enabled, estimated withholding tax is applied to those payments. The exit fee is applied only in the after-exit-fee comparison.</li><li>These scenarios do not model volatility, trading during the period, inflation, taxes beyond the selected withholding assumption, or changes in dividend policy.</li></ul></div><div class="assume-grid">
               <label class="field">Exit fee when you sell (%)<input type="number" id="exitFee" inputmode="decimal" step="0.1" min="0" max="10"></label>
               <label class="field">Dividend withholding tax (%)<input type="number" id="wht" inputmode="decimal" step="0.5" min="0" max="30"></label>
               <label class="check-inline"><input type="checkbox" id="divOn"> Count expected dividends</label>
@@ -278,7 +307,8 @@
       <div class="grid">
         <div class="span-12">
           <h3 class="blockh">Trade ledger</h3>
-          <div class="record-actions"><button type="button" class="btn ghost" id="exportTrades">Export trades CSV</button><span class="sub" id="exportStatus" role="status" aria-live="polite"></span></div>
+          <div class="record-toolbar"><div class="record-filters"><label class="field">Find a ticker<input id="ledgerSearch" type="search" placeholder="e.g. SCOM" autocomplete="off"></label><label class="field">Trade type<select id="ledgerSide"><option value="all">All trades</option><option value="buy">Buys</option><option value="sell">Sells</option></select></label></div><div class="record-actions"><button type="button" class="btn ghost" id="exportTrades">Export all trades CSV</button><span class="sub" id="exportStatus" role="status" aria-live="polite"></span></div></div>
+          <div class="record-summary" id="ledgerSummary" aria-live="polite"></div>
           <div class="tablewrap"><table id="ledger"></table></div>
         </div>
         <div class="panel span-12" id="mpesa">

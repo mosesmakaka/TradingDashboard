@@ -214,7 +214,7 @@ test("Worker exposes only generic PWA assets without a session", async () => {
       }
     }
   };
-  for (const asset of ["/manifest.webmanifest", "/offline.html", "/css/offline.css", "/css/design-tokens.css", "/icons/ziidi-mark.svg", "/icons/icon-192.png"]) {
+  for (const asset of ["/manifest.webmanifest", "/offline.html", "/css/offline.css", "/css/design-tokens.css", "/css/auth-redesign.css", "/icons/ziidi-mark.svg", "/icons/icon-192.png"]) {
     const response = await worker.fetch(new Request("https://ziidi.example" + asset), env);
     assert.equal(response.status, 200, asset);
   }
