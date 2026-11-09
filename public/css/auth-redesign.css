@@ -55,3 +55,14 @@ body:has(#keys) form{margin-top:14px;padding:16px;border:1px solid var(--rule);b
   :root:not([data-theme="light"]) body:has(#keys) #keys,
   :root:not([data-theme="light"]) body:has(#keys) form{background:#102031;border-color:#2b4053}
 }
+
+
+/* Shared pastel surface for account access. */
+:root{--paper:#e7f4ef;--surface:#f9fcfb;--ink:#17272a;--muted:#526b6d;--rule:#d4e5e1;--brand:#245b91;--brand-bg:#e8f0f8;--blue:#245b91}
+body{background:radial-gradient(ellipse at 8% 4%,#b8e6d7 0,transparent 38rem),radial-gradient(ellipse at 95% 3%,#d9d2f4 0,transparent 40rem),linear-gradient(135deg,#e4f4ec,#e8f0f8 58%,#f0ebfa)}
+main{border-color:rgb(255 255 255 / .8);background:rgb(249 252 251 / .9);box-shadow:0 26px 74px rgb(37 91 89 / .12);backdrop-filter:blur(16px)}
+button,a.button{border-radius:999px}
+input,select,textarea{border-color:#cfdfdc;background:#fbfdfc;color:#17272a}
+:focus-visible{outline-color:#245b91}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#0d1720;--surface:#14212b;--ink:#eaf2f3;--muted:#9eb1b5;--rule:#2d424a;--brand:#83b9e8;--brand-bg:#193249;--blue:#83b9e8} :root:not([data-theme="light"]) body{background:radial-gradient(ellipse at 10% 8%,#193b42 0,transparent 36rem),#0d1720} :root:not([data-theme="light"]) main{background:#14212b;border-color:#2d424a}}
+@media(forced-colors:active){main,button,a.button,input{forced-color-adjust:auto}}
