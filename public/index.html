@@ -296,7 +296,8 @@
       <div class="grid">
         <div class="span-12">
           <h3 class="blockh">Trade ledger</h3>
-          <div class="record-actions"><button type="button" class="btn ghost" id="exportTrades">Export trades CSV</button><span class="sub" id="exportStatus" role="status" aria-live="polite"></span></div>
+          <div class="record-toolbar"><div class="record-filters"><label class="field">Find a ticker<input id="ledgerSearch" type="search" placeholder="e.g. SCOM" autocomplete="off"></label><label class="field">Trade type<select id="ledgerSide"><option value="all">All trades</option><option value="buy">Buys</option><option value="sell">Sells</option></select></label></div><div class="record-actions"><button type="button" class="btn ghost" id="exportTrades">Export all trades CSV</button><span class="sub" id="exportStatus" role="status" aria-live="polite"></span></div></div>
+          <div class="record-summary" id="ledgerSummary" aria-live="polite"></div>
           <div class="tablewrap"><table id="ledger"></table></div>
         </div>
         <div class="panel span-12" id="mpesa">
