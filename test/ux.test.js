@@ -58,6 +58,8 @@ test("dashboard exposes device settings, watchlist, and keyboard navigation", ()
   assert.doesNotMatch(html, /type="date" id="snap"/);
   assert.doesNotMatch(html, /id="latestSnapBtn"/);
   assert.match(html, /id="historyRangeControls" role="group" aria-label="Portfolio history range"/);
+  assert.match(html, /What changed your portfolio value/);
+  assert.doesNotMatch(html, /Where the loss comes from/);
   for (const range of ["1m", "3m", "6m", "1y", "all"]) {
     assert.match(html, new RegExp('data-history-range="' + range + '"'));
   }
