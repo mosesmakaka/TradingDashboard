@@ -14,8 +14,8 @@ Later commits and `docs/PRODUCT_REDESIGN_PLAN.md` record text/table disclosures 
 
 ## Now — readiness and audit
 
-1. **Confirm design-file access.** Identify the source Figma file and check whether the authenticated Starter account can inspect it. If access remains rate-limited, wait or use a user-provided export; do not upgrade or invent a substitute.
-   - Acceptance: source file and access state are recorded; the design milestone is either unblocked or clearly waiting on access.
+1. **Keep design tooling optional and prepare the prototype from verified product behavior.** The user has said Figma is not required. Use the repository's existing design tokens and product redesign documentation; record any concrete access blocker only if a later design need depends on it.
+   - Acceptance: a complete desktop/mobile prototype covers real-data and empty-account states, core workflows, and quote-source/freshness states. Obtain explicit user approval before implementation.
 2. **Review integration permissions.** ProductOS can discover the private GitHub repository, but the available integration tools do not reveal the connector's granted scopes.
    - Acceptance: only use a reviewed, appropriately limited grant. Do not change scopes, create a ProductOS project, or import the repository without separate explicit approval.
 3. **Reconcile the audit against current source.** Verify current screens, API routes, data shapes, calculation paths, providers, auth/tenant boundaries, privacy behavior, and test coverage before proposing backend work.
@@ -23,9 +23,9 @@ Later commits and `docs/PRODUCT_REDESIGN_PLAN.md` record text/table disclosures 
 
 ## Next — design and approved implementation
 
-4. **Complete the Figma prototype and user review.** Cover desktop and mobile, real-data and empty-account states, core portfolio workflows, and data-source/quote-freshness states.
+4. **Complete the design prototype and user review.** Figma is optional; the repository's existing design system and verified product behavior are the source of truth. Cover desktop and mobile, real-data and empty-account states, core portfolio workflows, and data-source/quote-freshness states.
    - Acceptance: the design maps to verified API capabilities; the user explicitly approves it before redesign implementation starts.
-5. **Resolve only verified product gaps after approval.** Candidate gaps from the existing audit are consistent currency/date/source formatting, navigation-label consistency, and hierarchy for real-data and empty-account states. Recheck current code and approved Figma before opening implementation work.
+5. **Resolve only verified product gaps after approval.** Candidate gaps from the existing audit are consistent currency/date/source formatting, navigation-label consistency, and hierarchy for real-data and empty-account states. Recheck current code and approved design prototype before opening implementation work.
    - Acceptance: each change has a specific user-visible outcome and preserves calculation, provenance, privacy, and account behavior.
 
 ## Then — verification and follow-on decisions
