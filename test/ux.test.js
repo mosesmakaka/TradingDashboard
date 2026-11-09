@@ -30,6 +30,23 @@ function contrastRatio(foreground, background) {
 }
 
 
+
+test("allocation exposes account and sector data tables with concentration guidance", () => {
+  const html = text("public/index.html");
+  const app = text("public/js/app.js");
+  for (const id of ["allocationData", "sectorData"]) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  assert.match(html, /View account allocation as a table/);
+  assert.match(html, /View sector exposure as a table/);
+  assert.match(html, /How to interpret these measures/);
+  assert.match(html, /Cash is excluded from holdings concentration/);
+  assert.match(app, /Account allocation by holding and cash/);
+  assert.match(app, /Sector exposure as a share of total account value/);
+  assert.match(app, /s\.account > 0 \? x\.value \/ s\.account \* 100 : 0/);
+  assert.match(app, /effective positions, equivalent to this many equal-sized holdings/);
+});
+
 test("performance charts expose equivalent accessible data tables", () => {
   const html = text("public/index.html");
   const app = text("public/js/app.js");
