@@ -84,7 +84,7 @@ Use the same destination labels everywhere: Overview, Insights, Performance, All
 - [x] Create the initial Ziidi Assist overview redesign concept in Figma.
 - [x] Replace the misleading "Where the loss comes from" title with neutral wording.
 - [ ] Align section headings, navigation labels, command dialog labels, and accessible names.
-- [ ] Review desktop and mobile hierarchy against real account data and empty-account states.
+- [x] Add a live-data holdings summary for market value, recorded cost, gain/loss, and price coverage.\n- [x] Improve holdings search reset, result announcements, and accessible table labeling.\n- [ ] Review desktop and mobile hierarchy against real account data and empty-account states.
 - [ ] Align login and account-management styling with the dashboard token system.
 
 ### Phase 2 — Data comprehension and accessibility
@@ -118,4 +118,4 @@ Use the same destination labels everywhere: Overview, Insights, Performance, All
 
 ## Current implementation note
 
-The Figma overview concept uses illustrative portfolio figures solely to communicate layout. It is not connected to the private account or market-data API and must never be used as a source of financial truth. The GitHub feature branch currently contains a small semantic heading improvement and a regression assertion; the broader plan above is a staged proposal, not a claim that all redesign phases are implemented.
+The Figma overview concept uses illustrative portfolio figures solely to communicate layout. It is not connected to the private account or market-data API and must never be used as a source of financial truth. The product styling foundation and a live-data holdings summary have been implemented on feature branches. The holdings summary reads from the existing portfolio model and explicitly distinguishes estimated and older quotes. Automated tests and browser/device checks remain to be run; the broader plan is staged work, not a claim that all redesign phases are implemented.
