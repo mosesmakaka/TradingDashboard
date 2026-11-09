@@ -222,10 +222,29 @@
 
     <section id="holdings">
       <header class="sec-head"><h2>Holdings</h2><p>Average cost includes the fees you paid. The strip shows where the selected quote sits inside its 52-week range.</p></header>
+      <div class="holdings-overview" id="holdingsOverview" aria-label="Holdings summary">
+        <article class="holding-metric">
+          <span>Market value</span><strong class="num" id="holdingsMarketValue">—</strong>
+          <small id="holdingsMarketNote">Share positions only</small>
+        </article>
+        <article class="holding-metric">
+          <span>Recorded cost</span><strong class="num" id="holdingsCost">—</strong>
+          <small>Includes recorded buy fees</small>
+        </article>
+        <article class="holding-metric">
+          <span>Gain or loss</span><strong class="num" id="holdingsReturn">—</strong>
+          <small id="holdingsReturnNote">Against recorded cost</small>
+        </article>
+        <article class="holding-metric">
+          <span>Price coverage</span><strong class="num" id="holdingsCoverage">—</strong>
+          <small id="holdingsCoverageNote">Based on saved quote data</small>
+        </article>
+      </div>
       <div class="hold-controls">
-        <label class="field grow">Filter holdings<input id="holdingSearch" type="search" autocomplete="off" placeholder="Ticker or company name"></label>
-        <label class="field">Sort by<select id="holdingSort"><option value="value">Market value</option><option value="pl">Gain or loss</option><option value="weight">Portfolio weight</option><option value="ticker">Ticker</option></select></label>
-        <span class="sub" id="holdingCount" aria-live="polite"></span>
+        <label class="field grow">Find a holding<input id="holdingSearch" type="search" autocomplete="off" placeholder="Search by ticker or company name" aria-controls="holdTable"></label>
+        <button type="button" class="btn ghost" id="clearHoldingSearch" hidden>Clear filter</button>
+        <label class="field">Sort by<select id="holdingSort" aria-label="Sort holdings"><option value="value">Market value</option><option value="pl">Gain or loss</option><option value="weight">Portfolio weight</option><option value="ticker">Ticker</option></select></label>
+        <span class="sub" id="holdingCount" role="status" aria-live="polite"></span>
       </div>
       <div class="tablewrap"><table class="holdtable" id="holdTable"></table></div>
     </section>
