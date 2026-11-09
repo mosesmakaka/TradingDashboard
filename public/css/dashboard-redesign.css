@@ -353,3 +353,32 @@ footer{padding-top:18px;border-top:1px solid #e3eaf0;font-size:11px}
   .shell{margin:0;padding:0}
   .page-intro{display:block}
 }
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#0d1722;--surface:#152333;--ink:#eaf2f8;--muted:#9eb0c0;--rule:#2b4053;--tint:#1c3042;
+    --brand:#6db5ef;--brand-bg:#203b54;--blue:#8cc8f5;--blue-bg:#203b54;
+  }
+  :root:not([data-theme="light"]) body{background:var(--paper);color:var(--ink)}
+  :root:not([data-theme="light"]) .appbar{background:rgb(17 32 47 / .96);border-color:#2b4053}
+  :root:not([data-theme="light"]) .sidebar{background:#0a1b2b;border-color:#20384d}
+  :root:not([data-theme="light"]) .page-intro h2,
+  :root:not([data-theme="light"]) .chart-title{color:#eaf2f8}
+  :root:not([data-theme="light"]) .hero-chart,
+  :root:not([data-theme="light"]) .panel,
+  :root:not([data-theme="light"]) .pulse-card,
+  :root:not([data-theme="light"]) .holding-metric,
+  :root:not([data-theme="light"]) .tablewrap{background:#152333;border-color:#2b4053}
+  :root:not([data-theme="light"]) .hero-main{background:#173a5b;border-color:#234f75}
+  :root:not([data-theme="light"]) .display-controls select,
+  :root:not([data-theme="light"]) .display-controls .btn.ghost,
+  :root:not([data-theme="light"]) .btn.ghost,
+  :root:not([data-theme="light"]) select,
+  :root:not([data-theme="light"]) input,
+  :root:not([data-theme="light"]) textarea{background:#152333;color:#eaf2f8;border-color:#385067}
+  :root:not([data-theme="light"]) th{background:#1c3042;color:#a9bac9}
+  :root:not([data-theme="light"]) .range-btn[aria-pressed="true"]{background:#203b54;color:#a9d8ff}
+  :root:not([data-theme="light"]) .pulse-value{color:#eaf2f8}
+  :root:not([data-theme="light"]) .page-intro p,
+  :root:not([data-theme="light"]) .sec-head p,
+  :root:not([data-theme="light"]) .pulse-note{color:#9eb0c0}
+}
