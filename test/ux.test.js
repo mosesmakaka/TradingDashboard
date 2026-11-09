@@ -55,6 +55,9 @@ test("M-Pesa reconciliation reveals trade fields only when needed and summarizes
   assert.match(app, /id="mpesaReviewSummary" aria-live="polite"/);
   assert.match(app, /data-mpesa-trade-only hidden/);
   assert.match(app, /cell\.hidden = action !== "trade"/);
+  assert.match(app, /data-mpesa-trade-head hidden/);
+  assert.match(app, /cell\.hidden = !showTradeColumns/);
+  assert.match(app, /stateLabels\[stateName\] \|\| stateName/);
   assert.match(app, /invalidTrades/);
   assert.match(app, /button\.disabled = !consent \|\| !consent\.checked \|\| selected === 0 \|\| invalidTrades > 0/);
   assert.match(app, /Awaiting review/);
