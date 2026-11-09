@@ -180,7 +180,7 @@
     ];
     var ref = listing.reference || {};
     if (Number.isFinite(ref.lo52) && Number.isFinite(ref.hi52)) {
-      entries.push(["52-week reference", money(ref.lo52) + " – " + money(ref.hi52)]);
+      entries.push(["52-week ref · as of " + (prices && prices.updated || "reference file"), money(ref.lo52) + " – " + money(ref.hi52)]);
     }
     entries.forEach(function (entry) {
       var item = document.createElement("div"); item.className = "market-reference-item";
@@ -195,6 +195,7 @@
       byId("marketCompanyName").textContent = "Select a listing";
       byId("marketTrendChart").textContent = "No NSE listings are present in the stored market data.";
       byId("marketResearchNote").textContent = "Use Refresh market data to retrieve the configured provider’s listing universe.";
+      renderListings(); renderMovers();
       return;
     }
     selected = listing.ticker;
@@ -202,7 +203,8 @@
     byId("marketCompanyName").textContent = listing.name;
     byId("marketSector").textContent = listing.sector;
     byId("marketCurrentPrice").textContent = listing.quote ? money(listing.quote.price) : "No stored quote";
-    var day = listing.quote && Number.isFinite(listing.quote.changePct) ? pct(listing.quote.changePct) + " today" : "Daily change not supplied";
+    var latestSnapshot = snapshots().slice(-1)[0], quoteDate = listing.quote && (listing.quote.asOf || (latestSnapshot && (latestSnapshot.asOf || latestSnapshot.date)));
+    var day = listing.quote && Number.isFinite(listing.quote.changePct) ? pct(listing.quote.changePct) + " · snapshot " + (quoteDate ? String(quoteDate).slice(0, 10) : "date unavailable") : "Daily change not supplied";
     byId("marketDailyMove").textContent = day;
     byId("marketDailyMove").className = "market-move" + (listing.quote && listing.quote.changePct > 0 ? " pos" : listing.quote && listing.quote.changePct < 0 ? " neg" : "");
     var change = relativeChange(filterRange(quoteHistory(listing.ticker)));
