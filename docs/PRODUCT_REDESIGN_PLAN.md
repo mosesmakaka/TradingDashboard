@@ -84,17 +84,22 @@ Use the same destination labels everywhere: Overview, Insights, Performance, All
 - [x] Create the initial Ziidi Assist overview redesign concept in Figma.
 - [x] Replace the misleading "Where the loss comes from" title with neutral wording.
 - [ ] Align section headings, navigation labels, command dialog labels, and accessible names.
-- [x] Add a live-data holdings summary for market value, recorded cost, gain/loss, and price coverage.\n- [x] Improve holdings search reset, result announcements, and accessible table labeling.\n- [ ] Review desktop and mobile hierarchy against real account data and empty-account states.
+- [x] Add a live-data holdings summary for market value, recorded cost, gain/loss, and price coverage.
+- [x] Improve holdings search reset, result announcements, and accessible table labeling.
+- [ ] Review desktop and mobile hierarchy against real account data and empty-account states.
 - [ ] Align login and account-management styling with the dashboard token system.
 
 ### Phase 2 — Data comprehension and accessibility
-- [ ] Add accessible text/table alternatives for all charts and scenario visualizations.\n- [x] Add expandable data tables for account allocation and sector exposure.\n- [x] Add expandable data tables for the performance waterfall, stock gain/loss comparison, and dated contributions.
+- [x] Add accessible text/table alternatives for allocation, performance, and monthly scenario visualizations.
+- [x] Add expandable data tables for account allocation and sector exposure.
+- [x] Add expandable data tables for the performance waterfall, stock gain/loss comparison, and dated contributions.
 - [ ] Make stale, estimated, missing, and conflicting quote states visible per holding.
 - [ ] Unify currency, date, decimal, and source formatting across tables, charts, exports, and notes.
 - [ ] Validate keyboard navigation, focus return, screen-reader labels, zoom, forced-colors, and reduced-motion behavior.
 
 ### Phase 3 — Workflow and personalization
 - [ ] Improve first-run empty-account guidance without sample balances or fabricated holdings.
+- [x] Add ticker and trade-type filters plus view-specific transaction counts, gross order value, and fees to the trade ledger.
 - [ ] Improve records and M-Pesa import review states while preserving explicit user confirmation.
 - [ ] Consider account-synced preferences/watchlists only after tenant-scoped APIs and conflict-safe persistence exist.
 - [ ] Add verified company research only after selecting and documenting a permitted market-data provider contract.
