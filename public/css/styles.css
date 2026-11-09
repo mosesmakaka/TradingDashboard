@@ -469,3 +469,12 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 .record-summary .stat b{display:block;overflow-wrap:anywhere;font-size:clamp(14px,2vw,19px)}
 .record-summary .stat span{display:block;margin-top:4px;color:var(--text-secondary);font-size:12px}
 @media(max-width:680px){.record-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.record-toolbar{align-items:stretch}.record-actions{align-items:center}}
+
+
+/* Per-holding quote provenance */
+.quote-status{display:inline-flex;align-items:center;max-width:100%;padding:3px 7px;border:1px solid var(--rule);border-radius:7px;font-size:11px;font-weight:700;line-height:1.35;white-space:normal}
+.quote-status.status-current{color:var(--green);background:var(--green-bg);border-color:color-mix(in srgb,var(--green) 35%,var(--rule))}
+.quote-status.status-stale,.quote-status.status-estimated{color:var(--gold);background:var(--gold-bg);border-color:color-mix(in srgb,var(--gold) 40%,var(--rule))}
+.quote-status.status-unknown{color:var(--muted);background:var(--tint)}
+.holdtable td[data-label="Quote status"]{min-width:118px}
+@media(max-width:760px){.holdtable td[data-label="Quote status"]{min-width:0;justify-content:flex-start;text-align:left}}
