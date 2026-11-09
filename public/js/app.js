@@ -1266,6 +1266,7 @@
       if (!res.ok) { throw new Error(data.error || "Refresh failed"); }
       D.prices = data.prices;
       fillControls(); renderAll();
+      if (NSE.marketResearch) { NSE.marketResearch.updatePrices(D.prices); }
       var refreshedSnapshot = latestSnapshot(), providerTime = formatSnapshotTime(refreshedSnapshot);
       $("#refreshStatus").textContent = "Dashboard updated across all sections with " + data.report.updated.length + " NSE quotes"
         + (providerTime ? " · provider time " + providerTime : " · provider time unavailable")
@@ -1304,7 +1305,9 @@
       var sampler = await (window.claude && typeof window.claude.use === "function" ? window.claude.use("sample").catch(function () { return null; }) : Promise.resolve(null));
       backend = sampler ? { kind: "artifact", ai: true, refresh: false, sampler: sampler, label: "Claude, asked from this page. You will be asked to allow it the first time." } : { kind: "none", ai: false, refresh: false, label: "Not connected. Run the local server with an API key to enable this." };
     }
-    fillControls(); model = buildModel(); renderAskPanel(); renderShockTable(); bind(); renderAll(); initMotion();
+    fillControls(); model = buildModel(); renderAskPanel(); renderShockTable(); bind(); renderAll();
+    if (NSE.marketResearch) { NSE.marketResearch.init(D.prices, hasInline); }
+    initMotion();
     var firstLink = document.querySelector(".nav a"); if (firstLink) { firstLink.classList.add("on"); }
     registerPwa(hasInline);
   }
