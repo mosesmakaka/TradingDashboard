@@ -821,7 +821,7 @@
       '<p class="mpesa-help">Cash adjustments add the signed amount to your current cash balance. Stock trades use the ticker, side, quantity and price you enter here; the statement amount is used as total paid/received. Buys must be statement debits and sells credits, and sells cannot exceed shares held on that date. A stock-trade mapping adds a trade but leaves current cash unchanged. Select Ignore to retain a row without changing the ledger.</p>' +
       '<div class="mpesa-review-summary" id="mpesaReviewSummary" aria-live="polite"></div><div class="tablewrap"><table class="mpesa-table"><thead><tr><th>Date</th><th class="left">Transaction ID</th><th class="left">Description</th><th>Amount (KES)</th><th>Mapping</th><th>Ticker</th><th>Side</th><th>Shares</th><th>Price (KES)</th></tr></thead><tbody>' +
       pending.map(function (item) {
-        return "<tr><td>" + esc(item.date) + '</td><td class="left">' + esc(item.id) + '</td><td class="left wrap">' + esc(item.description) + '</td><td class="num">' + money(item.amountMinor / 100) + '</td><td><select data-mpesa-action data-mpesa-id="' + esc(item.id) + '"><option value="pending">Leave for later</option><option value="cash">Cash adjustment</option><option value="trade">Stock trade</option><option value="ignore">Ignore</option></select></td>' +
+        return "<tr><td>" + esc(item.date) + '</td><td class="left">' + esc(item.id) + '</td><td class="left wrap">' + esc(item.description) + '</td><td class="num" data-mpesa-amount data-amount-minor="' + item.amountMinor + '">' + money(item.amountMinor / 100) + '</td><td><select data-mpesa-action data-mpesa-id="' + esc(item.id) + '"><option value="pending">Leave for later</option><option value="cash">Cash adjustment</option><option value="trade">Stock trade</option><option value="ignore">Ignore</option></select></td>' +
           '<td data-mpesa-trade-only hidden><select data-mpesa-ticker data-mpesa-id="' + esc(item.id) + '" aria-label="Ticker for ' + esc(item.id) + '">' + tickerOptions + '</select></td>' +
           '<td data-mpesa-trade-only hidden><select data-mpesa-side data-mpesa-id="' + esc(item.id) + '" aria-label="Trade side for ' + esc(item.id) + '"><option value="buy">Buy</option><option value="sell">Sell</option></select></td>' +
           '<td data-mpesa-trade-only hidden><input type="number" min="1" max="1000000" step="1" data-mpesa-qty data-mpesa-id="' + esc(item.id) + '" aria-label="Shares for ' + esc(item.id) + '" placeholder="Whole shares"></td>' +
@@ -840,6 +840,7 @@
         var stateLabels = { pending: "Awaiting review", cash: "Cash applied", trade: "Trade recorded", ignored: "Ignored" };
         return "<tr><td>" + esc(item.date) + '</td><td class="left">' + esc(item.id) + '</td><td class="left wrap">' + esc(item.description) + '</td><td class="num">' + money(item.amountMinor / 100) + '</td><td><span class="mpesa-state">' + esc(stateName) + "</span></td><td>" + esc((item.importedAt || "").slice(0, 10)) + "</td></tr>";
       }).join("") + "</tbody></table></div>" : '<p class="mpesa-help">No statement transactions have been imported.</p>';
+    updateMpesaApplyButton();
   }
 
   async function mpesaRequest(path, payload) {
