@@ -74,6 +74,14 @@ test("dashboard exposes device settings, watchlist, and keyboard navigation", ()
   assert.match(app, /No portfolio activity yet|No holdings yet/);
   assert.match(app, /createObjectURL\(new Blob/);
   assert.match(tokens, /--surface-1:/);
+  const shared = text("public/css/product-shell.css");
+  for (const page of ["public/index.html", "public/login.html", "public/manage.html"]) {
+    assert.match(text(page), /product-shell\\.css/);
+  }
+  assert.match(shared, /body>main/);
+  assert.match(shared, /prefers-reduced-motion:reduce/);
+  assert.match(shared, /forced-colors:active/);
+  assert.match(shared, /\.tablewrap/);
   assert.match(tokens, /--brand:var\(--accent\)/);
   assert.match(tokens, /--gain:/);
   assert.match(tokens, /data-density="compact"/);
