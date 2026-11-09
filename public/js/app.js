@@ -628,7 +628,7 @@
     if (!m.rows.length) {
       host.innerHTML = '<p class="sub">Scenarios need at least one holding. Cash remains unchanged by stock-price assumptions.</p>';
       $("#scSub").textContent = "No holdings are available for this scenario.";
-      $("#scTable").innerHTML = "";
+      $("#scTable").innerHTML = ""; $("#scenarioPathData").innerHTML = '<p class="sub">No scenario path is available without holdings.</p>';
       return;
     }
     function mk(path, color) { return { pts: path.map(function (p) { return { x: p.month, y: conv(p.total), t: calc.addMonths(m.asOf, p.month) + ": " + money(p.total) }; }), color: color }; }
@@ -640,15 +640,24 @@
     $("#scSub").textContent = "From " + dLabel(m.asOf) + " to " + dLabel(calc.addMonths(m.asOf, mo)) + ". Each stock moves in a straight line to its end figure. Value of shares plus dividends" + (state.divOn ? " (expected dividends counted)" : " (dividends not counted)") + ".";
     function cell(k, fn, c) { var e = m.scen[k][mo]; return '<td class="num ' + (c ? cls(c(e)) : "") + '">' + fn(e) + "</td>"; }
     function row(label, fn, c) { return "<tr><td>" + label + "</td>" + ["bear", "base", "bull"].map(function (k) { return cell(k, fn, c); }).join("") + "</tr>"; }
-    $("#scTable").innerHTML = "<thead><tr><th>On " + dLabel(calc.addMonths(m.asOf, mo)) + "</th><th class=\"sc-bear\">Bear</th><th class=\"sc-base\">Base</th><th class=\"sc-bull\">Bull</th></tr></thead><tbody>" +
+    $("#scTable").innerHTML = "<caption class="sr-only">Six-month scenario outcomes at " + dLabel(calc.addMonths(m.asOf, mo)) + "</caption><thead><tr><th scope="col">On " + dLabel(calc.addMonths(m.asOf, mo)) + "</th><th class=\"sc-bear\">Bear</th><th class=\"sc-base\">Base</th><th class=\"sc-bull\">Bull</th></tr></thead><tbody>" +
       row("Value of shares", function (e) { return money(e.holdings); }) +
       row("Dividends, after tax", function (e) { return money(e.dividends); }) +
       row("Cash", function (e) { return money(s.cash); }) +
       row("<b>Account value</b>", function (e) { return "<b>" + money(e.account) + "</b>"; }) +
-      row("Account against today", function (e) { return money(e.account - s.account, { plus: true }) + " (" + pct((e.account / s.account - 1) * 100) + ")"; }, function (e) { return e.account - s.account; }) +
-      row("Shares against what you paid", function (e) { return money(e.total - s.cost, { plus: true }) + " (" + pct((e.total / s.cost - 1) * 100) + ")"; }, function (e) { return e.total - s.cost; }) +
+      row("Account against today", function (e) { return money(e.account - s.account, { plus: true }) + " (" + pct(s.account ? (e.account / s.account - 1) * 100 : 0) + ")"; }, function (e) { return e.account - s.account; }) +
+      row("Shares against what you paid", function (e) { return money(e.total - s.cost, { plus: true }) + " (" + pct(s.cost ? (e.total / s.cost - 1) * 100 : 0) + ")"; }, function (e) { return e.total - s.cost; }) +
       row("Same, after exit fee", function (e) { return money(e.holdings * net + e.dividends - s.cost, { plus: true }); }, function (e) { return e.holdings * net + e.dividends - s.cost; }) +
       "</tbody>";
+    var pathRows = [];
+    for (var month = 0; month <= mo; month++) {
+      var date = calc.addMonths(m.asOf, month), cases = ["bear", "base", "bull"];
+      pathRows.push('<tr><th scope="row" class="left">' + esc(dLabel(date)) + '</th>' + cases.map(function (k) {
+        var point = m.scen[k][month];
+        return '<td class="num">' + money(point.total) + '</td><td class="num">' + money(point.account) + '</td>';
+      }).join("") + '</tr>');
+    }
+    $("#scenarioPathData").innerHTML = '<div class="tablewrap"><table><caption class="sr-only">Monthly scenario values: share value plus dividends and total account value</caption><thead><tr><th scope="col" rowspan="2" class="left">Month</th><th scope="colgroup" colspan="2" class="sc-bear">Bear</th><th scope="colgroup" colspan="2" class="sc-base">Base</th><th scope="colgroup" colspan="2" class="sc-bull">Bull</th></tr><tr><th scope="col">Shares + dividends</th><th scope="col">Account</th><th scope="col">Shares + dividends</th><th scope="col">Account</th><th scope="col">Shares + dividends</th><th scope="col">Account</th></tr></thead><tbody>' + pathRows.join("") + '</tbody></table></div>';
   }
 
   function renderShockTable() {
