@@ -95,7 +95,8 @@ Use the same destination labels everywhere: Overview, Insights, Performance, All
 - [x] Add expandable data tables for the performance waterfall, stock gain/loss comparison, and dated contributions.
 - [x] Make current-snapshot, older, estimated-from-last-trade, and undated quote states visible per holding. Conflicting quote detection remains dependent on source data that identifies conflicts.
 - [ ] Unify currency, date, decimal, and source formatting across tables, charts, exports, and notes.
-- [ ] Validate keyboard navigation, focus return, screen-reader labels, zoom, forced-colors, and reduced-motion behavior.
+- [x] Add programmatic expanded-state feedback and a shared open path for the mobile More menu and Ctrl/Cmd+K command dialog.
+- [ ] Validate keyboard navigation, focus return, screen-reader labels, zoom, forced-colors, and reduced-motion behavior in a real browser.
 
 ### Phase 3 — Workflow and personalization
 - [ ] Improve first-run empty-account guidance without sample balances or fabricated holdings.
