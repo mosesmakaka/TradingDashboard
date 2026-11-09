@@ -64,7 +64,7 @@
 ### Design and implementation
 - The user approved the soft mint/sky/lilac direction and confirmed Figma is optional. The design gate is passed.
 - [PR #18](https://github.com/mosesmakaka/TradingDashboard/pull/18) contains the approved dashboard restyle. [PR #19](https://github.com/mosesmakaka/TradingDashboard/pull/19) adds the NSE market-research page and Business Daily headlines. Both remain open; neither is merged.
-- PR #19's latest GitHub Actions run is Node.js CI run #96 and passed on Node 22 and 24.
+- PR #19's initial GitHub Actions run was Node.js CI run #96. After the per-listing research-guidance update, run #99 passed on Node 22 and 24.
 - Themely displayed the "NSE Portfolio — Soft Mint Analytics" token set as a visual direction check. It did not introduce a new API, data, or production change.
 
 ### Staging and privacy
@@ -82,3 +82,11 @@
 ### Current release gates
 - Authenticated staging verification still needs a first sandbox passkey and browser review of the signed-in dashboard and market page.
 - PR review/merge, production release, DNS, spending beyond included platform capacity, and messaging real users remain separate gates.
+
+
+### Per-listing research guidance update (2026-11-09)
+- The user asked that the NSE research page give an overview and advice for each listing using trends and news, including Business Daily. Expanded the selected-listing research panel with trend-aware prompts and related-headline context; no-history/no-match states remain explicit.
+- Because the current page has incomplete inputs and no suitability or risk-profile assessment, keep guidance general and evidence-linked: suggest checking volume/liquidity, issuer results, and NSE disclosures as context. Do not present forecasts, causal claims, personalized portfolio advice, or buy/sell/hold instructions.
+- CMA Kenya investor guidance says investors should use CMA-licensed investment advisers. A regulated-advice scope needs separate legal/product review. Source reviewed: https://www.cma.or.ke/investor-information/
+- Updated the per-listing copy and `docs/UX_DECISIONS.md` through the GitHub connector on the PR #19 feature branch; updated ZII-11 in Linear. CI run #99 passed. Cloudflare's preview bot reports a successful build from commit 19c7e80; browser UI confirmed the preview news endpoint rejects unauthenticated requests with a passkey sign-in message.
+- No production change. PR #19 remains open and unmerged.
