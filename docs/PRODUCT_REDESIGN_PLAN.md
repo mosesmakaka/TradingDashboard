@@ -83,9 +83,9 @@ Use the same destination labels everywhere: Overview, Insights, Performance, All
 ### Phase 1 — Product clarity and visual consistency
 - [x] Create the initial Ziidi Assist overview redesign concept in Figma.
 - [x] Replace the misleading "Where the loss comes from" title with neutral wording.
-- [ ] Align section headings, navigation labels, command dialog labels, and accessible names.
+- [x] Add shared product styling across dashboard, sign-in, and account-management surfaces.\n- [ ] Align section headings, navigation labels, command dialog labels, and accessible names.
 - [ ] Review desktop and mobile hierarchy against real account data and empty-account states.
-- [ ] Align login and account-management styling with the dashboard token system.
+- [x] Align login and account-management styling with the dashboard token system.
 
 ### Phase 2 — Data comprehension and accessibility
 - [ ] Add accessible text/table alternatives for all charts and scenario visualizations.
@@ -118,4 +118,4 @@ Use the same destination labels everywhere: Overview, Insights, Performance, All
 
 ## Current implementation note
 
-The Figma overview concept uses illustrative portfolio figures solely to communicate layout. It is not connected to the private account or market-data API and must never be used as a source of financial truth. The GitHub feature branch currently contains a small semantic heading improvement and a regression assertion; the broader plan above is a staged proposal, not a claim that all redesign phases are implemented.
+The Figma overview concept uses illustrative portfolio figures solely to communicate layout. It is not connected to the private account or market-data API and must never be used as a source of financial truth. The GitHub feature branch contains a semantic heading improvement, regression assertions, and a shared visual-polish stylesheet loaded by the dashboard, sign-in, and account-management pages. Automated tests and browser/device checks have not yet been run. The broader plan remains staged work, not a claim that all redesign phases are implemented.
