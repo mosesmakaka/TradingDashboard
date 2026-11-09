@@ -478,3 +478,12 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 .quote-status.status-unknown{color:var(--muted);background:var(--tint)}
 .holdtable td[data-label="Quote status"]{min-width:118px}
 @media(max-width:760px){.holdtable td[data-label="Quote status"]{min-width:0;justify-content:flex-start;text-align:left}}
+
+
+/* Statement reconciliation review */
+.mpesa-review-summary{margin:12px 0;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--tint);font-size:12px;font-weight:650;color:var(--muted)}
+.mpesa-review-summary.has-errors{color:var(--gold);border-color:color-mix(in srgb,var(--gold) 45%,var(--rule))}
+.mpesa-table td[hidden],.mpesa-table th[hidden]{display:none!important}
+.mpesa-state-pending{color:var(--gold)}.mpesa-state-cash,.mpesa-state-trade{color:var(--green)}.mpesa-state-ignored{color:var(--muted)}
+.mpesa-table select,.mpesa-table input{min-width:94px;max-width:140px}
+@media(max-width:760px){.mpesa-review-summary{position:relative;line-height:1.5}.mpesa-table select,.mpesa-table input{min-width:110px}}
