@@ -29,6 +29,24 @@ function contrastRatio(foreground, background) {
   return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 }
 
+
+test("performance charts expose equivalent accessible data tables", () => {
+  const html = text("public/index.html");
+  const app = text("public/js/app.js");
+  for (const id of ["waterfallData", "plBarsData", "deployData"]) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  assert.match(html, /View contribution data as a table/);
+  assert.match(html, /View stock performance as a table/);
+  assert.match(html, /View contributions by date as a table/);
+  assert.match(app, /Portfolio value change contributions/);
+  assert.match(app, /Gain or loss by stock against recorded cost/);
+  assert.match(app, /Cumulative amount paid for shares by date/);
+  assert.match(app, /steps\.map\(function \(step\)/);
+  assert.match(app, /rawSteps\.map\(function \(step\)/);
+  assert.match(app, /rows\.slice\(\)\.sort\(function \(a, b\) \{ return b\.pl - a\.pl; \}\)/);
+});
+
 test("dashboard exposes device settings, watchlist, and keyboard navigation", () => {
   const html = text("public/index.html");
   const app = text("public/js/app.js");
