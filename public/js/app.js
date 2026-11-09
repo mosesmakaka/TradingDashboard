@@ -415,28 +415,48 @@
   }
 
   function renderWaterfall() {
-    var m = model, host = $("#chWaterfall"), steps = calc.waterfall(m.rows, m.summary).map(function (s) {
+    var m = model, host = $("#chWaterfall"), rawSteps = calc.waterfall(m.rows, m.summary);
+    var steps = rawSteps.map(function (s) {
       return { label: s.label, kind: s.kind, start: conv(s.start), end: conv(s.end), value: conv(s.value) };
     });
     if (!m.rows.length && !m.summary.fees) {
       host.innerHTML = '<p class="sub">No holdings or fees are recorded yet.</p>';
+      $("#waterfallData").innerHTML = '<p class="sub">No contribution data is available yet.</p>';
       return;
     }
     $("#wfSub").textContent = "Net " + money(m.summary.pl, { plus: true }) + ": fees first, then each stock's price move before fees";
     host.innerHTML = charts.waterfall({ w: width(host), h: 270, steps: steps, fmt: function (v) { return numFmt(v, true, 2); }, aria: "Bridge from fees and each stock's price move to the net gain or loss" });
+    $("#waterfallData").innerHTML = '<div class="tablewrap"><table><caption class="sr-only">Portfolio value change contributions</caption><thead><tr><th scope="col" class="left">Contribution</th><th scope="col">Change</th><th scope="col">Running total</th></tr></thead><tbody>' +
+      rawSteps.map(function (step) {
+        return '<tr><th scope="row" class="left">' + esc(step.label) + '</th><td class="num ' + cls(step.value) + '">' + money(step.value, { plus: true }) + '</td><td class="num">' + money(step.end) + '</td></tr>';
+      }).join("") + '</tbody></table></div>';
   }
 
   function renderPlBars() {
     var rows = model.rows, max = Math.max.apply(null, rows.map(function (r) { return Math.abs(r.pl); }).concat([1]));
-    $("#plBars").innerHTML = rows.map(function (r) {
+    $("#plBars").innerHTML = rows.length ? rows.map(function (r) {
       var w = Math.abs(r.pl) / max * 50;
-      return '<div class="plrow"><b>' + r.ticker + '</b><div class="plbar"><i class="' + (r.pl < 0 ? "n" : "p") + '" style="' + (r.pl < 0 ? "right" : "left") + ":50%;width:" + w + '%"></i></div><span class="plval num ' + cls(r.pl) + '">' + money(r.pl, { plus: true }) + " (" + pct(r.plPct) + ")</span></div>";
-    }).join("");
+      return '<div class="plrow"><b>' + esc(r.ticker) + '</b><div class="plbar" aria-hidden="true"><i class="' + (r.pl < 0 ? "n" : "p") + '" style="' + (r.pl < 0 ? "right" : "left") + ":50%;width:" + w + '%"></i></div><span class="plval num ' + cls(r.pl) + '">' + money(r.pl, { plus: true }) + " (" + pct(r.plPct) + ")</span></div>";
+    }).join("") : '<p class="sub">No stock performance to compare yet.</p>';
+    $("#plBarsData").innerHTML = rows.length
+      ? '<div class="tablewrap"><table><caption class="sr-only">Gain or loss by stock against recorded cost</caption><thead><tr><th scope="col" class="left">Stock</th><th scope="col">Gain or loss</th><th scope="col">Return</th></tr></thead><tbody>' +
+        rows.slice().sort(function (a, b) { return b.pl - a.pl; }).map(function (r) {
+          return '<tr><th scope="row" class="left">' + esc(r.ticker) + '</th><td class="num ' + cls(r.pl) + '">' + money(r.pl, { plus: true }) + '</td><td class="num ' + cls(r.plPct) + '">' + pct(r.plPct) + '</td></tr>';
+        }).join("") + '</tbody></table></div>'
+      : '<p class="sub">No stock performance to compare yet.</p>';
   }
 
   function renderDeploy() {
     var host = $("#chDeploy"), steps = calc.cumulativeBuys(D.portfolio.trades);
-    if (!steps.length) { host.innerHTML = '<p class="sub">The contribution history will appear after trades are recorded.</p>'; return; }
+    if (!steps.length) {
+      host.innerHTML = '<p class="sub">The contribution history will appear after trades are recorded.</p>';
+      $("#deployData").innerHTML = '<p class="sub">No buy contributions are recorded yet.</p>';
+      return;
+    }
+    $("#deployData").innerHTML = '<div class="tablewrap"><table><caption class="sr-only">Cumulative amount paid for shares by date</caption><thead><tr><th scope="col" class="left">Date</th><th scope="col">Paid on date</th><th scope="col">Cumulative paid</th></tr></thead><tbody>' +
+      steps.map(function (step) {
+        return '<tr><th scope="row" class="left">' + longDate(step.date) + '</th><td class="num">' + money(step.added) + '</td><td class="num">' + money(step.cum) + '</td></tr>';
+      }).join("") + '</tbody></table></div>';
     var first = steps[0].date, last = steps[steps.length - 1].date, asOf = model.asOf;
     var x0 = calc.dayNumber(first) - 3, x1 = calc.dayNumber(asOf > last ? asOf : last) + 3;
     var total = steps[steps.length - 1].cum, d = state.cur === "KES" ? 0 : 1;
