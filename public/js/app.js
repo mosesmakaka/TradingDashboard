@@ -730,12 +730,29 @@
     var m = model, P = D.portfolio, X = D.prices, px = {};
     $("#exportTrades").disabled = !P.trades.length;
     m.rows.forEach(function (r) { px[r.ticker] = r.px; });
-    var body = m.fees.rows.slice().reverse().map(function (r) {
+    var query = ($("#ledgerSearch").value || "").trim().toUpperCase();
+    var side = $("#ledgerSide").value || "all";
+    var allRows = m.fees.rows.slice().reverse();
+    var rows = allRows.filter(function (r) {
+      return (!query || r.ticker.toUpperCase().indexOf(query) >= 0)
+        && (side === "all" || r.side === side);
+    });
+    var filteredGross = calc.sum(rows, function (r) { return r.gross; });
+    var filteredFees = calc.sum(rows, function (r) { return r.fee; });
+    var buys = rows.filter(function (r) { return r.side === "buy"; }).length;
+    var sells = rows.length - buys;
+    $("#ledgerSummary").innerHTML = [
+      [rows.length + " of " + allRows.length, "trades shown"],
+      [buys + " buys · " + sells + " sells", "within this view"],
+      [money(filteredGross), "gross order value"],
+      [money(filteredFees), "recorded fees"]
+    ].map(function (item) { return '<div class="stat"><b class="num">' + item[0] + '</b><span>' + item[1] + '</span></div>'; }).join("");
+    var body = rows.map(function (r) {
       var worth = r.side === "buy" && px[r.ticker] !== undefined ? r.qty * px[r.ticker] : null, pl = worth === null ? null : worth - r.total;
-      return "<tr><td>" + dLabel(r.date) + " " + r.date.slice(0, 4) + "</td><td class=\"left\"><b>" + r.ticker + "</b></td><td class=\"left\">" + r.side + "</td><td class=\"num\">" + r.qty + "</td><td class=\"num\">" + nf(r.price, 2) + "</td><td class=\"num\">" + nf(r.fee, 2) + "</td><td class=\"num\">" + nf(r.feePct, 2) + "%</td><td class=\"num\">" + nf(r.total, 2) + "</td><td class=\"num\">" + (worth === null ? "" : nf(worth, 2)) + "</td><td class=\"num " + (pl === null ? "" : cls(pl)) + "\">" + (pl === null ? "" : numFmt(pl, true, 2)) + "</td><td class=\"num " + (pl === null ? "" : cls(pl)) + "\">" + (pl === null ? "" : pct((worth / r.total - 1) * 100)) + "</td></tr>";
+      return "<tr><td>" + dLabel(r.date) + " " + r.date.slice(0, 4) + "</td><td class=\"left\"><b>" + esc(r.ticker) + "</b></td><td class=\"left\">" + esc(r.side) + "</td><td class=\"num\">" + r.qty + "</td><td class=\"num\">" + nf(r.price, 2) + "</td><td class=\"num\">" + nf(r.fee, 2) + "</td><td class=\"num\">" + nf(r.feePct, 2) + "%</td><td class=\"num\">" + nf(r.total, 2) + "</td><td class=\"num\">" + (worth === null ? "" : nf(worth, 2)) + "</td><td class=\"num " + (pl === null ? "" : cls(pl)) + "\">" + (pl === null ? "" : numFmt(pl, true, 2)) + "</td><td class=\"num " + (pl === null ? "" : cls(pl)) + "\">" + (pl === null ? "" : pct((worth / r.total - 1) * 100)) + "</td></tr>";
     }).join("");
     var tg = m.fees.totalGross, tf = m.fees.totalFees;
-    $("#ledger").innerHTML = "<thead><tr><th>Date</th><th class=\"left\">Stock</th><th class=\"left\">Side</th><th>Shares</th><th>Price</th><th>Fee</th><th>Fee %</th><th>Paid (KSh)</th><th>Worth now</th><th>Gain or loss</th><th>Return</th></tr></thead><tbody>" + (body || '<tr><td colspan="11" class="wrap">No trades recorded yet.</td></tr>') + "</tbody>" + (body ? '<tfoot><tr><td colspan="5">All orders</td><td class="num">' + nf(tf, 2) + '</td><td class="num">' + nf(tg ? tf / tg * 100 : 0, 2) + '%</td><td class="num">' + nf(m.summary.cost, 2) + '</td><td class="num">' + nf(m.summary.holdings, 2) + '</td><td class="num ' + cls(m.summary.pl) + '">' + numFmt(m.summary.pl, true, 2) + '</td><td class="num ' + cls(m.summary.pl) + '">' + pct(m.summary.plPct) + "</td></tr></tfoot>" : "");
+    $("#ledger").innerHTML = "<caption class=\"sr-only\">Recorded stock trades, filtered by ticker and trade type</caption><thead><tr><th scope=\"col\">Date</th><th scope=\"col\" class=\"left\">Stock</th><th scope=\"col\" class=\"left\">Side</th><th scope=\"col\">Shares</th><th scope=\"col\">Price</th><th scope=\"col\">Fee</th><th scope=\"col\">Fee %</th><th scope=\"col\">Paid (KSh)</th><th scope=\"col\">Worth now</th><th scope=\"col\">Gain or loss</th><th scope=\"col\">Return</th></tr></thead><tbody>" + (body || '<tr><td colspan="11" class="wrap">' + (allRows.length ? "No trades match these filters." : "No trades recorded yet.") + '</td></tr>') + "</tbody>" + (rows.length ? '<tfoot><tr><td colspan="5">Filtered orders</td><td class="num">' + nf(filteredFees, 2) + '</td><td class="num">' + nf(filteredGross ? filteredFees / filteredGross * 100 : 0, 2) + '%</td><td class="num">' + nf(filteredGross, 2) + '</td><td colspan="3"></td></tr></tfoot>' : "");
 
     var cal = m.calendar;
     $("#calSub").textContent = "Dates and amounts repeat last year's pattern from the stock pages, applied to the shares you hold. None of this has been declared. Withholding tax of " + nf(state.wht, 0) + "% is deducted.";
