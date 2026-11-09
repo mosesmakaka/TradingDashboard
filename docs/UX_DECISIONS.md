@@ -42,3 +42,11 @@ Order placement, market streaming, sentiment analysis, technical indicators, ben
 - Tools and sources used: GitHub connector for current contracts and feature-branch edits; Linear connector for issue ZII-11; Mansa Markets developer/API documentation for the existing NSE provider’s coverage and refresh constraints; Business Daily Africa RSS feed for article headlines. The Node.js CI workflow also runs for PRs targeting codex feature branches, so this stacked PR receives the existing automated suite.
 
 This supersedes the earlier deferral of news only for source-linked Business Daily headlines and factual research notes. Sentiment analysis remains deferred.
+
+
+### Per-listing research guidance follow-up (2026-11-09)
+
+- The user asked for advice on every NSE listing using price trends and news, including Business Daily. Expand the existing “What to consider” panel into a per-listing research read that uses the selected listing's dated trend (or explicitly states when it is insufficient) and its text-matched Business Daily headlines.
+- Keep the output as general, evidence-linked research prompts: check volume/liquidity, dated issuer disclosures, NSE announcements, and valuation context as applicable. Headline text matching is not proof of relevance or causation; no match is not proof of no news. Do not issue buy/sell/hold calls or personalized portfolio recommendations.
+- Rationale: the page's available inputs are limited and may be stale; it does not assess valuation, financial condition, the user's goals, risk tolerance, position sizing, or costs. CMA Kenya tells investors that investment advisers should be CMA licensees ([CMA investor information](https://www.cma.or.ke/investor-information/); [licensing overview](https://www.cma.or.ke/overview-2/)). A regulated-advice product needs a separate scope and review.
+- Implementation: update `public/js/market-research.js` on the feature branch with trend-aware checks and source-match caveats. No data model, provider, schema, or trading action changes.
