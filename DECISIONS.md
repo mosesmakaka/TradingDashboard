@@ -17,6 +17,12 @@
 - Existing docs and source already describe substantial functionality, including holdings, performance, allocation, risk scenarios, records, M-Pesa reconciliation, PWA behavior, and account isolation. This roadmap is additive; it is not a ground-up rebuild.
 - No local checkout of this private repository is attached to this task. Baseline review used the connected GitHub read tools; documentation edits are on a feature branch for review.
 
+### Deployment check
+- Cloudflare confirms a Worker named `nse-portfolio-dashboard` and D1 binding exist.
+- Read-only deployment metadata shows version 32 at 100% traffic, created 2026-11-09 06:12:55 UTC. Its configured bindings include D1 and server-side secret bindings; no secret values were read.
+- The deployment timestamp follows the current `main` commit by about 28 seconds, but the deployment/version metadata does not expose the source Git SHA. Therefore the exact deployed commit and live UI are not verified.
+- No Cloudflare configuration, deployment, DNS, or production resource was changed.
+
 ### Integration gates
 - ProductOS repository discovery returns the private TradingDashboard repository, so discovery is functioning. The available ProductOS interface does not expose the GitHub grant's exact scopes. Do not change permissions, create a ProductOS project, or import the repository without separate explicit approval.
 - ProductOS reports no projects in the granted organization.
@@ -36,4 +42,5 @@
 - GitHub: repository metadata, main branch, branches, open-PR search, README, package/configuration, CI workflow, test inventory, and product documentation (read-only).
 - ProductOS: organization/project/repository discovery (read-only).
 - Figma: authenticated account/plan status (read-only).
+- Cloudflare: account, Worker, deployment, version, and binding metadata (read-only).
 - Linear: created the TradingDashboard roadmap project and five milestones.
