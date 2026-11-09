@@ -84,18 +84,25 @@ Use the same destination labels everywhere: Overview, Insights, Performance, All
 - [x] Create the initial Ziidi Assist overview redesign concept in Figma.
 - [x] Replace the misleading "Where the loss comes from" title with neutral wording.
 - [ ] Align section headings, navigation labels, command dialog labels, and accessible names.
+- [x] Add a live-data holdings summary for market value, recorded cost, gain/loss, and price coverage.
+- [x] Improve holdings search reset, result announcements, and accessible table labeling.
 - [ ] Review desktop and mobile hierarchy against real account data and empty-account states.
 - [ ] Align login and account-management styling with the dashboard token system.
 
 ### Phase 2 — Data comprehension and accessibility
-- [ ] Add accessible text/table alternatives for all charts and scenario visualizations.
-- [ ] Make stale, estimated, missing, and conflicting quote states visible per holding.
+- [x] Add accessible text/table alternatives for allocation, performance, and monthly scenario visualizations.
+- [x] Add expandable data tables for account allocation and sector exposure.
+- [x] Add expandable data tables for the performance waterfall, stock gain/loss comparison, and dated contributions.
+- [x] Make current-snapshot, older, estimated-from-last-trade, and undated quote states visible per holding. Conflicting quote detection remains dependent on source data that identifies conflicts.
 - [ ] Unify currency, date, decimal, and source formatting across tables, charts, exports, and notes.
-- [ ] Validate keyboard navigation, focus return, screen-reader labels, zoom, forced-colors, and reduced-motion behavior.
+- [x] Add programmatic expanded-state feedback and a shared open path for the mobile More menu and Ctrl/Cmd+K command dialog.
+- [ ] Validate keyboard navigation, focus return, screen-reader labels, zoom, forced-colors, and reduced-motion behavior in a real browser.
 
 ### Phase 3 — Workflow and personalization
 - [ ] Improve first-run empty-account guidance without sample balances or fabricated holdings.
-- [ ] Improve records and M-Pesa import review states while preserving explicit user confirmation.
+- [x] Add ticker and trade-type filters plus view-specific transaction counts, gross order value, and fees to the trade ledger.
+- [x] Expand trade CSV exports with gross value, recorded fees, fee percentage, and total paid or received.
+- [x] Improve M-Pesa reconciliation review states: show trade-only fields on demand, summarize selected mapping types, prevent incomplete or directionally inconsistent trade mappings from being submitted, and label completed outcomes clearly. Existing server-side validation and explicit consent/confirmation remain authoritative.
 - [ ] Consider account-synced preferences/watchlists only after tenant-scoped APIs and conflict-safe persistence exist.
 - [ ] Add verified company research only after selecting and documenting a permitted market-data provider contract.
 
@@ -118,4 +125,4 @@ Use the same destination labels everywhere: Overview, Insights, Performance, All
 
 ## Current implementation note
 
-The Figma overview concept uses illustrative portfolio figures solely to communicate layout. It is not connected to the private account or market-data API and must never be used as a source of financial truth. The GitHub feature branch currently contains a small semantic heading improvement and a regression assertion; the broader plan above is a staged proposal, not a claim that all redesign phases are implemented.
+The Figma overview concept uses illustrative portfolio figures solely to communicate layout. It is not connected to the private account or market-data API and must never be used as a source of financial truth. The product styling foundation, live-data holdings summary, and per-holding quote provenance labels have been implemented on the feature branch. The holdings summary reads from the existing portfolio model and explicitly distinguishes estimated and older quotes. Automated tests and browser/device checks remain to be run; the broader plan is staged work, not a claim that all redesign phases are implemented.

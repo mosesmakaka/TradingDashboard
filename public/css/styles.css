@@ -247,7 +247,7 @@ td.wrap{white-space:normal;text-align:left}
 .result{margin-top:10px;font-size:14px}
 details.assume{margin-top:14px}
 details.assume summary{cursor:pointer;font-weight:600;font-size:14px}
-.assume-grid{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;align-items:flex-end}
+.assume-grid{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;align-items:flex-end}.scenario-method{margin:14px 0;padding:14px 16px;border:1px solid var(--border-subtle);border-radius:12px;background:var(--surface-2);color:var(--text-secondary);font-size:13px}.scenario-method p{margin:0 0 7px;color:var(--text)}.scenario-method ul{margin:0;padding-left:20px}.scenario-method li+li{margin-top:5px}.chart-data{margin-top:12px;border-top:1px solid var(--border-subtle);padding-top:10px}.chart-data summary{cursor:pointer;color:var(--text-secondary);font-size:13px;font-weight:600}.chart-data[open] summary{margin-bottom:10px}.chart-data .tablewrap{margin-top:8px}.chart-data table{font-size:12px}
 .check-inline{display:flex;align-items:center;gap:8px;font-size:14px;min-height:42px}
 footer{margin-top:52px;color:var(--muted);font-size:13px;max-width:78ch}
 
@@ -434,3 +434,56 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 @media print{
   .skip-link,.pwa-status{display:none!important}
 }
+
+
+/* Portfolio overview and holdings summary */
+.holdings-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 16px}
+.holding-metric{display:flex;flex-direction:column;align-items:flex-start;min-width:0;gap:5px;padding:15px 16px;border:1px solid var(--rule);border-radius:14px;background:linear-gradient(145deg,var(--surface),color-mix(in srgb,var(--surface) 92%,var(--brand-bg)))}
+.holding-metric>span{color:var(--muted);font-size:11px;font-weight:750;letter-spacing:.07em;text-transform:uppercase}
+.holding-metric>strong{max-width:100%;color:var(--ink);font-family:"Bricolage Grotesque",system-ui,sans-serif;font-size:clamp(17px,1.7vw,22px);font-weight:750;letter-spacing:-.025em;overflow-wrap:anywhere}
+.holding-metric>strong.pos{color:var(--gain)}.holding-metric>strong.neg{color:var(--loss)}
+.holding-metric>small{color:var(--muted);font-size:11.5px;line-height:1.4}
+.holding-metric .coverage-warning{color:var(--warning)}
+#clearHoldingSearch{min-height:42px;white-space:nowrap}
+#holdingCount{margin-left:auto;padding-bottom:9px;font-size:12px}
+.holdtable caption{padding:9px 12px;color:var(--muted);font-size:12px;text-align:left}
+.holdtable tbody tr:hover{background:color-mix(in srgb,var(--brand-bg) 35%,var(--surface))}
+.holdtable .tag{white-space:normal}
+@media(max-width:900px){.holdings-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){
+  .holdings-overview{gap:8px}
+  .holding-metric{padding:12px;border-radius:12px}
+  .holding-metric>strong{font-size:17px}
+  #holdingCount{width:100%;margin:0;padding:0}
+  #clearHoldingSearch{flex:1}
+}
+
+
+/* Trade ledger review controls */
+.record-toolbar{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px;margin:0 0 12px}
+.record-filters{display:flex;flex:1 1 320px;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.record-filters .field{min-width:min(100%,190px);flex:1 1 170px}
+.record-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.record-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.record-summary .stat{min-width:0;padding:12px;border:1px solid var(--border-subtle);border-radius:12px;background:var(--surface-2)}
+.record-summary .stat b{display:block;overflow-wrap:anywhere;font-size:clamp(14px,2vw,19px)}
+.record-summary .stat span{display:block;margin-top:4px;color:var(--text-secondary);font-size:12px}
+@media(max-width:680px){.record-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.record-toolbar{align-items:stretch}.record-actions{align-items:center}}
+
+
+/* Per-holding quote provenance */
+.quote-status{display:inline-flex;align-items:center;max-width:100%;padding:3px 7px;border:1px solid var(--rule);border-radius:7px;font-size:11px;font-weight:700;line-height:1.35;white-space:normal}
+.quote-status.status-current{color:var(--green);background:var(--green-bg);border-color:color-mix(in srgb,var(--green) 35%,var(--rule))}
+.quote-status.status-stale,.quote-status.status-estimated{color:var(--gold);background:var(--gold-bg);border-color:color-mix(in srgb,var(--gold) 40%,var(--rule))}
+.quote-status.status-unknown{color:var(--muted);background:var(--tint)}
+.holdtable td[data-label="Quote status"]{min-width:118px}
+@media(max-width:760px){.holdtable td[data-label="Quote status"]{min-width:0;justify-content:flex-start;text-align:left}}
+
+
+/* Statement reconciliation review */
+.mpesa-review-summary{margin:12px 0;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--tint);font-size:12px;font-weight:650;color:var(--muted)}
+.mpesa-review-summary.has-errors{color:var(--gold);border-color:color-mix(in srgb,var(--gold) 45%,var(--rule))}
+.mpesa-table td[hidden],.mpesa-table th[hidden]{display:none!important}
+.mpesa-state-pending{color:var(--gold)}.mpesa-state-cash,.mpesa-state-trade{color:var(--green)}.mpesa-state-ignored{color:var(--muted)}
+.mpesa-table select,.mpesa-table input{min-width:94px;max-width:140px}
+@media(max-width:760px){.mpesa-review-summary{position:relative;line-height:1.5}.mpesa-table select,.mpesa-table input{min-width:110px}}

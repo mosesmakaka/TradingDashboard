@@ -415,28 +415,48 @@
   }
 
   function renderWaterfall() {
-    var m = model, host = $("#chWaterfall"), steps = calc.waterfall(m.rows, m.summary).map(function (s) {
+    var m = model, host = $("#chWaterfall"), rawSteps = calc.waterfall(m.rows, m.summary);
+    var steps = rawSteps.map(function (s) {
       return { label: s.label, kind: s.kind, start: conv(s.start), end: conv(s.end), value: conv(s.value) };
     });
     if (!m.rows.length && !m.summary.fees) {
       host.innerHTML = '<p class="sub">No holdings or fees are recorded yet.</p>';
+      $("#waterfallData").innerHTML = '<p class="sub">No contribution data is available yet.</p>';
       return;
     }
     $("#wfSub").textContent = "Net " + money(m.summary.pl, { plus: true }) + ": fees first, then each stock's price move before fees";
     host.innerHTML = charts.waterfall({ w: width(host), h: 270, steps: steps, fmt: function (v) { return numFmt(v, true, 2); }, aria: "Bridge from fees and each stock's price move to the net gain or loss" });
+    $("#waterfallData").innerHTML = '<div class="tablewrap"><table><caption class="sr-only">Portfolio value change contributions</caption><thead><tr><th scope="col" class="left">Contribution</th><th scope="col">Change</th><th scope="col">Running total</th></tr></thead><tbody>' +
+      rawSteps.map(function (step) {
+        return '<tr><th scope="row" class="left">' + esc(step.label) + '</th><td class="num ' + cls(step.value) + '">' + money(step.value, { plus: true }) + '</td><td class="num">' + money(step.end) + '</td></tr>';
+      }).join("") + '</tbody></table></div>';
   }
 
   function renderPlBars() {
     var rows = model.rows, max = Math.max.apply(null, rows.map(function (r) { return Math.abs(r.pl); }).concat([1]));
-    $("#plBars").innerHTML = rows.map(function (r) {
+    $("#plBars").innerHTML = rows.length ? rows.map(function (r) {
       var w = Math.abs(r.pl) / max * 50;
-      return '<div class="plrow"><b>' + r.ticker + '</b><div class="plbar"><i class="' + (r.pl < 0 ? "n" : "p") + '" style="' + (r.pl < 0 ? "right" : "left") + ":50%;width:" + w + '%"></i></div><span class="plval num ' + cls(r.pl) + '">' + money(r.pl, { plus: true }) + " (" + pct(r.plPct) + ")</span></div>";
-    }).join("");
+      return '<div class="plrow"><b>' + esc(r.ticker) + '</b><div class="plbar" aria-hidden="true"><i class="' + (r.pl < 0 ? "n" : "p") + '" style="' + (r.pl < 0 ? "right" : "left") + ":50%;width:" + w + '%"></i></div><span class="plval num ' + cls(r.pl) + '">' + money(r.pl, { plus: true }) + " (" + pct(r.plPct) + ")</span></div>";
+    }).join("") : '<p class="sub">No stock performance to compare yet.</p>';
+    $("#plBarsData").innerHTML = rows.length
+      ? '<div class="tablewrap"><table><caption class="sr-only">Gain or loss by stock against recorded cost</caption><thead><tr><th scope="col" class="left">Stock</th><th scope="col">Gain or loss</th><th scope="col">Return</th></tr></thead><tbody>' +
+        rows.slice().sort(function (a, b) { return b.pl - a.pl; }).map(function (r) {
+          return '<tr><th scope="row" class="left">' + esc(r.ticker) + '</th><td class="num ' + cls(r.pl) + '">' + money(r.pl, { plus: true }) + '</td><td class="num ' + cls(r.plPct) + '">' + pct(r.plPct) + '</td></tr>';
+        }).join("") + '</tbody></table></div>'
+      : '<p class="sub">No stock performance to compare yet.</p>';
   }
 
   function renderDeploy() {
     var host = $("#chDeploy"), steps = calc.cumulativeBuys(D.portfolio.trades);
-    if (!steps.length) { host.innerHTML = '<p class="sub">The contribution history will appear after trades are recorded.</p>'; return; }
+    if (!steps.length) {
+      host.innerHTML = '<p class="sub">The contribution history will appear after trades are recorded.</p>';
+      $("#deployData").innerHTML = '<p class="sub">No buy contributions are recorded yet.</p>';
+      return;
+    }
+    $("#deployData").innerHTML = '<div class="tablewrap"><table><caption class="sr-only">Cumulative amount paid for shares by date</caption><thead><tr><th scope="col" class="left">Date</th><th scope="col">Paid on date</th><th scope="col">Cumulative paid</th></tr></thead><tbody>' +
+      steps.map(function (step) {
+        return '<tr><th scope="row" class="left">' + longDate(step.date) + '</th><td class="num">' + money(step.added) + '</td><td class="num">' + money(step.cum) + '</td></tr>';
+      }).join("") + '</tbody></table></div>';
     var first = steps[0].date, last = steps[steps.length - 1].date, asOf = model.asOf;
     var x0 = calc.dayNumber(first) - 3, x1 = calc.dayNumber(asOf > last ? asOf : last) + 3;
     var total = steps[steps.length - 1].cum, d = state.cur === "KES" ? 0 : 1;
@@ -463,30 +483,44 @@
     var m = model, s = m.summary, slices = m.rows.map(function (r) { return { label: r.ticker, value: r.val, color: tcol(r.ticker) }; });
     if (!m.rows.length && !s.cash) {
       $("#chDonut").innerHTML = '<p class="sub empty-state">Allocation will appear when this account has holdings or cash.</p>';
-      $("#legend").innerHTML = ""; $("#sectors").innerHTML = '<p class="sub">No sector exposure is recorded yet.</p>';
+      $("#legend").innerHTML = "";
+      $("#allocationData").innerHTML = '<p class="sub">No account allocation is recorded yet.</p>';
+      $("#sectors").innerHTML = '<p class="sub">No sector exposure is recorded yet.</p>';
+      $("#sectorData").innerHTML = '<p class="sub">No sector data is available yet.</p>';
       $("#conc").innerHTML = '<p class="sub">Concentration metrics need at least one holding.</p>';
       return;
     }
     slices.push({ label: "Cash", value: s.cash, color: "var(--t-cash)" });
     $("#chDonut").innerHTML = charts.donut({ size: 220, slices: slices, center: [money(s.account, { d: 0 }), "account"], aria: "Account split between stocks and cash" });
     $("#legend").innerHTML = slices.map(function (x) {
-      return '<div><i class="dot" style="background:' + x.color + '"></i><span>' + x.label + ' <span class="sub num">' + money(x.value) + '</span></span><b class="num">' + nf(x.value / s.account * 100, 1) + "%</b></div>";
+      return '<div><i class="dot" style="background:' + x.color + '"></i><span>' + esc(x.label) + ' <span class="sub num">' + money(x.value) + '</span></span><b class="num">' + nf(s.account > 0 ? x.value / s.account * 100 : 0, 1) + "%</b></div>";
     }).join("");
+    var allocationRows = slices.map(function (x) {
+      return '<tr><th scope="row" class="left">' + esc(x.label) + '</th><td class="num">' + money(x.value) + '</td><td class="num">' + nf(s.account > 0 ? x.value / s.account * 100 : 0, 1) + '%</td></tr>';
+    }).join("");
+    $("#allocationData").innerHTML = '<div class="tablewrap"><table><caption class="sr-only">Account allocation by holding and cash</caption><thead><tr><th scope="col" class="left">Asset</th><th scope="col">Value</th><th scope="col">Account weight</th></tr></thead><tbody>' + allocationRows +
+      '<tr><th scope="row" class="left">Total account</th><td class="num">' + money(s.account) + '</td><td class="num">' + (s.account > 0 ? '100.0%' : '—') + '</td></tr></tbody></table></div>';
     var sec = calc.sectorExposure(m.rows, m.stocks, s.cash);
     $("#sectors").innerHTML = sec.map(function (x) {
-      var p = x.value / s.account * 100;
-      return '<div class="hbar"><span>' + esc(x.sector) + '</span><div class="track"><i class="' + (x.sector === "Cash" ? "cash" : "") + '" style="width:' + p + '%"></i></div><span class="num">' + nf(p, 1) + "%</span></div>";
-    }).join("");
+      var p = s.account > 0 ? x.value / s.account * 100 : 0;
+      return '<div class="hbar"><span>' + esc(x.sector) + '</span><div class="track" aria-hidden="true"><i class="' + (x.sector === "Cash" ? "cash" : "") + '" style="width:' + p + '%"></i></div><span class="num">' + nf(p, 1) + "%</span></div>";
+    }).join("") || '<p class="sub">No sector exposure is recorded yet.</p>';
+    $("#sectorData").innerHTML = sec.length
+      ? '<div class="tablewrap"><table><caption class="sr-only">Sector exposure as a share of total account value</caption><thead><tr><th scope="col" class="left">Sector</th><th scope="col">Value</th><th scope="col">Account weight</th></tr></thead><tbody>' +
+        sec.map(function (x) {
+          return '<tr><th scope="row" class="left">' + esc(x.sector) + '</th><td class="num">' + money(x.value) + '</td><td class="num">' + nf(s.account > 0 ? x.value / s.account * 100 : 0, 1) + '%</td></tr>';
+        }).join("") + '</tbody></table></div>'
+      : '<p class="sub">No sector data is available yet.</p>';
     var c = m.conc, top = c.top;
     if (!top) { $("#conc").innerHTML = '<p class="sub">No stock holdings are recorded. Cash is shown separately.</p>'; return; }
     var two = m.rows.length > 1 ? m.rows[0].weight + m.rows[1].weight : 100;
     var hhi = c.hhi * 10000, equal = 10000 / m.rows.length;
     $("#conc").innerHTML = [
-      [top.ticker + ": " + nf(top.weight, 1) + "%", "of your holdings, and " + nf(top.val / s.account * 100, 1) + "% of the whole account"],
-      [nf(two, 1) + "%", "in the two largest positions"],
-      [nf(c.effective, 1) + " of " + m.rows.length, "effective positions: the portfolio acts like this many equal-sized holdings"],
-      [nf(hhi, 0), "Herfindahl index of holdings (" + nf(equal, 0) + " if all " + m.rows.length + " were equal, 10,000 if you held one)"]
-    ].map(function (x) { return '<div class="stat"><b class="num">' + x[0] + "</b><span>" + x[1] + "</span></div>"; }).join("");
+      [top.ticker + ": " + nf(top.weight, 1) + "%", "of share holdings; " + nf(s.account > 0 ? top.val / s.account * 100 : 0, 1) + "% of the whole account"],
+      [nf(two, 1) + "%", "of share holdings in the two largest positions"],
+      [nf(c.effective, 1) + " of " + m.rows.length, "effective positions, equivalent to this many equal-sized holdings"],
+      [nf(hhi, 0), "Herfindahl index of holdings; " + nf(equal, 0) + " is the equal-weight reference for this number of stocks"]
+    ].map(function (x) { return '<div class="stat"><b class="num">' + esc(x[0]) + "</b><span>" + x[1] + "</span></div>"; }).join("");
   }
 
   function renderHoldings() {
@@ -502,14 +536,35 @@
       if (state.holdingSort === "ticker") { return av < bv ? -1 : (av > bv ? 1 : 0); }
       return bv - av;
     });
-    $("#holdingCount").textContent = "Showing " + rows.length + " of " + m.rows.length + " holdings";
+    var pricedCount = m.rows.filter(function (row) { return !row.estimated; }).length;
+    var rowCount = m.rows.length;
+    var staleCount = m.stale.length;
+    $("#holdingsMarketValue").textContent = money(s.holdings);
+    $("#holdingsMarketNote").textContent = "Shares only · " + money(s.cash) + " cash shown in account value";
+    $("#holdingsCost").textContent = money(s.cost);
+    $("#holdingsReturn").textContent = money(s.pl, { plus: true });
+    $("#holdingsReturn").className = "num " + cls(s.pl);
+    $("#holdingsReturnNote").textContent = pct(s.plPct) + " against recorded cost";
+    $("#holdingsCoverage").textContent = rowCount ? pricedCount + " / " + rowCount : "—";
+    $("#holdingsCoverage").className = "num" + (pricedCount < rowCount || staleCount ? " coverage-warning" : "");
+    $("#holdingsCoverageNote").textContent = !rowCount
+      ? "No stock positions recorded"
+      : (rowCount - pricedCount) + " estimated · " + staleCount + " older quote" + (staleCount === 1 ? "" : "s") + (m.asOf ? " · snapshot " + dFull(m.asOf) : "");
+    $("#holdingCount").textContent = query
+      ? "Showing " + rows.length + " of " + rowCount + " holdings"
+      : rowCount + " holding" + (rowCount === 1 ? "" : "s");
+    $("#clearHoldingSearch").hidden = !query;
     var body = rows.map(function (r) {
       var st = m.stocks[r.ticker] || {}, hasRange = Number.isFinite(st.lo52) && Number.isFinite(st.hi52) && st.hi52 > st.lo52;
       var pos = calc.rangePosition(r.px, st.lo52, st.hi52);
       var chg = r.change === null ? "" : ' <span class="' + cls(r.change) + '" title="Provider-reported change per share">(' + numFmt(r.change, true, 2) + (r.changePct === null ? "" : " · " + pct(r.changePct)) + ")</span>";
-      var tag = r.estimated
-        ? '<span class="tag" title="The market API did not return a quote; this is the last recorded trade price">Estimated · no quote</span>'
-        : (r.quoteDate && r.quoteDate !== m.asOf) ? '<span class="tag">' + dLabel(r.quoteDate) + "</span>" : "";
+      var quoteStatus = r.estimated
+        ? '<span class="quote-status status-estimated" title="No market quote is available; the displayed price falls back to the last recorded trade price">Estimated · last trade</span>'
+        : !r.quoteDate
+          ? '<span class="quote-status status-unknown" title="A price is available, but its quote date is not recorded">Date unavailable</span>'
+          : r.quoteDate !== m.asOf
+            ? '<span class="quote-status status-stale" title="This quote date differs from the latest available portfolio snapshot">' + esc(dLabel(r.quoteDate)) + ' · older</span>'
+            : '<span class="quote-status status-current" title="Quote date matches the latest available portfolio snapshot">Snapshot date</span>';
       var m6 = typeof st.chg6m === "number" ? '<span class="' + cls(st.chg6m) + '">' + pct(st.chg6m) + "</span>" : "n/a";
       var range = !hasRange
         ? '<span class="rng num" title="No valid saved 52-week range is available">n/a</span>'
@@ -520,7 +575,8 @@
         '<td class="stk" data-label="Stock"><b>' + r.ticker + '</b><span class="sub">' + esc(st.name || "") + "</span></td>" +
         '<td class="num" data-label="Shares">' + nf(r.shares, 0) + "</td>" +
         '<td class="num" data-label="Average cost (KSh)">' + nf(r.avg, 2) + "</td>" +
-        '<td class="num" data-label="Price (KSh)"><span>' + nf(r.px, 2) + chg + tag + "</span></td>" +
+        '<td class="num" data-label="Price (KSh)"><span>' + nf(r.px, 2) + chg + "</span></td>" +
+        '<td data-label="Quote status">' + quoteStatus + "</td>" +
         '<td class="num" data-label="Value (' + cn + ')">' + numFmt(conv(r.val), false, 2) + "</td>" +
         '<td class="num" data-label="Share of holdings"><span><span class="wbar" style="width:' + (r.weight / maxW * 36) + 'px"></span>' + nf(r.weight, 1) + "%</span></td>" +
         '<td class="num ' + cls(r.pl) + '" data-label="Gain or loss (' + cn + ')">' + numFmt(conv(r.pl), true, 2) + "</td>" +
@@ -528,9 +584,10 @@
         '<td data-label="52-week range">' + range + "</td>" +
         '<td class="num" data-label="Six months">' + m6 + "</td></tr>";
     }).join("");
-    var total = query || !m.rows.length ? "" : '<tr><td class="stk" data-label="Stock"><b>Total shares</b></td><td class="num" data-label="Shares">' + nf(calc.sum(m.rows, function (r) { return r.shares; }), 0) + '</td><td data-label="Average cost"></td><td data-label="Price"></td><td class="num" data-label="Value (' + cn + ')"><b>' + numFmt(conv(s.holdings), false, 2) + '</b></td><td class="num" data-label="Share">100%</td><td class="num ' + cls(s.pl) + '" data-label="Gain or loss"><b>' + numFmt(conv(s.pl), true, 2) + '</b></td><td class="num ' + cls(s.pl) + '" data-label="Return"><b>' + pct(s.plPct) + "</b></td><td></td><td></td></tr>";
+    var total = query || !m.rows.length ? "" : '<tr><td class="stk" data-label="Stock"><b>Total shares</b></td><td class="num" data-label="Shares">' + nf(calc.sum(m.rows, function (r) { return r.shares; }), 0) + '</td><td data-label="Average cost"></td><td data-label="Price"></td><td class="num" data-label="Value (' + cn + ')"><b>' + numFmt(conv(s.holdings), false, 2) + '</b></td><td data-label="Quote status">Mixed</td><td class="num" data-label="Share">100%</td><td class="num ' + cls(s.pl) + '" data-label="Gain or loss"><b>' + numFmt(conv(s.pl), true, 2) + '</b></td><td class="num ' + cls(s.pl) + '" data-label="Return"><b>' + pct(s.plPct) + "</b></td><td></td><td></td></tr>";
     var empty = query ? "No holdings match this filter." : "No holdings are recorded yet.";
-    $("#holdTable").innerHTML = "<thead><tr><th>Stock</th><th>Shares</th><th>Avg cost (KSh)</th><th>Price (KSh)</th><th>Value (" + cn + ")</th><th>Share</th><th>Gain or loss (" + cn + ")</th><th>Return</th><th>52-week range (KSh)</th><th>6 months</th></tr></thead><tbody>" + (body || '<tr><td colspan="10" class="wrap">' + empty + "</td></tr>") + total + "</tbody>";
+    $("#holdTable").setAttribute("aria-label", "Portfolio holdings and quote details");
+    $("#holdTable").innerHTML = "<caption class=\"sr-only\">Portfolio holdings with share quantity, average cost, saved price, market value, weight, return and reference range</caption><thead><tr><th scope=\"col\">Stock</th><th scope=\"col\">Shares</th><th scope=\"col\">Avg cost (KSh)</th><th scope=\"col\">Price (KSh)</th><th scope=\"col\">Quote status</th><th scope=\"col\">Value (" + cn + ")</th><th scope=\"col\">Share</th><th scope=\"col\">Gain or loss (" + cn + ")</th><th scope=\"col\">Return</th><th scope=\"col\">52-week range (KSh)</th><th scope=\"col\">6 months</th></tr></thead><tbody>" + (body || '<tr><td colspan="11" class="wrap">' + empty + "</td></tr>") + total + "</tbody>";
   }
 
   function renderWatchlist() {
@@ -576,27 +633,24 @@
     if (!m.rows.length) {
       host.innerHTML = '<p class="sub">Scenarios need at least one holding. Cash remains unchanged by stock-price assumptions.</p>';
       $("#scSub").textContent = "No holdings are available for this scenario.";
-      $("#scTable").innerHTML = "";
-      return;
-    }
-    function mk(path, color) { return { pts: path.map(function (p) { return { x: p.month, y: conv(p.total), t: calc.addMonths(m.asOf, p.month) + ": " + money(p.total) }; }), color: color }; }
-    var bear = mk(m.scen.bear, "var(--red)"), base = mk(m.scen.base, "var(--blue)"), bull = mk(m.scen.bull, "var(--green)");
-    var costLine = { pts: [{ x: 0, y: conv(s.cost) }, { x: mo, y: conv(s.cost) }], color: "var(--gold)", dash: true, w: 2 };
-    var lo = Math.min(conv(m.scen.bear[mo].total), conv(s.cost)) * 0.985, hi = Math.max(conv(m.scen.bull[mo].total), conv(s.cost)) * 1.015;
-    var ticks = []; for (var i = 0; i <= mo; i++) { var iso = calc.addMonths(m.asOf, i); ticks.push({ x: i, l: MON[+iso.slice(5, 7) - 1], a: i === 0 ? "start" : (i === mo ? "end" : "middle") }); }
-    host.innerHTML = charts.line({ w: width(host), h: 270, ml: 58, x0: 0, x1: mo, yMin: lo, yMax: hi, xTicks: ticks, series: [bear, base, bull, costLine], band: [0, 2], aria: "Value of shares under bear, base and bull scenarios against what you paid" });
-    $("#scSub").textContent = "From " + dLabel(m.asOf) + " to " + dLabel(calc.addMonths(m.asOf, mo)) + ". Each stock moves in a straight line to its end figure. Value of shares plus dividends" + (state.divOn ? " (expected dividends counted)" : " (dividends not counted)") + ".";
-    function cell(k, fn, c) { var e = m.scen[k][mo]; return '<td class="num ' + (c ? cls(c(e)) : "") + '">' + fn(e) + "</td>"; }
-    function row(label, fn, c) { return "<tr><td>" + label + "</td>" + ["bear", "base", "bull"].map(function (k) { return cell(k, fn, c); }).join("") + "</tr>"; }
-    $("#scTable").innerHTML = "<thead><tr><th>On " + dLabel(calc.addMonths(m.asOf, mo)) + "</th><th class=\"sc-bear\">Bear</th><th class=\"sc-base\">Base</th><th class=\"sc-bull\">Bull</th></tr></thead><tbody>" +
+      $("#scTable").innerHTML = "<caption class=\"sr-only\">Six-month scenario outcomes at " + dLabel(calc.addMonths(m.asOf, mo)) + "</caption><thead><tr><th scope=\"col\">On " + dLabel(calc.addMonths(m.asOf, mo)) + "</th><th scope=\"col\" class=\"sc-bear\">Bear</th><th scope=\"col\" class=\"sc-base\">Base</th><th scope=\"col\" class=\"sc-bull\">Bull</th></tr></thead><tbody>" +
       row("Value of shares", function (e) { return money(e.holdings); }) +
       row("Dividends, after tax", function (e) { return money(e.dividends); }) +
       row("Cash", function (e) { return money(s.cash); }) +
       row("<b>Account value</b>", function (e) { return "<b>" + money(e.account) + "</b>"; }) +
-      row("Account against today", function (e) { return money(e.account - s.account, { plus: true }) + " (" + pct((e.account / s.account - 1) * 100) + ")"; }, function (e) { return e.account - s.account; }) +
-      row("Shares against what you paid", function (e) { return money(e.total - s.cost, { plus: true }) + " (" + pct((e.total / s.cost - 1) * 100) + ")"; }, function (e) { return e.total - s.cost; }) +
+      row("Account against today", function (e) { return money(e.account - s.account, { plus: true }) + " (" + pct(s.account ? (e.account / s.account - 1) * 100 : 0) + ")"; }, function (e) { return e.account - s.account; }) +
+      row("Shares against what you paid", function (e) { return money(e.total - s.cost, { plus: true }) + " (" + pct(s.cost ? (e.total / s.cost - 1) * 100 : 0) + ")"; }, function (e) { return e.total - s.cost; }) +
       row("Same, after exit fee", function (e) { return money(e.holdings * net + e.dividends - s.cost, { plus: true }); }, function (e) { return e.holdings * net + e.dividends - s.cost; }) +
       "</tbody>";
+    var pathRows = [];
+    for (var month = 0; month <= mo; month++) {
+      var date = calc.addMonths(m.asOf, month), cases = ["bear", "base", "bull"];
+      pathRows.push('<tr><th scope="row" class="left">' + esc(dLabel(date)) + '</th>' + cases.map(function (k) {
+        var point = m.scen[k][month];
+        return '<td class="num">' + money(point.total) + '</td><td class="num">' + money(point.account) + '</td>';
+      }).join("") + '</tr>');
+    }
+    $("#scenarioPathData").innerHTML = '<div class="tablewrap"><table><caption class="sr-only">Monthly scenario values: share value plus dividends and total account value</caption><thead><tr><th scope="col" rowspan="2" class="left">Month</th><th scope="colgroup" colspan="2" class="sc-bear">Bear</th><th scope="colgroup" colspan="2" class="sc-base">Base</th><th scope="colgroup" colspan="2" class="sc-bull">Bull</th></tr><tr><th scope="col">Shares + dividends</th><th scope="col">Account</th><th scope="col">Shares + dividends</th><th scope="col">Account</th><th scope="col">Shares + dividends</th><th scope="col">Account</th></tr></thead><tbody>' + pathRows.join("") + '</tbody></table></div>';
   }
 
   function renderShockTable() {
@@ -681,12 +735,29 @@
     var m = model, P = D.portfolio, X = D.prices, px = {};
     $("#exportTrades").disabled = !P.trades.length;
     m.rows.forEach(function (r) { px[r.ticker] = r.px; });
-    var body = m.fees.rows.slice().reverse().map(function (r) {
+    var query = ($("#ledgerSearch").value || "").trim().toUpperCase();
+    var side = $("#ledgerSide").value || "all";
+    var allRows = m.fees.rows.slice().reverse();
+    var rows = allRows.filter(function (r) {
+      return (!query || r.ticker.toUpperCase().indexOf(query) >= 0)
+        && (side === "all" || r.side === side);
+    });
+    var filteredGross = calc.sum(rows, function (r) { return r.gross; });
+    var filteredFees = calc.sum(rows, function (r) { return r.fee; });
+    var buys = rows.filter(function (r) { return r.side === "buy"; }).length;
+    var sells = rows.length - buys;
+    $("#ledgerSummary").innerHTML = [
+      [rows.length + " of " + allRows.length, "trades shown"],
+      [buys + " buys · " + sells + " sells", "within this view"],
+      [money(filteredGross), "gross order value"],
+      [money(filteredFees), "recorded fees"]
+    ].map(function (item) { return '<div class="stat"><b class="num">' + item[0] + '</b><span>' + item[1] + '</span></div>'; }).join("");
+    var body = rows.map(function (r) {
       var worth = r.side === "buy" && px[r.ticker] !== undefined ? r.qty * px[r.ticker] : null, pl = worth === null ? null : worth - r.total;
-      return "<tr><td>" + dLabel(r.date) + " " + r.date.slice(0, 4) + "</td><td class=\"left\"><b>" + r.ticker + "</b></td><td class=\"left\">" + r.side + "</td><td class=\"num\">" + r.qty + "</td><td class=\"num\">" + nf(r.price, 2) + "</td><td class=\"num\">" + nf(r.fee, 2) + "</td><td class=\"num\">" + nf(r.feePct, 2) + "%</td><td class=\"num\">" + nf(r.total, 2) + "</td><td class=\"num\">" + (worth === null ? "" : nf(worth, 2)) + "</td><td class=\"num " + (pl === null ? "" : cls(pl)) + "\">" + (pl === null ? "" : numFmt(pl, true, 2)) + "</td><td class=\"num " + (pl === null ? "" : cls(pl)) + "\">" + (pl === null ? "" : pct((worth / r.total - 1) * 100)) + "</td></tr>";
+      return "<tr><td>" + dLabel(r.date) + " " + r.date.slice(0, 4) + "</td><td class=\"left\"><b>" + esc(r.ticker) + "</b></td><td class=\"left\">" + esc(r.side) + "</td><td class=\"num\">" + r.qty + "</td><td class=\"num\">" + nf(r.price, 2) + "</td><td class=\"num\">" + nf(r.fee, 2) + "</td><td class=\"num\">" + nf(r.feePct, 2) + "%</td><td class=\"num\">" + nf(r.total, 2) + "</td><td class=\"num\">" + (worth === null ? "" : nf(worth, 2)) + "</td><td class=\"num " + (pl === null ? "" : cls(pl)) + "\">" + (pl === null ? "" : numFmt(pl, true, 2)) + "</td><td class=\"num " + (pl === null ? "" : cls(pl)) + "\">" + (pl === null ? "" : pct((worth / r.total - 1) * 100)) + "</td></tr>";
     }).join("");
     var tg = m.fees.totalGross, tf = m.fees.totalFees;
-    $("#ledger").innerHTML = "<thead><tr><th>Date</th><th class=\"left\">Stock</th><th class=\"left\">Side</th><th>Shares</th><th>Price</th><th>Fee</th><th>Fee %</th><th>Paid (KSh)</th><th>Worth now</th><th>Gain or loss</th><th>Return</th></tr></thead><tbody>" + (body || '<tr><td colspan="11" class="wrap">No trades recorded yet.</td></tr>') + "</tbody>" + (body ? '<tfoot><tr><td colspan="5">All orders</td><td class="num">' + nf(tf, 2) + '</td><td class="num">' + nf(tg ? tf / tg * 100 : 0, 2) + '%</td><td class="num">' + nf(m.summary.cost, 2) + '</td><td class="num">' + nf(m.summary.holdings, 2) + '</td><td class="num ' + cls(m.summary.pl) + '">' + numFmt(m.summary.pl, true, 2) + '</td><td class="num ' + cls(m.summary.pl) + '">' + pct(m.summary.plPct) + "</td></tr></tfoot>" : "");
+    $("#ledger").innerHTML = "<caption class=\"sr-only\">Recorded stock trades, filtered by ticker and trade type</caption><thead><tr><th scope=\"col\">Date</th><th scope=\"col\" class=\"left\">Stock</th><th scope=\"col\" class=\"left\">Side</th><th scope=\"col\">Shares</th><th scope=\"col\">Price</th><th scope=\"col\">Fee</th><th scope=\"col\">Fee %</th><th scope=\"col\">Paid (KSh)</th><th scope=\"col\">Worth now</th><th scope=\"col\">Gain or loss</th><th scope=\"col\">Return</th></tr></thead><tbody>" + (body || '<tr><td colspan="11" class="wrap">' + (allRows.length ? "No trades match these filters." : "No trades recorded yet.") + '</td></tr>') + "</tbody>" + (rows.length ? '<tfoot><tr><td colspan="5">Filtered orders</td><td class="num">' + nf(filteredFees, 2) + '</td><td class="num">' + nf(filteredGross ? filteredFees / filteredGross * 100 : 0, 2) + '%</td><td class="num">' + nf(filteredGross, 2) + '</td><td colspan="3"></td></tr></tfoot>' : "");
 
     var cal = m.calendar;
     $("#calSub").textContent = "Dates and amounts repeat last year's pattern from the stock pages, applied to the shares you hold. None of this has been declared. Withholding tax of " + nf(state.wht, 0) + "% is deducted.";
@@ -748,13 +819,13 @@
     }).join("");
     $("#mpesaPending").innerHTML = pending.length ? "<h4>Review before reconciling</h4>" +
       '<p class="mpesa-help">Cash adjustments add the signed amount to your current cash balance. Stock trades use the ticker, side, quantity and price you enter here; the statement amount is used as total paid/received. Buys must be statement debits and sells credits, and sells cannot exceed shares held on that date. A stock-trade mapping adds a trade but leaves current cash unchanged. Select Ignore to retain a row without changing the ledger.</p>' +
-      '<div class="tablewrap"><table class="mpesa-table"><thead><tr><th>Date</th><th class="left">Transaction ID</th><th class="left">Description</th><th>Amount (KES)</th><th>Mapping</th><th>Ticker</th><th>Side</th><th>Shares</th><th>Price (KES)</th></tr></thead><tbody>' +
+      '<div class="mpesa-review-summary" id="mpesaReviewSummary" aria-live="polite"></div><div class="tablewrap"><table class="mpesa-table"><thead><tr><th>Date</th><th class="left">Transaction ID</th><th class="left">Description</th><th>Amount (KES)</th><th>Mapping</th><th data-mpesa-trade-head hidden>Ticker</th><th data-mpesa-trade-head hidden>Side</th><th data-mpesa-trade-head hidden>Shares</th><th data-mpesa-trade-head hidden>Price (KES)</th></tr></thead><tbody>' +
       pending.map(function (item) {
-        return "<tr><td>" + esc(item.date) + '</td><td class="left">' + esc(item.id) + '</td><td class="left wrap">' + esc(item.description) + '</td><td class="num">' + money(item.amountMinor / 100) + '</td><td><select data-mpesa-action data-mpesa-id="' + esc(item.id) + '"><option value="pending">Leave for later</option><option value="cash">Cash adjustment</option><option value="trade">Stock trade</option><option value="ignore">Ignore</option></select></td>' +
-          '<td><select data-mpesa-ticker data-mpesa-id="' + esc(item.id) + '">' + tickerOptions + '</select></td>' +
-          '<td><select data-mpesa-side data-mpesa-id="' + esc(item.id) + '"><option value="buy">Buy</option><option value="sell">Sell</option></select></td>' +
-          '<td><input type="number" min="1" max="1000000" step="1" data-mpesa-qty data-mpesa-id="' + esc(item.id) + '" aria-label="Shares for ' + esc(item.id) + '"></td>' +
-          '<td><input type="number" min="0.01" step="0.01" data-mpesa-price data-mpesa-id="' + esc(item.id) + '" aria-label="Price for ' + esc(item.id) + '"></td></tr>';
+        return "<tr><td>" + esc(item.date) + '</td><td class="left">' + esc(item.id) + '</td><td class="left wrap">' + esc(item.description) + '</td><td class="num" data-mpesa-amount data-amount-minor="' + item.amountMinor + '">' + money(item.amountMinor / 100) + '</td><td><select data-mpesa-action data-mpesa-id="' + esc(item.id) + '"><option value="pending">Leave for later</option><option value="cash">Cash adjustment</option><option value="trade">Stock trade</option><option value="ignore">Ignore</option></select></td>' +
+          '<td data-mpesa-trade-only hidden><select data-mpesa-ticker data-mpesa-id="' + esc(item.id) + '" aria-label="Ticker for ' + esc(item.id) + '">' + tickerOptions + '</select></td>' +
+          '<td data-mpesa-trade-only hidden><select data-mpesa-side data-mpesa-id="' + esc(item.id) + '" aria-label="Trade side for ' + esc(item.id) + '"><option value="buy">Buy</option><option value="sell">Sell</option></select></td>' +
+          '<td data-mpesa-trade-only hidden><input type="number" min="1" max="1000000" step="1" data-mpesa-qty data-mpesa-id="' + esc(item.id) + '" aria-label="Shares for ' + esc(item.id) + '" placeholder="Whole shares"></td>' +
+          '<td data-mpesa-trade-only hidden><input type="number" min="0.01" step="0.01" data-mpesa-price data-mpesa-id="' + esc(item.id) + '" aria-label="Price for ' + esc(item.id) + '" placeholder="Price per share"></td></tr>';
       }).join("") + "</tbody></table></div>" +
       '<label class="check-inline mpesa-consent"><input type="checkbox" id="mpesaReconcileConsent"> I reviewed these mappings and authorize the selected changes to my cash or trade ledger.</label>'
       : "";
@@ -766,8 +837,10 @@
       '<div class="tablewrap"><table class="mpesa-table"><thead><tr><th>Date</th><th class="left">Transaction ID</th><th class="left">Description</th><th>Amount (KES)</th><th>Status</th><th>Imported</th></tr></thead><tbody>' +
       records.slice().reverse().map(function (item) {
         var stateName = item.reconciliation && item.reconciliation.status || "pending";
-        return "<tr><td>" + esc(item.date) + '</td><td class="left">' + esc(item.id) + '</td><td class="left wrap">' + esc(item.description) + '</td><td class="num">' + money(item.amountMinor / 100) + '</td><td><span class="mpesa-state">' + esc(stateName) + "</span></td><td>" + esc((item.importedAt || "").slice(0, 10)) + "</td></tr>";
+        var stateLabels = { pending: "Awaiting review", cash: "Cash applied", trade: "Trade recorded", ignored: "Ignored" };
+        return "<tr><td>" + esc(item.date) + '</td><td class="left">' + esc(item.id) + '</td><td class="left wrap">' + esc(item.description) + '</td><td class="num">' + money(item.amountMinor / 100) + '</td><td><span class="mpesa-state">' + esc(stateLabels[stateName] || stateName) + "</span></td><td>" + esc((item.importedAt || "").slice(0, 10)) + "</td></tr>";
       }).join("") + "</tbody></table></div>" : '<p class="mpesa-help">No statement transactions have been imported.</p>';
+    updateMpesaApplyButton();
   }
 
   async function mpesaRequest(path, payload) {
@@ -784,9 +857,37 @@
 
   function updateMpesaApplyButton() {
     var consent = $("#mpesaReconcileConsent"), button = $("#mpesaApplyBtn");
-    if (!consent || !button) { return; }
-    button.disabled = !consent.checked
-      || !Array.prototype.some.call(document.querySelectorAll("[data-mpesa-action]"), function (select) { return select.value !== "pending"; });
+    var actions = Array.prototype.slice.call(document.querySelectorAll("[data-mpesa-action]"));
+    if (!button) { return; }
+    var counts = { cash: 0, trade: 0, ignore: 0 }, invalidTrades = 0, selected = 0;
+    var showTradeColumns = actions.some(function (select) { return select.value === "trade"; });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-mpesa-trade-head]"), function (cell) { cell.hidden = !showTradeColumns; });
+    actions.forEach(function (select) {
+      var row = select.closest("tr"), action = select.value;
+      if (action !== "pending") { selected++; if (counts[action] !== undefined) { counts[action]++; } }
+      var tradeFields = row ? row.querySelectorAll("[data-mpesa-trade-only]") : [];
+      Array.prototype.forEach.call(tradeFields, function (cell) { cell.hidden = action !== "trade"; });
+      if (action === "trade" && row) {
+        var qty = Number(row.querySelector("[data-mpesa-qty]").value);
+        var price = Number(row.querySelector("[data-mpesa-price]").value);
+        var side = row.querySelector("[data-mpesa-side]").value;
+        var amount = Number(row.querySelector("[data-mpesa-amount]").getAttribute("data-amount-minor")) || 0;
+        var valid = !!row.querySelector("[data-mpesa-ticker]").value
+          && Number.isSafeInteger(qty) && qty >= 1 && qty <= 1000000
+          && Number.isFinite(price) && price > 0 && price <= 100000000
+          && Math.abs(price * 100 - Math.round(price * 100)) < 1e-7
+          && ((side === "buy" && amount < 0) || (side === "sell" && amount > 0))
+          && (side === "buy" ? Math.abs(amount) >= Math.round(qty * price * 100) : Math.abs(amount) <= Math.round(qty * price * 100));
+        if (!valid) { invalidTrades++; }
+      }
+    });
+    var summary = $("#mpesaReviewSummary");
+    if (summary) {
+      summary.textContent = selected + " selected · " + counts.cash + " cash · " + counts.trade + " trades · " + counts.ignore + " ignore"
+        + (invalidTrades ? " · " + invalidTrades + " trade mapping" + (invalidTrades === 1 ? "" : "s") + " need details" : "");
+      summary.classList.toggle("has-errors", invalidTrades > 0);
+    }
+    button.disabled = !consent || !consent.checked || selected === 0 || invalidTrades > 0;
   }
 
   function renderAskPanel() {
@@ -936,6 +1037,12 @@
     $("#themeMode").value = state.theme; $("#densityMode").value = state.density; $("#colorblindMode").checked = state.colorblind;
     $("#motionMode").value = state.motion; $("#calmMode").checked = state.calmMode;
     $("#holdingSearch").addEventListener("input", function (e) { state.holdingSearch = e.target.value; renderHoldings(); });
+    $("#clearHoldingSearch").addEventListener("click", function () {
+      state.holdingSearch = "";
+      $("#holdingSearch").value = "";
+      renderHoldings();
+      $("#holdingSearch").focus();
+    });
     $("#holdingSort").value = state.holdingSort;
     $("#holdingSort").addEventListener("change", function (e) { state.holdingSort = e.target.value; save(); renderHoldings(); });
     $("#instrumentSearch").addEventListener("input", function (e) { state.instrumentSearch = e.target.value; renderWatchlist(); });
@@ -969,17 +1076,22 @@
         if (target) { setTimeout(function () { target.scrollIntoView(); target.focus(); }, 0); }
       } else if (e.target.closest && e.target.closest("a")) { $("#commandDialog").close(); }
     });
-    $("#navMore").addEventListener("click", function () {
-      if (!$("#commandDialog").open) { $("#commandDialog").showModal(); }
+    function openCommandDialog() {
+      var dialog = $("#commandDialog");
+      if (!dialog.open) { dialog.showModal(); }
+      $("#navMore").setAttribute("aria-expanded", "true");
       $("#commandSearch").value = "";
       $("#commandSearch").dispatchEvent(new Event("input"));
       $("#commandSearch").focus();
+    }
+    $("#commandDialog").addEventListener("close", function () {
+      $("#navMore").setAttribute("aria-expanded", "false");
     });
+    $("#navMore").addEventListener("click", openCommandDialog);
     document.addEventListener("keydown", function (e) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault(); if (!$("#commandDialog").open) { $("#commandDialog").showModal(); }
-        $("#commandSearch").value = ""; $("#commandSearch").dispatchEvent(new Event("input"));
-        $("#commandSearch").focus();
+        e.preventDefault();
+        openCommandDialog();
       }
       if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
         e.preventDefault(); document.getElementById("holdingSearch").focus();
@@ -997,10 +1109,14 @@
     $("#sellN").addEventListener("input", function (e) { var v = Math.floor(+e.target.value); state.sellN = v > 0 ? v : null; save(); renderSell(); });
     $("#todo").addEventListener("change", function (e) { var id = e.target.getAttribute("data-id"); if (id) { state.checks[id] = e.target.checked; save(); } });
     $("#printBtn").addEventListener("click", function () { try { window.print(); } catch (err) { /* blocked */ } });
+    $("#ledgerSearch").addEventListener("input", renderRecords);
+    $("#ledgerSide").addEventListener("change", renderRecords);
     $("#exportTrades").addEventListener("click", function () {
       function cell(value) { return '"' + String(value === undefined || value === null ? "" : value).replace(/"/g, '""') + '"'; }
-      var rows = [["trade_id", "date", "ticker", "side", "shares", "price_kes", "total_kes"]]
-        .concat(D.portfolio.trades.map(function (t) { return [t.id, t.date, t.ticker, t.side || "buy", t.qty, t.price, t.total]; }));
+      var rows = [["trade_id", "date", "ticker", "side", "shares", "price_kes", "gross_kes", "fee_kes", "fee_percent", "total_paid_or_received_kes"]]
+        .concat(model.fees.rows.map(function (t) {
+          return [t.id, t.date, t.ticker, t.side, t.qty, t.price, t.gross, t.fee, t.feePct, t.total];
+        }));
       var csv = rows.map(function (row) { return row.map(cell).join(","); }).join("\r\n");
       var url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
       var link = document.createElement("a");
@@ -1064,7 +1180,7 @@
       }
     });
     $("#mpesaPending").addEventListener("change", function (event) {
-      if (event.target.matches("[data-mpesa-action], #mpesaReconcileConsent")) { updateMpesaApplyButton(); }
+      if (event.target.matches("[data-mpesa-action], [data-mpesa-ticker], [data-mpesa-side], [data-mpesa-qty], [data-mpesa-price], #mpesaReconcileConsent")) { updateMpesaApplyButton(); }
     });
     $("#mpesaApplyBtn").addEventListener("click", async function () {
       var decisions = [];
@@ -1080,7 +1196,7 @@
         }
         decisions.push(decision);
       });
-      if (!decisions.length || !$("#mpesaReconcileConsent").checked) { return; }
+      if (!decisions.length || !$("#mpesaReconcileConsent").checked || $("#mpesaApplyBtn").disabled) { return; }
       if (!window.confirm("Apply these reviewed cash, trade and ignore mappings to your portfolio?")) { return; }
       var btn = $("#mpesaApplyBtn"); btn.disabled = true;
       try {
