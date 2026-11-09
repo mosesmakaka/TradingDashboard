@@ -26,7 +26,7 @@
 ### Integration gates
 - ProductOS repository discovery returns the private TradingDashboard repository, so discovery is functioning. The available ProductOS interface does not expose the GitHub grant's exact scopes. Do not change permissions, create a ProductOS project, or import the repository without separate explicit approval.
 - ProductOS reports no projects in the granted organization.
-- Figma is optional at the user's direction. The design prototype is being prepared from the repository's existing CSS tokens and verified product behavior; no Figma access or file is needed for this roadmap.
+- Figma is optional at the user's direction. The review prototype is ready from existing repository tokens and verified behavior, refined with the user's preferred soft pastel reference; it awaits explicit approval before app implementation.
 
 ### Roadmap gates
 - No frontend redesign implementation before explicit approval of the complete desktop and mobile design prototype.
@@ -42,6 +42,9 @@
 - **Privacy/external services:** Passkey-protected account data is not cached by the service worker; only allowlisted generic shell assets are cached. The optional Anthropic insight route sends the supplied portfolio context and question server-side when used. No OpenAI Ads Pixel or Conversions API pattern was found; do not add ad measurement until purpose, success events, consent/opt-out behavior, and the exact data shared with OpenAI are approved.
 - **Verification evidence:** Six existing suites cover calculations, market data, M-Pesa import/reconciliation, server/auth/tenant isolation, PWA cache boundaries, and UX/accessibility contracts. CI runs build and tests on Node 22.x and 24.x. The deployed Worker is still version 32 at 100%; Cloudflare reports Wrangler as deployment source, but not its Git SHA. A read-only browser visit to the live root redirected to the passkey sign-in screen; no account credentials or portfolio data were accessed.
 - **Remaining audit/design checks:** The real signed-in UI, first-run onboarding, desktop/mobile behavior with actual account data, assistive technology, and staging workflows remain unverified. The local review prototype uses labeled illustrative values and is awaiting the user's explicit design approval.
+
+- **Browser review:** direct rendered-browser inspection of the public Worker root showed a redirect to the passkey login screen. No credentials were entered and no portfolio records were accessed. BrowserAct CLI is not installed and `uv` is unavailable; ProductOS's browser actions require a project execution context, which remains intentionally uncreated. The user environment's browser was used for the read-only check.
+- **Ads conversions:** the named setup guidance applies to advertiser event measurement, but the product brief defines a private personal financial dashboard and no ad-conversion purpose or consent/opt-out path. No Pixel/CAPI code or analytics package matched in the reviewed app/config files. Defer instrumentation until the user approves purpose, events, and exact data sent.
 
 ### Backlog correction
 - The brief `docs/NEXT_IMPROVEMENTS.md` was stale against later commits and `docs/PRODUCT_REDESIGN_PLAN.md`: accessible data-table disclosures and the motion/privacy/navigation updates are already recorded as implemented. Do not reopen completed work without a fresh code-level gap.
