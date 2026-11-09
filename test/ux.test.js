@@ -31,6 +31,24 @@ function contrastRatio(foreground, background) {
 
 
 
+
+test("risk scenarios explain assumptions and expose monthly values accessibly", () => {
+  const html = text("public/index.html");
+  const app = text("public/js/app.js");
+  const css = text("public/css/styles.css");
+  assert.match(html, /scenarioPathData/);
+  assert.match(html, /End-point price change per stock over the full scenario period/);
+  assert.match(html, /Cash stays unchanged/);
+  assert.match(html, /prior-year dividend record/);
+  assert.match(html, /not declared or guaranteed payments/);
+  assert.match(html, /do not model volatility/);
+  assert.match(app, /Monthly scenario values: share value plus dividends and total account value/);
+  assert.match(app, /scope="colgroup"/);
+  assert.match(app, /s\.account \? \(e\.account \/ s\.account - 1\) \* 100 : 0/);
+  assert.match(app, /s\.cost \? \(e\.total \/ s\.cost - 1\) \* 100 : 0/);
+  assert.match(css, /\.scenario-method/);
+});
+
 test("allocation exposes account and sector data tables with concentration guidance", () => {
   const html = text("public/index.html");
   const app = text("public/js/app.js");
