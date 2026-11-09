@@ -100,6 +100,16 @@ function providerTimestamp(payload, rows, provider) {
   throw marketError(provider.provider + " returned no valid quote update timestamp.", 502, provider.codePrefix + "_INVALID_RESPONSE");
 }
 
+function optionalLabel(row, fields) {
+  for (const key of fields) {
+    const value = row && row[key];
+    if (typeof value === "string" && value.trim()) {
+      return value.trim().replace(/[\\u0000-\\u001f\\u007f]/g, "").slice(0, 120);
+    }
+  }
+  return "";
+}
+
 function normalizeMansaPayload(payload) {
   if (!payload || typeof payload !== "object" || Array.isArray(payload) || payload.success !== true) {
     throw marketError("MansaAPI returned an unsuccessful or malformed response.", 502, "MANSA_INVALID_RESPONSE");
@@ -126,6 +136,8 @@ function normalizeMansaPayload(payload) {
     Object.defineProperty(quotes, ticker, { enumerable: true, configurable: false, writable: false, value: {
       price: row.price,
       ...(row.change_pct === undefined ? {} : { changePct: row.change_pct }),
+      ...(optionalLabel(row, ["name", "company_name", "companyName", "company"]) ? { name: optionalLabel(row, ["name", "company_name", "companyName", "company"]) } : {}),
+      ...(optionalLabel(row, ["sector", "industry"]) ? { sector: optionalLabel(row, ["sector", "industry"]) } : {}),
       asOf
     } });
   }
@@ -164,6 +176,8 @@ function normalizeRapidApiPayload(payload) {
       price,
       ...(change === null ? {} : { change }),
       ...(previousClose > 0 ? { changePct: change / previousClose * 100 } : {}),
+      ...(optionalLabel(row, ["name", "company_name", "companyName", "company"]) ? { name: optionalLabel(row, ["name", "company_name", "companyName", "company"]) } : {}),
+      ...(optionalLabel(row, ["sector", "industry"]) ? { sector: optionalLabel(row, ["sector", "industry"]) } : {}),
       asOf
     } });
   }
