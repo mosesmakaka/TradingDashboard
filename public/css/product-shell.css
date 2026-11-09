@@ -1,0 +1,118 @@
+/* Shared Ziidi Assist product polish.
+   Loaded after the page-specific styles so the dashboard and account surfaces
+   share the same visual language without changing application behavior. */
+:root{
+  --product-shadow:0 10px 30px rgb(18 40 56 / .055);
+  --product-shadow-hover:0 16px 36px rgb(18 40 56 / .10);
+  --product-focus:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent);
+}
+html{scroll-behavior:smooth}
+body{line-height:1.55}
+button,select,input,textarea{accent-color:var(--accent)}
+:where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{
+  outline:3px solid color-mix(in srgb,var(--accent) 72%,white);
+  outline-offset:3px;
+}
+:where(button,.btn){transition:background-color var(--motion-fast) ease,border-color var(--motion-fast) ease,box-shadow var(--motion-fast) ease,transform var(--motion-fast) ease}
+:where(button,.btn):not(:disabled):active{transform:translateY(1px)}
+:where(button,.btn):disabled{cursor:not-allowed}
+.appbar{isolation:isolate}
+.brand-mark{flex:none}
+.brand b{color:var(--text-primary)}
+.brand span{line-height:1.35}
+.workspace{min-width:0}
+.shell{min-width:0}
+.sidebar{overscroll-behavior:contain}
+.nav a{min-width:0}
+.nav a span{overflow:hidden;text-overflow:ellipsis}
+.nav a.on{font-weight:750}
+#app>section{scroll-margin-top:100px}
+.sec-head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 24px}
+.sec-head h2{font-size:clamp(22px,2.2vw,28px);letter-spacing:-.035em}
+.sec-head p{max-width:68ch;font-size:13px;line-height:1.55}
+.hero{align-items:stretch;gap:16px}
+.hero-main,.hero-chart{min-width:0;border-radius:20px}
+.hero-main{box-shadow:0 18px 42px rgb(15 45 72 / .18),inset 0 1px 0 rgb(255 255 255 / .13)}
+.hero-chart{box-shadow:var(--product-shadow)}
+.panel,.pulse-card,.note-card{border-radius:16px}
+.panel{box-shadow:var(--product-shadow);transition:border-color var(--motion-fast) ease,box-shadow var(--motion-fast) ease}
+.panel:focus-within{border-color:color-mix(in srgb,var(--accent) 38%,var(--rule))}
+.pulse-card{box-shadow:var(--product-shadow)}
+.tablewrap{border-radius:12px}
+table{border-collapse:separate;border-spacing:0}
+thead th{position:sticky;top:0;z-index:1;background:var(--surface-3)}
+tbody tr{transition:background-color var(--motion-fast) ease}
+tbody tr:hover{background:color-mix(in srgb,var(--brand-bg) 38%,var(--surface))}
+th{font-size:11px;letter-spacing:.055em;text-transform:uppercase}
+td{font-variant-numeric:tabular-nums}
+.field{gap:6px}
+.field input,.field select,.field textarea,input,select,textarea{
+  border-color:var(--rule);
+  border-radius:var(--radius-control);
+}
+.field input:focus,.field select:focus,.field textarea:focus,
+input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:var(--product-focus)}
+.chip,.pill{font-variant-numeric:tabular-nums}
+details>summary{transition:color var(--motion-fast) ease}
+details>summary:hover{color:var(--accent)}
+#loadError{border-color:color-mix(in srgb,var(--loss) 35%,var(--rule))}
+#loadingState{border-radius:18px}
+#app .chart-data{margin-top:10px}
+#app .chart-data summary{font-size:12px;font-weight:650}
+#app .chart-data>div{overflow-x:auto}
+#app :where(.pulse-link,.src-line,a){text-underline-offset:3px}
+body[data-calm="true"] .panel{box-shadow:none}
+body>main{
+  width:min(100% - 36px,520px);
+  margin:clamp(20px,7vh,76px) auto;
+  padding:clamp(24px,5vw,40px);
+  border:1px solid var(--rule);
+  border-radius:24px;
+  background:var(--surface);
+  box-shadow:0 24px 70px rgb(18 40 56 / .10);
+}
+body>main .brand{gap:14px;margin-bottom:30px}
+body>main .brand b{font-family:"Bricolage Grotesque","Public Sans",system-ui,sans-serif;font-size:22px;letter-spacing:-.04em}
+body>main .brand span{font-size:12px}
+body>main h1{font-family:"Bricolage Grotesque","Public Sans",system-ui,sans-serif;font-size:clamp(24px,4vw,30px);letter-spacing:-.04em}
+body>main p{line-height:1.6}
+body>main form{margin-top:18px;padding-top:16px;border-top:1px solid var(--rule)}
+body>main label{font-size:13px;font-weight:700}
+body>main input{min-height:48px;padding:11px 13px;background:var(--surface-1)}
+body>main button,body>main a.button{
+  min-height:46px;
+  border-radius:12px;
+  box-shadow:0 5px 14px color-mix(in srgb,var(--brand) 18%,transparent);
+}
+body>main button:hover,body>main a.button:hover{filter:brightness(1.05)}
+body>main [role=status]{padding:8px 0}
+@media(min-width:1100px){
+  .workspace{max-width:1500px;grid-template-columns:224px minmax(0,1fr);gap:32px}
+  .shell{padding-top:16px}
+  .sidebar{padding-right:14px}
+  .nav-group{margin-bottom:20px}
+  .nav a{min-height:44px}
+}
+@media(max-width:900px){
+  .sec-head{align-items:start}
+  .hero{gap:12px}
+  .panel{padding:14px}
+}
+@media(max-width:600px){
+  body>main{width:min(100% - 24px,520px);margin:16px auto;padding:22px;border-radius:20px}
+  body>main .brand{margin-bottom:24px}
+  .sec-head h2{font-size:22px}
+  .panel{border-radius:14px}
+  #app>section{scroll-margin-top:76px}
+}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{transition:none!important;animation:none!important}
+}
+@media(prefers-contrast:more){
+  .panel,.pulse-card,.note-card,body>main{border-color:var(--ink)}
+}
+@media(forced-colors:active){
+  .panel,.pulse-card,.note-card,body>main{border:1px solid CanvasText;box-shadow:none}
+  :where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:2px solid Highlight}
+}
