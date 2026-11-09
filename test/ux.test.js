@@ -76,7 +76,7 @@ test("dashboard exposes device settings, watchlist, and keyboard navigation", ()
   assert.match(tokens, /--surface-1:/);
   const shared = text("public/css/product-shell.css");
   for (const page of ["public/index.html", "public/login.html", "public/manage.html"]) {
-    assert.match(text(page), /product-shell\\.css/);
+    assert.match(text(page), /product-shell\.css/);
   }
   assert.match(shared, /body>main/);
   assert.match(shared, /prefers-reduced-motion:reduce/);
