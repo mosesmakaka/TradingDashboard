@@ -558,9 +558,13 @@
       var st = m.stocks[r.ticker] || {}, hasRange = Number.isFinite(st.lo52) && Number.isFinite(st.hi52) && st.hi52 > st.lo52;
       var pos = calc.rangePosition(r.px, st.lo52, st.hi52);
       var chg = r.change === null ? "" : ' <span class="' + cls(r.change) + '" title="Provider-reported change per share">(' + numFmt(r.change, true, 2) + (r.changePct === null ? "" : " · " + pct(r.changePct)) + ")</span>";
-      var tag = r.estimated
-        ? '<span class="tag" title="The market API did not return a quote; this is the last recorded trade price">Estimated · no quote</span>'
-        : (r.quoteDate && r.quoteDate !== m.asOf) ? '<span class="tag">' + dLabel(r.quoteDate) + "</span>" : "";
+      var quoteStatus = r.estimated
+        ? '<span class="quote-status status-estimated" title="No market quote is available; the displayed price falls back to the last recorded trade price">Estimated · last trade</span>'
+        : !r.quoteDate
+          ? '<span class="quote-status status-unknown" title="A price is available, but its quote date is not recorded">Date unavailable</span>'
+          : r.quoteDate !== m.asOf
+            ? '<span class="quote-status status-stale" title="This quote date differs from the latest available portfolio snapshot">' + esc(dLabel(r.quoteDate)) + ' · older</span>'
+            : '<span class="quote-status status-current" title="Quote date matches the latest available portfolio snapshot">Snapshot date</span>';
       var m6 = typeof st.chg6m === "number" ? '<span class="' + cls(st.chg6m) + '">' + pct(st.chg6m) + "</span>" : "n/a";
       var range = !hasRange
         ? '<span class="rng num" title="No valid saved 52-week range is available">n/a</span>'
@@ -571,7 +575,8 @@
         '<td class="stk" data-label="Stock"><b>' + r.ticker + '</b><span class="sub">' + esc(st.name || "") + "</span></td>" +
         '<td class="num" data-label="Shares">' + nf(r.shares, 0) + "</td>" +
         '<td class="num" data-label="Average cost (KSh)">' + nf(r.avg, 2) + "</td>" +
-        '<td class="num" data-label="Price (KSh)"><span>' + nf(r.px, 2) + chg + tag + "</span></td>" +
+        '<td class="num" data-label="Price (KSh)"><span>' + nf(r.px, 2) + chg + "</span></td>" +
+        '<td data-label="Quote status">' + quoteStatus + "</td>" +
         '<td class="num" data-label="Value (' + cn + ')">' + numFmt(conv(r.val), false, 2) + "</td>" +
         '<td class="num" data-label="Share of holdings"><span><span class="wbar" style="width:' + (r.weight / maxW * 36) + 'px"></span>' + nf(r.weight, 1) + "%</span></td>" +
         '<td class="num ' + cls(r.pl) + '" data-label="Gain or loss (' + cn + ')">' + numFmt(conv(r.pl), true, 2) + "</td>" +
@@ -579,10 +584,10 @@
         '<td data-label="52-week range">' + range + "</td>" +
         '<td class="num" data-label="Six months">' + m6 + "</td></tr>";
     }).join("");
-    var total = query || !m.rows.length ? "" : '<tr><td class="stk" data-label="Stock"><b>Total shares</b></td><td class="num" data-label="Shares">' + nf(calc.sum(m.rows, function (r) { return r.shares; }), 0) + '</td><td data-label="Average cost"></td><td data-label="Price"></td><td class="num" data-label="Value (' + cn + ')"><b>' + numFmt(conv(s.holdings), false, 2) + '</b></td><td class="num" data-label="Share">100%</td><td class="num ' + cls(s.pl) + '" data-label="Gain or loss"><b>' + numFmt(conv(s.pl), true, 2) + '</b></td><td class="num ' + cls(s.pl) + '" data-label="Return"><b>' + pct(s.plPct) + "</b></td><td></td><td></td></tr>";
+    var total = query || !m.rows.length ? "" : '<tr><td class="stk" data-label="Stock"><b>Total shares</b></td><td class="num" data-label="Shares">' + nf(calc.sum(m.rows, function (r) { return r.shares; }), 0) + '</td><td data-label="Average cost"></td><td data-label="Price"></td><td class="num" data-label="Value (' + cn + ')"><b>' + numFmt(conv(s.holdings), false, 2) + '</b></td><td data-label="Quote status">Mixed</td><td class="num" data-label="Share">100%</td><td class="num ' + cls(s.pl) + '" data-label="Gain or loss"><b>' + numFmt(conv(s.pl), true, 2) + '</b></td><td class="num ' + cls(s.pl) + '" data-label="Return"><b>' + pct(s.plPct) + "</b></td><td></td><td></td></tr>";
     var empty = query ? "No holdings match this filter." : "No holdings are recorded yet.";
     $("#holdTable").setAttribute("aria-label", "Portfolio holdings and quote details");
-    $("#holdTable").innerHTML = "<caption class=\"sr-only\">Portfolio holdings with share quantity, average cost, saved price, market value, weight, return and reference range</caption><thead><tr><th scope=\"col\">Stock</th><th scope=\"col\">Shares</th><th scope=\"col\">Avg cost (KSh)</th><th scope=\"col\">Price (KSh)</th><th scope=\"col\">Value (" + cn + ")</th><th scope=\"col\">Share</th><th scope=\"col\">Gain or loss (" + cn + ")</th><th scope=\"col\">Return</th><th scope=\"col\">52-week range (KSh)</th><th scope=\"col\">6 months</th></tr></thead><tbody>" + (body || '<tr><td colspan="10" class="wrap">' + empty + "</td></tr>") + total + "</tbody>";
+    $("#holdTable").innerHTML = "<caption class=\"sr-only\">Portfolio holdings with share quantity, average cost, saved price, market value, weight, return and reference range</caption><thead><tr><th scope=\"col\">Stock</th><th scope=\"col\">Shares</th><th scope=\"col\">Avg cost (KSh)</th><th scope=\"col\">Price (KSh)</th><th scope=\"col\">Quote status</th><th scope=\"col\">Value (" + cn + ")</th><th scope=\"col\">Share</th><th scope=\"col\">Gain or loss (" + cn + ")</th><th scope=\"col\">Return</th><th scope=\"col\">52-week range (KSh)</th><th scope=\"col\">6 months</th></tr></thead><tbody>" + (body || '<tr><td colspan="11" class="wrap">' + empty + "</td></tr>") + total + "</tbody>";
   }
 
   function renderWatchlist() {
