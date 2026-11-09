@@ -874,7 +874,8 @@
           && Number.isSafeInteger(qty) && qty >= 1 && qty <= 1000000
           && Number.isFinite(price) && price > 0 && price <= 100000000
           && Math.abs(price * 100 - Math.round(price * 100)) < 1e-7
-          && ((side === "buy" && amount < 0) || (side === "sell" && amount > 0));
+          && ((side === "buy" && amount < 0) || (side === "sell" && amount > 0))
+          && (side === "buy" ? Math.abs(amount) >= Math.round(qty * price * 100) : Math.abs(amount) <= Math.round(qty * price * 100));
         if (!valid) { invalidTrades++; }
       }
     });
