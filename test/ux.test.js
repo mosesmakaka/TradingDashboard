@@ -351,16 +351,16 @@ test("dashboard uses the full responsive Ziidi Assist redesign across entry poin
   const manage = text("public/manage.html");
   const authCss = text("public/css/auth-redesign.css");
 
-  assert.match(html, /dashboard-redesign\\.css\\?v=/);
+  assert.match(html, /dashboard-redesign\.css\?v=/);
   assert.match(html, /class="sidebar-brand"/);
   assert.match(html, /class="page-intro"/);
-  assert.match(css, /\\.sidebar\\{\\s*position:fixed/);
-  assert.match(css, /\\.hero-main\\{/);
-  assert.match(css, /\\.hero-chart\\{/);
-  assert.match(css, /@media\\(max-width:760px\\)[\\s\\S]*?inset:auto 0 0/);
-  assert.match(css, /\\.appbar \\.brand-row\\{display:contents\\}/);
+  assert.match(css, /\.sidebar\{\s*position:fixed/);
+  assert.match(css, /\.hero-main\{/);
+  assert.match(css, /\.hero-chart\{/);
+  assert.match(css, /@media\(max-width:760px\)[\s\S]*?inset:auto 0 0/);
+  assert.match(css, /\.appbar \.brand-row\{display:contents\}/);
   assert.match(css, /prefers-color-scheme:dark/);
-  assert.match(login, /auth-redesign\\.css\\?v=/);
-  assert.match(manage, /auth-redesign\\.css\\?v=/);
-  assert.match(authCss, /\\.brand img\\{width:44px;height:44px/);
+  assert.match(login, /auth-redesign\.css\?v=/);
+  assert.match(manage, /auth-redesign\.css\?v=/);
+  assert.match(authCss, /\.brand img\{width:44px;height:44px/);
 });
