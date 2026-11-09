@@ -154,21 +154,36 @@
   }
   function renderNotes(listing, change, matched) {
     var target = byId("marketResearchNote"); target.textContent = "";
+    var points = filterRange(quoteHistory(listing.ticker));
     var p = document.createElement("p");
     if (Number.isFinite(change)) {
-      p.textContent = trendLabel(change) + ": " + pct(change) + " from the first to the last stored quote in the selected range. This describes past prices and does not forecast returns.";
+      p.textContent = trendLabel(change) + ": " + pct(change) + " between " + points[0].date + " and " + points[points.length - 1].date + ". This is a description of stored past prices, not a forecast.";
     } else if (listing.quote && Number.isFinite(listing.quote.changePct)) {
-      p.textContent = "Latest provider snapshot reports a one-day move of " + pct(listing.quote.changePct) + ". There is not enough stored history here to assess a longer trend.";
+      p.textContent = "The latest provider snapshot reports a one-day move of " + pct(listing.quote.changePct) + ". There is not enough dated history to tell whether that move persisted.";
     } else {
-      p.textContent = "There are not enough dated quotes to assess a price trend. A longer provider history is not available in this workspace yet.";
+      p.textContent = "There are not enough dated quotes to assess a price trend. No directional read is available for this listing.";
     }
     target.appendChild(p);
+
     var advice = document.createElement("p"); advice.className = "market-advice";
-    if (matched.length) {
-      advice.textContent = matched.length + " recent Business Daily headline" + (matched.length === 1 ? " mentions" : "s mention") + " this symbol or company name. Read the linked reporting and compare it with company announcements before drawing conclusions.";
+    var prompts = [];
+    if (Number.isFinite(change) && change > 1) {
+      prompts.push("For a rising stored trend, check traded volume, liquidity, valuation and the latest issuer disclosures before interpreting the move.");
+    } else if (Number.isFinite(change) && change < -1) {
+      prompts.push("For a falling stored trend, check traded volume, recent issuer disclosures and whether a dated company event may explain the move.");
+    } else if (Number.isFinite(change)) {
+      prompts.push("For a mostly flat stored trend, compare other date ranges and check trading activity and issuer disclosures for context.");
+    } else if (listing.quote && Number.isFinite(listing.quote.changePct)) {
+      prompts.push("Check additional dated closes, volume and issuer disclosures before treating a one-day move as a trend.");
     } else {
-      advice.textContent = "Use the company’s latest results and NSE announcements to check context. Headline matching uses exact ticker or company-name text and may miss relevant coverage.";
+      prompts.push("Wait for more dated price observations; check the issuer's latest results and NSE announcements for context.");
     }
+    if (matched.length) {
+      prompts.push(matched.length + " recent Business Daily headline" + (matched.length === 1 ? " matched" : "s matched") + " this ticker or company name. Matching uses text only; open the linked report and verify any event against issuer or NSE disclosures.");
+    } else {
+      prompts.push("No recent Business Daily headline matched this ticker or company name. This does not mean there is no news; check issuer and NSE announcements directly.");
+    }
+    advice.textContent = "Research prompts: " + prompts.join(" ") + " This general research context is not personalized investment advice and gives no buy, sell or hold instruction.";
     target.appendChild(advice);
   }
   function renderReference(listing, change) {
