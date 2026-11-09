@@ -434,3 +434,26 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 @media print{
   .skip-link,.pwa-status{display:none!important}
 }
+
+
+/* Portfolio overview and holdings summary */
+.holdings-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 16px}
+.holding-metric{display:flex;flex-direction:column;align-items:flex-start;min-width:0;gap:5px;padding:15px 16px;border:1px solid var(--rule);border-radius:14px;background:linear-gradient(145deg,var(--surface),color-mix(in srgb,var(--surface) 92%,var(--brand-bg)))}
+.holding-metric>span{color:var(--muted);font-size:11px;font-weight:750;letter-spacing:.07em;text-transform:uppercase}
+.holding-metric>strong{max-width:100%;color:var(--ink);font-family:"Bricolage Grotesque",system-ui,sans-serif;font-size:clamp(17px,1.7vw,22px);font-weight:750;letter-spacing:-.025em;overflow-wrap:anywhere}
+.holding-metric>strong.pos{color:var(--gain)}.holding-metric>strong.neg{color:var(--loss)}
+.holding-metric>small{color:var(--muted);font-size:11.5px;line-height:1.4}
+.holding-metric .coverage-warning{color:var(--warning)}
+#clearHoldingSearch{min-height:42px;white-space:nowrap}
+#holdingCount{margin-left:auto;padding-bottom:9px;font-size:12px}
+.holdtable caption{padding:9px 12px;color:var(--muted);font-size:12px;text-align:left}
+.holdtable tbody tr:hover{background:color-mix(in srgb,var(--brand-bg) 35%,var(--surface))}
+.holdtable .tag{white-space:normal}
+@media(max-width:900px){.holdings-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){
+  .holdings-overview{gap:8px}
+  .holding-metric{padding:12px;border-radius:12px}
+  .holding-metric>strong{font-size:17px}
+  #holdingCount{width:100%;margin:0;padding:0}
+  #clearHoldingSearch{flex:1}
+}
