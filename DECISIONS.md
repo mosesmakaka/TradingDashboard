@@ -26,10 +26,10 @@
 ### Integration gates
 - ProductOS repository discovery returns the private TradingDashboard repository, so discovery is functioning. The available ProductOS interface does not expose the GitHub grant's exact scopes. Do not change permissions, create a ProductOS project, or import the repository without separate explicit approval.
 - ProductOS reports no projects in the granted organization.
-- Figma authentication is available on the Starter plan with a Full seat. A prior attempt was rate-limited, and the exact design file URL/key is not present in the available conversation context. Confirm access only after the user identifies the source file; do not invent a replacement design or purchase an upgrade.
+- Figma is optional at the user's direction. The design prototype is being prepared from the repository's existing CSS tokens and verified product behavior; no Figma access or file is needed for this roadmap.
 
 ### Roadmap gates
-- No frontend redesign implementation before explicit approval of the complete Figma prototype.
+- No frontend redesign implementation before explicit approval of the complete desktop and mobile design prototype.
 - No direct push to `main`; use feature branches and PRs.
 - Staging verification uses paper/sandbox data only. No live trade.
 - Production changes, DNS, spending, and real-user messaging each require their own approval.
