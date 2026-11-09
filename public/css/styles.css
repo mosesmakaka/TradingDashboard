@@ -247,7 +247,7 @@ td.wrap{white-space:normal;text-align:left}
 .result{margin-top:10px;font-size:14px}
 details.assume{margin-top:14px}
 details.assume summary{cursor:pointer;font-weight:600;font-size:14px}
-.assume-grid{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;align-items:flex-end}
+.assume-grid{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;align-items:flex-end}.scenario-method{margin:14px 0;padding:14px 16px;border:1px solid var(--border-subtle);border-radius:12px;background:var(--surface-2);color:var(--text-secondary);font-size:13px}.scenario-method p{margin:0 0 7px;color:var(--text)}.scenario-method ul{margin:0;padding-left:20px}.scenario-method li+li{margin-top:5px}.chart-data{margin-top:12px;border-top:1px solid var(--border-subtle);padding-top:10px}.chart-data summary{cursor:pointer;color:var(--text-secondary);font-size:13px;font-weight:600}.chart-data[open] summary{margin-bottom:10px}.chart-data .tablewrap{margin-top:8px}.chart-data table{font-size:12px}
 .check-inline{display:flex;align-items:center;gap:8px;font-size:14px;min-height:42px}
 footer{margin-top:52px;color:var(--muted);font-size:13px;max-width:78ch}
 
