@@ -291,7 +291,7 @@ footer{padding-top:18px;border-top:1px solid #e3eaf0;font-size:11px}
     width:100%;height:auto;min-height:0;padding:10px 13px;
     border-bottom:1px solid #e5ebf0;background:rgb(255 255 255 / .97);
   }
-  .appbar .brand-row{display:none}
+  .appbar .brand-row{display:contents}
   .appbar .account-controls{display:flex;gap:5px}
   .appbar .account-controls .btn{min-height:32px;padding:0 9px;font-size:10px}
   .appbar .bar-actions{
