@@ -88,7 +88,7 @@ Use the same destination labels everywhere: Overview, Insights, Performance, All
 - [ ] Align login and account-management styling with the dashboard token system.
 
 ### Phase 2 — Data comprehension and accessibility
-- [ ] Add accessible text/table alternatives for all charts and scenario visualizations.\n- [x] Add expandable data tables for the performance waterfall, stock gain/loss comparison, and dated contributions.
+- [ ] Add accessible text/table alternatives for all charts and scenario visualizations.\n- [x] Add expandable data tables for account allocation and sector exposure.\n- [x] Add expandable data tables for the performance waterfall, stock gain/loss comparison, and dated contributions.
 - [ ] Make stale, estimated, missing, and conflicting quote states visible per holding.
 - [ ] Unify currency, date, decimal, and source formatting across tables, charts, exports, and notes.
 - [ ] Validate keyboard navigation, focus return, screen-reader labels, zoom, forced-colors, and reduced-motion behavior.
