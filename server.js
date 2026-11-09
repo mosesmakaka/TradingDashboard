@@ -16,7 +16,8 @@ const {
   verifyRegistrationResponse
 } = require("@simplewebauthn/server");
 const marketData = require("./scripts/market-data");
-const { createNodeMarketCache } = require("./scripts/node-market-cache");
+const { createNodeMarketCache, createNodeMarketNewsCache } = require("./scripts/node-market-cache");
+const marketNews = require("./scripts/market-news");
 const mpesaImport = require("./scripts/mpesa-import");
 const { SYSTEM } = require("./public/js/ai.js");
 
@@ -883,6 +884,12 @@ function createServer(options) {
             ai: !!env.ANTHROPIC_API_KEY, model: model(),
             refresh: marketStatus.available, marketData: marketStatus
           });
+        }
+        if (url.pathname === "/api/market/news" && req.method === "GET") {
+          const feed = await marketNews.getFeed({
+            env, cacheStore: createNodeMarketNewsCache(dataDir), fetchImpl
+          });
+          return sendJson(res, 200, feed);
         }
         if (url.pathname === "/api/refresh" && req.method === "POST") {
           if (!trusted(req)) { return sendJson(res, 403, { error: "Request not allowed." }); }
