@@ -101,7 +101,7 @@ Use the same destination labels everywhere: Overview, Insights, Performance, All
 - [ ] Improve first-run empty-account guidance without sample balances or fabricated holdings.
 - [x] Add ticker and trade-type filters plus view-specific transaction counts, gross order value, and fees to the trade ledger.
 - [x] Expand trade CSV exports with gross value, recorded fees, fee percentage, and total paid or received.
-- [ ] Improve records and M-Pesa import review states while preserving explicit user confirmation.
+- [x] Improve M-Pesa reconciliation review states: show trade-only fields on demand, summarize selected mapping types, prevent incomplete or directionally inconsistent trade mappings from being submitted, and label completed outcomes clearly. Existing server-side validation and explicit consent/confirmation remain authoritative.
 - [ ] Consider account-synced preferences/watchlists only after tenant-scoped APIs and conflict-safe persistence exist.
 - [ ] Add verified company research only after selecting and documenting a permitted market-data provider contract.
 
