@@ -100,6 +100,7 @@ Use the same destination labels everywhere: Overview, Insights, Performance, All
 ### Phase 3 — Workflow and personalization
 - [ ] Improve first-run empty-account guidance without sample balances or fabricated holdings.
 - [x] Add ticker and trade-type filters plus view-specific transaction counts, gross order value, and fees to the trade ledger.
+- [x] Expand trade CSV exports with gross value, recorded fees, fee percentage, and total paid or received.
 - [ ] Improve records and M-Pesa import review states while preserving explicit user confirmation.
 - [ ] Consider account-synced preferences/watchlists only after tenant-scoped APIs and conflict-safe persistence exist.
 - [ ] Add verified company research only after selecting and documenting a permitted market-data provider contract.
