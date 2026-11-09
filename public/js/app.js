@@ -819,7 +819,7 @@
     }).join("");
     $("#mpesaPending").innerHTML = pending.length ? "<h4>Review before reconciling</h4>" +
       '<p class="mpesa-help">Cash adjustments add the signed amount to your current cash balance. Stock trades use the ticker, side, quantity and price you enter here; the statement amount is used as total paid/received. Buys must be statement debits and sells credits, and sells cannot exceed shares held on that date. A stock-trade mapping adds a trade but leaves current cash unchanged. Select Ignore to retain a row without changing the ledger.</p>' +
-      '<div class="mpesa-review-summary" id="mpesaReviewSummary" aria-live="polite"></div><div class="tablewrap"><table class="mpesa-table"><thead><tr><th>Date</th><th class="left">Transaction ID</th><th class="left">Description</th><th>Amount (KES)</th><th>Mapping</th><th>Ticker</th><th>Side</th><th>Shares</th><th>Price (KES)</th></tr></thead><tbody>' +
+      '<div class="mpesa-review-summary" id="mpesaReviewSummary" aria-live="polite"></div><div class="tablewrap"><table class="mpesa-table"><thead><tr><th>Date</th><th class="left">Transaction ID</th><th class="left">Description</th><th>Amount (KES)</th><th>Mapping</th><th data-mpesa-trade-head hidden>Ticker</th><th data-mpesa-trade-head hidden>Side</th><th data-mpesa-trade-head hidden>Shares</th><th data-mpesa-trade-head hidden>Price (KES)</th></tr></thead><tbody>' +
       pending.map(function (item) {
         return "<tr><td>" + esc(item.date) + '</td><td class="left">' + esc(item.id) + '</td><td class="left wrap">' + esc(item.description) + '</td><td class="num" data-mpesa-amount data-amount-minor="' + item.amountMinor + '">' + money(item.amountMinor / 100) + '</td><td><select data-mpesa-action data-mpesa-id="' + esc(item.id) + '"><option value="pending">Leave for later</option><option value="cash">Cash adjustment</option><option value="trade">Stock trade</option><option value="ignore">Ignore</option></select></td>' +
           '<td data-mpesa-trade-only hidden><select data-mpesa-ticker data-mpesa-id="' + esc(item.id) + '" aria-label="Ticker for ' + esc(item.id) + '">' + tickerOptions + '</select></td>' +
@@ -838,7 +838,7 @@
       records.slice().reverse().map(function (item) {
         var stateName = item.reconciliation && item.reconciliation.status || "pending";
         var stateLabels = { pending: "Awaiting review", cash: "Cash applied", trade: "Trade recorded", ignored: "Ignored" };
-        return "<tr><td>" + esc(item.date) + '</td><td class="left">' + esc(item.id) + '</td><td class="left wrap">' + esc(item.description) + '</td><td class="num">' + money(item.amountMinor / 100) + '</td><td><span class="mpesa-state">' + esc(stateName) + "</span></td><td>" + esc((item.importedAt || "").slice(0, 10)) + "</td></tr>";
+        return "<tr><td>" + esc(item.date) + '</td><td class="left">' + esc(item.id) + '</td><td class="left wrap">' + esc(item.description) + '</td><td class="num">' + money(item.amountMinor / 100) + '</td><td><span class="mpesa-state">' + esc(stateLabels[stateName] || stateName) + "</span></td><td>" + esc((item.importedAt || "").slice(0, 10)) + "</td></tr>";
       }).join("") + "</tbody></table></div>" : '<p class="mpesa-help">No statement transactions have been imported.</p>';
     updateMpesaApplyButton();
   }
@@ -860,6 +860,8 @@
     var actions = Array.prototype.slice.call(document.querySelectorAll("[data-mpesa-action]"));
     if (!button) { return; }
     var counts = { cash: 0, trade: 0, ignore: 0 }, invalidTrades = 0, selected = 0;
+    var showTradeColumns = actions.some(function (select) { return select.value === "trade"; });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-mpesa-trade-head]"), function (cell) { cell.hidden = !showTradeColumns; });
     actions.forEach(function (select) {
       var row = select.closest("tr"), action = select.value;
       if (action !== "pending") { selected++; if (counts[action] !== undefined) { counts[action]++; } }
