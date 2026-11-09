@@ -1076,17 +1076,22 @@
         if (target) { setTimeout(function () { target.scrollIntoView(); target.focus(); }, 0); }
       } else if (e.target.closest && e.target.closest("a")) { $("#commandDialog").close(); }
     });
-    $("#navMore").addEventListener("click", function () {
-      if (!$("#commandDialog").open) { $("#commandDialog").showModal(); }
+    function openCommandDialog() {
+      var dialog = $("#commandDialog");
+      if (!dialog.open) { dialog.showModal(); }
+      $("#navMore").setAttribute("aria-expanded", "true");
       $("#commandSearch").value = "";
       $("#commandSearch").dispatchEvent(new Event("input"));
       $("#commandSearch").focus();
+    }
+    $("#commandDialog").addEventListener("close", function () {
+      $("#navMore").setAttribute("aria-expanded", "false");
     });
+    $("#navMore").addEventListener("click", openCommandDialog);
     document.addEventListener("keydown", function (e) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault(); if (!$("#commandDialog").open) { $("#commandDialog").showModal(); }
-        $("#commandSearch").value = ""; $("#commandSearch").dispatchEvent(new Event("input"));
-        $("#commandSearch").focus();
+        e.preventDefault();
+        openCommandDialog();
       }
       if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
         e.preventDefault(); document.getElementById("holdingSearch").focus();
