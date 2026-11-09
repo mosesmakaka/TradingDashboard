@@ -604,6 +604,7 @@ test("server: unauthenticated Claude requests are rejected before API-key checks
 test("standalone build inlines everything", () => {
   const html = build();
   assert.ok(html.includes('id="inline-data"'));
+  assert.ok(html.includes(".sidebar-brand"), "standalone build includes the full dashboard redesign stylesheet");
   assert.ok(!html.includes('src="js/') && !html.includes('href="css/'));
   assert.ok(!html.includes('id="historyPeriods"'));
   assert.ok(!html.includes('type="date" id="snap"'));
