@@ -104,7 +104,7 @@ function optionalLabel(row, fields) {
   for (const key of fields) {
     const value = row && row[key];
     if (typeof value === "string" && value.trim()) {
-      return value.trim().replace(/[\\u0000-\\u001f\\u007f]/g, "").slice(0, 120);
+      return value.trim().replace(/[\u0000-\u001f\u007f]/g, "").slice(0, 120);
     }
   }
   return "";
