@@ -483,30 +483,44 @@
     var m = model, s = m.summary, slices = m.rows.map(function (r) { return { label: r.ticker, value: r.val, color: tcol(r.ticker) }; });
     if (!m.rows.length && !s.cash) {
       $("#chDonut").innerHTML = '<p class="sub empty-state">Allocation will appear when this account has holdings or cash.</p>';
-      $("#legend").innerHTML = ""; $("#sectors").innerHTML = '<p class="sub">No sector exposure is recorded yet.</p>';
+      $("#legend").innerHTML = "";
+      $("#allocationData").innerHTML = '<p class="sub">No account allocation is recorded yet.</p>';
+      $("#sectors").innerHTML = '<p class="sub">No sector exposure is recorded yet.</p>';
+      $("#sectorData").innerHTML = '<p class="sub">No sector data is available yet.</p>';
       $("#conc").innerHTML = '<p class="sub">Concentration metrics need at least one holding.</p>';
       return;
     }
     slices.push({ label: "Cash", value: s.cash, color: "var(--t-cash)" });
     $("#chDonut").innerHTML = charts.donut({ size: 220, slices: slices, center: [money(s.account, { d: 0 }), "account"], aria: "Account split between stocks and cash" });
     $("#legend").innerHTML = slices.map(function (x) {
-      return '<div><i class="dot" style="background:' + x.color + '"></i><span>' + x.label + ' <span class="sub num">' + money(x.value) + '</span></span><b class="num">' + nf(x.value / s.account * 100, 1) + "%</b></div>";
+      return '<div><i class="dot" style="background:' + x.color + '"></i><span>' + esc(x.label) + ' <span class="sub num">' + money(x.value) + '</span></span><b class="num">' + nf(s.account > 0 ? x.value / s.account * 100 : 0, 1) + "%</b></div>";
     }).join("");
+    var allocationRows = slices.map(function (x) {
+      return '<tr><th scope="row" class="left">' + esc(x.label) + '</th><td class="num">' + money(x.value) + '</td><td class="num">' + nf(s.account > 0 ? x.value / s.account * 100 : 0, 1) + '%</td></tr>';
+    }).join("");
+    $("#allocationData").innerHTML = '<div class="tablewrap"><table><caption class="sr-only">Account allocation by holding and cash</caption><thead><tr><th scope="col" class="left">Asset</th><th scope="col">Value</th><th scope="col">Account weight</th></tr></thead><tbody>' + allocationRows +
+      '<tr><th scope="row" class="left">Total account</th><td class="num">' + money(s.account) + '</td><td class="num">' + (s.account > 0 ? '100.0%' : '—') + '</td></tr></tbody></table></div>';
     var sec = calc.sectorExposure(m.rows, m.stocks, s.cash);
     $("#sectors").innerHTML = sec.map(function (x) {
-      var p = x.value / s.account * 100;
-      return '<div class="hbar"><span>' + esc(x.sector) + '</span><div class="track"><i class="' + (x.sector === "Cash" ? "cash" : "") + '" style="width:' + p + '%"></i></div><span class="num">' + nf(p, 1) + "%</span></div>";
-    }).join("");
+      var p = s.account > 0 ? x.value / s.account * 100 : 0;
+      return '<div class="hbar"><span>' + esc(x.sector) + '</span><div class="track" aria-hidden="true"><i class="' + (x.sector === "Cash" ? "cash" : "") + '" style="width:' + p + '%"></i></div><span class="num">' + nf(p, 1) + "%</span></div>";
+    }).join("") || '<p class="sub">No sector exposure is recorded yet.</p>';
+    $("#sectorData").innerHTML = sec.length
+      ? '<div class="tablewrap"><table><caption class="sr-only">Sector exposure as a share of total account value</caption><thead><tr><th scope="col" class="left">Sector</th><th scope="col">Value</th><th scope="col">Account weight</th></tr></thead><tbody>' +
+        sec.map(function (x) {
+          return '<tr><th scope="row" class="left">' + esc(x.sector) + '</th><td class="num">' + money(x.value) + '</td><td class="num">' + nf(s.account > 0 ? x.value / s.account * 100 : 0, 1) + '%</td></tr>';
+        }).join("") + '</tbody></table></div>'
+      : '<p class="sub">No sector data is available yet.</p>';
     var c = m.conc, top = c.top;
     if (!top) { $("#conc").innerHTML = '<p class="sub">No stock holdings are recorded. Cash is shown separately.</p>'; return; }
     var two = m.rows.length > 1 ? m.rows[0].weight + m.rows[1].weight : 100;
     var hhi = c.hhi * 10000, equal = 10000 / m.rows.length;
     $("#conc").innerHTML = [
-      [top.ticker + ": " + nf(top.weight, 1) + "%", "of your holdings, and " + nf(top.val / s.account * 100, 1) + "% of the whole account"],
-      [nf(two, 1) + "%", "in the two largest positions"],
-      [nf(c.effective, 1) + " of " + m.rows.length, "effective positions: the portfolio acts like this many equal-sized holdings"],
-      [nf(hhi, 0), "Herfindahl index of holdings (" + nf(equal, 0) + " if all " + m.rows.length + " were equal, 10,000 if you held one)"]
-    ].map(function (x) { return '<div class="stat"><b class="num">' + x[0] + "</b><span>" + x[1] + "</span></div>"; }).join("");
+      [top.ticker + ": " + nf(top.weight, 1) + "%", "of share holdings; " + nf(s.account > 0 ? top.val / s.account * 100 : 0, 1) + "% of the whole account"],
+      [nf(two, 1) + "%", "of share holdings in the two largest positions"],
+      [nf(c.effective, 1) + " of " + m.rows.length, "effective positions, equivalent to this many equal-sized holdings"],
+      [nf(hhi, 0), "Herfindahl index of holdings; " + nf(equal, 0) + " is the equal-weight reference for this number of stocks"]
+    ].map(function (x) { return '<div class="stat"><b class="num">' + esc(x[0]) + "</b><span>" + x[1] + "</span></div>"; }).join("");
   }
 
   function renderHoldings() {
