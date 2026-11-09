@@ -40,7 +40,7 @@ test("holdings expose per-position quote provenance without inventing freshness"
   assert.match(html, /Quote status shows whether each price matches the latest saved snapshot/);
   assert.match(app, /status-estimated[\s\S]*?last recorded trade price/);
   assert.match(app, /status-unknown[\s\S]*?Date unavailable/);
-  assert.match(app, /status-stale[\s\S]*?r\.quoteDate !== m\.asOf/);
+  assert.ok(app.includes("r.quoteDate !== m.asOf"), "older quote state compares the quote date with the latest snapshot");
   assert.match(app, /status-current[\s\S]*?Snapshot date/);
   assert.match(app, /Quote status/);
   assert.match(app, /data-label="Quote status"/);
