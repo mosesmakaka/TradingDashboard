@@ -14,6 +14,7 @@
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <link rel="stylesheet" href="css/styles.css">
 <link rel="stylesheet" href="css/design-tokens.css">
+<link rel="stylesheet" href="css/dashboard-redesign.css">
 </head>
 <body>
 <a class="skip-link" href="#app">Skip to dashboard</a>
@@ -55,6 +56,10 @@
 
 <div class="workspace">
   <aside class="sidebar" aria-label="Dashboard navigation">
+    <a class="sidebar-brand" href="#summary" aria-label="Ziidi Assist overview">
+      <span class="sidebar-brand-mark" aria-hidden="true">Z</span>
+      <span><strong>Ziidi Assist</strong><small>NSE PORTFOLIO</small></span>
+    </a>
     <nav class="nav" aria-label="Sections">
       <div class="nav-group">
         <span class="nav-caption">OVERVIEW</span>
@@ -104,6 +109,11 @@
 
   <main id="app" tabindex="-1" aria-label="Portfolio dashboard" aria-busy="true" hidden>
     <h1 class="sr-only">Portfolio dashboard</h1>
+    <header class="page-intro">
+      <p class="eyebrow">PORTFOLIO / OVERVIEW</p>
+      <h2>Portfolio overview</h2>
+      <p>A clear view of your holdings, performance and market-data freshness.</p>
+    </header>
     <section id="summary">
       <div class="hero">
         <div class="hero-main">
