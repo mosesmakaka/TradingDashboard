@@ -202,9 +202,9 @@
     <section id="allocation">
       <header class="sec-head"><h2>Allocation</h2><p>How the account is split between stocks, sectors and cash.</p></header>
       <div class="grid">
-        <div class="panel span-5 donut-panel"><h3>Account split</h3><div class="donut-wrap"><div id="chDonut"></div><div class="legend" id="legend"></div></div></div>
-        <div class="panel span-7"><h3>Sector exposure</h3><p class="sub">Share of the whole account</p><div id="sectors"></div></div>
-        <div class="panel span-12"><h3>Concentration</h3><div class="conc" id="conc"></div></div>
+        <div class="panel span-5 donut-panel"><h3>Account split</h3><p class="sub">Share positions and cash as a proportion of total account value</p><div class="donut-wrap"><div id="chDonut"></div><div class="legend" id="legend"></div></div><details class="chart-data"><summary>View account allocation as a table</summary><div id="allocationData"></div></details></div>
+        <div class="panel span-7"><h3>Sector exposure</h3><p class="sub">Share of the whole account, including cash as its own category</p><div id="sectors"></div><details class="chart-data"><summary>View sector exposure as a table</summary><div id="sectorData"></div></details></div>
+        <div class="panel span-12"><h3>Concentration</h3><p class="sub">Measures how much the share portfolio depends on a small number of positions. Cash is excluded from holdings concentration.</p><div class="conc" id="conc"></div><details class="chart-data"><summary>How to interpret these measures</summary><div class="concentration-guide"><p><strong>Largest position:</strong> the biggest holding as a share of all share holdings; the account percentage also reflects cash.</p><p><strong>Top two:</strong> combined share of the two largest holdings. A higher figure means more of the share portfolio sits in fewer names.</p><p><strong>Effective positions:</strong> an intuitive equivalent number of equally sized holdings, derived from the concentration index. It is not the literal number of stocks held.</p><p><strong>Herfindahl index:</strong> sum of squared holding weights on a 0–10,000 scale. It is 10,000 for one holding and falls as holdings become more evenly distributed.</p></div></details></div>
       </div>
     </section>
 
