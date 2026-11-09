@@ -46,6 +46,13 @@ test("dashboard exposes device settings, watchlist, and keyboard navigation", ()
   assert.match(html, /id="refreshStatus" role="status"/);
   assert.match(html, /id="navMore"/);
   assert.match(html, /id="holdingSearch"/);
+  assert.match(html, /id="holdingsOverview" aria-label="Holdings summary"/);
+  assert.match(html, /id="holdingsMarketValue"/);
+  assert.match(html, /id="holdingsCost"/);
+  assert.match(html, /id="holdingsReturn"/);
+  assert.match(html, /id="holdingsCoverage"/);
+  assert.match(html, /id="clearHoldingSearch"/);
+  assert.match(html, /aria-controls="holdTable"/);
   assert.match(html, /id="historyData"/);
   assert.match(html, /id="portfolioPulse"/);
   assert.match(html, /id="pulseReturnGauge"/);
@@ -71,6 +78,9 @@ test("dashboard exposes device settings, watchlist, and keyboard navigation", ()
   assert.match(app, /data-watch-add/);
   assert.match(app, /data-watch-remove/);
   assert.match(app, /No holdings are recorded yet/);
+  assert.match(app, /holdingsCoverageNote/);
+  assert.match(app, /Portfolio holdings with share quantity/);
+  assert.match(app, /clearHoldingSearch/);
   assert.match(app, /No portfolio activity yet|No holdings yet/);
   assert.match(app, /createObjectURL\(new Blob/);
   assert.match(tokens, /--surface-1:/);
