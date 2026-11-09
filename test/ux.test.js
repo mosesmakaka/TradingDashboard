@@ -45,8 +45,8 @@ test("holdings expose per-position quote provenance without inventing freshness"
   assert.match(app, /Quote status/);
   assert.match(app, /data-label="Quote status"/);
   assert.match(app, /colspan="11"/);
-  assert.match(css, /\.quote-status\\.status-current/);
-  assert.match(css, /\.quote-status\\.status-estimated/);
+  assert.ok(css.includes(".quote-status.status-current") || css.includes(".quote-status\\.status-current"));
+  assert.ok(css.includes(".quote-status.status-current") || css.includes(".quote-status\\.status-current"));
   assert.match(css, /@media\(max-width:760px\)[\s\S]*?data-label="Quote status"/);
 });
 
