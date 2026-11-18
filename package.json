@@ -8,18 +8,29 @@
     "node": ">=22"
   },
   "scripts": {
-    "start": "node server.js",
+    "start": "npm run build && node server.js",
     "refresh": "node scripts/refresh-prices.js",
-    "build": "node scripts/build-standalone.js",
-    "dev:cloudflare": "wrangler dev",
+    "build": "node scripts/build-standalone.js && vite build",
+    "dev:cloudflare": "npm run build && wrangler dev",
     "db:apply": "wrangler d1 migrations apply nse-portfolio-dashboard --remote",
-    "deploy": "wrangler deploy",
-    "test": "node --test"
+    "deploy": "npm run build && wrangler deploy",
+    "test": "node --test",
+    "dev": "vite --host 0.0.0.0",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@simplewebauthn/server": "^14.0.3"
+    "@simplewebauthn/server": "^14.0.3",
+    "echarts": "^6.1.0",
+    "echarts-for-react": "^3.0.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "typescript": "~5.7.2",
+    "vite": "^8.3.7",
     "wrangler": "^4.149.0"
   }
 }
