@@ -276,7 +276,7 @@ test("server: passkey-only access, private data, admin invites and Claude proxy"
     assert.equal((await request(port, "GET", "/data/portfolio.json")).status, 303);
     assert.equal((await request(port, "GET", "/api/health")).status, 303);
     const status = JSON.parse((await request(port, "GET", "/auth/status")).body);
-    assert.deepEqual(status, { hasCredentials: false, setupAvailable: true });
+    assert.deepEqual(status, { hasCredentials: false, setupAvailable: true, emailAvailable: false });
     const denied = await request(port, "POST", "/auth/register/options", JSON.stringify({ setupToken }), { origin: "https://evil.example" });
     assert.equal(denied.status, 403);
     assert.equal((await request(port, "POST", "/auth/register/options", JSON.stringify({ setupToken }))).status, 403);
@@ -348,7 +348,7 @@ test("server: passkey-only access, private data, admin invites and Claude proxy"
     const affiliatePrices = JSON.parse((await request(port, "GET", "/data/prices.json", undefined, { cookie: affiliateCookie })).body);
     const affiliateMarketSnapshot = affiliatePrices.snapshots.find((snapshot) => snapshot.asOf === "2026-10-13T10:30:00.000Z");
     assert.equal(affiliateMarketSnapshot.source, "MansaAPI Nairobi Securities Exchange");
-    assert.equal((await request(port, "POST", "/auth/register/options", JSON.stringify({ inviteToken: invite.token }), originHeaders)).status, 409);
+    assert.equal((await request(port, "POST", "/auth/register/options", JSON.stringify({ inviteToken: invite.token }), originHeaders)).status, 403);
     const credentials = JSON.parse((await request(port, "GET", "/auth/credentials", undefined, { cookie: adminCookie })).body);
     assert.deepEqual(credentials.credentials.map((item) => item.label), ["Admin device", "Affiliate device"]);
     assert.equal((await request(port, "POST", "/auth/invites", "{}", Object.assign({ cookie: adminCookie }, originHeaders))).status, 409);
@@ -402,6 +402,26 @@ test("server: new accounts are isolated from each other and the migrated owner p
     let firstCookie = await createAccount("one@example.test", "one-passkey");
     const firstState = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
     const firstUser = firstState.credentials.find((credential) => credential.id === "one-passkey").userId;
+    async function authPost(path, payload, cookie) {
+      return request(port, "POST", path, JSON.stringify(payload), { ...originHeaders, ...(cookie && { cookie }) });
+    }
+    const invite = await authPost("/auth/invites", {}, firstCookie);
+    const invited = await authPost("/auth/register/options", { inviteToken: JSON.parse(invite.body).token });
+    assert.equal(invited.status, 200, "additional-device invites work for non-owner accounts");
+    const added = await authPost("/auth/register/verify", {
+      attemptId: JSON.parse(invited.body).attemptId,
+      response: { id: "second-device", response: { transports: ["internal"] } }
+    });
+    assert.equal(added.status, 200);
+    const discovery = await authPost("/auth/login/options", { discoverable: true });
+    const signedIn = await authPost("/auth/login/verify", {
+      attemptId: JSON.parse(discovery.body).attemptId,
+      response: { id: "second-device", response: { userHandle: Buffer.from(firstUser).toString("base64url") } }
+    });
+    assert.equal(signedIn.status, 200);
+    const signedInCookie = signedIn.headers["set-cookie"][0].split(";")[0];
+    const enrolled = await request(port, "GET", "/auth/credentials", undefined, { cookie: signedInCookie });
+    assert.deepEqual(JSON.parse(enrolled.body).credentials.map((key) => key.id), ["one-passkey", "second-device"]);
     const firstPortfolioPath = path.join(tmp, "users", firstUser, "portfolio.json");
     const firstPortfolioResponse = await request(port, "GET", "/data/portfolio.json", undefined, { cookie: firstCookie });
     assert.equal(firstPortfolioResponse.status, 200);

@@ -261,6 +261,9 @@
   function renderHero() {
     var m = model, s = m.summary;
     $("#heroVal").textContent = money(s.account);
+    var balanceMix = $("#balanceMix");
+    balanceMix.hidden = s.account <= 0 || s.cash < 0 || s.holdings < 0;
+    if (!balanceMix.hidden) { balanceMix.firstElementChild.style.width = (100 - s.cashPct) + "%"; }
     $("#heroSplit").textContent = money(s.holdings) + " in shares and " + money(s.cash) + " in cash (" + nf(s.cashPct, 1) + "%)"
       + (m.missingQuotes.length ? " · estimated price for " + m.missingQuotes.join(", ") : "");
     var pl = $("#heroPL");
@@ -633,7 +636,20 @@
     if (!m.rows.length) {
       host.innerHTML = '<p class="sub">Scenarios need at least one holding. Cash remains unchanged by stock-price assumptions.</p>';
       $("#scSub").textContent = "No holdings are available for this scenario.";
-      $("#scTable").innerHTML = "<caption class=\"sr-only\">Six-month scenario outcomes at " + dLabel(calc.addMonths(m.asOf, mo)) + "</caption><thead><tr><th scope=\"col\">On " + dLabel(calc.addMonths(m.asOf, mo)) + "</th><th scope=\"col\" class=\"sc-bear\">Bear</th><th scope=\"col\" class=\"sc-base\">Base</th><th scope=\"col\" class=\"sc-bull\">Bull</th></tr></thead><tbody>" +
+      $("#scTable").innerHTML = "";
+      $("#scenarioPathData").replaceChildren();
+      return;
+    }
+    function mk(path, color) { return { pts: path.map(function (p) { return { x: p.month, y: conv(p.total), t: calc.addMonths(m.asOf, p.month) + ": " + money(p.total) }; }), color: color }; }
+    var bear = mk(m.scen.bear, "var(--red)"), base = mk(m.scen.base, "var(--blue)"), bull = mk(m.scen.bull, "var(--green)");
+    var costLine = { pts: [{ x: 0, y: conv(s.cost) }, { x: mo, y: conv(s.cost) }], color: "var(--gold)", dash: true, w: 2 };
+    var lo = Math.min(conv(m.scen.bear[mo].total), conv(s.cost)) * 0.985, hi = Math.max(conv(m.scen.bull[mo].total), conv(s.cost)) * 1.015;
+    var ticks = []; for (var i = 0; i <= mo; i++) { var iso = calc.addMonths(m.asOf, i); ticks.push({ x: i, l: MON[+iso.slice(5, 7) - 1], a: i === 0 ? "start" : (i === mo ? "end" : "middle") }); }
+    host.innerHTML = charts.line({ w: width(host), h: 270, ml: 58, x0: 0, x1: mo, yMin: lo, yMax: hi, xTicks: ticks, series: [bear, base, bull, costLine], band: [0, 2], aria: "Value of shares under bear, base and bull scenarios against what you paid" });
+    $("#scSub").textContent = "From " + dLabel(m.asOf) + " to " + dLabel(calc.addMonths(m.asOf, mo)) + ". Each stock moves in a straight line to its end figure. Value of shares plus dividends" + (state.divOn ? " (expected dividends counted)" : " (dividends not counted)") + ".";
+    function cell(k, fn, c) { var e = m.scen[k][mo]; return '<td class="num ' + (c ? cls(c(e)) : "") + '">' + fn(e) + "</td>"; }
+    function row(label, fn, c) { return "<tr><td>" + label + "</td>" + ["bear", "base", "bull"].map(function (k) { return cell(k, fn, c); }).join("") + "</tr>"; }
+    $("#scTable").innerHTML = "<caption class=\"sr-only\">Six-month scenario outcomes at " + dLabel(calc.addMonths(m.asOf, mo)) + "</caption><thead><tr><th scope=\"col\">On " + dLabel(calc.addMonths(m.asOf, mo)) + "</th><th scope=\"col\" class=\"sc-bear\">Bear</th><th scope=\"col\" class=\"sc-base\">Base</th><th scope=\"col\" class=\"sc-bull\">Bull</th></tr></thead><tbody>" +
       row("Value of shares", function (e) { return money(e.holdings); }) +
       row("Dividends, after tax", function (e) { return money(e.dividends); }) +
       row("Cash", function (e) { return money(s.cash); }) +
@@ -776,9 +792,9 @@
     $("#orders").innerHTML = "<thead><tr><th>Item</th><th>Size</th><th>Amount (KSh)</th><th class=\"left\">Status</th></tr></thead><tbody>" + (orows || '<tr><td colspan="4" class="wrap">No open order or receipt records.</td></tr>') + "</tbody>";
     $("#appSnaps").innerHTML = "<thead><tr><th>Time</th><th>Value (KSh)</th><th>Return shown</th><th class=\"left\">Detail</th></tr></thead><tbody>" + (P.appSnapshots || []).map(function (a) { return "<tr><td>" + esc(a.time) + "</td><td class=\"num\">" + nf(a.value, 2) + "</td><td class=\"num\">" + pct(a.returnPct) + "</td><td class=\"wrap\">" + esc(a.note || "") + "</td></tr>"; }).join("") + "</tbody>";
 
-    var fx = X.fx || {}, idx = X.index, latestPriceSnapshot = snapshotsSorted().slice(-1)[0];
+    var fx = X.fx || {}, idx = X.index, latestPriceSnapshot = latestSnapshot();
     $("#sources").innerHTML = [
-      "Trades, the 30 Sep valuation, order receipts, the order book and your cash balance come from your own ZiiDi screenshots and confirmation.",
+      "Trades, cash and order records come from the data saved to this account.",
       "Reference data source: " + esc(X.source) + ". Latest price snapshot: " + esc(latestPriceSnapshot.source || "Source not recorded")
         + ", " + esc(latestPriceSnapshot.date)
         + (latestPriceSnapshot.asOf ? " (provider timestamp " + esc(latestPriceSnapshot.asOf) + ")" : "")
@@ -1064,9 +1080,12 @@
     });
     $("#commandSearch").addEventListener("input", function (e) {
       var q = e.target.value.trim().toLowerCase();
+      var matches = 0;
       Array.prototype.forEach.call($("#commandDialog").querySelectorAll(".command-item"), function (item) {
         item.hidden = item.textContent.toLowerCase().indexOf(q) < 0;
+        if (!item.hidden) { matches++; }
       });
+      $("#noCommands").hidden = matches > 0;
     });
     $("#commandDialog").addEventListener("click", function (e) {
       var action = e.target.closest && e.target.closest("[data-command-focus]");
@@ -1088,6 +1107,14 @@
       $("#navMore").setAttribute("aria-expanded", "false");
     });
     $("#navMore").addEventListener("click", openCommandDialog);
+    $("#jumpButton").addEventListener("click", openCommandDialog);
+    var tools = $("#workspaceTools");
+    document.addEventListener("click", function (event) {
+      if (tools.open && !tools.contains(event.target)) { tools.open = false; }
+    });
+    tools.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") { tools.open = false; tools.querySelector("summary").focus(); }
+    });
     document.addEventListener("keydown", function (e) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();

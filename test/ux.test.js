@@ -364,10 +364,20 @@ test("dashboard uses the full responsive Ziidi Assist redesign across entry poin
   assert.ok(html.includes('class="page-intro"'));
   assert.ok(css.includes(".sidebar{") && css.includes("position:fixed"));
   assert.ok(css.includes(".hero-main{") && css.includes(".hero-chart{"));
-  assert.ok(css.includes("@media(max-width:760px)") && css.includes("inset:auto 0 0"));
+  assert.ok(css.includes("@media(max-width:900px)") && css.includes("inset:auto 0 0"));
   assert.ok(css.includes(".appbar .brand-row{display:contents}"));
   assert.ok(css.includes("prefers-color-scheme:dark"));
   assert.ok(login.includes("auth-redesign.css?v="));
   assert.ok(manage.includes("auth-redesign.css?v="));
   assert.ok(authCss.includes(".brand img{width:44px;height:44px"));
+});
+
+
+test("every dashboard script parses before the loading screen is dismissed", () => {
+  const { Script } = require("node:vm");
+  const sources = [...text("public/index.html").matchAll(/<script src="(js\/[^"]+)"><\/script>/g)];
+  assert.ok(sources.length > 0);
+  for (const [, source] of sources) {
+    assert.doesNotThrow(() => new Script(text("public/" + source), { filename: source }));
+  }
 });

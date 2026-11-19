@@ -314,7 +314,7 @@ async function routeAuth(request, env, url) {
   const setupToken = env.AUTH_SETUP_TOKEN || "";
   if (path === "/auth/status" && request.method === "GET") {
     const row = await db(env, "SELECT COUNT(*) AS total FROM credentials WHERE user_id = ?", OWNER_ID).first();
-    return json(200, { hasCredentials: row.total > 0, setupAvailable: !!setupToken && row.total === 0 });
+    return json(200, { hasCredentials: row.total > 0, emailAvailable: hasEmailDelivery(env), setupAvailable: !!setupToken && row.total === 0 });
   }
   const publicPostRoutes = [
     "/auth/login/options", "/auth/login/verify", "/auth/register/options", "/auth/register/verify", "/auth/logout",
@@ -457,12 +457,19 @@ async function routeAuth(request, env, url) {
       const enrollment = await db(env, "SELECT user_id FROM email_tokens WHERE token_hash = ? AND purpose = ? AND expires_at > ?",
         await digest(enrollmentInput), enrollmentPurpose, Date.now()).first();
       if (!enrollment) { return json(403, { error: "The account verification or recovery has expired. Start again." }); }
+      inviteHash = await digest(enrollmentInput);
       userId = enrollment.user_id;
       purpose = isRecovery ? "recover" : "enroll";
+    } else if (typeof body.inviteToken === "string" && body.inviteToken) {
+      inviteHash = await digest(body.inviteToken);
+      const invite = await db(env, "SELECT user_id FROM invites WHERE token_hash = ? AND expires_at > ?", inviteHash, Date.now()).first();
+      if (!invite) { return json(403, { error: "The invitation is invalid or expired." }); }
+      userId = invite.user_id;
+      purpose = "invite";
     }
     const rows = await db(env, "SELECT id, transports FROM credentials WHERE user_id = ?", userId).all();
     const credentials = rows.results || [];
-    if (purpose !== "enroll" && credentials.length >= MAX_PASSKEYS) { return json(409, { error: "The account already has the maximum number of passkeys." }); }
+    if (purpose !== "recover" && credentials.length >= MAX_PASSKEYS) { return json(409, { error: "The account already has the maximum number of passkeys." }); }
     if (!purpose && credentials.length === 0) {
       if (!setupToken) { return json(503, { error: "Passkey setup is not configured." }); }
       const supplied = await digest(body.setupToken);
@@ -470,11 +477,7 @@ async function routeAuth(request, env, url) {
       if (!constantTimeEqual(supplied, expected)) { return json(403, { error: "The setup token is invalid." }); }
       purpose = "setup";
     } else if (!purpose) {
-      inviteHash = await digest(body.inviteToken);
-      const invite = await db(env, "SELECT token_hash FROM invites WHERE token_hash = ? AND user_id = ? AND expires_at > ?",
-        inviteHash, userId, Date.now()).first();
-      if (!invite) { return json(403, { error: "The invitation is invalid or expired." }); }
-      purpose = "invite";
+      return json(403, { error: "A valid passkey invitation is required." });
     }
     const user = await db(env, "SELECT email, display_name FROM users WHERE id = ? AND status = 'active'", userId).first();
     if (!user) { return json(403, { error: "This account is not active." }); }
@@ -511,46 +514,66 @@ async function routeAuth(request, env, url) {
     }
     const info = verification.registrationInfo;
     const credential = info.credential;
-    const existing = await db(env, "SELECT id FROM credentials WHERE id = ?", credential.id).first();
-    const count = await db(env, "SELECT COUNT(*) AS total FROM credentials WHERE user_id = ?", attempt.user_id).first();
-    if (existing || (count.total >= MAX_PASSKEYS && attempt.purpose !== "enroll" && attempt.purpose !== "recover")) {
-      return json(409, { error: "This passkey cannot be added to the account." });
-    }
-    let enrollmentTokenHash = "";
-    if (attempt.purpose === "setup") {
-      if (count.total !== 0 || !setupToken) { return json(409, { error: "Initial passkey setup has already been completed." }); }
+    // A D1 batch commits the new credential, token consumption, recovery cleanup
+    // and session together. A failed authorization yields a NULL user_id and
+    // the NOT NULL constraint rolls the entire transaction back.
+    const userId = attempt.user_id;
+    const now = Date.now();
+    const count = "(SELECT COUNT(*) FROM credentials WHERE user_id = users.id)";
+    let grant;
+    const parameters = [userId];
+    const cleanup = [];
+    if (attempt.purpose === "setup" && setupToken) {
+      grant = count + " = 0";
     } else if (attempt.purpose === "invite") {
-      const invite = await db(env, "DELETE FROM invites WHERE token_hash = ? AND user_id = ? AND expires_at > ? RETURNING token_hash",
-        attempt.invite_hash, attempt.user_id, Date.now()).first();
-      if (!invite) { return json(403, { error: "The invitation is invalid or expired." }); }
+      grant = count + " < ? AND EXISTS (SELECT 1 FROM invites WHERE user_id = users.id AND token_hash = ? AND expires_at > ?)";
+      parameters.push(MAX_PASSKEYS, attempt.invite_hash, now);
+      cleanup.push(db(env, "DELETE FROM invites WHERE token_hash = ? AND user_id = ?", attempt.invite_hash, userId));
     } else if (attempt.purpose === "enroll" || attempt.purpose === "recover") {
-      const enrollmentPurpose = attempt.purpose === "recover" ? "recover-enroll" : "enroll";
-      const enrollment = await db(env, "SELECT token_hash FROM email_tokens WHERE user_id = ? AND purpose = ? AND expires_at > ? ORDER BY created_at DESC LIMIT 1",
-        attempt.user_id, enrollmentPurpose, Date.now()).first();
-      if (!enrollment) { return json(403, { error: "The account verification or recovery has expired. Start again." }); }
-      enrollmentTokenHash = enrollment.token_hash;
+      const recovery = attempt.purpose === "recover";
+      grant = (recovery ? "" : count + " = 0 AND ") +
+        "EXISTS (SELECT 1 FROM email_tokens WHERE user_id = users.id AND purpose = ? AND token_hash = ? AND expires_at > ?)";
+      parameters.push(recovery ? "recover-enroll" : "enroll", attempt.invite_hash, now);
+      cleanup.push(db(env, "DELETE FROM email_tokens WHERE token_hash = ? AND user_id = ?", attempt.invite_hash, userId));
+      if (recovery) {
+        cleanup.push(
+          db(env, "DELETE FROM sessions WHERE user_id = ?", userId),
+          db(env, "DELETE FROM credentials WHERE user_id = ? AND id != ?", userId, credential.id),
+          db(env, "DELETE FROM invites WHERE user_id = ?", userId),
+          db(env, "DELETE FROM email_tokens WHERE user_id = ? AND purpose IN ('recover', 'recover-enroll', 'enroll')", userId)
+        );
+      }
+    } else {
+      return json(403, { error: "Start a new passkey registration." });
     }
     const label = typeof body.label === "string" ? body.label.trim().slice(0, 40) : "";
-    await db(env, "INSERT INTO credentials (id, public_key, counter, transports, label, created_at, device_type, backed_up, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      credential.id, Buffer.from(credential.publicKey).toString("base64url"), credential.counter,
-      JSON.stringify(body.response?.response?.transports || []),
-      label || (attempt.purpose === "setup" ? "Admin device" : "Passkey"),
-      new Date().toISOString(), info.credentialDeviceType, info.credentialBackedUp ? 1 : 0, attempt.user_id).run();
-    if (attempt.purpose === "recover") {
-      await db(env, "DELETE FROM sessions WHERE user_id = ?", attempt.user_id).run();
-      await db(env, "DELETE FROM credentials WHERE user_id = ? AND id != ?", attempt.user_id, credential.id).run();
-      await db(env, "DELETE FROM email_tokens WHERE user_id = ? AND purpose IN ('recover', 'recover-enroll', 'enroll')",
-        attempt.user_id).run();
+    const sessionToken = token();
+    try {
+      await env.DB.batch([
+        db(env, `INSERT INTO credentials (id, public_key, counter, transports, label, created_at, device_type, backed_up, user_id)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, (SELECT id FROM users WHERE id = ? AND status = 'active' AND ${grant}))`,
+          credential.id, Buffer.from(credential.publicKey).toString("base64url"), credential.counter,
+          JSON.stringify(body.response?.response?.transports || []), label || "Passkey", new Date(now).toISOString(),
+          info.credentialDeviceType, info.credentialBackedUp ? 1 : 0, ...parameters),
+        ...cleanup,
+        db(env, "INSERT INTO sessions (token_hash, credential_id, expires_at, user_id) VALUES (?, ?, ?, ?)",
+          await digest(sessionToken), credential.id, now + SESSION_TTL, userId)
+      ]);
+    } catch (error) {
+      if (!/constraint/i.test(String(error?.cause || error))) { throw error; }
+      return json(409, { error: "This registration has expired or the passkey is already registered. Start again." });
     }
-    if (enrollmentTokenHash) {
-      await db(env, "DELETE FROM email_tokens WHERE token_hash = ?", enrollmentTokenHash).run();
-    }
-    const cookie = await createSession(env, request, attempt.user_id, credential.id);
+    const cookie = makeCookie(request, sessionToken, Math.floor(SESSION_TTL / 1000));
     return json(200, { ok: true }, { "set-cookie": cookie });
   }
   if (path === "/auth/login/options" && request.method === "POST") {
     const body = await bodyJson(request);
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    if (body.discoverable === true) {
+      const options = await generateAuthenticationOptions({ rpID: url.hostname, userVerification: "required" });
+      const attemptId = await makeChallenge(env, request, options, "authentication", "discover", "", "");
+      return json(200, { attemptId, options });
+    }
     const account = email
       ? await db(env, "SELECT id, status FROM users WHERE email = ?", email).first()
       : await db(env, "SELECT id, status FROM users WHERE id = ?", OWNER_ID).first();
@@ -571,7 +594,14 @@ async function routeAuth(request, env, url) {
     const attempt = await consumeChallenge(env, body.attemptId, "authentication", request);
     if (!attempt) { return json(400, { error: "The sign-in attempt expired. Try again." }); }
     const id = body.response?.id;
-    const row = await db(env, "SELECT * FROM credentials WHERE id = ? AND user_id = ?", id, attempt.user_id).first();
+    if (typeof id !== "string") { return json(400, { error: "Missing passkey response." }); }
+    const discoverable = attempt.purpose === "discover";
+    const row = discoverable
+      ? await db(env, "SELECT c.* FROM credentials c JOIN users u ON c.user_id = u.id WHERE c.id = ? AND u.status = 'active'", id).first()
+      : await db(env, "SELECT * FROM credentials WHERE id = ? AND user_id = ?", id, attempt.user_id).first();
+    if (discoverable && row && body.response.response?.userHandle !== Buffer.from(row.user_id).toString("base64url")) {
+      return json(401, { error: "Use account-specific sign-in for this passkey." });
+    }
     if (!row) { return json(401, { error: "This passkey is not registered." }); }
     let verification;
     try {
@@ -588,10 +618,10 @@ async function routeAuth(request, env, url) {
       return json(401, { error: "Passkey sign-in could not be verified." });
     }
     if (!verification.verified || !verification.authenticationInfo.userVerified) { return json(401, { error: "Passkey sign-in could not be verified." }); }
-    const updated = await db(env, "UPDATE credentials SET counter = ? WHERE id = ? AND user_id = ? RETURNING id",
-      verification.authenticationInfo.newCounter, id, attempt.user_id).first();
+    const updated = await db(env, "UPDATE credentials SET counter = ? WHERE id = ? AND user_id = ? AND counter = ? RETURNING id",
+      verification.authenticationInfo.newCounter, id, row.user_id, row.counter).first();
     if (!updated) { return json(401, { error: "This passkey is no longer registered." }); }
-    const cookie = await createSession(env, request, attempt.user_id, id);
+    const cookie = await createSession(env, request, row.user_id, id);
     return json(200, { ok: true }, { "set-cookie": cookie });
   }
   if (path === "/auth/logout" && request.method === "POST") {
@@ -606,7 +636,7 @@ async function routeAuth(request, env, url) {
   if (path === "/auth/credentials" && request.method === "GET") {
     const rows = await db(env, "SELECT id, label, created_at, device_type, backed_up FROM credentials WHERE user_id = ? ORDER BY created_at",
       current.userId).all();
-    return json(200, { credentials: (rows.results || []).map((row) => ({
+    return json(200, { emailAvailable: hasEmailDelivery(env), credentials: (rows.results || []).map((row) => ({
       id: row.id, label: row.label, createdAt: row.created_at, deviceType: row.device_type, backedUp: !!row.backed_up
     })) });
   }
