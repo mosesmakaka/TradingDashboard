@@ -1487,7 +1487,7 @@ footer{padding-top:18px;border-top:1px solid #d8e2d9;font-size:11px}
   .appbar .bar-actions{gap:7px}
   .snapshot-time{display:none}
 }
-@media(max-width:760px){
+@media(max-width:900px){
   html{scroll-padding-top:155px;scroll-padding-bottom:88px}
   .workspace{min-height:100vh}
   .sidebar{
@@ -1673,18 +1673,18 @@ body, h1, h2, h3 { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe
 th, .stk .sub, .holding-metric>small { font-size: .8125rem; }
 .range-btn { min-height: 34px; font-size: .8125rem; }
 .snapshot-provenance { margin-bottom: 12px; }
-@media(min-width:761px) {
+@media(min-width:901px) {
   .shell { padding-top: 92px; }
   .sidebar .nav a { min-height: 42px; }
 }
-@media(max-width:760px) {
+@media(max-width:900px) {
   .appbar { height: auto; }
   .appbar .bar-actions { align-items: center; flex-wrap: wrap; justify-content: flex-end; }
   .appbar .snapshot-controls { flex: 1 1 100%; }
   .appbar .snapshot-time { font-size: .75rem; }
   .appbar .command-launch { margin-right: auto; }
   .command-launch kbd { display: none; }
-  .sidebar { background: var(--surface); }
+  .sidebar { animation: none; transform: none; border-radius: 0; background: var(--surface); }
   .sidebar .nav a, .sidebar .nav-more { font-size: .75rem; }
   .hero-main { min-height: 245px; }
   .page-intro { margin: 1rem 0; align-items: start; }
