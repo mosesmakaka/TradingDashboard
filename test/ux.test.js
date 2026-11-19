@@ -371,3 +371,13 @@ test("dashboard uses the full responsive Ziidi Assist redesign across entry poin
   assert.ok(manage.includes("auth-redesign.css?v="));
   assert.ok(authCss.includes(".brand img{width:44px;height:44px"));
 });
+
+
+test("every dashboard script parses before the loading screen is dismissed", () => {
+  const { Script } = require("node:vm");
+  const sources = [...text("public/index.html").matchAll(/<script src="(js\/[^"]+)"><\/script>/g)];
+  assert.ok(sources.length > 0);
+  for (const [, source] of sources) {
+    assert.doesNotThrow(() => new Script(text("public/" + source), { filename: source }));
+  }
+});

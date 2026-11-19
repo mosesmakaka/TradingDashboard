@@ -48,7 +48,7 @@ const MIME = {
   ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon"
 };
 const PUBLIC_PWA_ASSETS = new Set([
-  "/manifest.webmanifest", "/offline.html", "/css/offline.css", "/css/design-tokens.css", "/icons/ziidi-mark.svg",
+  "/manifest.webmanifest", "/offline.html", "/css/offline.css", "/css/design-tokens.css", "/css/product-shell.css", "/css/auth-redesign.css", "/icons/ziidi-mark.svg",
   "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png"
 ]);
 
@@ -429,7 +429,7 @@ function createServer(options) {
     const state = readState();
     if (pathname === "/auth/status" && (req.method === "GET" || req.method === "HEAD")) {
       const ownerCredentials = state.credentials.filter((credential) => credential.userId === OWNER_ID);
-      return sendJson(res, 200, { hasCredentials: ownerCredentials.length > 0, setupAvailable: !!setupToken && ownerCredentials.length === 0 });
+      return sendJson(res, 200, { hasCredentials: ownerCredentials.length > 0, emailAvailable: hasEmailDelivery(), setupAvailable: !!setupToken && ownerCredentials.length === 0 });
     }
     if (pathname === "/auth/signup" && req.method === "POST") {
       if (!checkOrigin(req, res)) { return; }
@@ -579,6 +579,7 @@ function createServer(options) {
       cleanInvites(state);
       let userId = OWNER_ID;
       let kind = "";
+      let tokenHash = "";
       const isRecovery = typeof body.recoveryToken === "string" && !!body.recoveryToken;
       const enrollmentInput = isRecovery ? body.recoveryToken : body.enrollmentToken;
       if (typeof enrollmentInput === "string" && enrollmentInput) {
@@ -586,24 +587,26 @@ function createServer(options) {
         const enrollment = state.emailTokens.find((item) => item.hash === digestToken(enrollmentInput)
           && item.purpose === enrollmentPurpose && item.expiresAt > Date.now());
         if (!enrollment) { return sendJson(res, 403, { error: "The account verification or recovery has expired. Start again." }); }
+        tokenHash = enrollment.hash;
         userId = enrollment.userId;
         kind = isRecovery ? "recover" : "enroll";
+      } else if (typeof body.inviteToken === "string" && body.inviteToken) {
+        tokenHash = digestToken(body.inviteToken);
+        const invite = state.invites.find((item) => item.hash === tokenHash && item.expiresAt > Date.now());
+        if (!invite) { return sendJson(res, 403, { error: "The invitation is invalid or expired." }); }
+        userId = invite.userId;
+        kind = "invite";
       }
       const userCredentials = state.credentials.filter((item) => item.userId === userId);
-      if (!["enroll", "recover"].includes(kind) && userCredentials.length >= MAX_PASSKEYS) {
+      if (kind !== "recover" && userCredentials.length >= MAX_PASSKEYS) {
         return sendJson(res, 409, { error: "This account already has the maximum number of passkeys." });
       }
-      let inviteHash = "";
       if (!kind && userCredentials.length === 0) {
         if (!setupToken) { return sendJson(res, 503, { error: "Passkey setup is not configured." }); }
         if (!sameSecret(body.setupToken, setupToken)) { return sendJson(res, 403, { error: "The setup token is invalid." }); }
         kind = "setup";
       } else if (!kind) {
-        inviteHash = digestToken(body.inviteToken);
-        if (!state.invites.some((invite) => invite.hash === inviteHash && invite.userId === userId && invite.expiresAt > Date.now())) {
-          return sendJson(res, 403, { error: "The invitation is invalid or expired." });
-        }
-        kind = "invite";
+        return sendJson(res, 403, { error: "A valid passkey invitation is required." });
       }
       const user = state.users.find((item) => item.id === userId && item.status === "active");
       if (!user) { return sendJson(res, 403, { error: "This account is not active." }); }
@@ -618,7 +621,7 @@ function createServer(options) {
         excludeCredentials: userCredentials.map((credential) => ({ id: credential.id, transports: credential.transports })),
         authenticatorSelection: { residentKey: "preferred", userVerification: "required" }
       });
-      const attemptId = makeChallenge(req, "registration", { kind, inviteHash, userId }, options.challenge);
+      const attemptId = makeChallenge(req, "registration", { kind, tokenHash, userId }, options.challenge);
       return sendJson(res, 200, { attemptId, options });
     }
     if (pathname === "/auth/register/verify" && req.method === "POST") {
@@ -649,20 +652,21 @@ function createServer(options) {
       const latest = readState();
       const userCredentials = latest.credentials.filter((item) => item.userId === attempt.userId);
       if (latest.credentials.some((item) => item.id === credential.id)
-        || (userCredentials.length >= MAX_PASSKEYS && !["enroll", "recover"].includes(attempt.kind))) {
+        || (attempt.kind === "enroll" && userCredentials.length > 0)
+        || (userCredentials.length >= MAX_PASSKEYS && attempt.kind !== "recover")) {
         return sendJson(res, 409, { error: "This passkey cannot be added to the account." });
       }
       cleanInvites(latest);
       if (attempt.kind === "setup") {
         if (userCredentials.length || !setupToken) { return sendJson(res, 409, { error: "Initial passkey setup has already been completed." }); }
       } else if (attempt.kind === "invite") {
-        const index = latest.invites.findIndex((invite) => invite.hash === attempt.inviteHash
+        const index = latest.invites.findIndex((invite) => invite.hash === attempt.tokenHash
           && invite.userId === attempt.userId && invite.expiresAt > Date.now());
         if (index < 0) { return sendJson(res, 403, { error: "The invitation is invalid or expired." }); }
         latest.invites.splice(index, 1);
       } else if (attempt.kind === "enroll" || attempt.kind === "recover") {
         const enrollmentPurpose = attempt.kind === "recover" ? "recover-enroll" : "enroll";
-        const index = latest.emailTokens.findIndex((item) => item.userId === attempt.userId
+        const index = latest.emailTokens.findIndex((item) => item.hash === attempt.tokenHash && item.userId === attempt.userId
           && item.purpose === enrollmentPurpose && item.expiresAt > Date.now());
         if (index < 0) { return sendJson(res, 403, { error: "The account verification or recovery has expired. Start again." }); }
         latest.emailTokens.splice(index, 1);
@@ -680,6 +684,7 @@ function createServer(options) {
         backedUp: verification.registrationInfo.credentialBackedUp
       });
       if (attempt.kind === "recover") {
+        latest.invites = latest.invites.filter((item) => item.userId !== attempt.userId);
         latest.credentials = latest.credentials.filter((item) => item.userId !== attempt.userId || item.id === credential.id);
         latest.emailTokens = latest.emailTokens.filter((item) => item.userId !== attempt.userId
           || !["recover", "recover-enroll", "enroll"].includes(item.purpose));
@@ -693,6 +698,13 @@ function createServer(options) {
       if (!checkOrigin(req, res)) { return; }
       const body = await readJson(req);
       const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+      if (body.discoverable === true) {
+        const options = await webauthn.generateAuthenticationOptions({
+          rpID: new URL(originFor(req)).hostname, userVerification: "required"
+        });
+        const attemptId = makeChallenge(req, "authentication", { discoverable: true }, options.challenge);
+        return sendJson(res, 200, { attemptId, options });
+      }
       const user = email
         ? state.users.find((item) => item.email === email)
         : state.users.find((item) => item.id === OWNER_ID);
@@ -716,7 +728,10 @@ function createServer(options) {
         return sendJson(res, 400, { error: "The sign-in attempt expired. Try again." });
       }
       const presentedId = body.response && body.response.id;
-      let credential = readState().credentials.find((item) => item.id === presentedId && item.userId === attempt.userId);
+      let credential = state.credentials.find((item) => item.id === presentedId && (attempt.discoverable || item.userId === attempt.userId));
+      if (attempt.discoverable && credential && body.response.response?.userHandle !== Buffer.from(credential.userId).toString("base64url")) {
+        return sendJson(res, 401, { error: "Use account-specific sign-in for this passkey." });
+      }
       if (!credential) { return sendJson(res, 401, { error: "This passkey is not registered." }); }
       let verification;
       try {
@@ -740,12 +755,17 @@ function createServer(options) {
       if (!verification.verified || !verification.authenticationInfo.userVerified) {
         return sendJson(res, 401, { error: "Passkey sign-in could not be verified." });
       }
+      const userId = credential.userId;
+      const previousCounter = credential.counter;
       const latest = readState();
-      credential = latest.credentials.find((item) => item.id === presentedId && item.userId === attempt.userId);
+      if (!latest.users.some((user) => user.id === userId && user.status === "active")) {
+        return sendJson(res, 401, { error: "This account is unavailable." });
+      }
+      credential = latest.credentials.find((item) => item.id === presentedId && item.userId === userId && item.counter === previousCounter);
       if (!credential) { return sendJson(res, 401, { error: "This passkey is no longer registered." }); }
       credential.counter = verification.authenticationInfo.newCounter;
       writeState(latest);
-      addSession(req, res, attempt.userId, credential.id);
+      addSession(req, res, userId, credential.id);
       return sendJson(res, 200, { ok: true });
     }
     if (pathname === "/auth/logout" && req.method === "POST") {
@@ -758,6 +778,7 @@ function createServer(options) {
     if (!currentSession) { return; }
     if (pathname === "/auth/credentials" && (req.method === "GET" || req.method === "HEAD")) {
       return sendJson(res, 200, {
+        emailAvailable: hasEmailDelivery(),
         credentials: state.credentials.filter((credential) => credential.userId === currentSession.userId)
           .map(({ id, label, createdAt, deviceType, backedUp }) => ({ id, label, createdAt, deviceType, backedUp }))
       });

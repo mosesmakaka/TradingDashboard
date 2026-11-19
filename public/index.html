@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="css/styles.css">
 <link rel="stylesheet" href="css/design-tokens.css">
 <link rel="stylesheet" href="css/product-shell.css">
-<link rel="stylesheet" href="css/dashboard-redesign.css?v=20261109-1">
+<link rel="stylesheet" href="css/dashboard-redesign.css?v=20261119-1">
 </head>
 <body>
 <a class="skip-link" href="#app">Skip to dashboard</a>
@@ -32,11 +32,6 @@
       </svg>
       <div><b>Ziidi Assist</b><span id="acctName">ZiiDi Trader</span></div>
     </div>
-    <div class="control-group account-controls" role="group" aria-label="Account actions">
-      <a class="btn" id="managePasskeys" href="/manage" hidden>Manage passkeys</a>
-      <button type="button" class="btn ghost" id="logoutBtn" hidden>Sign out</button>
-      <button type="button" class="btn ghost" id="printBtn">Print</button>
-    </div>
   </div>
   <div class="bar-actions">
     <div class="control-group snapshot-controls" role="group" aria-label="Current prices">
@@ -45,20 +40,39 @@
         <span class="sub snapshot-time" id="snapshotTime" role="status" aria-live="polite"></span>
       </div>
     </div>
-    <div class="control-group display-controls" role="group" aria-label="Display controls">
-      <label class="field">Display currency <select id="cur" aria-label="Display currency"></select></label>
-      <button type="button" class="btn ghost" id="settingsBtn" aria-haspopup="dialog">Display settings</button>
-      <button type="button" class="btn ghost" id="hideValuesBtn" aria-haspopup="dialog" aria-expanded="false">Hide values</button>
-      <button type="button" class="btn" id="refreshBtn" hidden>Refresh prices</button>
-      <span class="sub refresh-status" id="refreshStatus" role="status" aria-live="polite"></span>
-    </div>
+    <button type="button" class="command-launch" id="jumpButton" aria-haspopup="dialog" aria-controls="commandDialog">
+      Find in workspace <kbd>Ctrl / ⌘ K</kbd>
+    </button>
+    <details class="workspace-tools" id="workspaceTools">
+      <summary>Workspace tools</summary>
+      <div class="tool-panel">
+        <div class="control-group display-controls" role="group" aria-label="Display controls">
+          <label class="field">Display currency <select id="cur" aria-label="Display currency"></select></label>
+          <button type="button" class="btn ghost" id="settingsBtn" aria-haspopup="dialog">Display settings</button>
+          <button type="button" class="btn ghost" id="hideValuesBtn" aria-haspopup="dialog" aria-expanded="false">Hide values</button>
+          <button type="button" class="btn" id="refreshBtn" hidden>Refresh prices</button>
+          <span class="sub refresh-status" id="refreshStatus" role="status" aria-live="polite"></span>
+        </div>
+        <div class="control-group account-controls" role="group" aria-label="Account actions">
+          <a class="btn" id="managePasskeys" href="/manage" hidden>Manage passkeys</a>
+          <button type="button" class="btn ghost" id="logoutBtn" hidden>Sign out</button>
+          <button type="button" class="btn ghost" id="printBtn">Print</button>
+        </div>
+      </div>
+    </details>
   </div>
 </header>
 
 <div class="workspace">
   <aside class="sidebar" aria-label="Dashboard navigation">
     <a class="sidebar-brand" href="#summary" aria-label="Ziidi Assist overview">
-      <span class="sidebar-brand-mark" aria-hidden="true">Z</span>
+      <svg class="sidebar-brand-mark" viewBox="0 0 128 128" aria-hidden="true" focusable="false">
+        <rect width="128" height="128" rx="30" fill="var(--brand)"/>
+        <path d="M24 92h80" fill="none" stroke="var(--brand-mark-detail)" stroke-linecap="round" stroke-width="7"/>
+        <path d="M36 88V65m20 23V48m20 40V58m20 30V35" fill="none" stroke="var(--on-accent)" stroke-linecap="round" stroke-width="10"/>
+        <path d="m31 52 22-17 19 8 27-22" fill="none" stroke="var(--brand-mark-detail)" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
+        <path d="M87 21h12v12" fill="none" stroke="var(--brand-mark-detail)" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
+      </svg>
       <span><strong>Ziidi Assist</strong><small>NSE PORTFOLIO</small></span>
     </a>
     <nav class="nav" aria-label="Sections">
@@ -111,15 +125,17 @@
   <main id="app" tabindex="-1" aria-label="Portfolio dashboard" aria-busy="true" hidden>
     <h1 class="sr-only">Portfolio dashboard</h1>
     <header class="page-intro">
-      <p class="eyebrow">PORTFOLIO / OVERVIEW</p>
       <h2>Portfolio overview</h2>
-      <p>A clear view of your holdings, performance and market-data freshness.</p>
+      <nav class="overview-actions" aria-label="Portfolio shortcuts">
+        <a href="#holdings">View holdings</a><a href="#mpesa">Import M-Pesa</a>
+      </nav>
     </header>
     <section id="summary">
       <div class="hero">
         <div class="hero-main">
           <p class="sub">Account value</p>
           <div class="big num" id="heroVal"></div>
+          <div class="balance-mix" id="balanceMix" aria-hidden="true" hidden><span></span></div>
           <div class="hero-split num" id="heroSplit"></div>
           <div class="hero-pl num" id="heroPL"></div>
           <div class="sub num" id="heroSince"></div>
@@ -373,7 +389,9 @@
 </dialog>
 
 <dialog id="commandDialog" class="app-dialog command-dialog" aria-labelledby="commandTitle">
+  <form method="dialog" class="dialog-close"><button type="submit" class="btn ghost" aria-label="Close workspace search">Close</button></form>
   <h2 id="commandTitle">Go to</h2>
+  <p id="noCommands" role="status" hidden>No matching sections or actions.</p>
   <label class="field">Search dashboard<input id="commandSearch" type="search" autocomplete="off" placeholder="Search sections and quick actions"></label>
   <nav class="command-links" aria-label="Dashboard sections">
     <a class="command-item" href="#summary">Overview</a><a class="command-item" href="#insights">Portfolio signals</a><a class="command-item" href="#watchlist">Watchlist and market reference</a>

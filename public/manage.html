@@ -4,46 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#f3f6f5">
+<meta name="theme-color" content="#0c3432">
 <title>Manage account access · Ziidi Assist</title>
 <link rel="stylesheet" href="/css/design-tokens.css">
 <link rel="stylesheet" href="/css/product-shell.css">
-<style>
-  :root{color-scheme:light dark;font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--paper);color:var(--ink)}
-  *{box-sizing:border-box}
-  body{min-height:100vh;min-height:100svh;margin:0;padding:max(20px,env(safe-area-inset-top)) 18px max(20px,env(safe-area-inset-bottom))}
-  main{width:min(100%,760px);margin:4vh auto;padding:clamp(22px,5vw,36px);border:1px solid var(--rule);border-radius:24px;background:var(--surface);box-shadow:0 18px 60px color-mix(in srgb,var(--ink) 8%,transparent)}
-  .brand{display:flex;align-items:center;gap:12px;margin-bottom:24px}
-  .brand img{width:44px;height:44px;flex:none}
-  .brand b{display:block;font-size:19px;letter-spacing:-.03em}
-  .brand span{display:block;color:var(--muted);font-size:13px}
-  h1{margin:0 0 8px;font-size:1.5rem;letter-spacing:-.03em}
-  p{color:var(--muted)}
-  button,a.button{display:inline-flex;min-height:44px;align-items:center;margin:8px 8px 8px 0;padding:0 15px;border:0;border-radius:11px;background:var(--brand);color:var(--on-accent);font:inherit;font-weight:650;text-decoration:none;cursor:pointer}
-  button.danger{background:var(--loss);color:var(--on-accent)}
-  li{margin:12px 0;overflow-wrap:anywhere}
-  input{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--rule);border-radius:11px;background:var(--surface);color:var(--ink);font:inherit}
-  button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
-  [role=status]{overflow-wrap:anywhere}
-  @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
-</style>
-<link rel="stylesheet" href="/css/auth-redesign.css?v=20261109-1">
+<link rel="stylesheet" href="/css/auth-redesign.css?v=20261119-1">
 </head>
 <body>
-<main>
+<main class="account-page">
   <div class="brand"><img src="/icons/ziidi-mark.svg" width="44" height="44" alt="" aria-hidden="true"><div><b>Ziidi Assist</b><span>Private NSE portfolio workspace</span></div></div>
   <h1>Manage account access</h1>
   <p>Manage passkeys for this account, invite another account, or verify an email address for account recovery.</p>
+  <h2>Registered passkeys</h2>
   <div id="keys"></div>
   <button type="button" id="inviteButton">Create another passkey link</button>
-  <label for="inviteLink">Share this one-time passkey link only with a trusted user of this account</label>
+  <label for="inviteLink" id="inviteHint" hidden>Share this one-time passkey link only with a trusted user of this account</label>
   <input id="inviteLink" readonly hidden>
-  <form id="accountInviteForm">
+  <form id="accountInviteForm" hidden>
     <label for="accountInviteEmail">Invite a new user by email</label>
     <input id="accountInviteEmail" type="email" autocomplete="email" maxlength="254" required>
     <button type="submit">Send account invitation</button>
   </form>
-  <form id="claimEmailForm">
+  <form id="claimEmailForm" hidden>
     <label for="claimEmail">Set or change this account's recovery email</label>
     <input id="claimEmail" type="email" autocomplete="email" maxlength="254" required>
     <button type="submit">Send verification link</button>

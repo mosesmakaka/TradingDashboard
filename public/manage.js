@@ -22,6 +22,8 @@
 
   async function refresh() {
     const data = await api("/auth/credentials");
+    accountInviteForm.hidden = !data.emailAvailable;
+    claimEmailForm.hidden = !data.emailAvailable;
     keys.replaceChildren();
     if (!data.credentials.length) {
       keys.textContent = "No passkeys are registered.";
@@ -37,6 +39,8 @@
       remove.type = "button";
       remove.className = "danger";
       remove.textContent = "Revoke";
+      remove.disabled = data.credentials.length <= 1;
+      remove.setAttribute("aria-label", "Revoke " + credential.label);
       remove.addEventListener("click", async () => {
         if (!window.confirm("Revoke this passkey? It will no longer be able to sign in.")) { return; }
         try {
@@ -59,6 +63,7 @@
     try {
       const data = await api("/auth/invites", {});
       inviteLink.value = window.location.origin + "/login#invite=" + encodeURIComponent(data.token);
+      document.getElementById("inviteHint").hidden = false;
       inviteLink.hidden = false;
       inviteLink.focus();
       inviteLink.select();

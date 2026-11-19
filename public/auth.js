@@ -25,6 +25,9 @@
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store"
     });
+    if (!response.headers.get("content-type")?.includes("application/json")) {
+      throw new Error("The sign-in service is unavailable. Check your connection and try again.");
+    }
     const data = await response.json();
     if (!response.ok) { throw new Error(data.error || "The request failed."); }
     return data;
@@ -43,6 +46,7 @@
   }
 
   function credentialJSON(credential, registration) {
+    if (typeof credential.toJSON === "function") { return credential.toJSON(); }
     const response = credential.response;
     const json = {
       id: credential.id,
@@ -95,8 +99,8 @@
     window.location.assign("/");
   }
 
-  async function signIn(email) {
-    const start = await api("/auth/login/options", { email: email || undefined });
+  async function signIn(account) {
+    const start = await api("/auth/login/options", account);
     const credential = await navigator.credentials.get({ publicKey: requestOptions(start.options) });
     if (!credential) { throw new Error("Passkey sign-in was cancelled."); }
     await api("/auth/login/verify", { attemptId: start.attemptId, response: credentialJSON(credential, false) });
@@ -104,6 +108,7 @@
   }
 
   function showEnrollment() {
+    $("formTitle").textContent = "Create a passkey";
     enrollmentForm.hidden = false;
     $("intro").textContent = "Your email is verified. Create a passkey to finish setting up your account.";
   }
@@ -114,6 +119,7 @@
       return;
     }
     try {
+      $("retryStatus").hidden = true;
       const status = await api("/auth/status");
       const fragment = new URLSearchParams(window.location.hash.slice(1));
       passkeyInvite = fragment.get("invite") || "";
@@ -121,7 +127,7 @@
       const verifyToken = fragment.get("verify") || "";
       recoveryToken = fragment.get("recover") || "";
       const claimToken = fragment.get("claim") || "";
-      if (window.location.hash) { window.history.replaceState(null, "", window.location.pathname); }
+
       if (verifyToken) {
         const result = await api("/auth/signup/verify", { token: verifyToken });
         enrollmentToken = result.enrollmentToken;
@@ -142,21 +148,38 @@
         message.textContent = "Email address confirmed.";
       } else if (passkeyInvite) {
         $("intro").textContent = "You have a one-time invitation to add a passkey to this account.";
+        $("formTitle").textContent = "Add a passkey";
         inviteForm.hidden = false;
       } else if (!status.hasCredentials && status.setupAvailable) {
         $("intro").textContent = "Create the original owner's passkey using the one-time setup token from the hosting settings.";
+        $("formTitle").textContent = "Set up owner access";
         setupForm.hidden = false;
       } else {
-        $("intro").textContent = "Sign in with a passkey or create a separate account.";
+        $("intro").textContent = "Choose the passkey saved on your device or in your password manager.";
         loginForm.hidden = false;
       }
-      if (!verifyToken && !accountInvite && !recoveryToken && !claimToken && !passkeyInvite) {
+      if (window.location.hash) { window.history.replaceState(null, "", window.location.pathname); }
+      $("accountSpecific").hidden = loginForm.hidden;
+      if (status.emailAvailable && !verifyToken && !accountInvite && !recoveryToken && !claimToken && !passkeyInvite) {
+        $("emailActions").hidden = false;
         signupForm.hidden = false;
         recoveryForm.hidden = false;
       }
     } catch (error) {
       $("intro").textContent = error.message;
+      $("retryStatus").hidden = false;
     }
+  }
+
+  $("retryStatus").addEventListener("click", initialize);
+
+  function passkeyMessage(error) {
+    if (error.name === "NotAllowedError") {
+      return "No passkey was selected. Try again, choose a nearby device, or use account-specific sign-in for an older key.";
+    }
+    if (error.name === "InvalidStateError") { return "This device already has a passkey for the account. Use it to sign in."; }
+    if (error.name === "SecurityError") { return "Open the original Ziidi Assist website in your browser to use its passkey."; }
+    return error.message;
   }
 
   setupForm.addEventListener("submit", async (event) => {
@@ -164,7 +187,7 @@
     setBusy(true);
     message.textContent = "";
     try { await register({ setupToken: $("setupToken").value }, "Owner passkey"); }
-    catch (error) { message.textContent = error.message; setBusy(false); }
+    catch (error) { message.textContent = passkeyMessage(error); setBusy(false); }
   });
 
   inviteForm.addEventListener("submit", async (event) => {
@@ -172,7 +195,7 @@
     setBusy(true);
     message.textContent = "";
     try { await register({ inviteToken: passkeyInvite }, $("passkeyLabel").value.trim() || "Passkey"); }
-    catch (error) { message.textContent = error.message; setBusy(false); }
+    catch (error) { message.textContent = passkeyMessage(error); setBusy(false); }
   });
 
   enrollmentForm.addEventListener("submit", async (event) => {
@@ -181,16 +204,20 @@
     message.textContent = "";
     const payload = recoveryToken ? { recoveryToken } : { enrollmentToken };
     try { await register(payload, $("enrollmentLabel").value.trim() || "Passkey"); }
-    catch (error) { message.textContent = error.message; setBusy(false); }
+    catch (error) { message.textContent = passkeyMessage(error); setBusy(false); }
   });
 
-  loginForm.addEventListener("submit", async (event) => {
+  async function submitSignIn(event) {
     event.preventDefault();
+    const account = event.currentTarget === loginForm ? { discoverable: true } : { email: $("loginEmail").value.trim() };
     setBusy(true);
-    message.textContent = "";
-    try { await signIn($("loginEmail").value.trim()); }
-    catch (error) { message.textContent = error.message; setBusy(false); }
-  });
+    message.textContent = "Waiting for your passkey…";
+    try { await signIn(account); }
+    catch (error) { message.textContent = passkeyMessage(error); setBusy(false); }
+  }
+
+  loginForm.addEventListener("submit", submitSignIn);
+  $("targetedForm").addEventListener("submit", submitSignIn);
 
   signupForm.addEventListener("submit", async (event) => {
     event.preventDefault();
