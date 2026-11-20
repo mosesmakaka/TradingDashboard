@@ -192,7 +192,73 @@ section{margin-top:42px}
 }
 .panel:hover{border-color:#d6e4ef;box-shadow:0 7px 22px rgb(20 41 61 / .055)}
 .grid{gap:14px}
-.note-card{border-radius:13px;background:#fff}
+#insights {
+  padding: clamp(14px, 2.5vw, 30px);
+  border: 1px solid var(--rule);
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 6% 8%, color-mix(in srgb, var(--brand-bg) 78%, transparent), transparent 27rem),
+    radial-gradient(ellipse at 96% 52%, color-mix(in srgb, var(--tint) 78%, transparent), transparent 28rem),
+    var(--paper);
+}
+.note-card {
+  align-content: start;
+  min-width: 0;
+  gap: .8rem;
+  padding: clamp(14px, 2vw, 23px);
+  border: 1px solid color-mix(in srgb, var(--c) 38%, var(--rule));
+  border-inline-start: 3px solid var(--c);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.note-card .facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.8rem), 1fr));
+  gap: .55rem;
+  margin: 0;
+}
+.note-card .facts > div {
+  min-width: 0;
+  padding: .55rem .65rem;
+  background: color-mix(in srgb, var(--tint) 72%, transparent);
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+}
+.note-card :is(h3, .facts b, .pill, .note-details summary) { color: var(--ink); }
+.note-card .facts b { font-variant-numeric: tabular-nums; }
+.note-card .note-details summary {
+  transition: none;
+  min-height: 44px;
+  padding-block: .65rem;
+  font-size: .875rem;
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .note-card {
+    background: linear-gradient(145deg, color-mix(in srgb, var(--c) 6%, transparent), transparent 70%),
+                color-mix(in srgb, var(--surface) 89%, transparent);
+    -webkit-backdrop-filter: blur(14px) saturate(125%);
+    backdrop-filter: blur(14px) saturate(125%);
+  }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
+  .note-card {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: var(--ink);
+  }
+}
+@media (max-width: 600px) {
+  #insights { padding: 0; border: 0; background: none; }
+  #insights .notes {
+    padding: 1px;
+    border-radius: 16px;
+    background: linear-gradient(150deg, var(--brand-bg), var(--paper) 70%);
+  }
+}
 .note-card h3{font-size:15px}
 .note-card p{font-size:12px;line-height:1.55}
 .lede{font-size:14px}
@@ -219,7 +285,6 @@ select,input[type=number],input[type=date],textarea{
 .btn:hover:not(:disabled){filter:brightness(.97);transform:translateY(-1px)}
 .chip{border-radius:8px}
 .banner{border-left-color:#d6a13c;border-radius:0 10px 10px 0}
-.note-card{box-shadow:0 3px 12px rgb(20 41 61 / .03)}
 #ask{margin-top:14px}
 #ask textarea{width:100%}
 footer{padding-top:18px;border-top:1px solid #d8e2d9;font-size:11px}
