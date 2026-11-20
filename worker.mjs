@@ -246,25 +246,6 @@ async function consumeChallenge(env, id, kind, request) {
   return attempt;
 }
 
-async function askClaude(env, question, context) {
-  if (!env.ANTHROPIC_API_KEY) {
-    throw Object.assign(new Error("Claude is not configured for this site."), { status: 503 });
-  }
-  const system = `You are a careful portfolio analyst. Use only the supplied portfolio data. Explain uncertainty and distinguish facts from assumptions. Do not tell the user to buy or sell.`;
-  const response = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({
-      model: env.ANTHROPIC_MODEL || "claude-sonnet-5-5", max_tokens: 1000, system,
-      messages: [{ role: "user", content: "Portfolio data (JSON):\n" + context + "\n\nQuestion: " + question }]
-    }),
-    signal: AbortSignal.timeout(90000)
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) { throw Object.assign(new Error(data.error?.message || "The Anthropic API request failed."), { status: 502 }); }
-  return (data.content || []).filter((block) => block.type === "text").map((block) => block.text).join("\n").trim() || "The model returned no text.";
-}
-
 async function deliverEmail(env, message) {
   if (env.EMAIL_DELIVERY && typeof env.EMAIL_DELIVERY.fetch === "function") {
     const response = await env.EMAIL_DELIVERY.fetch(new Request("https://email-delivery/send", {
@@ -750,8 +731,7 @@ export default {
         if (url.pathname === "/api/health" && request.method === "GET") {
           const marketStatus = marketData.status(env);
           return withSecurityHeaders(request, json(200, {
-            ai: !!env.ANTHROPIC_API_KEY,
-            model: env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
+            ai: false, assistance: "on-device",
             refresh: marketStatus.available,
             marketData: marketStatus
           }));
@@ -829,13 +809,7 @@ export default {
         }
         if (url.pathname === "/api/insights" && request.method === "POST") {
           if (!sameOrigin(request)) { return withSecurityHeaders(request, json(403, { error: "Request origin not allowed." })); }
-          const body = await bodyJson(request);
-          const question = typeof body.question === "string" ? body.question.trim() : "";
-          const context = typeof body.context === "string" ? body.context : "";
-          if (!question || question.length > 1500 || context.length > 30000) {
-            return withSecurityHeaders(request, json(400, { error: "The question is missing or too long." }));
-          }
-          return withSecurityHeaders(request, json(200, { text: await askClaude(env, question, context) }));
+          return withSecurityHeaders(request, json(410, { error: "Reload the dashboard to use free, on-device AI Assistance." }));
         }
         return withSecurityHeaders(request, json(404, { error: "Unknown endpoint." }));
       }

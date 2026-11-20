@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 /*
  * build-standalone.js: bundles the dashboard into ONE html file (dist/standalone.html) with the CSS,
- * scripts and your data inlined. That file opens by double-click, works offline (apart from the web
- * fonts, which fall back to system fonts), and is what gets published as a Claude artifact.
+ * scripts, fonts and portfolio data inlined for offline use.
  * Usage: npm run build
  */
 "use strict";

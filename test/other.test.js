@@ -231,7 +231,7 @@ function mockWebAuthn() {
   };
 }
 
-test("server: passkey-only access, private data, admin invites and Claude proxy", async () => {
+test("server: passkey-only access, private data, admin invites and retired assistance endpoint", async () => {
   let seen = null, quoteRequests = 0;
   const fetchImpl = async (url, init) => {
     if (url === "https://mansaapi.com/api/v1/markets/exchanges/NSE/stocks?limit=200") {
@@ -246,14 +246,12 @@ test("server: passkey-only access, private data, admin invites and Claude proxy"
         })
       };
     }
-    seen = { url, init };
-    return { ok: true, status: 200, json: async () => ({ content: [{ type: "text", text: "Hello" }] }) };
+    throw new Error("Unexpected outbound request");
   };
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nse-auth-"));
   const setupToken = "setup-token-for-test-only-1234567890";
   const server = createServer({
     env: {
-      ANTHROPIC_API_KEY: "test-key", ANTHROPIC_MODEL: "claude-sonnet-5-5",
       AUTH_SETUP_TOKEN: setupToken, MANSA_API_KEY: "test-market-key"
     },
     dataDir: tmp, fetchImpl, webauthn: mockWebAuthn()
@@ -297,7 +295,7 @@ test("server: passkey-only access, private data, admin invites and Claude proxy"
     assert.equal(serviceWorker.status, 200);
     assert.match(serviceWorker.body, /SAFE_ASSETS/);
     const health = JSON.parse((await request(port, "GET", "/api/health", undefined, { cookie: adminCookie })).body);
-    assert.equal(health.ai, true); assert.equal(health.model, "claude-sonnet-5-5");
+    assert.equal(health.ai, false); assert.equal(health.assistance, "on-device");
     assert.equal(health.refresh, true);
     assert.equal(health.marketData.available, true);
     assert.ok(!JSON.stringify(health).includes("test-market-key"));
@@ -326,12 +324,8 @@ test("server: passkey-only access, private data, admin invites and Claude proxy"
     const bad = await request(port, "POST", "/api/insights", JSON.stringify({ question: "hi", context: "{}" }), Object.assign({ cookie: adminCookie }, { origin: "https://evil.example" }));
     assert.equal(bad.status, 403);
     const ok = await request(port, "POST", "/api/insights", JSON.stringify({ question: "Summarise risk", context: '{"a":1}' }), Object.assign({ cookie: adminCookie }, originHeaders));
-    assert.equal(ok.status, 200); assert.equal(JSON.parse(ok.body).text, "Hello");
-    assert.equal(seen.url, "https://api.anthropic.com/v1/messages");
-    assert.equal(seen.init.headers["x-api-key"], "test-key");
-    const sent = JSON.parse(seen.init.body);
-    assert.equal(sent.model, "claude-sonnet-5-5"); assert.equal(sent.system, ai.SYSTEM);
-    assert.match(sent.messages[0].content, /Summarise risk/);
+    assert.equal(ok.status, 410);
+    assert.match(JSON.parse(ok.body).error, /on-device/);
 
     const invite = JSON.parse((await request(port, "POST", "/auth/invites", "{}", Object.assign({ cookie: adminCookie }, originHeaders))).body);
     assert.equal(typeof invite.token, "string");
@@ -606,7 +600,7 @@ test("server: production requires HTTPS and issues secure host-only session cook
   } finally { server.close(); }
 });
 
-test("server: unauthenticated Claude requests are rejected before API-key checks", async () => {
+test("server: unauthenticated assistance requests require a session", async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nse-auth-"));
   const server = createServer({ env: {}, dataDir: tmp, fetchImpl: async () => { throw new Error("should not be called"); } });
   const port = await listen(server);
@@ -637,24 +631,20 @@ test("standalone build inlines everything", () => {
   assert.ok(html.indexOf('id="inline-data"') < html.indexOf("buildPositions"));
 });
 
-test("ai context is compact and contains no secrets", () => {
-  const m = model(); m.notes = insights.generate(m); m.scenarioSummary = {};
-  m.snap = Object.assign({}, latest, {
-    asOf: "2026-10-09T10:30:00.000Z",
-    cachedAt: "2026-10-09T10:30:01.000Z",
-    cacheTtlSeconds: 1800
-  });
-  const ctx = ai.buildContext(m);
-  assert.ok(ctx.length < 6000);
-  assert.ok(!/key|token|password/i.test(ctx));
-  assert.match(ctx, /"ticker":"PORT"/);
-  assert.deepEqual(JSON.parse(ctx).priceSnapshot, {
-    date: latest.date,
-    providerTimestamp: "2026-10-09T10:30:00.000Z",
-    sharedCacheFetchedAt: "2026-10-09T10:30:01.000Z",
-    cacheWindowSeconds: 1800,
-    label: latest.label,
-    source: latest.source,
-    olderQuotes: ["KPLC"]
-  });
+test("on-device assistance uses saved figures and identifies unavailable comparisons", () => {
+  const m = model();
+  m.notes = insights.generate(m);
+  const fmt = { money: value => "KSh " + value.toFixed(2), pct: value => value.toFixed(1) + "%" };
+  const ask = (q, dates = []) => ai.answer(q, m, dates, calc, fmt);
+  assert.match(ask(ai.QUICK[0]), /two saved quote dates/);
+  assert.match(ask(ai.QUICK[1]), /PORT/);
+  assert.match(ask(ai.QUICK[2]), /fees/i);
+  assert.match(ask(ai.QUICK[3]), /cash/i);
+  assert.match(ask(ai.QUICK[4]), /NBV/);
+  assert.match(ask("PORT"), /shares valued at KSh/);
+  assert.match(ask("Who won the game?"), /Choose a question/);
+  const dates = [{ date: "2026-10-08", quotes: { PORT: { price: 100 } } },
+    { date: "2026-10-09", quotes: { PORT: { price: 90 } } }];
+  assert.match(ask("PORT daily change", dates), /fell by KSh 10.00 from 2026-10-08 to 2026-10-09/);
+  assert.match(ask("daily change", dates), /valuation is missing/);
 });
