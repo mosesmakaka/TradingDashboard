@@ -16,6 +16,8 @@ A dashboard for a ZiiDi Trader account on the Nairobi Securities Exchange. It tu
 | **Costs** | Fee on every buy, order size against fee, round-trip cost and break-even rise |
 | **Records** | Trade ledger with local CSV export, expected dividends (and ones you probably missed), open items you can tick off, orders and receipts, private M-Pesa statement import/reconciliation, data sources |
 
+The React overview shows account value, a position and cash breakdown, and daily comparisons. Select a holding in Account mix to inspect its recorded prices. Under Daily changes, choose two saved dates to compare them, or select Latest session to follow new quotes. The history table always compares consecutive saved dates. Unquoted dates are never interpolated. On narrower screens the account cards and analysis panels stack.
+
 Account values can be shown in KSh, US dollars or euros; exchange prices and ledger figures remain explicitly labeled in KSh. A grouped desktop navigation rail gives way to a compact mobile tab bar and searchable More menu on phones. The page follows your system light or dark theme, with optional theme, density and blue/orange status-color preferences saved on-device. Holdings are filterable and sortable; a device-local watchlist explores only instruments in the saved reference data. A quote outside its saved 52-week range is flagged rather than placed misleadingly on the range strip. Ctrl/Cmd+K opens section navigation. Prices remain dated snapshots, not a live feed. The original Ziidi Assist mark and interface assets are bundled locally; no third-party font, icon or visual-asset service is required.
 
 ## Run locally
@@ -118,7 +120,7 @@ Claude is told to use only the supplied data, to set out considerations rather t
 ## Other commands
 
 ```bash
-npm run build     # rebuild dist/standalone.html from public/
+npm run build     # bundle the React UI and rebuild the offline HTML
 npm test          # calculations, charts, M-Pesa import, PWA cache/auth, isolation, server and build
 node --check server.js && node --check worker.mjs
 find public scripts test -type f -name '*.js' -print0 | xargs -0 -n1 node --check

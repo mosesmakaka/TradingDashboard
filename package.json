@@ -10,16 +10,23 @@
   "scripts": {
     "start": "node server.js",
     "refresh": "node scripts/refresh-prices.js",
-    "build": "node scripts/build-standalone.js",
+    "build": "npm run build:ui && node scripts/build-standalone.js",
     "dev:cloudflare": "wrangler dev",
     "db:apply": "wrangler d1 migrations apply nse-portfolio-dashboard --remote",
     "deploy": "wrangler deploy",
-    "test": "node --test"
+    "test": "node --test",
+    "build:ui": "node scripts/build-overview.mjs",
+    "test:browser": "playwright test e2e/"
   },
   "dependencies": {
-    "@simplewebauthn/server": "^14.0.3"
+    "@simplewebauthn/server": "^14.0.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@fontsource-variable/dm-sans": "5.3.0",
+    "@playwright/test": "1.65.1",
+    "esbuild": "0.28.2",
     "wrangler": "^4.149.0"
   }
 }

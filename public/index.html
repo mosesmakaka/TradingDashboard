@@ -15,7 +15,8 @@
 <link rel="stylesheet" href="css/styles.css">
 <link rel="stylesheet" href="css/design-tokens.css">
 <link rel="stylesheet" href="css/product-shell.css">
-<link rel="stylesheet" href="css/dashboard-redesign.css?v=20261119-1">
+<link rel="stylesheet" href="css/dashboard-redesign.css?v=20261120-2">
+<link rel="stylesheet" href="css/workspace.css">
 </head>
 <body>
 <a class="skip-link" href="#app">Skip to dashboard</a>
@@ -41,10 +42,10 @@
       </div>
     </div>
     <button type="button" class="command-launch" id="jumpButton" aria-haspopup="dialog" aria-controls="commandDialog">
-      Find in workspace <kbd>Ctrl / ⌘ K</kbd>
+      <span class="toolbar-wide">Find in workspace</span><span class="toolbar-short">Search</span> <kbd>Ctrl / ⌘ K</kbd>
     </button>
     <details class="workspace-tools" id="workspaceTools">
-      <summary>Workspace tools</summary>
+      <summary><span class="toolbar-wide">Workspace tools</span><span class="toolbar-short">Tools</span></summary>
       <div class="tool-panel">
         <div class="control-group display-controls" role="group" aria-label="Display controls">
           <label class="field">Display currency <select id="cur" aria-label="Display currency"></select></label>
@@ -110,10 +111,6 @@
       <button type="button" class="btn ghost" id="dismissPwaBtn" hidden>Dismiss</button>
     </div>
   </aside>
-  <details class="snapshot-provenance" id="snapshotProvenance">
-    <summary id="bannerSummary">Price snapshot details</summary>
-    <div class="banner" id="banner"></div>
-  </details>
   <div id="loadingState" class="loading-state" role="status" aria-live="polite">
     <span class="skeleton skeleton-title"></span><span class="skeleton skeleton-value"></span>
     <span class="skeleton skeleton-copy"></span><span class="skeleton skeleton-chart"></span>
@@ -123,23 +120,20 @@
   <div id="loadError" class="panel" hidden></div>
 
   <main id="app" tabindex="-1" aria-label="Portfolio dashboard" aria-busy="true" hidden>
-    <h1 class="sr-only">Portfolio dashboard</h1>
     <header class="page-intro">
-      <h2>Portfolio overview</h2>
+      <h1>Portfolio overview</h1>
       <nav class="overview-actions" aria-label="Portfolio shortcuts">
-        <a href="#holdings">View holdings</a><a href="#mpesa">Import M-Pesa</a>
+        <a href="#daily-comparison">Compare dates</a><a href="#holdings">View holdings</a>
       </nav>
     </header>
     <section id="summary">
-      <div class="hero">
-        <div class="hero-main">
-          <p class="sub">Account value</p>
-          <div class="big num" id="heroVal"></div>
-          <div class="balance-mix" id="balanceMix" aria-hidden="true" hidden><span></span></div>
-          <div class="hero-split num" id="heroSplit"></div>
-          <div class="hero-pl num" id="heroPL"></div>
-          <div class="sub num" id="heroSince"></div>
-        </div>
+      <div id="overview-root"></div>
+  <details class="snapshot-provenance" id="snapshotProvenance">
+    <summary id="bannerSummary">Price snapshot details</summary>
+    <div class="banner" id="banner"></div>
+  </details>
+      <div class="analysis-grid">
+        <div id="daily-comparison" tabindex="-1"></div>
         <div class="hero-chart">
           <div class="chart-toolbar">
             <div class="chart-title" id="heroChartTitle">Share value history</div>
@@ -151,28 +145,13 @@
               <button type="button" class="range-btn" data-history-range="all" aria-label="All available history" aria-pressed="true">All</button>
             </div>
           </div>
-          <p class="chart-meta" id="historyStatus"></p>
           <p class="chart-meta" id="historyRange" aria-live="polite"></p>
           <div class="chart" id="chHero"></div>
           <details class="chart-data"><summary>View chart data as a table</summary><div id="historyData"></div></details>
+          <details class="chart-source"><summary>Quote sources and coverage</summary><p class="chart-meta" id="historyStatus"></p></details>
         </div>
       </div>
-      <article class="daily-panel" aria-labelledby="dailyTitle">
-        <header><h3 id="dailyTitle">Daily changes</h3>
-          <label>Compare <select id="dailyInstrument"><option value="">Share holdings</option></select></label>
-        </header>
-        <div class="daily-metrics">
-          <div><span>Latest value</span><strong class="num" id="dailyValue">—</strong></div>
-          <div><span>Change since previous date</span><strong class="num" id="dailyDelta">—</strong></div>
-        </div>
-        <p id="dailyPeriod"></p><p id="dailyCoverage"></p><p id="dailyNote"></p>
-        <details id="dailyHistory" open hidden><summary>Day-by-day history</summary>
-          <div class="tablewrap"><table><caption class="sr-only">Values and changes against the previous saved date</caption>
-            <thead><tr><th scope="col">Date</th><th scope="col">Value</th><th scope="col">Change</th><th scope="col">Change %</th></tr></thead>
-            <tbody id="dailyRows"></tbody></table></div>
-        </details>
-        <p id="quoteCheck" role="status" aria-live="polite"></p>
-      </article>
+      <p id="quoteCheck" role="status" aria-live="polite"></p>
       <div class="pulse-grid" id="portfolioPulse" aria-label="Portfolio at a glance">
         <article class="pulse-card" id="pulseReturnCard">
           <span class="pulse-label">Shares vs cost</span>
@@ -226,7 +205,7 @@
         <div class="quick" id="quick"></div>
         <p class="chart-meta" id="askSources"></p>
         <label class="field grow">Your question
-          <textarea id="question" rows="2" placeholder="For example: what would a 25% fall in PORT do to my account?"></textarea>
+          <textarea id="question" rows="2" placeholder="For example: how would a drop in my largest holding affect my account?"></textarea>
         </label>
         <div class="ask-row"><button type="button" class="btn" id="askBtn">Ask</button><span class="sub" id="askHint"></span></div>
         <div class="answer" id="answer" aria-live="polite"></div>
@@ -427,6 +406,7 @@
 <script src="js/charts.js"></script>
 <script src="js/market-history.js"></script>
 <script src="js/ai.js"></script>
+<script src="js/overview.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
