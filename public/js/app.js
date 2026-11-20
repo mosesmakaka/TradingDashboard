@@ -13,7 +13,7 @@
   var state = { cur: "KES", exitFee: 1.6, wht: 5, divOn: true, shocks: null, checks: {}, sellN: null, theme: "system", density: "comfortable", colorblind: false, motion: "system", calmMode: false, watchlist: null, holdingSearch: "", holdingSort: "value", instrumentSearch: "", historyRange: "all" };
   var backend = { refresh: false };
   var installPrompt = null, swRegistration = null, activateOnUpdate = false, pwaDismissed = false, motionObserver = null, motionPreference = null, motionPreferenceListener = null;
-  var model = null, lastQuestion = "";
+  var model = null, lastQuestion = "", askingModel = false;
   var mpesaDraftCsv = "";
   var mpesaDraft = null;
   var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -796,7 +796,7 @@
         : "NSE quote refresh is not configured. Stored quotes are not updated automatically.",
       idx ? esc(idx.name) + " " + nf(idx.value, 2) + ", up " + nf(idx.ytdPct, 1) + "% this year (as of " + esc(idx.asOf) + ")." : "",
       fx.kesPer ? "Exchange rates are indicative: USD/KES " + nf(fx.kesPer.USD, 2) + " and EUR/KES " + nf(fx.kesPer.EUR, 2) + " (as of " + esc(fx.asOf) + ")." : "",
-      "Analyst notes come from fixed rules in js/insights.js. AI Assistance answers questions on this device using the same saved figures."
+      "Analyst notes come from fixed rules in js/insights.js. Portfolio questions use the data source and processing mode shown in the assistance panel."
     ].filter(Boolean).map(function (t) { return "<li>" + t + "</li>"; }).join("");
     if (updateImport !== false) { renderMpesa(); }
   }
@@ -899,8 +899,12 @@
   }
 
   function renderAskPanel() {
+    if (backend.ai) {
+      $("#askTitle").textContent = "AI Assistance";
+      $("#askDescription").textContent = "OpenAI gpt-oss-20b on Cloudflare. Asking a question shares it and a summary of your saved portfolio with the model.";
+    }
     $("#askSources").textContent = "Snapshot · " + model.asOf + (model.snap.source ? " · " + model.snap.source : "");
-    $("#quick").innerHTML = ai.QUICK.map(function (q) { return '<button type="button" data-q="' + esc(q) + '">' + esc(q) + "</button>"; }).join("");
+    $("#quick").innerHTML = (backend.ai ? ["What changed between my last two snapshots?", "If my largest holding fell 10%, how would my account change?", "Which figures should I verify before relying on this valuation?"] : ai.QUICK).map(function (q) { return '<button type="button" data-q="' + esc(q) + '">' + esc(q) + "</button>"; }).join("");
   }
 
   /* ---------- render orchestration ---------- */
@@ -1267,11 +1271,34 @@
     } catch (err) { /* optional */ }
   }
 
-  function askPortfolio() {
-    var question = $("#question").value.trim();
+  async function askPortfolio() {
+    var question = $("#question").value.trim(), box = $("#answer");
     if (!question) { $("#question").focus(); return; }
-    lastQuestion = question;
-    renderAnswer();
+    if (!backend.ai) { lastQuestion = question; renderAnswer(); return; }
+    if (askingModel) { return; }
+    askingModel = true;
+    $("#askBtn").disabled = true;
+    $("#quick").querySelectorAll("button").forEach(function (button) { button.disabled = true; });
+    box.setAttribute("aria-busy", "true");
+    box.textContent = "Analysing your saved portfolio…";
+    try {
+      var response = await fetch("api/insights", { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ question: question }), signal: AbortSignal.timeout(60000) });
+      var data = await response.json();
+      if (!response.ok || !data.text) { throw new Error(data.error || "The model could not answer this question."); }
+      box.innerHTML = mdLite(data.text);
+      var source = document.createElement("p");
+      source.className = "chart-meta";
+      source.textContent = "gpt-oss-20b · " + (data.asOf ? "quotes dated " + data.asOf : "no saved quotes");
+      box.appendChild(source);
+    } catch (error) {
+      box.textContent = error.name === "TimeoutError" ? "The model took too long. Try again." : error.message;
+    } finally {
+      askingModel = false;
+      box.removeAttribute("aria-busy");
+      $("#askBtn").disabled = false;
+      $("#quick").querySelectorAll("button").forEach(function (button) { button.disabled = false; });
+    }
   }
 
   function renderAnswer() {
