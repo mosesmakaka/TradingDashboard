@@ -45,7 +45,7 @@ function loadEnv() {
 const MIME = {
   ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
   ".json": "application/json; charset=utf-8", ".webmanifest": "application/manifest+json; charset=utf-8",
-  ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon"
+  ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2"
 };
 const PUBLIC_PWA_ASSETS = new Set([
   "/manifest.webmanifest", "/offline.html", "/css/offline.css", "/css/design-tokens.css", "/css/product-shell.css", "/css/auth-redesign.css", "/icons/ziidi-mark.svg",

@@ -51,7 +51,7 @@ test("responsive dashboard exposes accessible landmarks and reduced-motion fallb
   assert.match(designTokens, /width:min\(540px,calc\(100vw - 24px\)\)/);
   assert.match(designTokens, /backdrop-filter:blur\(22px\) saturate\(1\.35\)/);
   assert.match(html, /<main id="app" tabindex="-1"/);
-  assert.match(html, /<h1 class="sr-only">Portfolio dashboard<\/h1>/);
+  assert.match(html, /<h1>Portfolio overview<\/h1>/);
   assert.match(html, /role="status" aria-live="polite"/);
   assert.match(css, /:focus-visible/);
   assert.match(css, /prefers-reduced-motion:\s*reduce/);

@@ -1,0 +1,69 @@
+const { test, expect } = require("@playwright/test");
+const path = require("node:path");
+
+const portfolio = {
+  account: { name: "Example", exchange: "Nairobi Securities Exchange (NSE)", currency: "KES", cash: 1000 },
+  assumptions: { exitFeePct: 1.5, withholdingTaxPct: 5, scenarioMonths: 6, includeDividends: true,
+    shocks: { bear: {}, base: {}, bull: {} } },
+  trades: [{ id: "example", date: "2026-10-01", ticker: "DEMO", side: "buy", qty: 100, price: 40, total: 4000 }],
+  unfilledOrders: [], unreconciled: [], openItems: [], appSnapshots: [],
+  orderBook: { ticker: "", capturedAt: "", last: 0, bids: [], offers: [] }
+};
+function prices(values) {
+  const snapshots = values.map((price, i) => {
+    const date = "2026-11-" + (10+i);
+    return { date, asOf: date+"T13:00:00Z", source: "MansaAPI Nairobi Securities Exchange", label: "Quote snapshot",
+      quotes: { DEMO: {price, asOf: date} } };
+  });
+  return { updated: snapshots.at(-1).date, fx: {kesPer:{KES:1},asOf:"2026-11-10"},
+    stocks:{DEMO:{name:"Example equity",sector:"Example",lo52:35,hi52:60,dividends:[]}}, watch:{},
+    index:{name:"NSE",value:100,asOf:"2026-11-10"}, snapshots };
+}
+
+for (const [width,height] of [[320,740],[390,844],[768,1024],[1440,1000]]) {
+  test("dashboard comparison and responsive layout at " + width + "px", async ({page}) => {
+    await page.setViewportSize({width,height});
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    let refreshCount = 0;
+    await page.route("https://portfolio.test/**", async route => {
+      const url = new URL(route.request().url());
+      if (url.pathname === "/api/health") return route.fulfill({json:{refresh:true,marketData:{available:true}}});
+      if (url.pathname === "/data/portfolio.json") return route.fulfill({json:portfolio});
+      if (url.pathname === "/data/prices.json") return route.fulfill({json:prices([40,42])});
+      if (url.pathname === "/api/refresh") {
+        const data = prices(++refreshCount === 1 ? [40,42,45,50] : [40,42,45,50,55]);
+        return route.fulfill({json:{prices:data,report:{cachedAt:new Date().toISOString()}}});
+      }
+      const file = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
+      return route.fulfill({path:path.join(__dirname,"..","public",file)});
+    });
+    await page.goto("https://portfolio.test/");
+    const balance = page.locator(".account-total");
+    await expect(balance).toContainText("6,000.00");
+    const card = page.getByRole("article",{name:"Daily changes"});
+    await expect(card.locator(".movement")).toContainText("+11.11%");
+    const accountBox = await page.locator(".balance-card").boundingBox();
+    const mixBox = await page.locator(".mix-card").boundingBox();
+    if (width <= 390) expect(mixBox.y).toBeGreaterThan(accountBox.y + accountBox.height - 1);
+    if (width === 1440) expect(mixBox.x).toBeGreaterThan(accountBox.x + accountBox.width - 1);
+    const overflowing = await page.locator("body").evaluate(body => body.scrollWidth > innerWidth + 1);
+    expect(overflowing).toBe(false);
+    await page.getByRole("link",{name:"Compare DEMO prices"}).click();
+    await expect(card.locator(".comparison-result strong")).toContainText("50.00");
+    await card.getByRole("button",{name:"Choose dates"}).click();
+    await card.getByLabel("From",{exact:true}).selectOption("2026-11-10");
+    await card.getByLabel("To",{exact:true}).selectOption("2026-11-12");
+    await expect(card.locator(".movement")).toContainText("12.50%");
+    await page.locator("#workspaceTools summary").click();
+    await page.getByRole("button",{name:"Refresh prices"}).click();
+    await expect(balance).toContainText("6,500.00");
+    await page.locator("#workspaceTools summary").click();
+    await expect(card.getByLabel("To",{exact:true})).toHaveValue("2026-11-12");
+    await card.getByRole("button",{name:"Latest session"}).click();
+    await expect(card.locator(".comparison-result strong")).toContainText("55.00");
+    await card.getByRole("button",{name:"Show all 5 dates"}).click();
+    await expect(card.locator("tbody tr")).toHaveCount(5);
+    expect(errors).toEqual([]);
+  });
+}

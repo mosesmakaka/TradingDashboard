@@ -226,7 +226,8 @@ test("dashboard exposes device settings, watchlist, and keyboard navigation", ()
   assert.match(app, /See " \+ additional.length \+ " more/);
   assert.match(app, /Provider time<\/th>/);
   assert.match(app, /Latest available snapshot/);
-  assert.match(html, /id="dailyHistory" open/);
+  assert.match(html, /id="daily-comparison"/);
+  assert.match(text("src/overview.jsx"), /Latest session/);
   assert.match(app, /setInterval\(checkForQuotes, 60000\)/);
 });
 
@@ -242,7 +243,7 @@ test("mobile dashboard groups controls and provides an accessible animated glass
   assert.match(app, /var snaps = marketSnapshotsByDate\(\)/);
   assert.match(app, /The market API did not return a quote/);
   assert.match(app, /No complete portfolio-value point is plotted/);
-  assert.match(app, /estimated price for /);
+  assert.match(text("src/overview.jsx"), /estimated price for /);
   assert.match(app, /setAttribute\("aria-current", "location"\)/);
   assert.match(tokens, /@media\(max-width:900px\)[\s\S]*?\.sidebar\{[\s\S]*?position:fixed;[\s\S]*?background:var\(--glass-fill\);[\s\S]*?animation:dock-enter/);
   assert.match(tokens, /@supports \(\(backdrop-filter:blur\(1px\)\) or \(-webkit-backdrop-filter:blur\(1px\)\)\)/);

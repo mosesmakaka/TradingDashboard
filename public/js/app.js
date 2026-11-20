@@ -249,66 +249,24 @@
     var cadenceNote = isMarketSnapshot(snap)
       ? " Quotes are cached here for up to 30 minutes; this is not a tick-by-tick feed."
       : " These are dated snapshots, not a live stream.";
-    var b = "<b>Latest available snapshot · " + longDate(snap.date) + ", " + esc(snap.label.toLowerCase()) + ".</b> " + esc(snap.source) + "." + provenance + cacheNote + cadenceNote
+    var b = "<b>Latest available snapshot · " + longDate(snap.date) + ", " + esc((snap.label || "Price snapshot").toLowerCase()) + ".</b> " + esc(snap.source) + "." + provenance + cacheNote + cadenceNote
       + (m.stale.length ? " Quotes for " + esc(m.stale.join(", ")) + " are from an earlier session." : "")
       + (m.missingQuotes.length ? (isMarketSnapshot(snap) ? " The market API did not return a quote for " : " No quote is recorded for ") + esc(m.missingQuotes.join(", ")) + "; the displayed value uses the last recorded trade price and is estimated." : "");
     $("#banner").innerHTML = b;
     $("#bannerSummary").textContent = longDate(snap.date) + " · " + snap.source + (m.missingQuotes.length ? " · " + m.missingQuotes.length + " estimated" : (m.stale.length ? " · older quotes present" : " · quote coverage complete"));
     chip.setAttribute("aria-label", "Latest available stored price snapshot dated " + longDate(snap.date) + (formattedTime ? "; provider time " + formattedTime : "") + (m.stale.length ? "; some stock quotes are older" : "") + (m.missingQuotes.length ? "; no quote for " + m.missingQuotes.join(", ") + ", displayed values are estimates" : ""));
     var feedNote = backend.marketData && backend.marketData.available
-      ? "NSE quote refresh keeps the provider's timestamp and shared-cache time; each snapshot is stored to your account."
+      ? "NSE quote refresh keeps the provider's timestamp and shared-cache time; dated market quotes are combined with your private records."
       : "This page uses only its stored price snapshots; refresh is unavailable until the server is configured.";
     $("#footNote").innerHTML = "Prices are snapshots, not a tick-by-tick stream. " + feedNote + " When a quote is missing, the last recorded trade price is shown as an estimate. This is decision support, not financial advice; small NSE stocks can be thin and scenario figures are assumptions, not predictions.";
   }
 
-  function renderHero() {
-    var m = model, s = m.summary;
-    $("#heroVal").textContent = money(s.account);
-    var balanceMix = $("#balanceMix");
-    balanceMix.hidden = s.account <= 0 || s.cash < 0 || s.holdings < 0;
-    if (!balanceMix.hidden) { balanceMix.firstElementChild.style.width = (100 - s.cashPct) + "%"; }
-    $("#heroSplit").textContent = money(s.holdings) + " in shares and " + money(s.cash) + " in cash (" + nf(s.cashPct, 1) + "%)"
-      + (m.missingQuotes.length ? " · estimated price for " + m.missingQuotes.join(", ") : "");
-    var pl = $("#heroPL");
-    pl.className = "hero-pl num " + cls(s.pl);
-    pl.textContent = "Shares " + money(s.pl, { plus: true }) + " (" + pct(s.plPct) + ") against the " + money(s.cost) + " paid";
-    var since = $("#heroSince"), first = m.series[0];
-    if (first && m.series.length > 1) {
-      var d = s.holdings - first.value;
-      since.textContent = "Shares are " + (d >= 0 ? "up " : "down ") + money(Math.abs(d)) + " (" + pct(Math.abs(d / first.value * 100), false) + ") since " + dLabel(first.date) + ", when they were worth " + money(first.value);
-    } else { since.textContent = ""; }
+  function renderOverview() {
+    ZiidiOverview.render({
+      model: model, dates: quotedDates(), trades: D.portfolio.trades,
+      money: money, pct: pct, dateLabel: dFull, currency: state.cur
+    });
     heroChart();
-  }
-
-  function renderDailyChanges() {
-    var select = $("#dailyInstrument"), selected = select.value;
-    var dates = quotedDates();
-    var tickers = Array.from(new Set(D.portfolio.trades.map(function (trade) { return trade.ticker; }))).sort();
-    if (select.options.length !== tickers.length + 1 || tickers.some(function (ticker, i) { return select.options[i + 1].value !== ticker; })) {
-      select.replaceChildren(new Option("Share holdings", ""));
-      tickers.forEach(function (ticker) { select.add(new Option(ticker + " · price per share", ticker)); });
-      select.value = tickers.includes(selected) ? selected : "";
-    }
-    var rows = calc.dailyComparisons(D.portfolio.trades, dates, select.value);
-    var last = rows[rows.length - 1], delta = $("#dailyDelta"), period = $("#dailyPeriod");
-    $("#dailyValue").textContent = last && last.value !== null ? money(last.value) : "—";
-    delta.textContent = last && last.delta !== null ? money(last.delta, { plus: true }) +
-      (last.percent === null ? "" : " (" + pct(last.percent) + ")") : "—";
-    delta.className = "num " + (last && last.delta !== null ? cls(last.delta) : "");
-    period.textContent = last && last.previousDate ? dFull(last.previousDate) + " to " + dFull(last.date) :
-      last ? "First saved date · " + dFull(last.date) : "Waiting for dated quotes";
-    $("#dailyNote").textContent = select.value ? "Changes use the recorded price per share on each date." :
-      "Share values include buys and sells recorded by each date. Cash is excluded.";
-    $("#dailyCoverage").textContent = !select.value && !D.portfolio.trades.length ? "Add a trade to see daily holdings values." :
-      !last || !last.previousDate ? "Two dated quotes are needed for a comparison." :
-      last.delta === null ? "A comparable value is unavailable for one or both dates." : "";
-    $("#dailyHistory").hidden = !rows.length;
-    $("#dailyRows").innerHTML = rows.slice().reverse().map(function (row) {
-      return '<tr><th scope="row">' + esc(dFull(row.date)) + '</th><td class="num">' +
-        (row.value === null ? 'Unavailable' : money(row.value)) + '</td><td class="num ' + cls(row.delta) + '">' +
-        (row.delta === null ? '—' : money(row.delta, { plus: true })) + '</td><td class="num ' + cls(row.delta) + '">' +
-        (row.percent === null ? '—' : pct(row.percent)) + '</td></tr>';
-    }).join("");
   }
 
   function renderPulse() {
@@ -955,7 +913,7 @@
   }
   function renderAll(updateImport) {
     model = buildModel();
-    renderBar(); renderHero(); renderDailyChanges(); renderPulse(); renderKpis(); renderInsights(); renderPlBars(); renderAllocation(); renderWatchlist(); renderHoldings(); renderHeat();
+    renderBar(); renderOverview(); renderPulse(); renderKpis(); renderInsights(); renderPlBars(); renderAllocation(); renderWatchlist(); renderHoldings(); renderHeat();
     renderWaterfall(); renderDeploy(); renderScenarios(); renderDepth(); renderCosts(); renderRecords(updateImport);
   }
 
@@ -1051,7 +1009,13 @@
 
   /* ---------- events ---------- */
   function fillControls() {
-    $("#cur").innerHTML = ["KES", "USD", "EUR"].map(function (c) { return '<option value="' + c + '">' + ({ KES: "Kenyan shillings (KSh)", USD: "US dollars", EUR: "Euros" })[c] + "</option>"; }).join("");
+    var rates = D.prices.fx && D.prices.fx.kesPer || {};
+    function available(currency) { return currency === "KES" || Number.isFinite(rates[currency]) && rates[currency] > 0; }
+    if (!available(state.cur)) { state.cur = "KES"; }
+    $("#cur").innerHTML = ["KES", "USD", "EUR"].map(function (c) {
+      var label = { KES: "Kenyan shillings (KSh)", USD: "US dollars", EUR: "Euros" }[c];
+      return '<option value="' + c + '"' + (available(c) ? "" : " disabled") + ">" + label + (available(c) ? "" : " · rate unavailable") + "</option>";
+    }).join("");
     $("#cur").value = state.cur;
     $("#refreshBtn").hidden = !backend.refresh;
     Array.prototype.forEach.call($("#historyRangeControls").querySelectorAll("[data-history-range]"), function (button) {
@@ -1203,7 +1167,6 @@
     });
     $("#question").addEventListener("keydown", function (e) { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { askClaude(); } });
     $("#refreshBtn").addEventListener("click", refreshPrices);
-    $("#dailyInstrument").addEventListener("change", renderDailyChanges);
     $("#mpesaFile").addEventListener("change", function () {
       mpesaDraftCsv = ""; mpesaDraft = null;
       $("#mpesaConsent").checked = false;
@@ -1342,7 +1305,7 @@
       if (!res.ok) { throw new Error(data.error || "Quote refresh failed."); }
       D.prices = data.prices;
       // An automatic price check must preserve any in-progress statement mapping.
-      renderAll(false); renderAskPanel(); fillControls();
+      fillControls(); renderAll(false); renderAskPanel();
       var asOf = latestSnapshot();
       status.textContent = "Quotes as of " + (formatSnapshotTime(asOf) || dFull(asOf.date)) + ".";
       $("#refreshStatus").textContent = status.textContent;
