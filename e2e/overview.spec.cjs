@@ -43,6 +43,14 @@ for (const [width,height] of [[320,740],[390,844],[768,1024],[1440,1000]]) {
     await expect(balance).toContainText("6,000.00");
     const card = page.getByRole("article",{name:"Daily changes"});
     await expect(card.locator(".movement")).toContainText("+11.11%");
+    const assistanceRequests = [];
+    const trackRequest = request => assistanceRequests.push(request.url());
+    page.on("request", trackRequest);
+    await page.getByRole("button", {name:"What changed since the previous snapshot?"}).click();
+    await expect(page.locator("#answer")).toContainText("2026-11-12 to 2026-11-13");
+    await expect(page.locator("#answer")).toContainText("500.00");
+    page.off("request", trackRequest);
+    expect(assistanceRequests).toEqual([]);
     const accountBox = await page.locator(".balance-card").boundingBox();
     const mixBox = await page.locator(".mix-card").boundingBox();
     if (width <= 390) expect(mixBox.y).toBeGreaterThan(accountBox.y + accountBox.height - 1);

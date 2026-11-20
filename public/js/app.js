@@ -11,9 +11,9 @@
   function isMarketSnapshot(snapshot) { return MARKET_SOURCES.indexOf(snapshot.source) !== -1; }
   var D = { portfolio: null, prices: null };
   var state = { cur: "KES", exitFee: 1.6, wht: 5, divOn: true, shocks: null, checks: {}, sellN: null, theme: "system", density: "comfortable", colorblind: false, motion: "system", calmMode: false, watchlist: null, holdingSearch: "", holdingSort: "value", instrumentSearch: "", historyRange: "all" };
-  var backend = { kind: "none", ai: false, refresh: false, label: "" };
+  var backend = { refresh: false };
   var installPrompt = null, swRegistration = null, activateOnUpdate = false, pwaDismissed = false, motionObserver = null, motionPreference = null, motionPreferenceListener = null;
-  var model = null;
+  var model = null, lastQuestion = "";
   var mpesaDraftCsv = "";
   var mpesaDraft = null;
   var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -796,7 +796,7 @@
         : "NSE quote refresh is not configured. Stored quotes are not updated automatically.",
       idx ? esc(idx.name) + " " + nf(idx.value, 2) + ", up " + nf(idx.ytdPct, 1) + "% this year (as of " + esc(idx.asOf) + ")." : "",
       fx.kesPer ? "Exchange rates are indicative: USD/KES " + nf(fx.kesPer.USD, 2) + " and EUR/KES " + nf(fx.kesPer.EUR, 2) + " (as of " + esc(fx.asOf) + ")." : "",
-      "Analyst notes come from fixed rules in js/insights.js. The optional Ask Claude panel sends only a summary of these numbers."
+      "Analyst notes come from fixed rules in js/insights.js. AI Assistance answers questions on this device using the same saved figures."
     ].filter(Boolean).map(function (t) { return "<li>" + t + "</li>"; }).join("");
     if (updateImport !== false) { renderMpesa(); }
   }
@@ -899,11 +899,7 @@
   }
 
   function renderAskPanel() {
-    $("#askStatus").textContent = backend.label || "";
-    $("#askBtn").disabled = !backend.ai;
-    $("#askHint").textContent = backend.ai ? "Only a summary of the numbers on this page is sent." : "";
-    $("#askSources").textContent = "Available context: " + model.snap.source + " · prices dated " + model.asOf + " · portfolio ledger, saved transactions, and rule-based notes. This is not a live feed.";
-    $("#quick").hidden = !backend.ai;
+    $("#askSources").textContent = "Snapshot · " + model.asOf + (model.snap.source ? " · " + model.snap.source : "");
     $("#quick").innerHTML = ai.QUICK.map(function (q) { return '<button type="button" data-q="' + esc(q) + '">' + esc(q) + "</button>"; }).join("");
   }
 
@@ -913,7 +909,7 @@
   }
   function renderAll(updateImport) {
     model = buildModel();
-    renderBar(); renderOverview(); renderPulse(); renderKpis(); renderInsights(); renderPlBars(); renderAllocation(); renderWatchlist(); renderHoldings(); renderHeat();
+    renderAnswer(); renderBar(); renderOverview(); renderPulse(); renderKpis(); renderInsights(); renderPlBars(); renderAllocation(); renderWatchlist(); renderHoldings(); renderHeat();
     renderWaterfall(); renderDeploy(); renderScenarios(); renderDepth(); renderCosts(); renderRecords(updateImport);
   }
 
@@ -1151,8 +1147,8 @@
       window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
       $("#exportStatus").textContent = "Trade ledger exported to this device.";
     });
-    $("#quick").addEventListener("click", function (e) { var q = e.target.getAttribute("data-q"); if (q) { $("#question").value = q; askClaude(); } });
-    $("#askBtn").addEventListener("click", askClaude);
+    $("#quick").addEventListener("click", function (e) { var q = e.target.getAttribute("data-q"); if (q) { $("#question").value = q; askPortfolio(); } });
+    $("#askBtn").addEventListener("click", askPortfolio);
     $("#logoutBtn").addEventListener("click", async function () {
       var btn = $("#logoutBtn");
       btn.disabled = true;
@@ -1165,7 +1161,7 @@
         btn.disabled = false;
       }
     });
-    $("#question").addEventListener("keydown", function (e) { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { askClaude(); } });
+    $("#question").addEventListener("keydown", function (e) { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { askPortfolio(); } });
     $("#refreshBtn").addEventListener("click", refreshPrices);
     $("#mpesaFile").addEventListener("change", function () {
       mpesaDraftCsv = ""; mpesaDraft = null;
@@ -1271,16 +1267,15 @@
     } catch (err) { /* optional */ }
   }
 
-  async function askClaude() {
-    var q = $("#question").value.trim(), box = $("#answer"), btn = $("#askBtn");
-    if (!q || !backend.ai) { return; }
-    box.className = "answer"; box.innerHTML = "<p class=\"sub\">Thinking\u2026</p>"; btn.disabled = true;
-    try {
-      var text = await ai.ask(backend, q, ai.buildContext(model), function (t) { if (t) { box.innerHTML = mdLite(t); } });
-      box.innerHTML = mdLite(text);
-    } catch (err) {
-      box.className = "answer error"; box.textContent = (err && err.message) ? err.message : "The request failed.";
-    } finally { btn.disabled = !backend.ai; }
+  function askPortfolio() {
+    var question = $("#question").value.trim();
+    if (!question) { $("#question").focus(); return; }
+    lastQuestion = question;
+    renderAnswer();
+  }
+
+  function renderAnswer() {
+    if (lastQuestion) { $("#answer").innerHTML = mdLite(ai.answer(lastQuestion, model, quotedDates(), calc, fmtF())); }
   }
 
   var refreshInProgress = false, nextQuoteCheck = 0;
@@ -1345,10 +1340,11 @@
     $("#logoutBtn").hidden = hasInline;
     $("#mpesaTools").hidden = hasInline;
     $("#mpesaStandalone").hidden = !hasInline;
-    backend = hasInline ? { kind: "none", ai: false, refresh: false, label: "" } : await ai.detect();
-    if (hasInline) {
-      var sampler = await (window.claude && typeof window.claude.use === "function" ? window.claude.use("sample").catch(function () { return null; }) : Promise.resolve(null));
-      backend = sampler ? { kind: "artifact", ai: true, refresh: false, sampler: sampler, label: "Claude, asked from this page. You will be asked to allow it the first time." } : { kind: "none", ai: false, refresh: false, label: "Not connected. Run the local server with an API key to enable this." };
+    if (!hasInline) {
+      try {
+        var health = await fetch("api/health", { cache: "no-store" });
+        if (health.ok) { backend = await health.json(); }
+      } catch (err) { /* Saved portfolio data is sufficient for on-device assistance. */ }
     }
     model = buildModel(); fillControls(); renderAskPanel(); renderShockTable(); bind(); renderAll(); initMotion();
     var firstLink = document.querySelector(".nav a"); if (firstLink) { firstLink.classList.add("on"); }

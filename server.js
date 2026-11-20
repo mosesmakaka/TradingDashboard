@@ -18,7 +18,6 @@ const {
 const marketData = require("./scripts/market-data");
 const { createNodeMarketCache } = require("./scripts/node-market-cache");
 const mpesaImport = require("./scripts/mpesa-import");
-const { SYSTEM } = require("./public/js/ai.js");
 
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
@@ -65,7 +64,6 @@ function createServer(options) {
   const dataDir = path.resolve(opts.dataDir || env.DATA_DIR || path.join(__dirname, ".data"));
   const authFile = path.join(dataDir, "auth.json");
   const seedFile = path.join(dataDir, ".seed.json");
-  const model = () => env.ANTHROPIC_MODEL || "claude-sonnet-5-5";
   const configuredOrigin = env.APP_ORIGIN || env.RENDER_EXTERNAL_URL || "";
   const setupToken = env.AUTH_SETUP_TOKEN || "";
   const sessions = new Map();
@@ -308,29 +306,6 @@ function createServer(options) {
 
   function hasEmailDelivery() {
     return typeof opts.emailSender === "function" || !!(env.EMAIL_DELIVERY_URL && env.EMAIL_DELIVERY_TOKEN);
-  }
-
-  async function askClaude(question, context) {
-    const key = env.ANTHROPIC_API_KEY;
-    if (!key) { const e = new Error("ANTHROPIC_API_KEY is not set. Copy .env.example to .env, add your key, and restart the server."); e.status = 503; throw e; }
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 90000);
-    try {
-      const res = await fetchImpl("https://api.anthropic.com/v1/messages", {
-        method: "POST", signal: ctl.signal,
-        headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-        body: JSON.stringify({
-          model: model(), max_tokens: 1000, system: SYSTEM,
-          messages: [{ role: "user", content: "Portfolio data (JSON):\n" + context + "\n\nQuestion: " + question }]
-        })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const e = new Error((data.error && data.error.message) || ("The Anthropic API returned status " + res.status)); e.status = 502; throw e;
-      }
-      const text = (data.content || []).filter((b) => b.type === "text").map((b) => b.text).join("\n").trim();
-      return text || "The model returned no text.";
-    } finally { clearTimeout(timer); }
   }
 
   function serveFile(req, res, file, cacheControl) {
@@ -901,7 +876,7 @@ function createServer(options) {
         if (url.pathname === "/api/health" && req.method === "GET") {
           const marketStatus = marketData.status(env);
           return sendJson(res, 200, {
-            ai: !!env.ANTHROPIC_API_KEY, model: model(),
+            ai: false, assistance: "on-device",
             refresh: marketStatus.available, marketData: marketStatus
           });
         }
@@ -967,12 +942,7 @@ function createServer(options) {
         }
         if (url.pathname === "/api/insights" && req.method === "POST") {
           if (!trusted(req)) { return sendJson(res, 403, { error: "Request not allowed." }); }
-          const body = await readJson(req);
-          const q = typeof body.question === "string" ? body.question.trim() : "";
-          const c = typeof body.context === "string" ? body.context : "";
-          if (!q || q.length > 1500 || c.length > 30000) { return sendJson(res, 400, { error: "The question is missing or too long." }); }
-          const text = await askClaude(q, c);
-          return sendJson(res, 200, { text });
+          return sendJson(res, 410, { error: "Reload the dashboard to use free, on-device AI Assistance." });
         }
         return sendJson(res, 404, { error: "Unknown endpoint." });
       }

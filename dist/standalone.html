@@ -2166,14 +2166,14 @@ body, button, select, input, textarea, h1, h2, h3 { font-family: "DM Sans", syst
         <div class="notes" id="moreNotesContent"></div>
       </details>
       <div class="panel ask" id="ask">
-        <h3>Ask Claude about this portfolio</h3>
-        <p class="sub" id="askStatus"></p>
+        <h3>AI Assistance</h3>
+        <p class="sub">Explore your saved numbers with a free, rule-based guide. Questions stay on this device.</p>
         <div class="quick" id="quick"></div>
         <p class="chart-meta" id="askSources"></p>
         <label class="field grow">Your question
-          <textarea id="question" rows="2" placeholder="For example: how would a drop in my largest holding affect my account?"></textarea>
+          <textarea id="question" rows="2" placeholder="Ask about daily changes, a holding, cash, fees or records"></textarea>
         </label>
-        <div class="ask-row"><button type="button" class="btn" id="askBtn">Ask</button><span class="sub" id="askHint"></span></div>
+        <div class="ask-row"><button type="button" class="btn" id="askBtn">Ask</button></div>
         <div class="answer" id="answer" aria-live="polite"></div>
       </div>
     </section>
@@ -3279,104 +3279,57 @@ body, button, select, input, textarea, h1, h2, h3 { font-family: "DM Sans", syst
 
 </script>
 <script>
-/*
- * ai.js: optional "Ask Claude" backend.
- * The dashboard is fully useful without it (the analyst notes are rule-based). When available, this lets
- * you ask free-form questions about your own numbers. Two ways to connect, tried in this order:
- *   1. The local server (server.js) forwards the question to the Anthropic API using your own key.
- *   2. Inside a Claude artifact, the page can ask Claude directly through the sample capability.
- */
+/* Portfolio questions are answered from the current view, entirely on device. */
 (function (root, factory) {
-  var api = factory();
-  if (typeof module === "object" && module.exports) { module.exports = api; }
-  else { root.NSE = root.NSE || {}; root.NSE.ai = api; }
+  if (typeof module === "object" && module.exports) { module.exports = factory(); }
+  else { root.NSE = root.NSE || {}; root.NSE.ai = factory(); }
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  var SYSTEM = [
-    "You are an analyst assistant inside a personal portfolio dashboard for a small retail investor trading on the Nairobi Securities Exchange through ZiiDi Trader.",
-    "Use only the data provided in the context. Treat quote dates, provider timestamps, shared-cache timestamps, and sources as authoritative provenance; never claim a snapshot is live or current unless its timestamp and source prove it. NSE quotes are snapshots, not tick-by-tick, and provider update cadence is not guaranteed. If data is stale or missing, say so.",
-    "Quote numbers exactly as given. Amounts are in Kenyan shillings (KSh) unless stated.",
-    "Do not invent market events, technical patterns, professional consensus, or forecasts. Explain general financial concepts only as educational context and distinguish them from evidence in the portfolio data.",
-    "Do not tell the user to buy or sell. Set out considerations, trade-offs, what to verify, and what would change the picture.",
-    "Be plain and specific. Keep answers under 250 words, in short paragraphs or bullets. You are not a licensed financial adviser."
-  ].join(" ");
-
   var QUICK = [
-    "Summarise my portfolio risk in plain language.",
-    "What would a 25% fall in my largest holding do to my account?",
-    "Explain my fee drag and ways to reduce it.",
-    "Which quotes or ledger entries should I double-check?",
-    "What are the pros and cons of holding this much cash?"
+    "What changed since the previous snapshot?",
+    "Which holding is my largest?",
+    "How much did I pay in fees?",
+    "How much cash do I hold?",
+    "Which records should I check?"
   ];
 
-  function buildContext(m) {
-    var s = m.summary;
-    var snap = m.snap || { date: m.asOf, label: "", source: "" };
-    var ctx = {
-      asOf: m.asOf, currency: "KES",
-      priceSnapshot: {
-        date: snap.date,
-        providerTimestamp: snap.asOf || snap.timestamp || null,
-        sharedCacheFetchedAt: snap.cachedAt || null,
-        cacheWindowSeconds: snap.cacheTtlSeconds || null,
-        label: snap.label,
-        source: snap.source,
-        olderQuotes: m.stale || []
-      },
-      account: { value: s.account, holdings: s.holdings, cash: s.cash, cashPct: s.cashPct },
-      performance: { paid: s.cost, unrealizedPL: s.pl, unrealizedPLPct: s.plPct, plBeforeFees: s.plPre, feesPaid: s.fees, exitFeeAssumptionPct: s.exitFeePct, breakevenRisePct: s.breakevenPct },
-      holdings: m.rows.map(function (r) {
-        return { ticker: r.ticker, shares: r.shares, avgCost: r.avg, price: r.px, value: r.val, weightPct: r.weight, plPct: r.plPct, quoteDate: r.quoteDate };
-      }),
-      concentration: { top: m.conc.top ? m.conc.top.ticker : null, effectivePositions: m.conc.effective },
-      scenarios: m.scenarioSummary || null,
-      orderBookNote: m.impact ? { ticker: m.orderBook.ticker, sellAllAtMarketAvg: m.impact.avg, shortfallPct: m.impact.shortfallPct, bookCaptured: m.orderBook.capturedAt } : null,
-      openItems: (m.unreconciled || []).map(function (u) { return u.ticker + " receipt for " + u.qty + " shares, KSh " + u.total + ", not in trade history"; }),
-      analystNotes: (m.notes || []).slice(0, 8).map(function (x) { return x.title; })
-    };
-    return JSON.stringify(ctx);
-  }
-
-  function artifactSampler() {
-    if (typeof window === "undefined" || !window.claude || typeof window.claude.use !== "function") { return Promise.resolve(null); }
-    return window.claude.use("sample").catch(function () { return null; });
-  }
-
-  async function detect() {
-    try {
-      var res = await fetch("api/health", { cache: "no-store" });
-      if (res.ok) {
-        var h = await res.json();
-        return {
-          kind: "server", ai: !!h.ai, model: h.model || "", refresh: !!h.refresh,
-          marketData: h.marketData || null,
-          label: h.ai ? "Portfolio assistant connected" : "The portfolio assistant is currently unavailable."
-        };
-      }
-    } catch (e) { /* not served by server.js */ }
-    var sampler = await artifactSampler();
-    if (sampler) { return { kind: "artifact", ai: true, refresh: false, sampler: sampler, label: "Claude, asked from this page (you will be asked to allow it)" }; }
-    return { kind: "none", ai: false, refresh: false, label: "Not connected. Start the local server with an API key to enable this." };
-  }
-
-  async function ask(backend, question, context, onText) {
-    if (backend.kind === "server") {
-      var res = await fetch("api/insights", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question: question, context: context }) });
-      var data = await res.json().catch(function () { return {}; });
-      if (!res.ok) { throw new Error(data.error || ("Request failed with status " + res.status)); }
-      if (onText) { onText(data.text); }
-      return data.text;
+  function answer(question, model, dates, calc, fmt) {
+    var words = question.toUpperCase().match(/[A-Z0-9]+/g) || [];
+    var holding = model.rows.find(function (row) { return words.includes(row.ticker.toUpperCase()); });
+    var top = model.conc.top;
+    if (/\b(changed?|daily|yesterday|previous|day)\b/i.test(question)) {
+      var observations = calc.dailyComparisons(model.trades, dates, holding && holding.ticker);
+      var last = observations[observations.length - 1];
+      var subject = holding ? holding.ticker + " share price" : "Holdings value";
+      if (!last || !last.previousDate) { return "A comparison needs two saved quote dates."; }
+      var period = last.previousDate + " to " + last.date;
+      if (last.delta === null) { return subject + " cannot be compared from " + period + " because a comparable valuation is missing."; }
+      var movement = last.delta === 0 ? "was unchanged" : (last.delta > 0 ? "rose by " : "fell by ") + fmt.money(Math.abs(last.delta));
+      return subject + " " + movement + " from " + period + ", ending at " + fmt.money(last.value) + "." +
+        (holding ? "" : " This compares holdings on each date, so recorded purchases and sales can affect the change.");
     }
-    if (backend.kind === "artifact") {
-      var input = SYSTEM + "\n\nPortfolio data (JSON):\n" + context + "\n\nQuestion: " + question;
-      var out = await backend.sampler(input, { modelTier: "default", onText: function (t) { if (onText) { onText(t.text); } } });
-      return out.text;
+    var category = /\bfees?\b/i.test(question) ? "fees" : /\bcash\b/i.test(question) ? "cash" : /\b(risk|largest|concentration)\b/i.test(question) ? "concentration" : "";
+    if (category && !(holding && category === "concentration" && holding !== top)) {
+      var note = model.notes.find(function (item) { return item.id === category; });
+      if (note) { return note.title + "\n" + note.body; }
+      if (category === "concentration" && !top) { return "There are no open stock positions in this portfolio."; }
     }
-    throw new Error("No Claude connection is available.");
+    if (/\b(check|records?|receipts?|stale)\b/i.test(question)) {
+      var issues = model.notes.filter(function (note) { return note.area === "Records" || note.area === "Data"; });
+      var lines = issues.map(function (note) { return "- " + note.title; });
+      if (model.missingQuotes && model.missingQuotes.length) { lines.push("- Missing quotes for " + model.missingQuotes.join(", ") + "."); }
+      return lines.length ? lines.join("\n") : "The saved data has no flagged records or quotes.";
+    }
+    if (holding) {
+      return holding.ticker + " · " + holding.shares + " shares valued at " + fmt.money(holding.val) +
+        " (" + fmt.pct(holding.weight) + " of holdings). " + (holding.estimated ? "The price is estimated from a recorded trade." :
+          "Saved share price: " + fmt.money(holding.px) + " on " + (holding.quoteDate || model.asOf) + ".");
+    }
+    return "I can explain daily changes, concentration, fees, cash and flagged records. Choose a question above, or enter a ticker you hold.";
   }
 
-  return { SYSTEM: SYSTEM, QUICK: QUICK, buildContext: buildContext, detect: detect, ask: ask };
+  return { QUICK: QUICK, answer: answer };
 });
 
 </script>
@@ -3452,9 +3405,9 @@ react-dom/cjs/react-dom-client.production.js:
   function isMarketSnapshot(snapshot) { return MARKET_SOURCES.indexOf(snapshot.source) !== -1; }
   var D = { portfolio: null, prices: null };
   var state = { cur: "KES", exitFee: 1.6, wht: 5, divOn: true, shocks: null, checks: {}, sellN: null, theme: "system", density: "comfortable", colorblind: false, motion: "system", calmMode: false, watchlist: null, holdingSearch: "", holdingSort: "value", instrumentSearch: "", historyRange: "all" };
-  var backend = { kind: "none", ai: false, refresh: false, label: "" };
+  var backend = { refresh: false };
   var installPrompt = null, swRegistration = null, activateOnUpdate = false, pwaDismissed = false, motionObserver = null, motionPreference = null, motionPreferenceListener = null;
-  var model = null;
+  var model = null, lastQuestion = "";
   var mpesaDraftCsv = "";
   var mpesaDraft = null;
   var MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -4237,7 +4190,7 @@ react-dom/cjs/react-dom-client.production.js:
         : "NSE quote refresh is not configured. Stored quotes are not updated automatically.",
       idx ? esc(idx.name) + " " + nf(idx.value, 2) + ", up " + nf(idx.ytdPct, 1) + "% this year (as of " + esc(idx.asOf) + ")." : "",
       fx.kesPer ? "Exchange rates are indicative: USD/KES " + nf(fx.kesPer.USD, 2) + " and EUR/KES " + nf(fx.kesPer.EUR, 2) + " (as of " + esc(fx.asOf) + ")." : "",
-      "Analyst notes come from fixed rules in js/insights.js. The optional Ask Claude panel sends only a summary of these numbers."
+      "Analyst notes come from fixed rules in js/insights.js. AI Assistance answers questions on this device using the same saved figures."
     ].filter(Boolean).map(function (t) { return "<li>" + t + "</li>"; }).join("");
     if (updateImport !== false) { renderMpesa(); }
   }
@@ -4340,11 +4293,7 @@ react-dom/cjs/react-dom-client.production.js:
   }
 
   function renderAskPanel() {
-    $("#askStatus").textContent = backend.label || "";
-    $("#askBtn").disabled = !backend.ai;
-    $("#askHint").textContent = backend.ai ? "Only a summary of the numbers on this page is sent." : "";
-    $("#askSources").textContent = "Available context: " + model.snap.source + " · prices dated " + model.asOf + " · portfolio ledger, saved transactions, and rule-based notes. This is not a live feed.";
-    $("#quick").hidden = !backend.ai;
+    $("#askSources").textContent = "Snapshot · " + model.asOf + (model.snap.source ? " · " + model.snap.source : "");
     $("#quick").innerHTML = ai.QUICK.map(function (q) { return '<button type="button" data-q="' + esc(q) + '">' + esc(q) + "</button>"; }).join("");
   }
 
@@ -4354,7 +4303,7 @@ react-dom/cjs/react-dom-client.production.js:
   }
   function renderAll(updateImport) {
     model = buildModel();
-    renderBar(); renderOverview(); renderPulse(); renderKpis(); renderInsights(); renderPlBars(); renderAllocation(); renderWatchlist(); renderHoldings(); renderHeat();
+    renderAnswer(); renderBar(); renderOverview(); renderPulse(); renderKpis(); renderInsights(); renderPlBars(); renderAllocation(); renderWatchlist(); renderHoldings(); renderHeat();
     renderWaterfall(); renderDeploy(); renderScenarios(); renderDepth(); renderCosts(); renderRecords(updateImport);
   }
 
@@ -4592,8 +4541,8 @@ react-dom/cjs/react-dom-client.production.js:
       window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
       $("#exportStatus").textContent = "Trade ledger exported to this device.";
     });
-    $("#quick").addEventListener("click", function (e) { var q = e.target.getAttribute("data-q"); if (q) { $("#question").value = q; askClaude(); } });
-    $("#askBtn").addEventListener("click", askClaude);
+    $("#quick").addEventListener("click", function (e) { var q = e.target.getAttribute("data-q"); if (q) { $("#question").value = q; askPortfolio(); } });
+    $("#askBtn").addEventListener("click", askPortfolio);
     $("#logoutBtn").addEventListener("click", async function () {
       var btn = $("#logoutBtn");
       btn.disabled = true;
@@ -4606,7 +4555,7 @@ react-dom/cjs/react-dom-client.production.js:
         btn.disabled = false;
       }
     });
-    $("#question").addEventListener("keydown", function (e) { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { askClaude(); } });
+    $("#question").addEventListener("keydown", function (e) { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { askPortfolio(); } });
     $("#refreshBtn").addEventListener("click", refreshPrices);
     $("#mpesaFile").addEventListener("change", function () {
       mpesaDraftCsv = ""; mpesaDraft = null;
@@ -4712,16 +4661,15 @@ react-dom/cjs/react-dom-client.production.js:
     } catch (err) { /* optional */ }
   }
 
-  async function askClaude() {
-    var q = $("#question").value.trim(), box = $("#answer"), btn = $("#askBtn");
-    if (!q || !backend.ai) { return; }
-    box.className = "answer"; box.innerHTML = "<p class=\"sub\">Thinking\u2026</p>"; btn.disabled = true;
-    try {
-      var text = await ai.ask(backend, q, ai.buildContext(model), function (t) { if (t) { box.innerHTML = mdLite(t); } });
-      box.innerHTML = mdLite(text);
-    } catch (err) {
-      box.className = "answer error"; box.textContent = (err && err.message) ? err.message : "The request failed.";
-    } finally { btn.disabled = !backend.ai; }
+  function askPortfolio() {
+    var question = $("#question").value.trim();
+    if (!question) { $("#question").focus(); return; }
+    lastQuestion = question;
+    renderAnswer();
+  }
+
+  function renderAnswer() {
+    if (lastQuestion) { $("#answer").innerHTML = mdLite(ai.answer(lastQuestion, model, quotedDates(), calc, fmtF())); }
   }
 
   var refreshInProgress = false, nextQuoteCheck = 0;
@@ -4786,10 +4734,11 @@ react-dom/cjs/react-dom-client.production.js:
     $("#logoutBtn").hidden = hasInline;
     $("#mpesaTools").hidden = hasInline;
     $("#mpesaStandalone").hidden = !hasInline;
-    backend = hasInline ? { kind: "none", ai: false, refresh: false, label: "" } : await ai.detect();
-    if (hasInline) {
-      var sampler = await (window.claude && typeof window.claude.use === "function" ? window.claude.use("sample").catch(function () { return null; }) : Promise.resolve(null));
-      backend = sampler ? { kind: "artifact", ai: true, refresh: false, sampler: sampler, label: "Claude, asked from this page. You will be asked to allow it the first time." } : { kind: "none", ai: false, refresh: false, label: "Not connected. Run the local server with an API key to enable this." };
+    if (!hasInline) {
+      try {
+        var health = await fetch("api/health", { cache: "no-store" });
+        if (health.ok) { backend = await health.json(); }
+      } catch (err) { /* Saved portfolio data is sufficient for on-device assistance. */ }
     }
     model = buildModel(); fillControls(); renderAskPanel(); renderShockTable(); bind(); renderAll(); initMotion();
     var firstLink = document.querySelector(".nav a"); if (firstLink) { firstLink.classList.add("on"); }
