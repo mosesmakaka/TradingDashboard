@@ -157,6 +157,22 @@
           <details class="chart-data"><summary>View chart data as a table</summary><div id="historyData"></div></details>
         </div>
       </div>
+      <article class="daily-panel" aria-labelledby="dailyTitle">
+        <header><h3 id="dailyTitle">Daily changes</h3>
+          <label>Compare <select id="dailyInstrument"><option value="">Share holdings</option></select></label>
+        </header>
+        <div class="daily-metrics">
+          <div><span>Latest value</span><strong class="num" id="dailyValue">—</strong></div>
+          <div><span>Change since previous date</span><strong class="num" id="dailyDelta">—</strong></div>
+        </div>
+        <p id="dailyPeriod"></p><p id="dailyCoverage"></p><p id="dailyNote"></p>
+        <details id="dailyHistory" open hidden><summary>Day-by-day history</summary>
+          <div class="tablewrap"><table><caption class="sr-only">Values and changes against the previous saved date</caption>
+            <thead><tr><th scope="col">Date</th><th scope="col">Value</th><th scope="col">Change</th><th scope="col">Change %</th></tr></thead>
+            <tbody id="dailyRows"></tbody></table></div>
+        </details>
+        <p id="quoteCheck" role="status" aria-live="polite"></p>
+      </article>
       <div class="pulse-grid" id="portfolioPulse" aria-label="Portfolio at a glance">
         <article class="pulse-card" id="pulseReturnCard">
           <span class="pulse-label">Shares vs cost</span>

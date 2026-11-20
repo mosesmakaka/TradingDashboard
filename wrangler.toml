@@ -14,3 +14,7 @@ binding = "DB"
 database_name = "nse-portfolio-dashboard"
 database_id = "46eb7871-eb27-4e73-bbca-53c08a15b968"
 migrations_dir = "migrations"
+
+[triggers]
+# 17:15 in Nairobi, Monday through Friday.
+crons = ["15 14 * * MON-FRI"]

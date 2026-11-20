@@ -184,7 +184,7 @@ test("MansaAPI refresh remains disabled without a server-side key and preserves 
     available: false,
     provider: "MansaAPI",
     exchange: "NSE",
-    updateCadence: "on demand; 30-minute shared cache",
+    updateCadence: "on opening the dashboard and every 30 minutes while visible",
     cacheTtlSeconds: 1800,
     message: "Configure RAPIDAPI_NSE_KEY or MANSA_API_KEY as a server-side secret to enable NSE quote refresh."
   });
@@ -499,6 +499,7 @@ test("worker: data routes select only the tenant bound to the session", async ()
           throw new Error("Unexpected D1 first query: " + this.sql);
         },
         async all() {
+          if (this.sql.startsWith("SELECT value FROM app_meta WHERE key GLOB")) { return { results: [] }; }
           if (this.sql.startsWith("SELECT key FROM user_dashboard_data")) {
             return { results: [...this.db.data.keys()].filter((key) => key.startsWith(this.values[0] + ":"))
               .map((key) => ({ key: key.slice(this.values[0].length + 1) })) };

@@ -25,7 +25,7 @@
     "Summarise my portfolio risk in plain language.",
     "What would a 25% fall in my largest holding do to my account?",
     "Explain my fee drag and ways to reduce it.",
-    "What should I double-check about the NBV receipt?",
+    "Which quotes or ledger entries should I double-check?",
     "What are the pros and cons of holding this much cash?"
   ];
 
@@ -70,7 +70,7 @@
         return {
           kind: "server", ai: !!h.ai, model: h.model || "", refresh: !!h.refresh,
           marketData: h.marketData || null,
-          label: h.ai ? "Claude through your local server (" + (h.model || "model not set") + ")" : "Local server running, but no ANTHROPIC_API_KEY is set"
+          label: h.ai ? "Portfolio assistant connected" : "The portfolio assistant is currently unavailable."
         };
       }
     } catch (e) { /* not served by server.js */ }

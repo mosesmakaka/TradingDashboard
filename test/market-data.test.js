@@ -150,7 +150,7 @@ test("RapidAPI is preferred when configured and shares its public quote cache ac
     available: true,
     provider: "RapidAPI",
     exchange: "NSE",
-    updateCadence: "on demand; 30-minute shared cache",
+    updateCadence: "on opening the dashboard and every 30 minutes while visible",
     cacheTtlSeconds: 1800,
     message: "RapidAPI NSE snapshots are available; they are not tick-by-tick prices."
   });
@@ -268,75 +268,61 @@ test("missing keys and upstream quota failures preserve saved snapshots", async 
   assert.deepEqual(previous.snapshots.map((snapshot) => snapshot.date), ["2026-10-09"]);
 });
 
-test("Worker D1 market cache is global while saved snapshots remain tenant-scoped", async () => {
-  class D1 {
-    constructor() { this.meta = new Map(); this.data = new Map(); }
+test("D1 captures market sessions once and combines them with each tenant's private data", async (t) => {
+  const { DatabaseSync } = require("node:sqlite");
+  const db = new DatabaseSync(":memory:");
+  t.after(() => db.close());
+  db.exec("CREATE TABLE app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE user_dashboard_data (user_id TEXT, key TEXT, value TEXT, PRIMARY KEY (user_id, key))");
+  const DB = {
     prepare(sql) {
-      const statement = {
-        sql: sql.replace(/\s+/g, " ").trim(), values: [],
-        bind(...values) { this.values = values; return this; },
-        async first() {
-          if (this.sql.startsWith("SELECT value FROM app_meta")) {
-            const value = this.db.meta.get(this.values[0]);
-            return value === undefined ? null : { value };
-          }
-          if (this.sql.startsWith("SELECT value FROM user_dashboard_data")) {
-            const value = this.db.data.get(this.values[0] + ":" + this.values[1]);
-            return value === undefined ? null : { value };
-          }
-          throw new Error("Unexpected D1 first query: " + this.sql);
-        },
-        async run() {
-          if (this.sql.startsWith("INSERT INTO app_meta") && this.sql.includes("json_extract")) {
-            const [key, value, now] = this.values;
-            const old = this.db.meta.get(key);
-            if (old === undefined || JSON.parse(old).expiresAt < now) {
-              this.db.meta.set(key, value);
-              return { meta: { changes: 1 } };
-            }
-            return { meta: { changes: 0 } };
-          }
-          if (this.sql.startsWith("INSERT INTO app_meta")) {
-            this.db.meta.set(this.values[0], this.values[1]);
-            return { meta: { changes: 1 } };
-          }
-          if (this.sql.startsWith("DELETE FROM app_meta")) {
-            const [key, value] = this.values;
-            if (this.db.meta.get(key) === value) { this.db.meta.delete(key); }
-            return { meta: { changes: 1 } };
-          }
-          if (this.sql.startsWith("UPDATE user_dashboard_data")) {
-            const [value, userId] = this.values;
-            this.db.data.set(userId + ":prices", value);
-            return { meta: { changes: 1 } };
-          }
-          throw new Error("Unexpected D1 write: " + this.sql);
-        }
+      const statement = db.prepare(sql);
+      let values = [];
+      return {
+        bind(...args) { values = args; return this; },
+        first() { return statement.get(...values) || null; },
+        all() { return { results: statement.all(...values) }; },
+        run() { return { meta: statement.run(...values) }; }
       };
-      statement.db = this;
-      return statement;
-    }
-  }
-
-  const DB = new D1();
-  DB.data.set("one:prices", JSON.stringify(accountPrices("one")));
-  DB.data.set("two:prices", JSON.stringify(accountPrices("two")));
-  let calls = 0;
-  const env = {
-    DB, MANSA_API_KEY: API_KEY,
-    fetchImpl: async () => {
-      calls++;
-      return { ok: true, status: 200, json: async () => fixture };
     }
   };
-  const now = () => Date.parse(AS_OF) + 50;
-  await Promise.all(["one", "two"].map((userId) => marketData.refresh({ env, userId, now, fetchImpl: env.fetchImpl })));
+  for (const id of ["one", "two"]) {
+    db.prepare("INSERT INTO user_dashboard_data VALUES (?, 'prices', ?)").run(id, JSON.stringify(accountPrices(id)));
+  }
+  let clock = Date.parse(AS_OF), providerTime = AS_OF, calls = 0;
+  const options = {
+    env: { DB, MANSA_API_KEY: API_KEY }, now: () => clock,
+    fetchImpl: async () => {
+      calls++;
+      return { ok: true, json: async () => ({ ...fixture, updated_at: providerTime }) };
+    }
+  };
+  const accounts = await Promise.all(["one", "two"].map(userId => marketData.refresh({ ...options, userId })));
   assert.equal(calls, 1);
-  assert.ok(DB.meta.has("mansa_nse_quotes_v1"));
-  assert.equal(DB.meta.has("mansa_nse_quotes_lock"), false);
-  for (const userId of ["one", "two"]) {
-    const prices = JSON.parse(DB.data.get(userId + ":prices"));
-    assert.equal(prices.privateTag, userId);
-    assert.equal(prices.snapshots.at(-1).quotes.PORT.price, 120.5);
+  assert.deepEqual(accounts.map(item => item.prices.privateTag), ["one", "two"]);
+  assert.equal(accounts[0].prices.snapshots.at(-1).quotes.PORT.price, 120.5);
+  clock += 86400000;
+  providerTime = "2026-10-13T22:01:00.000Z"; // Already October 14 in Nairobi.
+  await marketData.captureMarketDay(options);
+  clock += 3600000;
+  providerTime = "2026-10-13T21:01:00.000Z";
+  await marketData.captureMarketDay(options);
+  const saved = await marketData.withMarketHistory(options.env, accountPrices("one"));
+  assert.deepEqual(saved.snapshots.map(item => item.date), ["2026-10-09", "2026-10-13", "2026-10-14"]);
+  assert.equal(saved.snapshots.at(-1).asOf, "2026-10-13T22:01:00.000Z");
+  assert.equal(JSON.parse(db.prepare("SELECT value FROM user_dashboard_data WHERE user_id = 'one'").get().value).snapshots.length, 1);
+  clock += 86400000;
+  await assert.rejects(marketData.captureMarketDay({ ...options, fetchImpl: async () => ({ ok: false, status: 429 }) }));
+  assert.deepEqual(await marketData.withMarketHistory(options.env, accountPrices("one")), saved);
+});
+
+test("per-stock timestamps survive normalization when a feed contains mixed sessions", () => {
+  const older = "2026-10-12T10:30:00.000Z";
+  const mixed = { success: true, data: [
+    { ticker: "AAA", price: 10, updated_at: older }, { ticker: "BBB", price: 20, updated_at: AS_OF }
+  ] };
+  for (const normalize of [marketData.normalizePayload, marketData.normalizeRapidApiPayload]) {
+    const result = normalize(mixed);
+    assert.equal(result.asOf, AS_OF);
+    assert.equal(result.quotes.AAA.asOf, older);
   }
 });
