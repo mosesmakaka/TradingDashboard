@@ -64,10 +64,11 @@ for (const [width,height] of [[320,740],[390,844],[768,1024],[1440,1000]]) {
         await page.emulateMedia({colorScheme});
         const ratios = await note.evaluate(card => {
           const ctx = document.createElement("canvas").getContext("2d");
-          const background = getComputedStyle(card).backgroundColor;
+          const surface = getComputedStyle(card).getPropertyValue("--surface").trim();
+          const cardStyle = getComputedStyle(card);
           function luminance(color, underlay) {
             ctx.clearRect(0, 0, 1, 1);
-            for (const layer of [background, underlay, color].filter(Boolean)) {
+            for (const layer of [surface, cardStyle.backgroundColor, underlay, color].filter(Boolean)) {
               ctx.fillStyle = layer;
               ctx.fillRect(0, 0, 1, 1);
             }
@@ -78,9 +79,11 @@ for (const [width,height] of [[320,740],[390,844],[768,1024],[1440,1000]]) {
           }
           return ["h3", ".facts span", ".facts b", ".pill", "summary"].map(selector => {
             const style = getComputedStyle(card.querySelector(selector));
-            const surface = luminance(style.backgroundColor);
-            const text = luminance(style.color, style.backgroundColor);
-            return (Math.max(surface, text) + .05) / (Math.min(surface, text) + .05);
+            const tile = card.querySelector(selector).closest(".facts > div");
+            const underlay = tile ? getComputedStyle(tile).backgroundColor : style.backgroundColor;
+            const background = luminance(underlay);
+            const text = luminance(style.color, underlay);
+            return (Math.max(background, text) + .05) / (Math.min(background, text) + .05);
           });
         });
         for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(4.5);
