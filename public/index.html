@@ -42,10 +42,10 @@
       </div>
     </div>
     <button type="button" class="command-launch" id="jumpButton" aria-haspopup="dialog" aria-controls="commandDialog">
-      Find in workspace <kbd>Ctrl / ⌘ K</kbd>
+      <span class="toolbar-wide">Find in workspace</span><span class="toolbar-short">Search</span> <kbd>Ctrl / ⌘ K</kbd>
     </button>
     <details class="workspace-tools" id="workspaceTools">
-      <summary>Workspace tools</summary>
+      <summary><span class="toolbar-wide">Workspace tools</span><span class="toolbar-short">Tools</span></summary>
       <div class="tool-panel">
         <div class="control-group display-controls" role="group" aria-label="Display controls">
           <label class="field">Display currency <select id="cur" aria-label="Display currency"></select></label>
@@ -111,10 +111,6 @@
       <button type="button" class="btn ghost" id="dismissPwaBtn" hidden>Dismiss</button>
     </div>
   </aside>
-  <details class="snapshot-provenance" id="snapshotProvenance">
-    <summary id="bannerSummary">Price snapshot details</summary>
-    <div class="banner" id="banner"></div>
-  </details>
   <div id="loadingState" class="loading-state" role="status" aria-live="polite">
     <span class="skeleton skeleton-title"></span><span class="skeleton skeleton-value"></span>
     <span class="skeleton skeleton-copy"></span><span class="skeleton skeleton-chart"></span>
@@ -132,7 +128,12 @@
     </header>
     <section id="summary">
       <div id="overview-root"></div>
+  <details class="snapshot-provenance" id="snapshotProvenance">
+    <summary id="bannerSummary">Price snapshot details</summary>
+    <div class="banner" id="banner"></div>
+  </details>
       <div class="analysis-grid">
+        <div id="daily-comparison" tabindex="-1"></div>
         <div class="hero-chart">
           <div class="chart-toolbar">
             <div class="chart-title" id="heroChartTitle">Share value history</div>
@@ -149,7 +150,6 @@
           <details class="chart-data"><summary>View chart data as a table</summary><div id="historyData"></div></details>
           <details class="chart-source"><summary>Quote sources and coverage</summary><p class="chart-meta" id="historyStatus"></p></details>
         </div>
-        <div id="daily-comparison" tabindex="-1"></div>
       </div>
       <p id="quoteCheck" role="status" aria-live="polite"></p>
       <div class="pulse-grid" id="portfolioPulse" aria-label="Portfolio at a glance">

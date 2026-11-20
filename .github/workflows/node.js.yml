@@ -29,8 +29,8 @@ jobs:
     - run: npm ci
     - run: npm run build --if-present
     - run: npm test
-    - name: Check responsive portfolio flows in Chromium
+    - name: Check responsive portfolio flows in Chromium and WebKit
       if: matrix.node-version == '24.x'
       run: |
-        npx playwright install --with-deps chromium
+        npx playwright install --with-deps chromium webkit
         npm run test:browser

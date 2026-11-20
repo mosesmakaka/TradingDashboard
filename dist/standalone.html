@@ -1851,6 +1851,71 @@ body, button, select, input, textarea, h1, h2, h3 { font-family: "DM Sans", syst
   :root:not([data-theme]) .session-card { --gain:#94ddb4; --loss:#ffaba4; }
 }
 :root[data-colorblind="true"] .session-card { --gain:var(--blue); --loss:var(--warning); }
+.toolbar-short { display:none; }
+#mpesa code { overflow-wrap:anywhere; }
+#summary > .snapshot-provenance { margin: .85rem .1rem 0; }
+@media(max-width:900px) {
+  html { scroll-padding-top:5rem; scroll-padding-bottom:6rem; }
+  .toolbar-wide, .appbar .snapshot-controls, .appbar #acctName { display:none; }
+  .toolbar-short { display:inline; }
+  .appbar .brand-row, .appbar .brand { display:flex; align-items:center; gap:.4rem; }
+  .appbar .brand b { color:var(--ink); font:650 .97rem/1 "DM Sans",system-ui,sans-serif; white-space:nowrap; }
+  .appbar .brand-mark { width:29px; height:29px; }
+  .appbar .bar-actions { flex:0 0 auto; width:auto; flex-wrap:nowrap; gap:.32rem; }
+  :root .appbar, :root[data-theme] .appbar {
+    position:sticky; top:max(5px,env(safe-area-inset-top)); left:auto; right:auto;
+    width:auto; min-height:0; height:auto; margin:5px max(8px,env(safe-area-inset-right)) 0 max(8px,env(safe-area-inset-left));
+    padding:4px 6px 4px 10px; flex-wrap:nowrap; justify-content:space-between; gap:.25rem;
+  }
+  :root .workspace > .sidebar {
+    position:fixed; inset:auto max(8px,env(safe-area-inset-right)) max(7px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+    width:auto; max-width:34rem; margin-inline:auto; height:60px; padding:3px;
+  }
+  :root .appbar, :root[data-theme] .appbar, :root .workspace>.sidebar {
+    background:var(--surface); border:1px solid var(--rule); border-radius:1.2rem;
+    box-shadow:0 5px 20px #102a3020,inset 0 1px 0 #ffffff88;
+  }
+  .appbar .command-launch, .appbar .workspace-tools > summary {
+    min-height:44px; height:44px; padding:0 .7rem; line-height:1; margin:0; gap:.4rem; border-radius:.85rem; font-size:.9rem;
+  }
+  .appbar .command-launch { color:var(--ink); border-color:transparent; background:transparent; }
+  .workspace-tools .tool-panel {
+    width:min(330px,calc(100vw - 28px)); max-height:calc(100vh - 8rem); max-height:calc(100dvh - 8rem);
+    overflow:auto; overscroll-behavior:contain; border-radius:1rem; padding:.9rem;
+  }
+  .tool-panel :is(.btn, select, a.btn) { min-height:44px; }
+  .sidebar .nav { background:transparent; box-shadow:none; border:0; }
+  .sidebar .nav a[data-mobile="primary"], .sidebar .nav-more {
+    min-height:44px; min-width:0; border-radius:.9rem; gap:2px;
+    font-size:.7rem; color:var(--muted);
+  }
+  .sidebar .nav a[aria-current="location"], .sidebar .nav a.on {
+    color:var(--brand); background:var(--brand-bg);
+    box-shadow:inset 0 1px 0 #ffffff75;
+  }
+  .sidebar .nav a[aria-current="location"] svg, .sidebar .nav a.on svg { color:currentColor; }
+  #summary > .snapshot-provenance { font-size:.85rem; }
+  #daily-comparison { scroll-margin-block-start:.65rem; }
+  body[data-density="compact"] :is(.balance-card,.mix-card,.session-card,.hero-chart) { padding:.85rem; }
+  body[data-density="compact"] .mix-ring { max-width:4.5rem; }
+  body[data-density="compact"] .balance-foot { padding-top:.65rem; }
+  @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+    :root .appbar, :root[data-theme] .appbar, :root .workspace>.sidebar {
+      background:linear-gradient(155deg,#ffffff19 0%,transparent 52%,#91cbbb16 100%),color-mix(in srgb,var(--surface) 84%,transparent);
+      border-color:color-mix(in srgb,var(--rule) 74%,white);
+      -webkit-backdrop-filter:blur(18px) saturate(145%);
+      backdrop-filter:blur(18px) saturate(145%);
+    }
+  }
+}
+@media(max-width:900px) and (prefers-reduced-transparency:reduce),
+      (max-width:900px) and (prefers-contrast:more),
+      (max-width:900px) and (forced-colors:active) {
+  :root .appbar, :root[data-theme] .appbar, :root .workspace>.sidebar {
+    background:var(--surface); backdrop-filter:none; -webkit-backdrop-filter:none;
+    border-color:var(--ink); box-shadow:none;
+  }
+}
 
 </style>
 </head>
@@ -1878,10 +1943,10 @@ body, button, select, input, textarea, h1, h2, h3 { font-family: "DM Sans", syst
       </div>
     </div>
     <button type="button" class="command-launch" id="jumpButton" aria-haspopup="dialog" aria-controls="commandDialog">
-      Find in workspace <kbd>Ctrl / ⌘ K</kbd>
+      <span class="toolbar-wide">Find in workspace</span><span class="toolbar-short">Search</span> <kbd>Ctrl / ⌘ K</kbd>
     </button>
     <details class="workspace-tools" id="workspaceTools">
-      <summary>Workspace tools</summary>
+      <summary><span class="toolbar-wide">Workspace tools</span><span class="toolbar-short">Tools</span></summary>
       <div class="tool-panel">
         <div class="control-group display-controls" role="group" aria-label="Display controls">
           <label class="field">Display currency <select id="cur" aria-label="Display currency"></select></label>
@@ -1947,10 +2012,6 @@ body, button, select, input, textarea, h1, h2, h3 { font-family: "DM Sans", syst
       <button type="button" class="btn ghost" id="dismissPwaBtn" hidden>Dismiss</button>
     </div>
   </aside>
-  <details class="snapshot-provenance" id="snapshotProvenance">
-    <summary id="bannerSummary">Price snapshot details</summary>
-    <div class="banner" id="banner"></div>
-  </details>
   <div id="loadingState" class="loading-state" role="status" aria-live="polite">
     <span class="skeleton skeleton-title"></span><span class="skeleton skeleton-value"></span>
     <span class="skeleton skeleton-copy"></span><span class="skeleton skeleton-chart"></span>
@@ -1968,7 +2029,12 @@ body, button, select, input, textarea, h1, h2, h3 { font-family: "DM Sans", syst
     </header>
     <section id="summary">
       <div id="overview-root"></div>
+  <details class="snapshot-provenance" id="snapshotProvenance">
+    <summary id="bannerSummary">Price snapshot details</summary>
+    <div class="banner" id="banner"></div>
+  </details>
       <div class="analysis-grid">
+        <div id="daily-comparison" tabindex="-1"></div>
         <div class="hero-chart">
           <div class="chart-toolbar">
             <div class="chart-title" id="heroChartTitle">Share value history</div>
@@ -1985,7 +2051,6 @@ body, button, select, input, textarea, h1, h2, h3 { font-family: "DM Sans", syst
           <details class="chart-data"><summary>View chart data as a table</summary><div id="historyData"></div></details>
           <details class="chart-source"><summary>Quote sources and coverage</summary><p class="chart-meta" id="historyStatus"></p></details>
         </div>
-        <div id="daily-comparison" tabindex="-1"></div>
       </div>
       <p id="quoteCheck" role="status" aria-live="polite"></p>
       <div class="pulse-grid" id="portfolioPulse" aria-label="Portfolio at a glance">

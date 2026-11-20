@@ -47,19 +47,27 @@ for (const [width,height] of [[320,740],[390,844],[768,1024],[1440,1000]]) {
     const mixBox = await page.locator(".mix-card").boundingBox();
     if (width <= 390) expect(mixBox.y).toBeGreaterThan(accountBox.y + accountBox.height - 1);
     if (width === 1440) expect(mixBox.x).toBeGreaterThan(accountBox.x + accountBox.width - 1);
+    if (width <= 768) {
+      const toolbar = await page.locator(".appbar").boundingBox();
+      expect(toolbar.height).toBeLessThanOrEqual(64);
+      await expect(page.getByRole("button",{name:"Search",exact:true})).toBeVisible();
+      await page.getByRole("button",{name:"More",exact:true}).click();
+      await expect(page.locator("#commandDialog")).toBeVisible();
+      await page.keyboard.press("Escape");
+    }
     const overflowing = await page.locator("body").evaluate(body => body.scrollWidth > innerWidth + 1);
     expect(overflowing).toBe(false);
     await page.getByRole("link",{name:"Compare DEMO prices"}).click();
     await expect(card.locator(".comparison-result strong")).toContainText("50.00");
     await card.getByRole("button",{name:"Choose dates"}).click();
-    await card.getByLabel("From",{exact:true}).selectOption("2026-11-10");
-    await card.getByLabel("To",{exact:true}).selectOption("2026-11-12");
+    await card.getByRole("combobox",{name:"From",exact:true}).selectOption("2026-11-10");
+    await card.getByRole("combobox",{name:"To",exact:true}).selectOption("2026-11-12");
     await expect(card.locator(".movement")).toContainText("12.50%");
     await page.locator("#workspaceTools summary").click();
     await page.getByRole("button",{name:"Refresh prices"}).click();
     await expect(balance).toContainText("6,500.00");
     await page.locator("#workspaceTools summary").click();
-    await expect(card.getByLabel("To",{exact:true})).toHaveValue("2026-11-12");
+    await expect(card.getByRole("combobox",{name:"To",exact:true})).toHaveValue("2026-11-12");
     await card.getByRole("button",{name:"Latest session"}).click();
     await expect(card.locator(".comparison-result strong")).toContainText("55.00");
     await card.getByRole("button",{name:"Show all 5 dates"}).click();
