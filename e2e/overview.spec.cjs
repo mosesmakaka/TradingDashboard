@@ -57,6 +57,38 @@ for (const [width,height] of [[320,740],[390,844],[768,1024],[1440,1000]]) {
     }
     const overflowing = await page.locator("body").evaluate(body => body.scrollWidth > innerWidth + 1);
     expect(overflowing).toBe(false);
+    if (width === 390) {
+      const note = page.locator("#notes .note-card").first();
+      await expect(note).toBeVisible();
+      for (const colorScheme of ["dark", "light"]) {
+        await page.emulateMedia({colorScheme});
+        const ratios = await note.evaluate(card => {
+          const ctx = document.createElement("canvas").getContext("2d");
+          const background = getComputedStyle(card).backgroundColor;
+          function luminance(color, underlay) {
+            ctx.clearRect(0, 0, 1, 1);
+            for (const layer of [background, underlay, color].filter(Boolean)) {
+              ctx.fillStyle = layer;
+              ctx.fillRect(0, 0, 1, 1);
+            }
+            const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3)
+              .map(channel => channel / 255)
+              .map(channel => channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4);
+            return .2126 * r + .7152 * g + .0722 * b;
+          }
+          return ["h3", ".facts span", ".facts b", ".pill", "summary"].map(selector => {
+            const style = getComputedStyle(card.querySelector(selector));
+            const surface = luminance(style.backgroundColor);
+            const text = luminance(style.color, style.backgroundColor);
+            return (Math.max(surface, text) + .05) / (Math.min(surface, text) + .05);
+          });
+        });
+        for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(4.5);
+      }
+      const disclosure = note.locator("summary");
+      await disclosure.click();
+      await expect(note.locator(".note-details")).toHaveAttribute("open", "");
+    }
     await page.getByRole("link",{name:"Compare DEMO prices"}).click();
     await expect(card.locator(".comparison-result strong")).toContainText("50.00");
     await card.getByRole("button",{name:"Choose dates"}).click();

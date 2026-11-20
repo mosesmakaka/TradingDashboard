@@ -1431,7 +1431,25 @@ section{margin-top:42px}
 }
 .panel:hover{border-color:#d6e4ef;box-shadow:0 7px 22px rgb(20 41 61 / .055)}
 .grid{gap:14px}
-.note-card{border-radius:13px;background:#fff}
+.note-card {
+  align-content: start;
+  min-width: 0;
+  border-radius: 13px;
+  background: var(--surface);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.note-card .facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  gap: .6rem .9rem;
+}
+.note-card .facts b { font-variant-numeric: tabular-nums; }
+.note-card .note-details summary {
+  min-height: 44px;
+  padding-block: .65rem;
+  font-size: .875rem;
+}
 .note-card h3{font-size:15px}
 .note-card p{font-size:12px;line-height:1.55}
 .lede{font-size:14px}
