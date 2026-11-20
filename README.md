@@ -7,7 +7,7 @@ A dashboard for a ZiiDi Trader account on the Nairobi Securities Exchange. It tu
 | Section | What you get |
 | --- | --- |
 | **Summary** | Account value (shares plus cash), gain or loss, move on the day, fees paid, and a value-against-cost chart |
-| **Analyst notes** | Ranked, rule-based observations with their evidence: concentration, liquidity, fee drag, cash level, 52-week context, dividends, open records. **AI Assistance** explains saved figures on device |
+| **Analyst notes** | Ranked, rule-based observations with their evidence: concentration, liquidity, fee drag, cash level, 52-week context, dividends, open records. **AI Assistance** interprets dated portfolio figures with OpenAI gpt-oss-20b on Cloudflare Workers AI |
 | **Performance** | A bridge chart showing where the gain or loss comes from (fees, then each stock's price move), per-stock gain or loss, and when the money went in |
 | **Allocation** | Donut of stocks and cash, sector exposure, concentration measures (top weight, effective positions, Herfindahl index) |
 | **Watchlist and market reference** | Search known reference instruments, pin/remove on this device, and distinguish stored quote dates from missing prices |
@@ -107,7 +107,9 @@ Preview sends the CSV to the authenticated app service for validation and duplic
 
 ## AI Assistance
 
-The dashboard and standalone HTML answer supported portfolio questions in the browser. Choose a suggested question or enter a holding symbol. Answers use saved quote dates, ledger figures and the dashboard’s calculation rules. This feature has no model download, API key or usage charge.
+Signed-in users can ask free-form questions about their portfolio. The Worker builds a compact KES summary from that user's saved records, including dated holdings changes, fees, cash and up to twelve positions. Cloudflare runs OpenAI’s gpt-oss-20b through the AI binding. The model has read-only context and takes no trading actions.
+
+Enable the feature only on a confirmed Workers Free account by setting the D1 `app_meta` key `workers_ai_free_plan` to `enabled`. Remove the setting before changing the account to a paid plan. Cloudflare enforces its shared daily allowance on Free. The local server and offline HTML offer a separately labelled rule-based Portfolio guide.
 
 ## Other commands
 
@@ -188,4 +190,4 @@ nse-portfolio-dashboard/
 
 The Node.js server and Cloudflare Worker require a passkey session for the dashboard, account data JSON, and API endpoints. Only generic app branding and the data-free offline shell are public. Passkey public keys, counters, hashed one-time invitation/email tokens, and account data are stored in local `DATA_DIR` or Cloudflare D1; private keys remain with each passkey provider. M-Pesa statement rows are scoped to the signed-in user's portfolio; the original CSV is not retained and statement contents are not logged. Imported rows stay until deleted in the dashboard, which also reverses their mapped cash/trade effects. Email actions are rate-limited and token values are not logged or returned to the browser except as links sent to the intended address. The service worker uses an exact local-asset allowlist and does not cache `/data/`, `/api/`, `/auth/`, `/manage`, or the signed-in dashboard document. Keep the GitHub repository private because its seed data and generated standalone file contain the original owner's portfolio.
 
-AI Assistance processes questions in the browser. When `RAPIDAPI_NSE_KEY` or `MANSA_API_KEY` is configured, quote refresh requests go to the selected provider from the server only; user portfolios and credentials are never included in that request. The dashboard does not load third-party fonts or other visual assets.
+When a user asks AI Assistance, Cloudflare processes the question with a summary of that user's portfolio. Raw statements, account identifiers, contact details and passkey data are excluded from the generated summary. When `RAPIDAPI_NSE_KEY` or `MANSA_API_KEY` is configured, quote refresh requests go to the selected provider from the server only; user portfolios and credentials are never included in that request. The dashboard does not load third-party fonts or other visual assets.

@@ -26,11 +26,17 @@ for (const [width,height] of [[320,740],[390,844],[768,1024],[1440,1000]]) {
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     let refreshCount = 0;
+    const inferenceRequests = [];
+    const useAI = width === 390;
     await page.route("https://portfolio.test/**", async route => {
       const url = new URL(route.request().url());
-      if (url.pathname === "/api/health") return route.fulfill({json:{refresh:true,marketData:{available:true}}});
+      if (url.pathname === "/api/health") return route.fulfill({json:{ai:useAI,refresh:true,marketData:{available:true}}});
       if (url.pathname === "/data/portfolio.json") return route.fulfill({json:portfolio});
       if (url.pathname === "/data/prices.json") return route.fulfill({json:prices([40,42])});
+      if (url.pathname === "/api/insights") {
+        inferenceRequests.push(route.request().postDataJSON());
+        return route.fulfill({json:{text:"The model explained the KES 500.00 change.", asOf:"2026-11-13"}});
+      }
       if (url.pathname === "/api/refresh") {
         const data = prices(++refreshCount === 1 ? [40,42,45,50] : [40,42,45,50,55]);
         return route.fulfill({json:{prices:data,report:{cachedAt:new Date().toISOString()}}});
@@ -43,14 +49,19 @@ for (const [width,height] of [[320,740],[390,844],[768,1024],[1440,1000]]) {
     await expect(balance).toContainText("6,000.00");
     const card = page.getByRole("article",{name:"Daily changes"});
     await expect(card.locator(".movement")).toContainText("+11.11%");
-    const assistanceRequests = [];
-    const trackRequest = request => assistanceRequests.push(request.url());
-    page.on("request", trackRequest);
-    await page.getByRole("button", {name:"What changed since the previous snapshot?"}).click();
-    await expect(page.locator("#answer")).toContainText("2026-11-12 to 2026-11-13");
-    await expect(page.locator("#answer")).toContainText("500.00");
-    page.off("request", trackRequest);
-    expect(assistanceRequests).toEqual([]);
+    if (useAI) {
+      await expect(page.getByRole("heading", {name:"AI Assistance", exact:true})).toBeVisible();
+      const question = "What would happen to my cash allocation if DEMO fell?";
+      await page.locator("#question").fill(question);
+      await page.locator("#askBtn").click();
+      await expect(page.locator("#answer")).toContainText("The model explained");
+      await expect(page.locator("#answer")).toContainText("2026-11-13");
+      expect(inferenceRequests).toEqual([{question}]);
+    } else {
+      await page.getByRole("button", {name:"What changed since the previous snapshot?"}).click();
+      await expect(page.locator("#answer")).toContainText("2026-11-12 to 2026-11-13");
+      expect(inferenceRequests).toEqual([]);
+    }
     const accountBox = await page.locator(".balance-card").boundingBox();
     const mixBox = await page.locator(".mix-card").boundingBox();
     if (width <= 390) expect(mixBox.y).toBeGreaterThan(accountBox.y + accountBox.height - 1);

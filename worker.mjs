@@ -4,6 +4,7 @@ import {
   verifyAuthenticationResponse,
   verifyRegistrationResponse
 } from "@simplewebauthn/server";
+import { portfolioEvidence, generateAnswer } from "./scripts/portfolio-assistant.mjs";
 import marketData from "./scripts/market-data.js";
 import mpesaImport from "./scripts/mpesa-import.js";
 
@@ -116,6 +117,13 @@ function sameOrigin(request) {
 
 function db(env, sql, ...values) {
   return env.DB.prepare(sql).bind(...values);
+}
+
+// Only enable this binding on a deployment whose Workers Free plan has been confirmed.
+async function aiEnabled(env) {
+  if (!env.AI) { return false; }
+  const setting = await db(env, "SELECT value FROM app_meta WHERE key = ?", "workers_ai_free_plan").first();
+  return setting?.value === "enabled";
 }
 
 async function seedData(env, request) {
@@ -730,8 +738,9 @@ export default {
         if (!current) { return withSecurityHeaders(request, json(401, { error: "Sign in with a passkey to continue." })); }
         if (url.pathname === "/api/health" && request.method === "GET") {
           const marketStatus = marketData.status(env);
+          const hasAI = await aiEnabled(env);
           return withSecurityHeaders(request, json(200, {
-            ai: false, assistance: "on-device",
+            ai: hasAI, assistance: hasAI ? "workers-ai" : "on-device",
             refresh: marketStatus.available,
             marketData: marketStatus
           }));
@@ -809,7 +818,14 @@ export default {
         }
         if (url.pathname === "/api/insights" && request.method === "POST") {
           if (!sameOrigin(request)) { return withSecurityHeaders(request, json(403, { error: "Request origin not allowed." })); }
-          return withSecurityHeaders(request, json(410, { error: "Reload the dashboard to use free, on-device AI Assistance." }));
+          if (!await aiEnabled(env)) { return withSecurityHeaders(request, json(503, { error: "Workers AI is unavailable." })); }
+          const body = await bodyJson(request, 8192);
+          const question = typeof body?.question === "string" ? body.question.trim() : "";
+          if (!question || question.length > 1200) { return withSecurityHeaders(request, json(400, { error: "Enter a question of up to 1,200 characters." })); }
+          const [portfolio, prices] = await Promise.all(["portfolio", "prices"].map(key => getData(env, current.userId, key)));
+          const evidence = portfolioEvidence(portfolio, prices, question);
+          const text = await generateAnswer(env.AI, question, evidence);
+          return withSecurityHeaders(request, json(200, { text, asOf: evidence.quoteDate, model: "gpt-oss-20b" }));
         }
         return withSecurityHeaders(request, json(404, { error: "Unknown endpoint." }));
       }
