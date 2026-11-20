@@ -718,6 +718,9 @@ async function routeAuth(request, env, url) {
 }
 
 export default {
+  async scheduled(_event, env) {
+    if (marketData.status(env).available) { await marketData.captureMarketDay({ env }); }
+  },
   async fetch(request, env) {
     try {
       const url = new URL(request.url);
@@ -842,7 +845,7 @@ export default {
         await ensureUserData(env, request, current.userId);
         const key = url.pathname.endsWith("portfolio.json") ? "portfolio" : "prices";
         const data = await getData(env, current.userId, key);
-        return withSecurityHeaders(request, json(200, data));
+        return withSecurityHeaders(request, json(200, key === "prices" ? await marketData.withMarketHistory(env, data) : data));
       }
       if (url.pathname.startsWith("/data/")) { return withSecurityHeaders(request, json(404, { error: "Not found." })); }
       if (request.method !== "GET" && request.method !== "HEAD") {

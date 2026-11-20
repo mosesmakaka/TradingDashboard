@@ -234,3 +234,23 @@ test("date helpers", () => {
   assert.equal(calc.addMonths("2026-08-31", 1), "2026-09-30");
   assert.equal(calc.addYears("2025-12-03", 1), "2026-12-03");
 });
+
+test("daily holdings use the dated ledger, exclude stale quotes and preserve zero and gaps", () => {
+  const observations = [
+    ["2026-11-13", 10], ["2026-11-16", 12], ["2026-11-17", 13, "2026-11-16"],
+    ["2026-11-18", 9], ["2026-11-19", 11], ["2026-11-20", 10]
+  ].map(([date, price, asOf]) => ({ date, quotes: { ABC: { price, asOf: asOf || date } } }));
+  const trades = [
+    { date: "2026-11-16", side: "buy", qty: 2, ticker: "ABC" },
+    { date: "2026-11-13", side: "buy", qty: 10, ticker: "ABC" },
+    { date: "2026-11-19", side: "sell", qty: 12, ticker: "ABC" },
+    { date: "2026-11-20", side: "buy", qty: 1, ticker: "ABC" }
+  ];
+  const rows = calc.dailyComparisons(trades, observations);
+  assert.deepEqual(rows.map(row => row.value), [100, 144, null, 108, 0, 10]);
+  assert.deepEqual(rows.map(row => row.delta), [null, 44, null, null, -108, 10]);
+  assert.deepEqual(rows.map(row => row.percent), [null, 44, null, null, -100, null]);
+  assert.equal(rows[1].previousDate, "2026-11-13");
+  assert.equal(calc.dailyComparisons([], observations, "ABC")[1].delta, 2);
+  assert.ok(calc.dailyComparisons(trades, observations, "MISSING").every(row => row.value === null));
+});

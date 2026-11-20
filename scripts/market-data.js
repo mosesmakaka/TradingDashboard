@@ -48,7 +48,7 @@ function status(env) {
     available,
     provider: provider.provider,
     exchange: EXCHANGE,
-    updateCadence: "on demand; 30-minute shared cache",
+    updateCadence: "on opening the dashboard and every 30 minutes while visible",
     cacheTtlSeconds: CACHE_TTL_MS / 1000,
     message: available
       ? provider.provider + " NSE snapshots are available; they are not tick-by-tick prices."
@@ -96,7 +96,7 @@ function providerTimestamp(payload, rows, provider) {
     .map(normalizedTimestamp)
     .filter(Boolean)
     .sort();
-  if (rowTimes.length) { return rowTimes[0]; }
+  if (rowTimes.length) { return rowTimes.at(-1); }
   throw marketError(provider.provider + " returned no valid quote update timestamp.", 502, provider.codePrefix + "_INVALID_RESPONSE");
 }
 
@@ -126,7 +126,7 @@ function normalizeMansaPayload(payload) {
     Object.defineProperty(quotes, ticker, { enumerable: true, configurable: false, writable: false, value: {
       price: row.price,
       ...(row.change_pct === undefined ? {} : { changePct: row.change_pct }),
-      asOf
+      asOf: normalizedTimestamp(row.updated_at ?? row.as_of ?? row.timestamp) || asOf
     } });
   }
   return { asOf, quotes };
@@ -164,7 +164,7 @@ function normalizeRapidApiPayload(payload) {
       price,
       ...(change === null ? {} : { change }),
       ...(previousClose > 0 ? { changePct: change / previousClose * 100 } : {}),
-      asOf
+      asOf: normalizedTimestamp(row.updated_at ?? row.as_of ?? row.timestamp) || asOf
     } });
   }
   if (!Object.keys(quotes).length) {
@@ -188,7 +188,7 @@ function validCache(cache, now, provider) {
     && Object.entries(cache.quotes).every(([ticker, quote]) => ticker.length <= 40
       && quote && typeof quote === "object"
       && typeof quote.price === "number" && Number.isFinite(quote.price) && quote.price > 0
-      && quote.asOf === cache.asOf
+      && typeof quote.asOf === "string" && Number.isFinite(Date.parse(quote.asOf))
       && (quote.change === undefined || (typeof quote.change === "number" && Number.isFinite(quote.change)))
       && (quote.changePct === undefined || (typeof quote.changePct === "number" && Number.isFinite(quote.changePct))));
 }
@@ -335,12 +335,11 @@ async function sharedSnapshot(options) {
   return inFlight;
 }
 
-function applySnapshot(prices, cache, options, provider) {
-  if (!prices || typeof prices !== "object" || !Array.isArray(prices.snapshots)) {
-    throw marketError("The account's stored price data is invalid; it was not changed.", 500, "ACCOUNT_PRICES_INVALID");
-  }
-  const date = cache.asOf.slice(0, 10);
-  const snapshot = {
+function quoteSnapshot(cache, provider) {
+  // Nairobi has a fixed UTC+3 offset. Use the provider's timestamp, even when
+  // the scheduler runs on a weekend or the feed repeats an earlier session.
+  const date = new Date(Date.parse(cache.asOf) + 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return {
     date,
     timestamp: cache.asOf,
     asOf: cache.asOf,
@@ -350,19 +349,57 @@ function applySnapshot(prices, cache, options, provider) {
     source: provider.source,
     quotes: cache.quotes
   };
-  const prior = prices.snapshots.findIndex((item) => item.date === date && item.source === provider.source);
-  if (prior >= 0) { prices.snapshots[prior] = snapshot; }
-  else { prices.snapshots.push(snapshot); }
-  prices.snapshots.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function mergeSnapshots(prices, snapshots) {
+  if (!prices || !Array.isArray(prices.snapshots)) {
+    throw marketError("The account’s stored prices are invalid.", 500, "ACCOUNT_PRICES_INVALID");
+  }
+  const bySession = new Map();
+  for (const snapshot of [...prices.snapshots, ...snapshots]) {
+    const key = snapshot.date + "/" + snapshot.source;
+    const previous = bySession.get(key);
+    if (!previous || (snapshot.asOf || snapshot.timestamp || "") >= (previous.asOf || previous.timestamp || "")) {
+      bySession.set(key, snapshot);
+    }
+  }
+  return { ...prices, snapshots: [...bySession.values()].sort((a, b) => a.date.localeCompare(b.date)) };
+}
+
+async function archiveSnapshot(env, snapshot) {
+  await env.DB.prepare(`INSERT INTO app_meta (key, value) VALUES (?, ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value
+    WHERE json_extract(excluded.value, '$.asOf') > json_extract(app_meta.value, '$.asOf')
+       OR (json_extract(excluded.value, '$.asOf') = json_extract(app_meta.value, '$.asOf')
+         AND json_extract(excluded.value, '$.cachedAt') > json_extract(app_meta.value, '$.cachedAt'))`)
+    .bind("nse-day/" + snapshot.date, JSON.stringify(snapshot)).run();
+}
+
+async function withMarketHistory(env, prices) {
+  const rows = await env.DB.prepare("SELECT value FROM app_meta WHERE key GLOB 'nse-day/*' ORDER BY key DESC LIMIT 90").all();
+  return mergeSnapshots(prices, rows.results.map((row) => JSON.parse(row.value)));
+}
+
+async function captureMarketDay(options) {
+  const env = options.env, provider = selectedProvider(env);
+  if (!status(env).available) { throw unavailableError(env); }
+  const previous = await readCache(options);
+  if (previous && validCache(previous, previous.fetchedAt, provider)) {
+    await archiveSnapshot(env, quoteSnapshot(previous, provider));
+  }
+  const cache = await sharedSnapshot(options);
+  const snapshot = quoteSnapshot(cache, provider);
+  await archiveSnapshot(env, snapshot);
+  return refreshReport(cache, snapshot, options);
+}
+
+function refreshReport(cache, snapshot, options) {
   return {
-    prices,
-    report: {
       updated: Object.keys(cache.quotes),
       asOf: cache.asOf,
       cachedAt: snapshot.cachedAt,
       cacheHit: !!cache.cacheHit,
       cacheAgeSeconds: Math.max(0, Math.floor(((options.now || Date.now)() - cache.fetchedAt) / 1000))
-    }
   };
 }
 
@@ -373,20 +410,18 @@ async function refresh(options) {
   if (!status(env).available) { throw unavailableError(env); }
   if (env.DB) {
     const prices = await readWorkerPrices(env, options.userId);
-    const cache = await sharedSnapshot(options);
-    const result = applySnapshot(prices, cache, options, provider);
-    await env.DB.prepare("UPDATE user_dashboard_data SET value = ? WHERE user_id = ? AND key = 'prices'")
-      .bind(JSON.stringify(result.prices), options.userId).run();
-    return result;
+    const report = await captureMarketDay(options);
+    return { prices: await withMarketHistory(env, prices), report };
   }
   if (typeof options.readPrices !== "function" || typeof options.writePrices !== "function") {
     throw marketError("Secure account price storage is required for NSE quotes.", 500, "ACCOUNT_PRICES_UNAVAILABLE");
   }
+  const cache = await sharedSnapshot(options);
   let prices;
   try { prices = await options.readPrices(); }
   catch (_) { throw marketError("The account's stored price data could not be read; it was not changed.", 500, "ACCOUNT_PRICES_UNAVAILABLE"); }
-  const cache = await sharedSnapshot(options);
-  const result = applySnapshot(prices, cache, options, provider);
+  const snapshot = quoteSnapshot(cache, provider);
+  const result = { prices: mergeSnapshots(prices, [snapshot]), report: refreshReport(cache, snapshot, options) };
   try { await options.writePrices(result.prices); }
   catch (_) { throw marketError("The account's stored price data could not be saved; its previous snapshot remains available.", 500, "ACCOUNT_PRICES_UNAVAILABLE"); }
   return result;
@@ -409,6 +444,8 @@ module.exports = {
   status,
   refresh,
   unavailableError,
+  captureMarketDay,
+  withMarketHistory,
   normalizePayload,
   normalizeRapidApiPayload,
   constants: {

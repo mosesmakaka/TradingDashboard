@@ -226,7 +226,8 @@ test("dashboard exposes device settings, watchlist, and keyboard navigation", ()
   assert.match(app, /See " \+ additional.length \+ " more/);
   assert.match(app, /Provider time<\/th>/);
   assert.match(app, /Latest available snapshot/);
-  assert.match(app, /Dashboard updated across all sections with/);
+  assert.match(html, /id="dailyHistory" open/);
+  assert.match(app, /setInterval\(checkForQuotes, 60000\)/);
 });
 
 test("mobile dashboard groups controls and provides an accessible animated glass dock", () => {

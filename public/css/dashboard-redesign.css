@@ -464,3 +464,19 @@ th, .stk .sub, .holding-metric>small { font-size: .8125rem; }
   .overview-actions, .appbar { display: none !important; }
   .shell { padding-top: 0; }
 }
+
+.daily-panel { padding: clamp(16px, 2vw, 26px); margin-top: 14px; background: var(--surface); border: 1px solid var(--rule); border-radius: 14px; }
+.daily-panel header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.daily-panel h3 { margin: 0; font-size: 1.15rem; }
+.daily-panel label { display: flex; align-items: center; gap: .5rem; font-size: .9rem; }
+.daily-metrics { display: flex; flex-wrap: wrap; column-gap: clamp(24px, 6vw, 80px); row-gap: 12px; margin: 18px 0 10px; }
+.daily-metrics span { display: block; font-size: .8rem; color: var(--muted); }
+.daily-metrics strong { display: block; margin-top: 3px; font-size: clamp(1.25rem, 2.2vw, 2rem); font-variant-numeric: tabular-nums; }
+.daily-panel select { max-width: 100%; }
+.daily-panel thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+.daily-panel p { margin: .35rem 0; color: var(--muted); font-size: .875rem; }
+.daily-panel p:empty { display: none; }
+.daily-panel summary { padding: .65rem 0; cursor: pointer; font-weight: 650; }
+.daily-panel td, .daily-panel th { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.daily-panel th:first-child { text-align: left; }
+.daily-panel .tablewrap { max-height: 16rem; overflow: auto; }

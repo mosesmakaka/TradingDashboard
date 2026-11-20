@@ -1698,6 +1698,22 @@ th, .stk .sub, .holding-metric>small { font-size: .8125rem; }
   .shell { padding-top: 0; }
 }
 
+.daily-panel { padding: clamp(16px, 2vw, 26px); margin-top: 14px; background: var(--surface); border: 1px solid var(--rule); border-radius: 14px; }
+.daily-panel header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.daily-panel h3 { margin: 0; font-size: 1.15rem; }
+.daily-panel label { display: flex; align-items: center; gap: .5rem; font-size: .9rem; }
+.daily-metrics { display: flex; flex-wrap: wrap; column-gap: clamp(24px, 6vw, 80px); row-gap: 12px; margin: 18px 0 10px; }
+.daily-metrics span { display: block; font-size: .8rem; color: var(--muted); }
+.daily-metrics strong { display: block; margin-top: 3px; font-size: clamp(1.25rem, 2.2vw, 2rem); font-variant-numeric: tabular-nums; }
+.daily-panel select { max-width: 100%; }
+.daily-panel thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+.daily-panel p { margin: .35rem 0; color: var(--muted); font-size: .875rem; }
+.daily-panel p:empty { display: none; }
+.daily-panel summary { padding: .65rem 0; cursor: pointer; font-weight: 650; }
+.daily-panel td, .daily-panel th { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.daily-panel th:first-child { text-align: left; }
+.daily-panel .tablewrap { max-height: 16rem; overflow: auto; }
+
 </style>
 </head>
 <body>
@@ -1840,6 +1856,22 @@ th, .stk .sub, .holding-metric>small { font-size: .8125rem; }
           <details class="chart-data"><summary>View chart data as a table</summary><div id="historyData"></div></details>
         </div>
       </div>
+      <article class="daily-panel" aria-labelledby="dailyTitle">
+        <header><h3 id="dailyTitle">Daily changes</h3>
+          <label>Compare <select id="dailyInstrument"><option value="">Share holdings</option></select></label>
+        </header>
+        <div class="daily-metrics">
+          <div><span>Latest value</span><strong class="num" id="dailyValue">—</strong></div>
+          <div><span>Change since previous date</span><strong class="num" id="dailyDelta">—</strong></div>
+        </div>
+        <p id="dailyPeriod"></p><p id="dailyCoverage"></p><p id="dailyNote"></p>
+        <details id="dailyHistory" open hidden><summary>Day-by-day history</summary>
+          <div class="tablewrap"><table><caption class="sr-only">Values and changes against the previous saved date</caption>
+            <thead><tr><th scope="col">Date</th><th scope="col">Value</th><th scope="col">Change</th><th scope="col">Change %</th></tr></thead>
+            <tbody id="dailyRows"></tbody></table></div>
+        </details>
+        <p id="quoteCheck" role="status" aria-live="polite"></p>
+      </article>
       <div class="pulse-grid" id="portfolioPulse" aria-label="Portfolio at a glance">
         <article class="pulse-card" id="pulseReturnCard">
           <span class="pulse-label">Shares vs cost</span>
@@ -2249,6 +2281,43 @@ th, .stk .sub, .holding-metric>small { font-size: .8125rem; }
     }).filter(Boolean);
   }
 
+  // Input snapshots are in ascending order, one observation per quoted date.
+  function dailyComparisons(trades, snapshots, ticker) {
+    var ordered = trades.slice().sort(byDate);
+    var quantities = new Map(), nextTrade = 0, previous = null;
+    return snapshots.map(function (snapshot) {
+      while (nextTrade < ordered.length && ordered[nextTrade].date <= snapshot.date) {
+        var trade = ordered[nextTrade++];
+        var quantity = (quantities.get(trade.ticker) || 0) + (trade.side === "sell" ? -trade.qty : trade.qty);
+        if (quantity > 0) { quantities.set(trade.ticker, quantity); }
+        else { quantities.delete(trade.ticker); }
+      }
+      function price(symbol) {
+        var quote = (snapshot.quotes || {})[symbol];
+        if (!quote || !Number.isFinite(quote.price) || quote.price <= 0) { return null; }
+        if (quote.asOf) {
+          var time = Date.parse(quote.asOf);
+          if (!Number.isFinite(time) || new Date(time + 10800000).toISOString().slice(0, 10) !== snapshot.date) { return null; }
+        }
+        return quote.price;
+      }
+      var value = null;
+      if (ticker) { value = price(ticker); }
+      else if (nextTrade) {
+        value = 0;
+        quantities.forEach(function (qty, symbol) {
+          var px = price(symbol);
+          value = px === null || value === null ? null : value + qty * px;
+        });
+      }
+      var delta = value !== null && previous && previous.value !== null ? value - previous.value : null;
+      var row = { date: snapshot.date, value: value, previousDate: previous && previous.date,
+        delta: delta, percent: delta !== null && previous.value > 0 ? 100 * delta / previous.value : null };
+      previous = row;
+      return row;
+    });
+  }
+
   function cumulativeBuys(trades) {
     var run = 0, out = [], idx = {};
     trades.slice().sort(byDate).forEach(function (t) {
@@ -2363,7 +2432,7 @@ th, .stk .sub, .holding-metric>small { font-size: .8125rem; }
   return {
     sum: sum, round: round, addDays: addDays, addMonths: addMonths, addYears: addYears, dayNumber: dayNumber,
     buildPositions: buildPositions, summarize: summarize, dayChange: dayChange, concentration: concentration,
-    sectorExposure: sectorExposure, rangePosition: rangePosition, waterfall: waterfall, valueSeries: valueSeries,
+    sectorExposure: sectorExposure, rangePosition: rangePosition, waterfall: waterfall, valueSeries: valueSeries, dailyComparisons: dailyComparisons,
     cumulativeBuys: cumulativeBuys, feeStats: feeStats, feeBySize: feeBySize, sellImpact: sellImpact,
     depthSeries: depthSeries, dividendCalendar: dividendCalendar, scenarioPath: scenarioPath, sensitivity: sensitivity
   };
@@ -2991,7 +3060,7 @@ th, .stk .sub, .holding-metric>small { font-size: .8125rem; }
     "Summarise my portfolio risk in plain language.",
     "What would a 25% fall in my largest holding do to my account?",
     "Explain my fee drag and ways to reduce it.",
-    "What should I double-check about the NBV receipt?",
+    "Which quotes or ledger entries should I double-check?",
     "What are the pros and cons of holding this much cash?"
   ];
 
@@ -3036,7 +3105,7 @@ th, .stk .sub, .holding-metric>small { font-size: .8125rem; }
         return {
           kind: "server", ai: !!h.ai, model: h.model || "", refresh: !!h.refresh,
           marketData: h.marketData || null,
-          label: h.ai ? "Claude through your local server (" + (h.model || "model not set") + ")" : "Local server running, but no ANTHROPIC_API_KEY is set"
+          label: h.ai ? "Portfolio assistant connected" : "The portfolio assistant is currently unavailable."
         };
       }
     } catch (e) { /* not served by server.js */ }
@@ -3200,11 +3269,14 @@ th, .stk .sub, .holding-metric>small { font-size: .8125rem; }
   }
   function snapshotsByDate() { return history.snapshotsByDate(D.prices.snapshots); }
   function marketSnapshotsByDate() { return history.snapshotsByDate(D.prices.snapshots, isMarketSnapshot); }
+  function quotedDates() {
+    return history.snapshotsByDate(D.prices.snapshots, function (snapshot) {
+      return Object.keys(snapshot.quotes || {}).length > 0;
+    });
+  }
   function latestSnapshot() {
-    var marketSnaps = marketSnapshotsByDate();
-    if (marketSnaps.length) { return marketSnaps[marketSnaps.length - 1]; }
-    var snaps = snapshotsByDate();
-    return snaps[snaps.length - 1];
+    var dates = quotedDates();
+    return dates.length ? dates[dates.length - 1] : snapshotsByDate().slice(-1)[0];
   }
   function formatSnapshotTime(snapshot) {
     var value = snapshot && (snapshot.asOf || snapshot.timestamp);
@@ -3345,6 +3417,37 @@ th, .stk .sub, .holding-metric>small { font-size: .8125rem; }
     heroChart();
   }
 
+  function renderDailyChanges() {
+    var select = $("#dailyInstrument"), selected = select.value;
+    var dates = quotedDates();
+    var tickers = Array.from(new Set(D.portfolio.trades.map(function (trade) { return trade.ticker; }))).sort();
+    if (select.options.length !== tickers.length + 1 || tickers.some(function (ticker, i) { return select.options[i + 1].value !== ticker; })) {
+      select.replaceChildren(new Option("Share holdings", ""));
+      tickers.forEach(function (ticker) { select.add(new Option(ticker + " · price per share", ticker)); });
+      select.value = tickers.includes(selected) ? selected : "";
+    }
+    var rows = calc.dailyComparisons(D.portfolio.trades, dates, select.value);
+    var last = rows[rows.length - 1], delta = $("#dailyDelta"), period = $("#dailyPeriod");
+    $("#dailyValue").textContent = last && last.value !== null ? money(last.value) : "—";
+    delta.textContent = last && last.delta !== null ? money(last.delta, { plus: true }) +
+      (last.percent === null ? "" : " (" + pct(last.percent) + ")") : "—";
+    delta.className = "num " + (last && last.delta !== null ? cls(last.delta) : "");
+    period.textContent = last && last.previousDate ? dFull(last.previousDate) + " to " + dFull(last.date) :
+      last ? "First saved date · " + dFull(last.date) : "Waiting for dated quotes";
+    $("#dailyNote").textContent = select.value ? "Changes use the recorded price per share on each date." :
+      "Share values include buys and sells recorded by each date. Cash is excluded.";
+    $("#dailyCoverage").textContent = !select.value && !D.portfolio.trades.length ? "Add a trade to see daily holdings values." :
+      !last || !last.previousDate ? "Two dated quotes are needed for a comparison." :
+      last.delta === null ? "A comparable value is unavailable for one or both dates." : "";
+    $("#dailyHistory").hidden = !rows.length;
+    $("#dailyRows").innerHTML = rows.slice().reverse().map(function (row) {
+      return '<tr><th scope="row">' + esc(dFull(row.date)) + '</th><td class="num">' +
+        (row.value === null ? 'Unavailable' : money(row.value)) + '</td><td class="num ' + cls(row.delta) + '">' +
+        (row.delta === null ? '—' : money(row.delta, { plus: true })) + '</td><td class="num ' + cls(row.delta) + '">' +
+        (row.percent === null ? '—' : pct(row.percent)) + '</td></tr>';
+    }).join("");
+  }
+
   function renderPulse() {
     var m = model, s = m.summary, top = m.conc.top;
     var returnValue = s.plPct, returnBar = $("#pulseReturnBar");
@@ -3398,13 +3501,13 @@ th, .stk .sub, .holding-metric>small { font-size: .8125rem; }
     $("#historyStatus").textContent = latest
       ? history.statusText(latest, backend.marketData) + (missingChartQuotes.length ? " Missing market quotes for " + missingChartQuotes.join(", ") + "; incomplete portfolio values are not plotted." : "")
       : (backend.marketData && backend.marketData.available
-        ? "No API price snapshot has been saved yet. Refresh prices to start building this history."
+        ? "No API price snapshot has been saved yet. Your first complete quote update will appear here."
         : "NSE quote refresh is not configured. This chart will start after it is configured and prices are refreshed.");
     if (!m.series.length) {
       var emptyHistory = missingChartQuotes.length
         ? "No complete portfolio-value point is plotted because the latest market snapshot is missing quotes for " + esc(missingChartQuotes.join(", ")) + ". A point will appear when the API returns prices for every holding."
         : (backend.marketData && backend.marketData.available
-          ? "Refresh prices to save your first complete API snapshot. New daily snapshots will build this chart against your recorded investment cost."
+          ? "Your first complete market snapshot will start the chart. Each new quote date adds a comparison against recorded investment cost."
           : "Once NSE quote refresh is configured, complete daily snapshots will build this chart against your recorded investment cost.");
       host.innerHTML = '<p class="sub">' + emptyHistory + "</p>";
       $("#historyData").innerHTML = "";
@@ -3815,7 +3918,7 @@ th, .stk .sub, .holding-metric>small { font-size: .8125rem; }
     ].map(function (x) { return '<div class="stat"><b class="num">' + x[0] + "</b><span>" + x[1] + "</span></div>"; }).join("");
   }
 
-  function renderRecords() {
+  function renderRecords(updateImport) {
     var m = model, P = D.portfolio, X = D.prices, px = {};
     $("#exportTrades").disabled = !P.trades.length;
     m.rows.forEach(function (r) { px[r.ticker] = r.px; });
@@ -3874,7 +3977,7 @@ th, .stk .sub, .holding-metric>small { font-size: .8125rem; }
       fx.kesPer ? "Exchange rates are indicative: USD/KES " + nf(fx.kesPer.USD, 2) + " and EUR/KES " + nf(fx.kesPer.EUR, 2) + " (as of " + esc(fx.asOf) + ")." : "",
       "Analyst notes come from fixed rules in js/insights.js. The optional Ask Claude panel sends only a summary of these numbers."
     ].filter(Boolean).map(function (t) { return "<li>" + t + "</li>"; }).join("");
-    renderMpesa();
+    if (updateImport !== false) { renderMpesa(); }
   }
 
   function renderMpesa() {
@@ -3979,6 +4082,7 @@ th, .stk .sub, .holding-metric>small { font-size: .8125rem; }
     $("#askBtn").disabled = !backend.ai;
     $("#askHint").textContent = backend.ai ? "Only a summary of the numbers on this page is sent." : "";
     $("#askSources").textContent = "Available context: " + model.snap.source + " · prices dated " + model.asOf + " · portfolio ledger, saved transactions, and rule-based notes. This is not a live feed.";
+    $("#quick").hidden = !backend.ai;
     $("#quick").innerHTML = ai.QUICK.map(function (q) { return '<button type="button" data-q="' + esc(q) + '">' + esc(q) + "</button>"; }).join("");
   }
 
@@ -3986,10 +4090,10 @@ th, .stk .sub, .holding-metric>small { font-size: .8125rem; }
   function renderCharts() {
     heroChart(); renderWaterfall(); renderDeploy(); renderScenarios(); renderDepth(); renderCosts();
   }
-  function renderAll() {
+  function renderAll(updateImport) {
     model = buildModel();
-    renderBar(); renderHero(); renderPulse(); renderKpis(); renderInsights(); renderPlBars(); renderAllocation(); renderWatchlist(); renderHoldings(); renderHeat();
-    renderWaterfall(); renderDeploy(); renderScenarios(); renderDepth(); renderCosts(); renderRecords();
+    renderBar(); renderHero(); renderDailyChanges(); renderPulse(); renderKpis(); renderInsights(); renderPlBars(); renderAllocation(); renderWatchlist(); renderHoldings(); renderHeat();
+    renderWaterfall(); renderDeploy(); renderScenarios(); renderDepth(); renderCosts(); renderRecords(updateImport);
   }
 
   function initMotion() {
@@ -4236,6 +4340,7 @@ th, .stk .sub, .holding-metric>small { font-size: .8125rem; }
     });
     $("#question").addEventListener("keydown", function (e) { if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { askClaude(); } });
     $("#refreshBtn").addEventListener("click", refreshPrices);
+    $("#dailyInstrument").addEventListener("change", renderDailyChanges);
     $("#mpesaFile").addEventListener("change", function () {
       mpesaDraftCsv = ""; mpesaDraft = null;
       $("#mpesaConsent").checked = false;
@@ -4352,22 +4457,42 @@ th, .stk .sub, .holding-metric>small { font-size: .8125rem; }
     } finally { btn.disabled = !backend.ai; }
   }
 
+  var refreshInProgress = false, nextQuoteCheck = 0;
+  var quoteInterval = 30 * 60 * 1000;
+
+  function checkForQuotes() {
+    if (backend.refresh && !document.hidden && navigator.onLine !== false && Date.now() >= nextQuoteCheck) {
+      refreshPrices();
+    }
+  }
+
   async function refreshPrices() {
-    var btn = $("#refreshBtn"), chip = $("#freshness");
-    $("#refreshStatus").textContent = "";
-    btn.disabled = true; btn.textContent = "Refreshing\u2026";
+    if (refreshInProgress) { return; }
+    refreshInProgress = true;
+    var btn = $("#refreshBtn"), status = $("#quoteCheck");
+    btn.disabled = true;
+    status.textContent = "Checking the latest quotes…";
     try {
-      var res = await fetch("api/refresh", { method: "POST" }), data = await res.json();
-      if (!res.ok) { throw new Error(data.error || "Refresh failed"); }
+      var res = await fetch("api/refresh", { method: "POST", cache: "no-store" });
+      if (res.status === 401 || res.redirected) { throw new Error("Sign in again to refresh prices."); }
+      var data = await res.json();
+      if (!res.ok) { throw new Error(data.error || "Quote refresh failed."); }
       D.prices = data.prices;
-      fillControls(); renderAll();
-      var refreshedSnapshot = latestSnapshot(), providerTime = formatSnapshotTime(refreshedSnapshot);
-      $("#refreshStatus").textContent = "Dashboard updated across all sections with " + data.report.updated.length + " NSE quotes"
-        + (providerTime ? " · provider time " + providerTime : " · provider time unavailable")
-        + (data.report.cacheHit ? " · shared cache reused." : " · shared cache refreshed.");
+      // An automatic price check must preserve any in-progress statement mapping.
+      renderAll(false); renderAskPanel(); fillControls();
+      var asOf = latestSnapshot();
+      status.textContent = "Quotes as of " + (formatSnapshotTime(asOf) || dFull(asOf.date)) + ".";
+      $("#refreshStatus").textContent = status.textContent;
+      var fetched = Date.parse(data.report.cachedAt);
+      nextQuoteCheck = Math.max(Date.now() + 60000, Math.min(Date.now() + quoteInterval, (fetched || Date.now()) + quoteInterval));
     } catch (err) {
-      $("#banner").innerHTML = "<b>Refresh did not work.</b> " + esc(err.message) + " Your saved snapshot is unchanged; positions without a quote remain estimated from the last recorded trade.";
-    } finally { btn.disabled = false; btn.textContent = "Refresh prices"; }
+      nextQuoteCheck = Date.now() + quoteInterval;
+      status.textContent = "Showing saved values. " + err.message;
+      $("#refreshStatus").textContent = status.textContent;
+    } finally {
+      btn.disabled = false;
+      refreshInProgress = false;
+    }
   }
 
   async function loadData() {
@@ -4399,9 +4524,15 @@ th, .stk .sub, .holding-metric>small { font-size: .8125rem; }
       var sampler = await (window.claude && typeof window.claude.use === "function" ? window.claude.use("sample").catch(function () { return null; }) : Promise.resolve(null));
       backend = sampler ? { kind: "artifact", ai: true, refresh: false, sampler: sampler, label: "Claude, asked from this page. You will be asked to allow it the first time." } : { kind: "none", ai: false, refresh: false, label: "Not connected. Run the local server with an API key to enable this." };
     }
-    fillControls(); model = buildModel(); renderAskPanel(); renderShockTable(); bind(); renderAll(); initMotion();
+    model = buildModel(); fillControls(); renderAskPanel(); renderShockTable(); bind(); renderAll(); initMotion();
     var firstLink = document.querySelector(".nav a"); if (firstLink) { firstLink.classList.add("on"); }
     registerPwa(hasInline);
+    if (!hasInline && backend.refresh) {
+      checkForQuotes();
+      window.setInterval(checkForQuotes, 60000);
+      document.addEventListener("visibilitychange", checkForQuotes);
+      window.addEventListener("online", checkForQuotes);
+    }
   }
 
   start();
