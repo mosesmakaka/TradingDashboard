@@ -62,6 +62,7 @@ for (const [width,height] of [[320,740],[390,844],[768,1024],[1440,1000]]) {
       await expect(note).toBeVisible();
       for (const colorScheme of ["dark", "light"]) {
         await page.emulateMedia({colorScheme});
+        await expect(page.locator("html")).toHaveCSS("color-scheme", colorScheme);
         const ratios = await note.evaluate(card => {
           const ctx = document.createElement("canvas").getContext("2d");
           const surface = getComputedStyle(card).getPropertyValue("--surface").trim();
@@ -83,10 +84,10 @@ for (const [width,height] of [[320,740],[390,844],[768,1024],[1440,1000]]) {
             const underlay = tile ? getComputedStyle(tile).backgroundColor : style.backgroundColor;
             const background = luminance(underlay);
             const text = luminance(style.color, underlay);
-            return (Math.max(background, text) + .05) / (Math.min(background, text) + .05);
+            return { selector, ratio: (Math.max(background, text) + .05) / (Math.min(background, text) + .05) };
           });
         });
-        for (const ratio of ratios) expect(ratio).toBeGreaterThanOrEqual(4.5);
+        for (const {selector, ratio} of ratios) expect(ratio, colorScheme + " " + selector).toBeGreaterThanOrEqual(4.5);
       }
       const disclosure = note.locator("summary");
       await disclosure.click();
