@@ -63,7 +63,6 @@ function createServer(options) {
   const sourceDataDir = path.join(publicDir, "data");
   const dataDir = path.resolve(opts.dataDir || env.DATA_DIR || path.join(__dirname, ".data"));
   const authFile = path.join(dataDir, "auth.json");
-  const seedFile = path.join(dataDir, ".seed.json");
   const configuredOrigin = env.APP_ORIGIN || env.RENDER_EXTERNAL_URL || "";
   const setupToken = env.AUTH_SETUP_TOKEN || "";
   const sessions = new Map();
@@ -79,19 +78,15 @@ function createServer(options) {
   }
 
   fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
-  const seedHashes = fs.existsSync(seedFile) ? JSON.parse(fs.readFileSync(seedFile, "utf8")) : {};
   for (const name of ["portfolio.json", "prices.json"]) {
-    const source = path.join(sourceDataDir, name);
-    const sourceHash = crypto.createHash("sha256").update(fs.readFileSync(source)).digest("hex");
     const target = path.join(dataDir, name);
-    if (!fs.existsSync(target) || seedHashes[name] !== sourceHash) {
-      fs.copyFileSync(source, target);
+    try {
+      fs.copyFileSync(path.join(sourceDataDir, name), target, fs.constants.COPYFILE_EXCL);
       fs.chmodSync(target, 0o600);
-      seedHashes[name] = sourceHash;
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
     }
   }
-  fs.writeFileSync(seedFile, JSON.stringify(seedHashes), { mode: 0o600 });
-  fs.chmodSync(seedFile, 0o600);
 
   function readState() {
     if (!fs.existsSync(authFile)) {
