@@ -160,11 +160,15 @@ function reconcile(portfolio, decisions, stocks) {
         throw failure("The statement amount does not fit the entered trade quantity and price after fees.");
       }
       if (side === "sell") {
-        const sharesHeld = portfolio.trades.reduce((totalShares, trade) => {
-          if (trade.ticker !== ticker || trade.date > record.date) { return totalShares; }
-          return totalShares + ((trade.side || "buy") === "buy" ? Number(trade.qty) : -Number(trade.qty));
-        }, 0);
-        if (sharesHeld < qty) { throw failure("The entered sell quantity is greater than the shares held on that date."); }
+        // A backdated sale must leave enough stock for every later recorded sale.
+        const history = portfolio.trades.filter(trade => trade.ticker === ticker)
+          .concat({ date: record.date, side, qty })
+          .sort((a, b) => a.date.localeCompare(b.date));
+        let shares = 0;
+        for (const trade of history) {
+          shares += (trade.side === "sell" ? -1 : 1) * Number(trade.qty);
+          if (shares < 0) throw failure("The entered sell quantity is greater than the shares held on this or a later trade date.");
+        }
       }
       const tradeId = "mpesa-" + record.id;
       if (portfolio.trades.some((trade) => trade.id === tradeId)) {
