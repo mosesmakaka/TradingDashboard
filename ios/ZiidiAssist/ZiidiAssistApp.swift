@@ -4,7 +4,7 @@ import SwiftUI
 @main
 struct ZiidiAssistApp: App {
     var body: some Scene {
-        WindowGroup { PortfolioReplay() }
+        WindowGroup { DashboardHome() }
     }
 }
 
