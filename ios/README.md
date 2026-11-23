@@ -1,0 +1,27 @@
+# Ziidi Assist for iPhone
+
+Open ZiidiAssist.xcodeproj and select the ZiidiAssist scheme. The minimum deployment target is iOS 26. Device builds require a signing team in Xcode. A free personal team can use the sample and local-file flows without Associated Domains.
+
+## Data sources
+
+The sample runs entirely on-device. Account and data also accepts the dashboard's portfolio.json and prices.json together through Files. These contain private data. The app retains portfolio data in memory and saves only explicitly pinned market symbols in device preferences. Kill the app or select Close local portfolio to discard a local session.
+
+The app bundles the repository's pure calculation and market-history scripts by reference. Those two JavaScript resources execute in JavaScriptCore. The app reads only its own synthetic fixtures at build time. Dashboard browsing, charts, records, and controls are implemented in SwiftUI.
+
+## Connected account setup
+
+The Worker uses its hostname as its passkey relying-party identifier. A live build needs a signing profile with the Associated Domains capability and the user-defined build setting ZIIDI_ENTITLEMENTS set to ZiidiAssist/Live.entitlements. Configure these on the app target for your Apple Developer team. The default configuration deliberately permits local-file and sample use without that entitlement.
+
+The deployed relying-party host must serve /.well-known/apple-app-site-association publicly over HTTPS, as application/json, without a redirect or login. Its webcredentials.apps array must include the signed app's application identifier (Apple app ID prefix and bundle identifier). Preserve any existing associated apps. Provisioning and hostname association are external release dependencies. Changing the relying-party hostname breaks existing credential matching.
+
+Live login uses Apple's passkey assertion flow and the existing Worker options and verify endpoints. The native app keeps the account cookie in an ephemeral URLSession and reauthenticates after process termination. Use Account-specific passkey for an older credential. Session expiry clears private state. Registered users can reload saved data, request a provider refresh, ask AI Assistance, and preview, import and reconcile M-Pesa CSV records. Sign-up and recovery use the existing dashboard website.
+
+## Data interpretation
+
+Replay shows share value across saved market sessions and includes changes in quantity held. The open-position waterfall explains unrealized gain or loss since acquisition. Quote estimates and missing comparison values are labeled separately. The stress test shocks the largest holding and the remaining positions while keeping cash fixed. Dividend amounts are projections.
+
+M-Pesa input uses the existing server format: transaction_id,date,description,amount,currency. Preview sends the selected CSV to the signed-in account's Worker. Import requires a second confirmation. Mapping to cash, a recorded trade or ignored status requires confirmation and uses the server's validation and duplicate checks.
+
+The Connected build configuration enables the live entitlements. Select it in the scheme's Run configuration after registering the associated domain and the group.com.ziidiassist.portfolio App Group for the app and widget targets. Standard Debug and Release configurations support development without those entitlements. The widget only displays the explicitly shared ticker, formatted quote and recorded date. Select Clear widget quote to erase it.
+
+Portfolio Replay is also available as an App Shortcut. It opens the native history view once a portfolio is loaded. AI Assistance can explain a small summary locally on devices where Apple Foundation Models is available. When unavailable, the local view shows the recorded figures. Signed-in users can explicitly select Dashboard AI for the existing server-backed assistant.

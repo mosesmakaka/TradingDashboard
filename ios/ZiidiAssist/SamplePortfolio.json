@@ -1,0 +1,27 @@
+{
+  "account": {
+    "cash": 20000
+  },
+  "assumptions": {},
+  "trades": [
+    {
+      "id": "sample-DEMO-A",
+      "date": "2026-11-16",
+      "ticker": "DEMO-A",
+      "side": "buy",
+      "qty": 1000,
+      "price": 40,
+      "total": 40050
+    },
+    {
+      "id": "sample-DEMO-B",
+      "date": "2026-11-16",
+      "ticker": "DEMO-B",
+      "side": "buy",
+      "qty": 500,
+      "price": 100,
+      "total": 50050
+    }
+  ],
+  "openItems": []
+}
