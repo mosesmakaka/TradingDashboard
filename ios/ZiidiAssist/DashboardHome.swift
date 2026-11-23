@@ -25,15 +25,28 @@ struct DashboardHome: View {
                     Tab("Records", systemImage: "list.bullet.rectangle",value:"records") { NavigationStack { RecordsScreen(data: data, account: account).toolbar { accountButton } } }
                 }.id(account.generation)
             } else {
-                VStack(spacing: 20) {
-                    Image(systemName: "chart.xyaxis.line").font(.largeTitle).foregroundStyle(.teal)
-                    Text("Ziidi Assist").font(.largeTitle.bold())
-                    if account.connected {
-                        Button("Reload portfolio") { Task { await refresh() } }
-                    } else {
-                        Button("Open sample portfolio") { sample() }.buttonStyle(.glassProminent)
+                ZStack {
+                    LinearGradient(colors: [Color.teal.opacity(0.23), Color(uiColor: .systemBackground)],
+                                   startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
+                    VStack(alignment: .leading, spacing: 16) {
+                        Image(systemName: "chart.xyaxis.line")
+                            .font(.largeTitle).foregroundStyle(.teal).accessibilityHidden(true)
+                        Text("Ziidi Assist").font(.system(.largeTitle, design: .rounded).bold())
+                        Text("Your Nairobi Securities Exchange portfolio").foregroundStyle(.secondary)
+                        Divider()
+                        if account.connected {
+                            Button("Reload portfolio") { Task { await refresh() } }
+                                .buttonStyle(.glassProminent)
+                        } else {
+                            Button("Open sample portfolio", systemImage: "chart.bar.xaxis") { sample() }
+                                .buttonStyle(.glassProminent)
+                        }
+                        Button("Account and data", systemImage: "person.crop.circle") { showAccount = true }
+                            .buttonStyle(.glass)
                     }
-                    Button("Account and data") { showAccount = true }.buttonStyle(.glass)
+                    .controlSize(.large).padding(24).frame(maxWidth: 440, alignment: .leading)
+                    .background(.background, in: .rect(cornerRadius: 28))
+                    .padding()
                 }
             }
         }
@@ -155,7 +168,11 @@ private struct PortfolioOverview: View {
                     Text(source).font(.caption.bold()).foregroundStyle(.teal)
                     Text(balance).font(.system(.largeTitle, design:.rounded).bold()).minimumScaleFactor(0.65)
                     Text("Account value · " + (data.date ?? "No saved session")).font(.subheadline)
-                }.padding(.vertical,10)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 12)
+                .listRowBackground(LinearGradient(colors: [.teal.opacity(0.18), Color(uiColor: .secondarySystemGroupedBackground)],
+                                                  startPoint: .topLeading, endPoint: .bottomTrailing))
                 if let fxDate=data.fxDate {
                     Picker("Display currency", selection:$currency) {
                         Text("KES").tag("KES")
