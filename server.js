@@ -5,6 +5,7 @@
  */
 "use strict";
 
+const ledger = require("./scripts/performance-ledger");
 const research = require("./scripts/research/index.js");
 const crypto = require("crypto");
 const http = require("http");
@@ -875,6 +876,20 @@ function createServer(options) {
             ai: false, assistance: "on-device",
             refresh: marketStatus.available, marketData: marketStatus
           });
+        }
+        if (url.pathname.startsWith(ledger.prefix + "/")) {
+          const result = await ledger.handle({
+            url, method: req.method, trusted: trusted(req), readBody: () => readJson(req,32768),
+            loadPortfolio: () => readTenantPortfolio(current.userId),
+            loadPrices: () => JSON.parse(fs.readFileSync(path.join(initializeTenantData(current.userId),"prices.json"),"utf8")),
+            writeEntry: entry => {
+              const portfolio = readTenantPortfolio(current.userId);
+              const applied = ledger.append(portfolio,entry);
+              if (applied.created) writeTenantPortfolio(current.userId,portfolio);
+              return applied;
+            }
+          });
+          return sendJson(res,result.status,result.body);
         }
         if (url.pathname === research.prefix || url.pathname.startsWith(research.prefix + "/")) {
           const report = await research.handle({
