@@ -58,3 +58,104 @@ struct AppFailure: LocalizedError {
 func kes(_ value: Double) -> String {
     "KSh " + value.formatted(.number.precision(.fractionLength(2)))
 }
+
+// The on-device ledger is independent of the connected dashboard account.
+struct PersonalLedger: Codable {
+    enum Kind: String, Codable, CaseIterable {
+        case deposit = "Deposit", withdrawal = "Withdrawal", buy = "Buy", sell = "Sell", quote = "Quote"
+    }
+    struct Entry: Codable, Identifiable {
+        let id: UUID
+        let date: String
+        let kind: Kind
+        let symbol: String
+        let shares: Int
+        let amount: Decimal
+        let fee: Decimal
+        var cashChange: Decimal {
+            switch kind {
+            case .deposit: return amount
+            case .withdrawal: return -amount
+            case .buy: return -(Decimal(shares) * amount + fee)
+            case .sell: return Decimal(shares) * amount - fee
+            case .quote: return 0
+            }
+        }
+    }
+
+    private(set) var entries: [Entry] = []
+    var cash: Decimal { entries.reduce(0) { $0 + $1.cashChange } }
+    func quantity(_ symbol: String) -> Int {
+        entries.filter { $0.symbol == symbol }.reduce(0) { result, entry in
+            result + (entry.kind == .buy ? entry.shares : entry.kind == .sell ? -entry.shares : 0)
+        }
+    }
+    mutating func append(_ entry: Entry) throws {
+        guard entry.date.count == 10,
+              let day = ISO8601DateFormatter().date(from:entry.date + "T00:00:00Z"),
+              ISO8601DateFormatter().string(from:day).prefix(10) == entry.date else {
+            throw AppFailure("Invalid activity date.")
+        }
+        if let last = entries.last, entry.date < last.date {
+            // Replay later movements so a backdated withdrawal cannot invalidate a later buy.
+            let cut = entries.firstIndex { $0.date > entry.date }!
+            var revised = PersonalLedger(entries: Array(entries[..<cut]))
+            try revised.append(entry)
+            for later in entries[cut...] { try revised.append(later) }
+            self = revised
+            return
+        }
+        guard entry.amount > 0, entry.amount <= 1_000_000_000, entry.fee >= 0, entry.fee <= 1_000_000_000 else {
+            throw AppFailure("Enter a positive amount and a nonnegative fee.")
+        }
+        let trade = entry.kind == .buy || entry.kind == .sell
+        if trade || entry.kind == .quote {
+            guard entry.symbol.range(of: "^[A-Z0-9][A-Z0-9.-]{0,15}$", options: .regularExpression) != nil else {
+                throw AppFailure("Enter a ticker of up to 16 letters, digits, periods or hyphens.")
+            }
+        }
+        if trade && !(1...100_000_000).contains(entry.shares) { throw AppFailure("Enter a positive whole-share quantity.") }
+        if entry.kind == .sell {
+            guard entry.shares <= quantity(entry.symbol) else { throw AppFailure("The sale exceeds the shares held.") }
+            guard entry.cashChange >= 0 else { throw AppFailure("Fees exceed the sale proceeds.") }
+        }
+        guard cash + entry.cashChange >= 0 else { throw AppFailure("Available cash is insufficient. Record a deposit or reduce the amount.") }
+        entries.append(entry)
+    }
+
+    func model() throws -> Dashboard {
+        var trades: [[String: Any]] = []
+        var quotes: [String: [String: Any]] = [:]
+        var byDay: [String: [String: Any]] = [:]
+        for e in entries {
+            if e.kind == .buy || e.kind == .sell {
+                let total = e.kind == .buy ? -e.cashChange : e.cashChange
+                trades.append(["id":e.id.uuidString, "date":e.date, "ticker":e.symbol,
+                               "side":e.kind.rawValue.lowercased(), "qty":e.shares,
+                               "price":NSDecimalNumber(decimal:e.amount), "total":NSDecimalNumber(decimal:total)])
+            }
+            if [.quote,.buy,.sell].contains(e.kind) {
+                quotes[e.symbol] = ["price":NSDecimalNumber(decimal:e.amount), "asOf":e.date]
+                byDay[e.date] = ["date":e.date,"source":"Personal ledger","quotes":quotes]
+            }
+        }
+        let portfolio: [String:Any] = ["account":["cash":NSDecimalNumber(decimal:cash)],"trades":trades]
+        let prices: [String:Any] = ["snapshots":byDay.keys.sorted().compactMap { byDay[$0] }]
+        return try Dashboard.load(JSONSerialization.data(withJSONObject:portfolio), JSONSerialization.data(withJSONObject:prices))
+    }
+
+    mutating func removeLatest() { _ = entries.popLast() }
+
+    private static func location() throws -> URL {
+        let folder = try FileManager.default.url(for:.applicationSupportDirectory,in:.userDomainMask,appropriateFor:nil,create:true)
+        return folder.appendingPathComponent("personal-ledger-v1.json")
+    }
+    static func read() throws -> Self? {
+        let url = try location()
+        guard FileManager.default.fileExists(atPath:url.path) else { return nil }
+        return try JSONDecoder().decode(Self.self,from:Data(contentsOf:url))
+    }
+    func save() throws {
+        try JSONEncoder().encode(self).write(to:Self.location(),options:[.atomic,.completeFileProtection])
+    }
+}

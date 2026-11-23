@@ -11,6 +11,31 @@ import SwiftUI
     @Published var busy = false
     @Published var generation = UUID()
 
+    @Published private(set) var personal: PersonalLedger?
+
+    func openPersonal(create: Bool = false) throws {
+        let stored = try PersonalLedger.read()
+        guard let ledger = stored ?? (create ? PersonalLedger() : nil) else { return }
+        let model = try ledger.model()
+        if stored == nil { try ledger.save() }
+        reset()
+        personal = ledger
+        dashboard = model
+    }
+
+    func record(_ entry: PersonalLedger.Entry) throws {
+        guard var ledger = personal, !connected else { throw AppFailure("Open your personal portfolio first.") }
+        try ledger.append(entry)
+        try storePersonal(ledger)
+    }
+
+    func storePersonal(_ ledger: PersonalLedger) throws {
+        let model = try ledger.model()
+        try ledger.save()
+        personal = ledger
+        dashboard = model
+    }
+
     private static func newSession() -> URLSession {
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
@@ -23,6 +48,7 @@ import SwiftUI
         session = Self.newSession()
         generation = UUID()
         connected = false
+        personal = nil
         dashboard = nil
         notice = nil
         busy = false
@@ -94,6 +120,7 @@ import SwiftUI
                                       "type":"public-key", "response":fields, "clientExtensionResults":[:]]
         _ = try await request("/auth/login/verify", body:["attemptId":challenge.attemptId, "response":response])
         connected = true
+        personal = nil
         dashboard = nil
         generation = UUID()
         try await reload()

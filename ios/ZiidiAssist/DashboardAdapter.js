@@ -7,7 +7,7 @@ function dashboardModel(portfolioJSON, pricesJSON) {
     const quoted = history.snapshotsByDate(prices.snapshots, s => Object.keys(s.quotes || {}).length);
     const latest = quoted.at(-1) || history.snapshotsByDate(prices.snapshots).at(-1) || {quotes:{}};
     const market = history.snapshotsByDate(prices.snapshots, s =>
-        ["MansaAPI Nairobi Securities Exchange","RapidAPI Nairobi Securities Exchange"].includes(s.source));
+        ["MansaAPI Nairobi Securities Exchange","RapidAPI Nairobi Securities Exchange","Personal ledger"].includes(s.source));
     const {rows, realized} = c.buildPositions(p.trades, latest.quotes);
     const summary = c.summarize(rows, p.account.cash, p.assumptions || {});
     const fees = c.feeStats(p.trades);

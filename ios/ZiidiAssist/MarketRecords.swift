@@ -73,6 +73,7 @@ struct RecordsScreen: View {
     let account: AccountConnection
     @State private var search = ""
     @State private var side = "All"
+    @State private var confirmUndo = false
     @State private var exporting = false
     @State private var exportNotice = ""
     private var filteredTrades: [Dashboard.Trade] {
@@ -83,6 +84,29 @@ struct RecordsScreen: View {
     }
     var body: some View {
         List {
+            if let ledger = account.personal {
+                Section("Personal activity") {
+                    if ledger.entries.isEmpty { Text("Use + to record your first deposit.") }
+                    else {
+                        Button("Remove latest activity", role:.destructive) { confirmUndo = true }
+                            .confirmationDialog("Remove the latest dated entry and recalculate this portfolio?",isPresented:$confirmUndo,titleVisibility:.visible) {
+                                Button("Remove latest entry", role:.destructive) {
+                                    guard var current = account.personal, current.entries.last?.id == ledger.entries.last?.id else { return }
+                                    current.removeLatest()
+                                    do { try account.storePersonal(current) } catch { account.notice = error.localizedDescription }
+                                }
+                            }
+                    }
+                    ForEach(ledger.entries.reversed()) { entry in
+                        VStack(alignment:.leading) {
+                            LabeledContent(entry.kind.rawValue + (entry.symbol.isEmpty ? "" : " · " + entry.symbol),
+                                           value:kes(NSDecimalNumber(decimal:entry.amount).doubleValue))
+                            Text(entry.date + (entry.shares > 0 ? " · " + entry.shares.formatted() + " shares at the displayed price" : ""))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
             Section("Ledger summary") {
                 LabeledContent("Recorded fees",value:kes(data.fees))
                 LabeledContent("Realized gain or loss",value:kes(data.realized))
