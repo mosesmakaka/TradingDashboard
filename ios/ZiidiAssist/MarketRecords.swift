@@ -35,6 +35,7 @@ struct MarketScreen: View {
                                 if let encoded = try? JSONEncoder().encode(next) { saved = encoded }
                             }
                         }
+                        ListingNews(stock:stock)
                         Section("Home Screen widget") {
                             Button("Show this quote in widget") { updateWidget(stock) }
                                 .disabled(stock.price == nil || stock.date == nil)
@@ -44,9 +45,12 @@ struct MarketScreen: View {
                         NavigationLink("Compare recorded prices") { HistoryScreen(points:stock.history,title:stock.ticker) }
                     }.navigationTitle(stock.ticker)
                 } label: {
-                    VStack(alignment:.leading) {
+                    HStack(spacing:12) {
+                        ListingMark(ticker:stock.ticker)
+                        VStack(alignment:.leading) {
                         LabeledContent(stock.ticker,value:stock.price.map(kes) ?? "—")
                         Text(stock.name).font(.caption).foregroundStyle(.secondary)
+                        }
                     }
                 }
             }
@@ -73,6 +77,7 @@ struct RecordsScreen: View {
     let account: AccountConnection
     @State private var search = ""
     @State private var side = "All"
+    @State private var confirmUndo = false
     @State private var exporting = false
     @State private var exportNotice = ""
     private var filteredTrades: [Dashboard.Trade] {
@@ -83,6 +88,29 @@ struct RecordsScreen: View {
     }
     var body: some View {
         List {
+            if let ledger = account.personal {
+                Section("Personal activity") {
+                    if ledger.entries.isEmpty { Text("Use + to record your first deposit.") }
+                    else {
+                        Button("Remove latest activity", role:.destructive) { confirmUndo = true }
+                            .confirmationDialog("Remove the latest dated entry and recalculate this portfolio?",isPresented:$confirmUndo,titleVisibility:.visible) {
+                                Button("Remove latest entry", role:.destructive) {
+                                    guard var current = account.personal, current.entries.last?.id == ledger.entries.last?.id else { return }
+                                    current.removeLatest()
+                                    do { try account.storePersonal(current) } catch { account.notice = error.localizedDescription }
+                                }
+                            }
+                    }
+                    ForEach(ledger.entries.reversed()) { entry in
+                        VStack(alignment:.leading) {
+                            LabeledContent(entry.kind.rawValue + (entry.symbol.isEmpty ? "" : " · " + entry.symbol),
+                                           value:kes(NSDecimalNumber(decimal:entry.amount).doubleValue))
+                            Text(entry.date + (entry.shares > 0 ? " · " + entry.shares.formatted() + " shares at the displayed price" : ""))
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
             Section("Ledger summary") {
                 LabeledContent("Recorded fees",value:kes(data.fees))
                 LabeledContent("Realized gain or loss",value:kes(data.realized))
@@ -331,5 +359,129 @@ private struct TradeCSV: FileDocument {
 
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
         FileWrapper(regularFileWithContents: bytes)
+    }
+}
+
+private struct ListingMark: View {
+    let ticker: String
+    private static let domains = ["KPLC":"kplc.co.ke","SCOM":"safaricom.co.ke","ABSA":"absabank.co.ke"]
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius:12).fill(.teal.opacity(0.13))
+            Text(String(ticker.prefix(4))).font(.caption2.bold()).foregroundStyle(.primary)
+            if let domain = Self.domains[ticker], let url = URL(string:"https://www.google.com/s2/favicons?domain="+domain+"&sz=128") {
+                AsyncImage(url:url) { image in
+                    image.resizable().scaledToFit().padding(6).background(.white).clipShape(.rect(cornerRadius:12))
+                } placeholder: { Color.clear }
+            }
+        }.frame(width:44,height:44).accessibilityHidden(true)
+    }
+}
+
+private struct NewsItem: Identifiable {
+    let title: String
+    let url: URL
+    let date: Date?
+    var id: URL { url }
+}
+
+private final class BusinessFeed: NSObject, XMLParserDelegate {
+    var items: [NewsItem] = []
+    private var fields: [String:String] = [:]
+    private var active = false
+    private var key = ""
+    private let dates: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier:"en_US_POSIX")
+        formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss Z"
+        return formatter
+    }()
+    func parser(_ parser: XMLParser, didStartElement elementName:String, namespaceURI:String?, qualifiedName:String?, attributes:[String:String]) {
+        if elementName == "item" { fields = [:]; active = true }
+        key = elementName
+    }
+    func parser(_ parser: XMLParser, foundCharacters string: String) {
+        if active && ["title","link","pubDate"].contains(key) { fields[key,default:""] += string }
+    }
+    func parser(_ parser: XMLParser, foundCDATA data: Data) {
+        self.parser(parser,foundCharacters:String(decoding:data,as:UTF8.self))
+    }
+    func parser(_ parser: XMLParser, didEndElement elementName:String, namespaceURI:String?, qualifiedName:String?) {
+        key = ""
+        guard elementName == "item" else { return }
+        active = false
+        guard let title = fields["title"]?.trimmingCharacters(in:.whitespacesAndNewlines), !title.isEmpty,
+              let raw = fields["link"]?.trimmingCharacters(in:.whitespacesAndNewlines),
+              let url = URL(string:raw),url.scheme == "https",
+              ["www.businessdailyafrica.com","businessdailyafrica.com"].contains(url.host ?? "") else { return }
+        items.append(NewsItem(title:title,url:url,date:fields["pubDate"].flatMap { dates.date(from:$0.trimmingCharacters(in:.whitespacesAndNewlines)) }))
+    }
+}
+
+private actor NewsDesk {
+    static let shared = NewsDesk()
+    private var cache: (Date,[NewsItem])?
+    func headlines() async throws -> [NewsItem] {
+        if let cache,Date().timeIntervalSince(cache.0)<900 { return cache.1 }
+        let endpoint = URL(string:"https://www.businessdailyafrica.com/service/rss/bd/1939132/feed.rss")!
+        let (data,response) = try await URLSession.shared.data(from:endpoint)
+        guard let http=response as? HTTPURLResponse,(200..<300).contains(http.statusCode),data.count<3_000_000 else { throw AppFailure("Feed unavailable.") }
+        let feed=BusinessFeed(), parser=XMLParser(data:data)
+        parser.delegate=feed
+        guard parser.parse(), !feed.items.isEmpty else { throw AppFailure("Feed unavailable.") }
+        var seen=Set<URL>()
+        let articles=feed.items.filter { seen.insert($0.url).inserted }
+        cache=(Date(),articles)
+        return articles
+    }
+}
+
+private struct ListingNews: View {
+    let stock: Dashboard.Instrument
+    @State private var articles: [NewsItem] = []
+    @State private var status = "Checking Business Daily…"
+    @State private var attempt = 0
+    private var archive: (String,String,String)? {
+        switch stock.ticker {
+        case "ABSA": return ("Absa lifts dividend 17pc on net profit growth to Sh22.9bn","4 Mar 2026","https://www.businessdailyafrica.com/bd/corporate/companies/absa-lifts-dividend-17pc-on-net-profit-growth-to-sh22-9bn-5379836")
+        case "KPLC": return ("Kenya Power dividend up 43pc as profit declines","7 Oct 2025","https://www.businessdailyafrica.com/bd/corporate/industry/kenya-power-dividend-up-43pc-as-profit-declines-5220700")
+        default: return nil
+        }
+    }
+    var body: some View {
+        Section("Related coverage") {
+            ForEach(articles) { story in
+                Link(destination:story.url) {
+                    VStack(alignment:.leading,spacing:5) {
+                        Text(story.title).font(.headline).foregroundStyle(.primary)
+                        Text(["Business Daily",story.date?.formatted(date:.abbreviated,time:.omitted)].compactMap{$0}.joined(separator:" · ")).font(.caption)
+                    }
+                }
+            }
+            if articles.isEmpty { Text(status).font(.subheadline).foregroundStyle(.secondary) }
+            if let archive, let url=URL(string:archive.2), !articles.contains(where: { $0.url == url }) {
+                Link(destination:url) {
+                    VStack(alignment:.leading,spacing:5) {
+                        Text(archive.0).foregroundStyle(.primary)
+                        Text("Business Daily archive · "+archive.1).font(.caption)
+                    }
+                }
+            }
+            if status == "Publisher feed unavailable." {
+                Button("Retry") { attempt += 1 }
+            }
+        }.task(id:stock.ticker+"-"+String(attempt)) {
+            articles=[]; status="Checking Business Daily…"
+            let aliases=["KPLC":["Kenya Power","KPLC"],"SCOM":["Safaricom"],"ABSA":["Absa"],"KCB":["KCB"],"KPC":["Kenya Pipeline"],"EQTY":["Equity Bank","Equity Group"]]
+            let names=(aliases[stock.ticker] ?? []) + (stock.name.count >= 4 ? [stock.name] : [])
+            do {
+                let all=try await NewsDesk.shared.headlines()
+                try Task.checkCancellation()
+                articles=Array(all.filter { story in names.contains { name in
+                    story.title.range(of:"(?i)\\b"+NSRegularExpression.escapedPattern(for:name)+"\\b",options:.regularExpression) != nil
+                } }.prefix(5))
+                status="No matching headlines in the recent feed."
+            } catch { if !Task.isCancelled { status="Publisher feed unavailable." } }
+        }
     }
 }

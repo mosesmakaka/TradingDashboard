@@ -7,6 +7,8 @@ struct DashboardHome: View {
     @StateObject private var account = AccountConnection()
     @ObservedObject private var route = PortfolioNavigation.shared
     @State private var showAccount = false
+    @State private var entrySheet = false
+    @State private var restored = false
     @State private var localSource = "Sample portfolio"
     @Environment(\.scenePhase) private var phase
     var body: some View {
@@ -15,7 +17,7 @@ struct DashboardHome: View {
                 TabView(selection:$route.tab) {
                     Tab("Portfolio", systemImage: "chart.xyaxis.line",value:"portfolio") {
                         NavigationStack {
-                            PortfolioOverview(data: data, source: account.connected ? "Connected account" : localSource)
+                            PortfolioOverview(data: data, source: account.connected ? "Connected account" : account.personal != nil ? "Personal portfolio" : localSource)
                                 .toolbar { accountButton }
                                 .navigationDestination(isPresented:$route.replayRequested) { HistoryScreen(points:data.daily,title:"Portfolio Replay") }
                                 .refreshable { if account.connected { await refresh() } }
@@ -29,8 +31,7 @@ struct DashboardHome: View {
                     LinearGradient(colors: [Color.teal.opacity(0.23), Color(uiColor: .systemBackground)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
                     VStack(alignment: .leading, spacing: 16) {
-                        Image(systemName: "chart.xyaxis.line")
-                            .font(.largeTitle).foregroundStyle(.teal).accessibilityHidden(true)
+                        Image("PortfolioGlass.jpg").resizable().scaledToFill().frame(maxWidth:.infinity).frame(height:150).clipped().clipShape(.rect(cornerRadius:18)).accessibilityHidden(true)
                         Text("Ziidi Assist").font(.system(.largeTitle, design: .rounded).bold())
                         Text("Your Nairobi Securities Exchange portfolio").foregroundStyle(.secondary)
                         Divider()
@@ -38,8 +39,11 @@ struct DashboardHome: View {
                             Button("Reload portfolio") { Task { await refresh() } }
                                 .buttonStyle(.glassProminent)
                         } else {
+                            Button("Open my portfolio", systemImage: "wallet.bifold") {
+                                do { try account.openPersonal(create:true) } catch { account.notice = error.localizedDescription }
+                            }.buttonStyle(.glassProminent)
                             Button("Open sample portfolio", systemImage: "chart.bar.xaxis") { sample() }
-                                .buttonStyle(.glassProminent)
+                                .buttonStyle(.glass)
                         }
                         Button("Account and data", systemImage: "person.crop.circle") { showAccount = true }
                             .buttonStyle(.glass)
@@ -55,12 +59,25 @@ struct DashboardHome: View {
                 Task { await refresh() }
             }
         }
+        .task {
+            guard !restored else { return }
+            restored = true
+            do { try account.openPersonal() } catch { account.notice = error.localizedDescription }
+        }
+        .sheet(isPresented:$entrySheet) { LedgerEntryForm(account:account) }
         .tint(.teal)
         .overlay { if phase != .active { Rectangle().fill(.background).ignoresSafeArea().overlay { Label("Ziidi Assist", systemImage:"lock.fill") } } }
         .sheet(isPresented: $showAccount) { AccountScreen(account: account, localSource: $localSource) }
         .alert("Ziidi Assist", isPresented: Binding(get: { account.notice != nil && !showAccount }, set: { if !$0 { account.notice = nil } })) { Button("OK") {} } message: { Text(account.notice ?? "") }
     }
-    private var accountButton: some View { Button("Account", systemImage:"person.crop.circle") { showAccount = true } }
+    @ToolbarContentBuilder private var accountButton: some ToolbarContent {
+        if account.personal != nil {
+            ToolbarItem(placement:.topBarTrailing) {
+                Button("Record activity",systemImage:"plus") { entrySheet = true }
+            }
+        }
+        ToolbarItem(placement:.topBarTrailing) { Button("Account",systemImage:"person.crop.circle") { showAccount = true } }
+    }
     private func refresh() async {
         do { try await account.reload() } catch { account.notice = error.localizedDescription }
     }
@@ -84,6 +101,8 @@ private struct AccountScreen: View {
     @State private var accountSpecific = false
     @State private var email = ""
     @State private var importing = false
+    @State private var exportingLedger = false
+    @State private var restoringLedger = false
     var body: some View {
         NavigationStack {
             Form {
@@ -98,6 +117,36 @@ private struct AccountScreen: View {
                         } }
                     }
                 } else {
+                    if let ledger = account.personal {
+                        Section("Personal portfolio backup") {
+                            Button("Save backup to Files") { exportingLedger = true }
+                                .fileExporter(isPresented:$exportingLedger,document:LedgerBackup(ledger:ledger),contentType:.json,defaultFilename:"Ziidi-Personal-Portfolio") { result in
+                                    if case .failure(let error) = result { account.notice = error.localizedDescription }
+                                }
+                            if ledger.entries.isEmpty {
+                                Button("Restore a backup from Files") { restoringLedger = true }
+                                    .fileImporter(isPresented:$restoringLedger,allowedContentTypes:[.json]) { result in
+                                        run {
+                                            let url = try result.get()
+                                            let access = url.startAccessingSecurityScopedResource()
+                                            defer { if access { url.stopAccessingSecurityScopedResource() } }
+                                            let bytes = try Data(contentsOf:url)
+                                            let source = try JSONDecoder().decode(PersonalLedger.self,from:bytes)
+                                            var validated = PersonalLedger()
+                                            var seen = Set<UUID>()
+                                            for entry in source.entries {
+                                                guard seen.insert(entry.id).inserted else { throw AppFailure("Duplicate entry in backup.") }
+                                                try validated.append(entry)
+                                            }
+                                            try account.storePersonal(validated)
+                                        }
+                                    }
+                            }
+                        }
+                    }
+                    if account.personal == nil {
+                        Button("Open my on-device portfolio") { run { try account.openPersonal(create:true) } }
+                    }
                     Section("Existing dashboard passkey") {
                         Toggle("Account-specific passkey", isOn: $accountSpecific)
                         if accountSpecific {
@@ -165,14 +214,19 @@ private struct PortfolioOverview: View {
         List {
             Section {
                 VStack(alignment:.leading, spacing:9) {
-                    Text(source).font(.caption.bold()).foregroundStyle(.teal)
+                    Text(source).font(.caption.bold()).foregroundStyle(.white.opacity(0.9))
                     Text(balance).font(.system(.largeTitle, design:.rounded).bold()).minimumScaleFactor(0.65)
                     Text("Account value · " + (data.date ?? "No saved session")).font(.subheadline)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 12)
-                .listRowBackground(LinearGradient(colors: [.teal.opacity(0.18), Color(uiColor: .secondarySystemGroupedBackground)],
-                                                  startPoint: .topLeading, endPoint: .bottomTrailing))
+                .foregroundStyle(.white)
+                .listRowBackground(GeometryReader { area in
+                    Image("PortfolioGlass.jpg").resizable().scaledToFill()
+                        .frame(width:area.size.width,height:area.size.height).clipped()
+                        .overlay(LinearGradient(colors:[.black.opacity(0.76),.black.opacity(0.36),.clear],startPoint:.leading,endPoint:.trailing))
+                        .accessibilityHidden(true)
+                })
                 if let fxDate=data.fxDate {
                     Picker("Display currency", selection:$currency) {
                         Text("KES").tag("KES")
@@ -402,5 +456,84 @@ private struct PurchasePreview: View {
                 }
             } else { Text("Enter a whole number of shares, a positive price and a nonnegative fee.") }
         }.navigationTitle("Purchase preview").navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private struct LedgerEntryForm: View {
+    @ObservedObject var account: AccountConnection
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
+    @State private var activityDate = Date()
+    @State private var kind = PersonalLedger.Kind.deposit
+    @State private var symbol = ""
+    @State private var shares = ""
+    @State private var amount = ""
+    @State private var fee = "0"
+    @State private var errorText = ""
+
+    private var isTrade: Bool { kind == .buy || kind == .sell }
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Portfolio record") {
+                    DatePicker("Nairobi date",selection:$activityDate,in:...Date(),displayedComponents:.date)
+                        .environment(\.timeZone,TimeZone(identifier:"Africa/Nairobi")!)
+                    Picker("Activity",selection:$kind) {
+                        ForEach(PersonalLedger.Kind.allCases,id:\.self) { Text($0.rawValue).tag($0) }
+                    }
+                    if isTrade || kind == .quote {
+                        TextField("Ticker",text:$symbol).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                    }
+                    if isTrade { TextField("Number of shares",text:$shares).keyboardType(.numberPad) }
+                    TextField(isTrade || kind == .quote ? "Price per share (KSh)" : "Amount (KSh)",text:$amount).keyboardType(.decimalPad)
+                    if isTrade { TextField("Total fee (KSh)",text:$fee).keyboardType(.decimalPad) }
+                }
+                if let ledger = account.personal {
+                    LabeledContent("Available cash", value:kes(NSDecimalNumber(decimal:ledger.cash).doubleValue))
+                }
+                Text("Saved to your portfolio on this iPhone. Trades and manual quotes update the last recorded price.").font(.footnote)
+                if !errorText.isEmpty { Text(errorText).foregroundStyle(.orange) }
+            }.navigationTitle("Record activity")
+                .toolbar {
+                    ToolbarItem(placement:.cancellationAction) { Button("Cancel") { dismiss() } }
+                    ToolbarItem(placement:.confirmationAction) { Button("Save") { save() } }
+                }
+        }
+    }
+
+    private func decimal(_ input:String) -> Decimal? {
+        let clean = input.trimmingCharacters(in:.whitespacesAndNewlines)
+            .replacingOccurrences(of:locale.decimalSeparator ?? ".",with:".")
+        guard clean.range(of:"^[0-9]+([.][0-9]{1,2})?$",options:.regularExpression) != nil else { return nil }
+        return Decimal(string:clean,locale:Locale(identifier:"en_US_POSIX"))
+    }
+    private func save() {
+        do {
+            guard let value = decimal(amount), let fees = decimal(isTrade ? fee : "0") else {
+                throw AppFailure("Enter an amount in KSh with up to two decimal places.")
+            }
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier:"en_US_POSIX")
+            formatter.timeZone = TimeZone(identifier:"Africa/Nairobi")
+            formatter.dateFormat = "yyyy-MM-dd"
+            try account.record(.init(id:UUID(),date:formatter.string(from:activityDate),kind:kind,
+                symbol:(isTrade || kind == .quote) ? symbol.trimmingCharacters(in:.whitespacesAndNewlines).uppercased() : "",
+                shares:isTrade ? Int(shares) ?? 0 : 0,amount:value,fee:fees))
+            dismiss()
+        } catch { errorText = error.localizedDescription }
+    }
+}
+
+private struct LedgerBackup: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+    let ledger: PersonalLedger
+
+    init(ledger: PersonalLedger) { self.ledger = ledger }
+    init(configuration: ReadConfiguration) throws {
+        guard let data = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
+        ledger = try JSONDecoder().decode(PersonalLedger.self,from:data)
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents:try JSONEncoder().encode(ledger))
     }
 }

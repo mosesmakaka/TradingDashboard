@@ -4,9 +4,15 @@ Open ZiidiAssist.xcodeproj and select the ZiidiAssist scheme. The minimum deploy
 
 ## Data sources
 
-The sample runs entirely on-device. Account and data also accepts the dashboard's portfolio.json and prices.json together through Files. These contain private data. The app retains portfolio data in memory and saves only explicitly pinned market symbols in device preferences. Kill the app or select Close local portfolio to discard a local session.
+The sample runs entirely on-device. Account and data also accepts the dashboard's portfolio.json and prices.json together through Files. These contain private data. The app keeps imported file previews in memory. The personal portfolio is stored separately on this iPhone. Kill the app or select Close local portfolio to discard a local session.
 
 The app bundles the repository's pure calculation and market-history scripts by reference. Those two JavaScript resources execute in JavaScriptCore. The app reads only its own synthetic fixtures at build time. Dashboard browsing, charts, records, and controls are implemented in SwiftUI.
+
+## Personal portfolio
+
+Open **My portfolio** on the welcome screen and use **+** to record a deposit, withdrawal, buy, sell or manual quote. Dates use Nairobi time. Historical entries must leave later cash balances and share quantities valid. The ledger reopens on launch and uses the dashboard’s shared valuation engine. Its last recorded prices come from trades and manually entered quotes.
+
+Records shows the full activity history and supports removing the latest dated entry after confirmation. In **Account and data**, save a JSON backup to Files or restore one into an empty personal portfolio. This on-device ledger is separate from the connected Worker account and session-only file previews.
 
 ## Connected account setup
 
