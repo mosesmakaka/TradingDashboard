@@ -351,6 +351,11 @@ function quoteSnapshot(cache, provider) {
   };
 }
 
+function instant(value) {
+  const time = Date.parse(value);
+  return Number.isFinite(time) ? time : -Infinity;
+}
+
 function mergeSnapshots(prices, snapshots) {
   if (!prices || !Array.isArray(prices.snapshots)) {
     throw marketError("The account’s stored prices are invalid.", 500, "ACCOUNT_PRICES_INVALID");
@@ -359,7 +364,9 @@ function mergeSnapshots(prices, snapshots) {
   for (const snapshot of [...prices.snapshots, ...snapshots]) {
     const key = snapshot.date + "/" + snapshot.source;
     const previous = bySession.get(key);
-    if (!previous || (snapshot.asOf || snapshot.timestamp || "") >= (previous.asOf || previous.timestamp || "")) {
+    const time = instant(snapshot.asOf || snapshot.timestamp);
+    const previousTime = instant(previous?.asOf || previous?.timestamp);
+    if (!previous || time > previousTime || (time === previousTime && instant(snapshot.cachedAt) >= instant(previous.cachedAt))) {
       bySession.set(key, snapshot);
     }
   }
@@ -369,9 +376,9 @@ function mergeSnapshots(prices, snapshots) {
 async function archiveSnapshot(env, snapshot) {
   await env.DB.prepare(`INSERT INTO app_meta (key, value) VALUES (?, ?)
     ON CONFLICT(key) DO UPDATE SET value = excluded.value
-    WHERE json_extract(excluded.value, '$.asOf') > json_extract(app_meta.value, '$.asOf')
-       OR (json_extract(excluded.value, '$.asOf') = json_extract(app_meta.value, '$.asOf')
-         AND json_extract(excluded.value, '$.cachedAt') > json_extract(app_meta.value, '$.cachedAt'))`)
+    WHERE COALESCE(julianday(json_extract(excluded.value, '$.asOf')), -1) > COALESCE(julianday(json_extract(app_meta.value, '$.asOf')), -1)
+       OR (COALESCE(julianday(json_extract(excluded.value, '$.asOf')), -1) = COALESCE(julianday(json_extract(app_meta.value, '$.asOf')), -1)
+         AND COALESCE(julianday(json_extract(excluded.value, '$.cachedAt')), -1) > COALESCE(julianday(json_extract(app_meta.value, '$.cachedAt')), -1))`)
     .bind("nse-day/" + snapshot.date, JSON.stringify(snapshot)).run();
 }
 

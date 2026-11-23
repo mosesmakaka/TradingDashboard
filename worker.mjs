@@ -5,6 +5,7 @@ import {
   verifyRegistrationResponse
 } from "@simplewebauthn/server";
 import { portfolioEvidence, generateAnswer } from "./scripts/portfolio-assistant.mjs";
+import { mobileAuth } from "./scripts/mobile-auth.mjs";
 import marketData from "./scripts/market-data.js";
 import mpesaImport from "./scripts/mpesa-import.js";
 
@@ -133,16 +134,8 @@ async function seedData(env, request) {
     if (!asset.ok) { throw new Error("Could not load the initial " + name + " data asset."); }
     const text = await asset.text();
     JSON.parse(text);
-    const sourceHash = await digest(text);
-    const old = await db(env, "SELECT value FROM app_meta WHERE key = ?", name + "_source_hash").first();
-    const existing = await db(env, "SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = ?", OWNER_ID, name).first();
-    if ((old && old.value !== sourceHash) || (!old && !existing)) {
-      await db(env, "INSERT INTO user_dashboard_data (user_id, key, value) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value",
-        OWNER_ID, name, text).run();
-    }
-    if (!old || old.value !== sourceHash) {
-      await db(env, "INSERT INTO app_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", name + "_source_hash", sourceHash).run();
-    }
+    // Bundled fixtures initialize new rows only. A release must never overwrite a live ledger.
+    await db(env, "INSERT OR IGNORE INTO user_dashboard_data (user_id, key, value) VALUES (?, ?, ?)", OWNER_ID, name, text).run();
   }
 }
 
@@ -212,7 +205,7 @@ async function session(env, request) {
   const id = cookieValue(request, cookieName(request));
   if (!id) { return null; }
   const hash = await digest(id);
-  const found = await db(env, "SELECT user_id, credential_id, expires_at FROM sessions WHERE token_hash = ?", hash).first();
+  const found = await db(env, "SELECT user_id, credential_id, expires_at FROM sessions WHERE token_hash = ? AND EXISTS (SELECT 1 FROM credentials c JOIN users u ON u.id=c.user_id WHERE u.status='active' AND c.id=sessions.credential_id AND c.user_id=sessions.user_id)", hash).first();
   if (!found) { return null; }
   if (found.expires_at <= Date.now()) {
     await db(env, "DELETE FROM sessions WHERE token_hash = ?", hash).run();
@@ -300,6 +293,7 @@ async function consumeEmailQuota(env, action, subject, limit) {
 
 async function routeAuth(request, env, url) {
   const path = url.pathname;
+  if (path.startsWith("/auth/mobile/")) return mobileAuth(request, env, url, { db, json, token, digest, session, bodyJson, createSession });
   const setupToken = env.AUTH_SETUP_TOKEN || "";
   if (path === "/auth/status" && request.method === "GET") {
     const row = await db(env, "SELECT COUNT(*) AS total FROM credentials WHERE user_id = ?", OWNER_ID).first();
@@ -633,7 +627,7 @@ async function routeAuth(request, env, url) {
     const body = await bodyJson(request);
     const count = await db(env, "SELECT COUNT(*) AS total FROM credentials WHERE user_id = ?", current.userId).first();
     if (count.total <= 1) { return json(409, { error: "The last passkey cannot be revoked. Add another first." }); }
-    const deleted = await db(env, "DELETE FROM credentials WHERE id = ? AND user_id = ? RETURNING id",
+    const deleted = await db(env, "DELETE FROM credentials WHERE id = ? AND user_id = ? AND EXISTS (SELECT 1 FROM credentials other WHERE other.user_id = credentials.user_id AND other.id <> credentials.id) RETURNING id",
       body.id, current.userId).first();
     if (!deleted) { return json(404, { error: "Passkey not found." }); }
     await db(env, "DELETE FROM sessions WHERE credential_id = ? AND user_id = ?", deleted.id, current.userId).run();
@@ -823,7 +817,7 @@ export default {
           const question = typeof body?.question === "string" ? body.question.trim() : "";
           if (!question || question.length > 1200) { return withSecurityHeaders(request, json(400, { error: "Enter a question of up to 1,200 characters." })); }
           const [portfolio, prices] = await Promise.all(["portfolio", "prices"].map(key => getData(env, current.userId, key)));
-          const evidence = portfolioEvidence(portfolio, prices, question);
+          const evidence = portfolioEvidence(portfolio, await marketData.withMarketHistory(env, prices), question);
           const text = await generateAnswer(env.AI, question, evidence);
           return withSecurityHeaders(request, json(200, { text, asOf: evidence.quoteDate, model: "gpt-oss-20b" }));
         }

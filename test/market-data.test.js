@@ -326,3 +326,12 @@ test("per-stock timestamps survive normalization when a feed contains mixed sess
     assert.equal(result.quotes.AAA.asOf, older);
   }
 });
+
+test("same-session quote revisions compare instants across UTC offsets", async () => {
+  const date = "2026-10-13", source = "provider";
+  const latest = { date, source, asOf: date + "T13:00:00Z", quotes: {} };
+  const older = { date, source, asOf: date + "T15:00:00+03:00", quotes: {} };
+  const env = { DB: { prepare: () => ({ all: () => ({ results: [{ value: JSON.stringify(older) }] }) }) } };
+  const merged = await marketData.withMarketHistory(env, { snapshots: [latest] });
+  assert.deepEqual(merged.snapshots, [latest]);
+});

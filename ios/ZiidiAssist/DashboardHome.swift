@@ -96,10 +96,8 @@ struct DashboardHome: View {
 private struct AccountScreen: View {
     @ObservedObject var account: AccountConnection
     @Binding var localSource: String
-    @Environment(\.authorizationController) private var controller
+    @Environment(\.webAuthenticationSession) private var browser
     @Environment(\.dismiss) private var dismiss
-    @State private var accountSpecific = false
-    @State private var email = ""
     @State private var importing = false
     @State private var exportingLedger = false
     @State private var restoringLedger = false
@@ -148,12 +146,8 @@ private struct AccountScreen: View {
                         Button("Open my on-device portfolio") { run { try account.openPersonal(create:true) } }
                     }
                     Section("Existing dashboard passkey") {
-                        Toggle("Account-specific passkey", isOn: $accountSpecific)
-                        if accountSpecific {
-                            TextField("Email (leave blank for original owner)", text: $email).keyboardType(.emailAddress).textInputAutocapitalization(.never)
-                        }
                         Button("Sign in with passkey", systemImage:"person.badge.key") { run {
-                            try await account.signIn(using: controller, email: email, discover: !accountSpecific)
+                            try await account.signIn(using: browser)
                         } }
                     }
                     Section("Open local dashboard data") {
