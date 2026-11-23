@@ -13,3 +13,17 @@ test("a backdated sale preserves the inventory needed for a later recorded sale"
   assert.throws(() => reconcile(portfolio, [{ action: "trade", id: "sale", ticker: "ABC", side: "sell", qty: 2, price: 10 }], { ABC: {} }), /greater than the shares held/);
   assert.equal(portfolio.trades.length, 2);
 });
+
+test("import removal refuses dependent stock and cash movements atomically", () => {
+  const {deleteImports} = require("../scripts/mpesa-import");
+  const portfolio = {account:{cash:10},trades:[
+    {id:"import",ticker:"ABC",date:"2026-01-01",qty:3,side:"buy"},
+    {id:"later",ticker:"ABC",date:"2026-01-02",qty:2,side:"sell"}
+  ],mpesaImports:[{reconciliation:{status:"trade",tradeId:"import"}},{reconciliation:{status:"cash",appliedMinor:2000}}]};
+  for (const condition of ["shares","cash"]) {
+    if (condition === "cash") portfolio.trades.pop();
+    const before = structuredClone(portfolio);
+    assert.throws(()=>deleteImports(portfolio),{status:409});
+    assert.deepEqual(portfolio,before);
+  }
+});

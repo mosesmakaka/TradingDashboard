@@ -394,6 +394,13 @@ test("server: new accounts are isolated from each other and the migrated owner p
   }
   try {
     let firstCookie = await createAccount("one@example.test", "one-passkey");
+    const researchHeaders = {origin, cookie:firstCookie};
+    const catalog = await request(port, "GET", "/api/v1/research", undefined, researchHeaders);
+    assert.equal(JSON.parse(catalog.body).tools.length,15);
+    const emptySizing = await request(port, "POST", "/api/v1/research/position-size",
+      JSON.stringify({entry:10,stop:9,riskBudget:1000,feePct:0}), researchHeaders);
+    assert.equal(emptySizing.status,200);
+    assert.equal(JSON.parse(emptySizing.body).result.shares,0);
     const firstState = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
     const firstUser = firstState.credentials.find((credential) => credential.id === "one-passkey").userId;
     async function authPost(path, payload, cookie) {
@@ -550,6 +557,16 @@ test("worker: data routes select only the tenant bound to the session", async ()
     assert.equal(response.status, 200);
     return response.json();
   }
+  for (const [token, shares] of [["session-one",11],["session-two",22]]) {
+    const report = await worker.fetch(new Request("https://portfolio.example/api/v1/research/position-size", {
+      method:"POST", headers:{cookie:"__Host-admin_session="+token,origin:"https://portfolio.example"},
+      body:JSON.stringify({entry:10,stop:9,riskBudget:1000,feePct:0})
+    }),env);
+    assert.equal(report.status,200);
+    assert.equal((await report.json()).result.shares,shares);
+  }
+  const anonymous = await worker.fetch(new Request("https://portfolio.example/api/v1/research"),env);
+  assert.equal(anonymous.status,401);
   const health = await worker.fetch(new Request("https://portfolio.example/api/health", {
     headers: { cookie: "__Host-admin_session=session-one" }
   }), env);

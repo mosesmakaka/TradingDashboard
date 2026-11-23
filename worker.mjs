@@ -6,6 +6,7 @@ import {
 } from "@simplewebauthn/server";
 import { portfolioEvidence, generateAnswer } from "./scripts/portfolio-assistant.mjs";
 import { mobileAuth } from "./scripts/mobile-auth.mjs";
+import research from "./scripts/research/index.js";
 import marketData from "./scripts/market-data.js";
 import mpesaImport from "./scripts/mpesa-import.js";
 
@@ -738,6 +739,20 @@ export default {
             refresh: marketStatus.available,
             marketData: marketStatus
           }));
+        }
+        if (url.pathname === research.prefix || url.pathname.startsWith(research.prefix + "/")) {
+          const report = await research.handle({
+            path: url.pathname, method: request.method, trusted: sameOrigin(request),
+            readBody: () => bodyJson(request, 4096),
+            load: async () => {
+              await ensureUserData(env, request, current.userId);
+              const [portfolio, prices] = await Promise.all([
+                getData(env, current.userId, "portfolio"), getData(env, current.userId, "prices")
+              ]);
+              return { portfolio, prices: await marketData.withMarketHistory(env, prices) };
+            }
+          });
+          return withSecurityHeaders(request, json(200, report));
         }
         await ensureUserData(env, request, current.userId);
         if (url.pathname === "/api/refresh" && request.method === "POST") {

@@ -1,0 +1,52 @@
+"use strict";
+const {test} = require("node:test");
+const assert = require("node:assert/strict");
+const {handle,prefix} = require("../scripts/research");
+const portfolio = {account:{cash:120, currency:"KES"}, trades:[{ticker:"AAA",qty:3,price:10,total:33,date:"2026-01-01"}],
+  orderBook:{ticker:"AAA",capturedAt:"fixture",offers:[[14,4],[12,1]],bids:[[10,3],[11,1]]}};
+const prices = {snapshots:[10,12,9,10,11,13].map((price,i) => ({date:"2026-01-0"+(i+1),source:"fixture",quotes:{AAA:{price},BBB:{price:price*2}}}))};
+function request(tool,input={}, options={}) {
+  return handle({path:prefix+"/"+tool, method:"POST",trusted:true,readBody:()=>input,load:()=>({portfolio,prices}),...options});
+}
+const ticker="AAA", benchmark="BBB", periods=5;
+const cases = [
+  ["breadth",{}, r=>assert.equal(r.advances,2)],
+  ["movers",{}, r=>assert.deepEqual(r.rows.map(x=>x.ticker),["AAA","BBB"])],
+  ["momentum",{ticker,periods}, r=>assert.ok(Math.abs(r.changePct-30)<1e-9)],
+  ["drawdown",{ticker,periods}, r=>assert.equal(r.maxDrawdownPct,25)],
+  ["breakout",{ticker,periods},r=>assert.equal(r.signal,"above")],
+  ["relative-strength",{ticker,benchmark,periods},r=>assert.equal(r.excessPercentagePoints,0)],
+  ["correlation",{ticker,benchmark,periods},r=>assert.equal(r.correlation,1)],
+  ["concentration",{},r=>assert.equal(r.effectiveHoldings,1)],
+  ["stress",{ticker,shockPct:-20},r=>assert.equal(r.stressedEquity,151.2)],
+  ["exit-targets",{feePct:0,returnPct:10},r=>assert.ok(Math.abs(r.rows[0].targetPrice-12.1)<1e-9)],
+  ["allocation-drift",{ticker,targetPct:50},r=>assert.equal(r.wholeShareGap,3)],
+  ["position-size",{entry:10,stop:9,riskBudget:4,feePct:1},r=>assert.deepEqual([r.shares,r.entryCost],[3,30.3])],
+  ["reward-risk",{entry:10,stop:9,target:13,feePct:0},r=>assert.equal(r.rewardRisk,3)],
+  ["book-fill",{ticker,side:"buy",quantity:7},r=>assert.deepEqual([r.filled,r.remaining,r.gross],[5,2,68])],
+  ["order-preview",{ticker,side:"sell",quantity:4,price:10,feePct:2},r=>assert.deepEqual([r.cashAfter,r.inventoryAvailable],[159.2,false])]
+];
+for (const [tool,input,check] of cases) test(tool,async()=>check((await request(tool,input)).result));
+test("catalog and validation run before tenant reads",async()=>{
+  const load=()=>assert.fail("unexpected tenant read");
+  assert.equal((await handle({path:prefix,method:"GET",load})).tools.length,cases.length);
+  for (const [tool,input,options,status] of [
+    ["momentum",{ticker,periods:1.2},{},400],["breadth",{}, {trusted:false},403],
+    ["drawdown",{}, {method:"GET"},405],["constructor",{}, {},404],["stress",{userId:"other"}, {},400]
+  ]) await assert.rejects(request(tool,input,{load,...options}),{status});
+});
+test("stale quotes and short histories produce explicit gaps",async()=>{
+  const snapshots=structuredClone(prices.snapshots);
+  snapshots.at(-1).quotes.AAA.asOf="2026-01-05";
+  const load=()=>({portfolio,prices:{snapshots}});
+  assert.deepEqual((await request("concentration",{},{load})).result,{status:"missing_valuation",missing:["AAA"]});
+  assert.equal((await request("drawdown",{ticker,periods},{load})).result.status,"missing_quotes");
+  assert.equal((await request("momentum",{ticker,periods:6},{load})).result.status,"insufficient_history");
+});
+test("same-date revisions preserve symbols and resolve overlapping prices by instant",async()=>{
+  const snapshots=[...prices.snapshots,{date:"2026-01-06",source:"revision",asOf:"2026-01-06T21:30:00+03:00",quotes:{AAA:{price:15}}}];
+  const load=()=>({portfolio,prices:{snapshots}});
+  const report=await request("movers",{},{load});
+  assert.deepEqual(report.result.rows.map(row=>row.price),[15,26]);
+  assert.deepEqual(report.sources.sort(),["fixture","revision"]);
+});
