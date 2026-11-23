@@ -140,7 +140,12 @@ struct PersonalLedger: Codable {
             }
         }
         let portfolio: [String:Any] = ["account":["cash":NSDecimalNumber(decimal:cash)],"trades":trades]
-        let prices: [String:Any] = ["snapshots":byDay.keys.sorted().compactMap { byDay[$0] }]
+        let reference = [
+            "SCOM":["name":"Safaricom PLC"], "KPLC":["name":"Kenya Power and Lighting Company"],
+            "ABSA":["name":"Absa Bank Kenya PLC"], "KCB":["name":"KCB Group PLC"],
+            "KPC":["name":"Kenya Pipeline Company"], "EQTY":["name":"Equity Group Holdings"]
+        ]
+        let prices: [String:Any] = ["stocks":reference,"snapshots":byDay.keys.sorted().compactMap { byDay[$0] }]
         return try Dashboard.load(JSONSerialization.data(withJSONObject:portfolio), JSONSerialization.data(withJSONObject:prices))
     }
 

@@ -31,8 +31,7 @@ struct DashboardHome: View {
                     LinearGradient(colors: [Color.teal.opacity(0.23), Color(uiColor: .systemBackground)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
                     VStack(alignment: .leading, spacing: 16) {
-                        Image(systemName: "chart.xyaxis.line")
-                            .font(.largeTitle).foregroundStyle(.teal).accessibilityHidden(true)
+                        Image("PortfolioGlass.jpg").resizable().scaledToFill().frame(maxWidth:.infinity).frame(height:150).clipped().clipShape(.rect(cornerRadius:18)).accessibilityHidden(true)
                         Text("Ziidi Assist").font(.system(.largeTitle, design: .rounded).bold())
                         Text("Your Nairobi Securities Exchange portfolio").foregroundStyle(.secondary)
                         Divider()
@@ -215,14 +214,19 @@ private struct PortfolioOverview: View {
         List {
             Section {
                 VStack(alignment:.leading, spacing:9) {
-                    Text(source).font(.caption.bold()).foregroundStyle(.teal)
+                    Text(source).font(.caption.bold()).foregroundStyle(.white.opacity(0.9))
                     Text(balance).font(.system(.largeTitle, design:.rounded).bold()).minimumScaleFactor(0.65)
                     Text("Account value · " + (data.date ?? "No saved session")).font(.subheadline)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.vertical, 12)
-                .listRowBackground(LinearGradient(colors: [.teal.opacity(0.18), Color(uiColor: .secondarySystemGroupedBackground)],
-                                                  startPoint: .topLeading, endPoint: .bottomTrailing))
+                .foregroundStyle(.white)
+                .listRowBackground(GeometryReader { area in
+                    Image("PortfolioGlass.jpg").resizable().scaledToFill()
+                        .frame(width:area.size.width,height:area.size.height).clipped()
+                        .overlay(LinearGradient(colors:[.black.opacity(0.76),.black.opacity(0.36),.clear],startPoint:.leading,endPoint:.trailing))
+                        .accessibilityHidden(true)
+                })
                 if let fxDate=data.fxDate {
                     Picker("Display currency", selection:$currency) {
                         Text("KES").tag("KES")
