@@ -401,6 +401,13 @@ test("server: new accounts are isolated from each other and the migrated owner p
       JSON.stringify({entry:10,stop:9,riskBudget:1000,feePct:0}), researchHeaders);
     assert.equal(emptySizing.status,200);
     assert.equal(JSON.parse(emptySizing.body).result.shares,0);
+    const ledgerEntry = {id:"opening",date:"2026-01-01",type:"opening",cashMinor:500,holdings:{}};
+    for (const expected of [201,200]) {
+      const saved = await request(port,"POST","/api/v1/ledger/entries",JSON.stringify(ledgerEntry),researchHeaders);
+      assert.equal(saved.status,expected);
+    }
+    const historical = await request(port,"GET","/api/v1/ledger/performance?from=2026-01-01&to=2026-01-03",undefined,researchHeaders);
+    assert.equal(JSON.parse(historical.body).points.at(-1).equityMinor,500);
     const firstState = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
     const firstUser = firstState.credentials.find((credential) => credential.id === "one-passkey").userId;
     async function authPost(path, payload, cookie) {
@@ -565,6 +572,17 @@ test("worker: data routes select only the tenant bound to the session", async ()
     assert.equal(report.status,200);
     assert.equal((await report.json()).result.shares,shares);
   }
+  const stored = JSON.parse(DB.data.get("user-one:portfolio").value);
+  stored.performanceLedger=[{id:"statement",type:"opening",date:"2026-10-01",cashMinor:100,holdings:{}}];
+  DB.data.set("user-one:portfolio",{value:JSON.stringify(stored)});
+  for (const [token,count] of [["session-one",1],["session-two",0]]) {
+    const entries = await worker.fetch(new Request("https://portfolio.example/api/v1/ledger/entries", {
+      headers:{cookie:"__Host-admin_session="+token}
+    }),env);
+    assert.equal(entries.status,200);
+    assert.equal((await entries.json()).entries.length,count);
+  }
+  DB.data.set("user-one:portfolio",{value:JSON.stringify(users[0].portfolio)});
   const anonymous = await worker.fetch(new Request("https://portfolio.example/api/v1/research"),env);
   assert.equal(anonymous.status,401);
   const health = await worker.fetch(new Request("https://portfolio.example/api/health", {

@@ -6,6 +6,7 @@ import {
 } from "@simplewebauthn/server";
 import { portfolioEvidence, generateAnswer } from "./scripts/portfolio-assistant.mjs";
 import { mobileAuth } from "./scripts/mobile-auth.mjs";
+import ledger from "./scripts/performance-ledger.js";
 import research from "./scripts/research/index.js";
 import marketData from "./scripts/market-data.js";
 import mpesaImport from "./scripts/mpesa-import.js";
@@ -739,6 +740,21 @@ export default {
             refresh: marketStatus.available,
             marketData: marketStatus
           }));
+        }
+        if (url.pathname.startsWith(ledger.prefix + "/")) {
+          await ensureUserData(env, request, current.userId);
+          const result = await ledger.handle({
+            url, method: request.method, trusted: sameOrigin(request), readBody: () => bodyJson(request, 32768),
+            loadPortfolio: () => getData(env, current.userId, "portfolio"),
+            loadPrices: async () => marketData.withMarketHistory(env, await getData(env, current.userId, "prices")),
+            writeEntry: async entry => {
+              const record = await getPortfolioRecord(env, current.userId);
+              const applied = ledger.append(record.portfolio, entry);
+              if (applied.created) await savePortfolio(env, current.userId, record.raw, record.portfolio);
+              return applied;
+            }
+          });
+          return withSecurityHeaders(request,json(result.status,result.body));
         }
         if (url.pathname === research.prefix || url.pathname.startsWith(research.prefix + "/")) {
           const report = await research.handle({
