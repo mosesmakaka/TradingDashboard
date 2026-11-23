@@ -197,10 +197,20 @@ function deleteImports(portfolio) {
       importedTradeIds.add(reconciliation.tradeId);
     }
   });
-  if (reversedCash) {
-    portfolio.account.cash = (Math.round(Number(portfolio.account.cash) * 100) - reversedCash) / 100;
+  const kept = portfolio.trades.filter(trade => !importedTradeIds.has(trade.id));
+  const affected = new Set(portfolio.trades.filter(trade => importedTradeIds.has(trade.id)).map(trade => trade.ticker));
+  const balances = new Map();
+  for (const trade of kept.filter(row => affected.has(row.ticker)).sort((a,b) => a.date.localeCompare(b.date))) {
+    const balance = (balances.get(trade.ticker) || 0) + (trade.side === "sell" ? -trade.qty : Number(trade.qty));
+    if (balance < 0) throw failure("A remaining sale depends on imported shares. Review that sale before removing the import.",409);
+    balances.set(trade.ticker,balance);
   }
-  portfolio.trades = portfolio.trades.filter((trade) => !importedTradeIds.has(trade.id));
+  if (reversedCash) {
+    const cashMinor = Math.round(Number(portfolio.account.cash)*100) - reversedCash;
+    if (!Number.isSafeInteger(cashMinor) || cashMinor < 0) throw failure("The imported cash is already in use. Review dependent entries before removing the import.",409);
+    portfolio.account.cash = cashMinor/100;
+  }
+  portfolio.trades = kept;
   delete portfolio.mpesaImports;
   return { deleted: records.length, reversedCashMinor: reversedCash, removedTrades: importedTradeIds.size };
 }

@@ -5,6 +5,7 @@
  */
 "use strict";
 
+const research = require("./scripts/research/index.js");
 const crypto = require("crypto");
 const http = require("http");
 const fs = require("fs");
@@ -874,6 +875,18 @@ function createServer(options) {
             ai: false, assistance: "on-device",
             refresh: marketStatus.available, marketData: marketStatus
           });
+        }
+        if (url.pathname === research.prefix || url.pathname.startsWith(research.prefix + "/")) {
+          const report = await research.handle({
+            path: url.pathname, method: req.method, trusted: trusted(req),
+            readBody: () => readJson(req, 4096),
+            load: () => {
+              const directory = initializeTenantData(current.userId);
+              const prices = JSON.parse(fs.readFileSync(path.join(directory, "prices.json"), "utf8"));
+              return { portfolio: readTenantPortfolio(current.userId), prices };
+            }
+          });
+          return sendJson(res, 200, report);
         }
         if (url.pathname === "/api/refresh" && req.method === "POST") {
           if (!trusted(req)) { return sendJson(res, 403, { error: "Request not allowed." }); }
