@@ -72,6 +72,15 @@ struct RecordsScreen: View {
     let data: Dashboard
     let account: AccountConnection
     @State private var search = ""
+    @State private var side = "All"
+    @State private var exporting = false
+    @State private var exportNotice = ""
+    private var filteredTrades: [Dashboard.Trade] {
+        data.trades.filter { trade in
+            (side == "All" || trade.side.lowercased() == side.lowercased()) &&
+                (search.isEmpty || trade.ticker.localizedCaseInsensitiveContains(search))
+        }
+    }
     var body: some View {
         List {
             Section("Ledger summary") {
@@ -98,9 +107,16 @@ struct RecordsScreen: View {
                 }
             }
             Section("Trades") {
-                if data.trades.isEmpty { Text("No trades recorded") }
-                ForEach(Array(data.trades.enumerated()),id:\.offset) { _,trade in
-                    if search.isEmpty || trade.ticker.localizedCaseInsensitiveContains(search) {
+                Picker("Trade side", selection: $side) {
+                    ForEach(["All", "Buy", "Sell"], id: \.self) { Text($0).tag($0) }
+                }.pickerStyle(.segmented)
+                if filteredTrades.isEmpty { Text(data.trades.isEmpty ? "No trades recorded" : "No matching trades") }
+                if !filteredTrades.isEmpty {
+                    LabeledContent("Fees in selection", value: kes(filteredTrades.reduce(0) { $0 + $1.fee }))
+                    Button("Export selection to CSV", systemImage: "square.and.arrow.up") { exporting = true }
+                }
+                if !exportNotice.isEmpty { Text(exportNotice).font(.caption) }
+                ForEach(Array(filteredTrades.enumerated()),id:\.offset) { _,trade in
                         DisclosureGroup {
                             LabeledContent("Shares",value:trade.qty.formatted())
                             LabeledContent("Price per share",value:kes(trade.price))
@@ -111,7 +127,6 @@ struct RecordsScreen: View {
                                 Text(trade.date+" · "+trade.side.capitalized).font(.caption)
                             }
                         }
-                    }
                 }
             }
             Section("Projected dividends") {
@@ -125,6 +140,12 @@ struct RecordsScreen: View {
                 }
             }
         }.searchable(text:$search,prompt:"Filter trade ticker").navigationTitle("Records")
+            .fileExporter(isPresented: $exporting, document: TradeCSV(trades: filteredTrades), contentType: .commaSeparatedText, defaultFilename: "Ziidi-Trades") { result in
+                switch result {
+                case .success: exportNotice = "CSV saved."
+                case .failure(let error): exportNotice = error.localizedDescription
+                }
+            }
     }
 }
 
@@ -283,5 +304,32 @@ private struct MatchStatement: View {
                     }
                 }
             }
+    }
+}
+
+private struct TradeCSV: FileDocument {
+    static var readableContentTypes: [UTType] { [.commaSeparatedText] }
+    let bytes: Data
+
+    init(trades: [Dashboard.Trade]) {
+        func field(_ text: String) -> String {
+            let first = text.trimmingCharacters(in: .whitespacesAndNewlines).first
+            let safe = first.map { "=+-@".contains($0) } == true ? "'" + text : text
+            return "\"" + safe.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        }
+        let records = trades.map { trade in
+            [field(trade.date),field(trade.ticker),field(trade.side),String(trade.qty),
+             String(trade.price),String(trade.fee),String(trade.total)].joined(separator: ",")
+        }
+        bytes = Data((["date,ticker,side,shares,price_kes,fee_kes,total_kes"] + records).joined(separator: "\r\n").utf8)
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        guard let contents = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
+        bytes = contents
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: bytes)
     }
 }

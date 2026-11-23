@@ -196,6 +196,9 @@ private struct PortfolioOverview: View {
                     NavigationLink {
                         List {
                             LabeledContent("Shares", value:row.shares.formatted())
+                            NavigationLink {
+                                PurchasePreview(holding: row, cash: data.summary.cash, accountValue: data.summary.account)
+                            } label: { Label("Preview a purchase", systemImage: "plus.forwardslash.minus") }
                             LabeledContent("Average cost", value:kes(row.avg))
                             LabeledContent("Price", value:kes(row.px))
                             LabeledContent("Value", value:kes(row.val))
@@ -284,6 +287,34 @@ private struct RiskScreen: View {
                     Text(kes(data.summary.account+change)).font(.title.bold())
                     LabeledContent("Change", value:kes(change))
                 }
+                Section("Explore scenarios") {
+                    Text("Rows change " + largest.ticker + ". Columns change the other holdings. Tap a cell to see its impact above.").font(.caption)
+                    Grid(horizontalSpacing: 5, verticalSpacing: 5) {
+                        GridRow {
+                            Text(" ").accessibilityHidden(true)
+                            ForEach([-10,0,10], id: \.self) { b in Text("\(b)%").font(.caption.bold()) }
+                        }
+                        ForEach([-20,0,20], id: \.self) { a in
+                            GridRow {
+                                Text("\(a)%").font(.caption.bold())
+                                ForEach([-10,0,10], id: \.self) { b in
+                                    let impact = (largest.val * Double(a) + (data.summary.holdings-largest.val) * Double(b))/100
+                                    let active = top == Double(a) && rest == Double(b)
+                                    Button {
+                                        top=Double(a); rest=Double(b)
+                                    } label: {
+                                        Text(impact,format:.number.notation(.compactName).precision(.fractionLength(0...1)))
+                                            .font(.caption.monospacedDigit()).frame(maxWidth:.infinity,minHeight:44)
+                                            .background((impact < 0 ? Color.orange : Color.teal).opacity(impact == 0 ? 0.06 : 0.2),in:.rect(cornerRadius:8))
+                                            .overlay { if active { RoundedRectangle(cornerRadius:8).stroke(.primary,lineWidth:2) } }
+                                    }.buttonStyle(.plain)
+                                        .accessibilityLabel("\(largest.ticker) \(a) percent, other holdings \(b) percent, change \(kes(impact))")
+                                        .accessibilityAddTraits(active ? .isSelected : [])
+                                }
+                            }
+                        }
+                    }
+                }
                 Section("Price shocks") {
                     Text("\(largest.ticker) · \(Int(top))%"); Slider(value:$top,in:-50...50,step:1).accessibilityLabel(largest.ticker)
                     Text("Other holdings · \(Int(rest))%"); Slider(value:$rest,in:-50...50,step:1).accessibilityLabel("Other holdings")
@@ -291,5 +322,68 @@ private struct RiskScreen: View {
                 }
             }
         }.navigationTitle("Stress test")
+    }
+}
+
+private struct PurchasePreview: View {
+    let holding: Dashboard.Holding
+    let cash: Double
+    let accountValue: Double
+    @State private var quantity = "1"
+    @State private var unitPrice: String
+    @State private var fee = "0"
+    @Environment(\.locale) private var locale
+
+    init(holding: Dashboard.Holding, cash: Double, accountValue: Double) {
+        self.holding = holding
+        self.cash = cash
+        self.accountValue = accountValue
+        _unitPrice = State(initialValue: holding.px.formatted(.number.grouping(.never).precision(.fractionLength(0...4))))
+    }
+
+    private func amount(_ text: String) -> Double? {
+        let value = text.trimmingCharacters(in: .whitespaces)
+        let separator = locale.decimalSeparator ?? "."
+        let normalized = value.replacingOccurrences(of: separator, with: ".")
+        guard normalized.allSatisfy({ $0.isNumber || $0 == "." }),
+              let parsed = Double(normalized), parsed.isFinite, parsed <= 1_000_000_000 else { return nil }
+        return parsed
+    }
+
+    var body: some View {
+        Form {
+            Section("Hypothetical purchase · " + holding.ticker) {
+                LabeledContent("Shares") {
+                    TextField("Quantity", text: $quantity).keyboardType(.numberPad).multilineTextAlignment(.trailing)
+                }
+                LabeledContent("Price per share (KSh)") {
+                    TextField("Unit price", text: $unitPrice).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                }
+                LabeledContent("Total fees (KSh)") {
+                    TextField("Fee", text: $fee).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                }
+            }
+            if let price = amount(unitPrice), price > 0, let fees = amount(fee),
+               let shares = Int(quantity), (1...1_000_000_000).contains(shares) {
+                let outlay = price * Double(shares) + fees
+                let remaining = cash - outlay
+                Section("Cash impact") {
+                    LabeledContent("Purchase including fees", value: kes(outlay))
+                    LabeledContent(remaining < 0 ? "Additional cash needed" : "Cash remaining", value: kes(abs(remaining)))
+                }
+                if remaining >= 0 {
+                    let newShares = holding.shares + Double(shares)
+                    let total = accountValue - outlay + Double(shares) * holding.px
+                    Section("Position after purchase") {
+                        LabeledContent("Shares held", value: newShares.formatted())
+                        LabeledContent("Average cost", value: kes((holding.cost + outlay) / newShares))
+                        if total > 0 {
+                            LabeledContent("Portfolio weight", value: (newShares * holding.px / total).formatted(.percent.precision(.fractionLength(1))))
+                        }
+                        Text("Weight uses the current portfolio valuation of " + kes(holding.px) + " per share.").font(.caption)
+                    }
+                }
+            } else { Text("Enter a whole number of shares, a positive price and a nonnegative fee.") }
+        }.navigationTitle("Purchase preview").navigationBarTitleDisplayMode(.inline)
     }
 }
