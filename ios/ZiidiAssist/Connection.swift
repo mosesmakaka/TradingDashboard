@@ -1,5 +1,6 @@
 import AuthenticationServices
 import SwiftUI
+import CryptoKit
 
 @MainActor final class AccountConnection: ObservableObject {
     static let host = "nse-portfolio-dashboard.moseskax.workers.dev"
@@ -93,32 +94,30 @@ import SwiftUI
         dashboard = model
     }
 
-    func signIn(using controller: AuthorizationController, email: String?, discover: Bool) async throws {
-        struct Challenge: Decodable {
-            struct Options: Decodable {
-                struct Credential: Decodable { let id: String }
-                let challenge, rpId: String
-                let allowCredentials: [Credential]?
+    func signIn(using browser: WebAuthenticationSession) async throws {
+        func nonce() throws -> String {
+            var bytes = [UInt8](repeating: 0, count: 32)
+            guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else {
+                throw AppFailure("Could not start a secure sign-in. Try again.")
             }
-            let attemptId: String
-            let options: Options
+            return Data(bytes).webEncoded
         }
-        let data = try await request("/auth/login/options", body: discover ? ["discoverable":true] : ["email":email ?? ""])
-        let challenge = try JSONDecoder().decode(Challenge.self, from: data)
-        guard challenge.options.rpId == Self.host, let bytes = Data(webEncoded: challenge.options.challenge) else { throw AppFailure("Invalid passkey challenge.") }
-        let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: Self.host)
-        let assertion = provider.createCredentialAssertionRequest(challenge: bytes)
-        assertion.userVerificationPreference = .required
-        assertion.allowedCredentials = try (challenge.options.allowCredentials ?? []).map {
-            guard let id = Data(webEncoded: $0.id) else { throw AppFailure("Invalid credential descriptor.") }
-            return ASAuthorizationPlatformPublicKeyCredentialDescriptor(credentialID: id)
+        let stamp = generation
+        let verifier = try nonce()
+        let state = try nonce()
+        let challenge = Data(SHA256.hash(data: Data(verifier.utf8))).webEncoded
+        var start = URLComponents(string: Self.origin + "/auth/mobile/authorize")!
+        start.queryItems = [.init(name: "state", value: state), .init(name: "challenge", value: challenge)]
+        let scheme = "com.ziidiassist.portfolio"
+        let result = try await browser.authenticate(using: start.url!, callbackURLScheme: scheme, preferredBrowserSession: .ephemeral)
+        let callback = URLComponents(url: result, resolvingAgainstBaseURL: false)
+        let query = callback?.queryItems ?? []
+        guard stamp == generation, callback?.scheme == scheme, callback?.host == "auth", callback?.path == "/finish",
+              query.filter({ $0.name == "state" }).map(\.value) == [state],
+              let code = query.first(where: { $0.name == "code" })?.value, code.count == 43 else {
+            throw AppFailure("Sign-in could not be confirmed. Try again.")
         }
-        guard case .passkeyAssertion(let key) = try await controller.performRequest(assertion) else { throw AppFailure("Sign-in was cancelled.") }
-        let fields = ["clientDataJSON":key.rawClientDataJSON.webEncoded, "authenticatorData":key.rawAuthenticatorData.webEncoded,
-                      "signature":key.signature.webEncoded, "userHandle":key.userID.webEncoded]
-        let response: [String:Any] = ["id":key.credentialID.webEncoded, "rawId":key.credentialID.webEncoded,
-                                      "type":"public-key", "response":fields, "clientExtensionResults":[:]]
-        _ = try await request("/auth/login/verify", body:["attemptId":challenge.attemptId, "response":response])
+        _ = try await request("/auth/mobile/exchange", body: ["code": code, "verifier": verifier])
         connected = true
         personal = nil
         dashboard = nil
@@ -128,11 +127,6 @@ import SwiftUI
 }
 
 private extension Data {
-    init?(webEncoded: String) {
-        var base = webEncoded.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
-        base += String(repeating: "=", count: (4 - base.count % 4) % 4)
-        self.init(base64Encoded: base)
-    }
     var webEncoded: String {
         base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
     }
