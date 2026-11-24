@@ -15,6 +15,12 @@ struct DashboardHome: View {
         Group {
             if let data = account.dashboard {
                 TabView(selection:$route.tab) {
+                    Tab("Today", systemImage: "waveform.path", value: "today") {
+                        NavigationStack {
+                            TodayWorkspace(data: data, account: account, reloadPortfolio: refresh)
+                                .toolbar { accountButton }
+                        }
+                    }
                     Tab("Portfolio", systemImage: "chart.xyaxis.line",value:"portfolio") {
                         NavigationStack {
                             PortfolioOverview(
@@ -36,7 +42,7 @@ struct DashboardHome: View {
                                    startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
-                            Image("PortfolioGlass.jpg")
+                            Image("PortfolioGlass")
                                 .resizable().scaledToFill()
                                 .frame(maxWidth: .infinity).frame(height: 150)
                                 .clipped().clipShape(.rect(cornerRadius: 18))
@@ -393,7 +399,7 @@ private struct PortfolioOverview: View {
             ZStack {
                 Color(red: 0.03, green: 0.18, blue: 0.22)
                 GeometryReader { area in
-                    Image("PortfolioGlass.jpg")
+                    Image("PortfolioGlass")
                         .resizable().scaledToFill()
                         .frame(width: area.size.width, height: area.size.height)
                         .clipped()

@@ -1,6 +1,6 @@
 # Ziidi Assist for iPhone
 
-Open ZiidiAssist.xcodeproj and select the ZiidiAssist scheme. The minimum deployment target is iOS 26. Device builds require a signing team in Xcode. A free personal team can use the sample and local-file flows without Associated Domains.
+Open ZiidiAssist.xcodeproj and select the ZiidiAssist scheme. The minimum deployment target is iOS 26. Device builds require a signing team in Xcode. The standard scheme signs the app and widget with their shared App Group. To develop the on-device app using a profile without App Groups, set `ZIIDI_ENTITLEMENTS` and `ZIIDI_WIDGET_ENTITLEMENTS` to empty for that local build.
 
 ## Data sources
 
@@ -28,7 +28,7 @@ Replay shows share value across saved market sessions and includes changes in qu
 
 M-Pesa input uses the existing server format: transaction_id,date,description,amount,currency. Preview sends the selected CSV to the signed-in account's Worker. Import requires a second confirmation. Mapping to cash, a recorded trade or ignored status requires confirmation and uses the server's validation and duplicate checks.
 
-The Connected build configuration enables the live entitlements. Select it in the scheme's Run configuration after registering the associated domain and the group.com.ziidiassist.portfolio App Group for the app and widget targets. Standard Debug and Release configurations support development without those entitlements. The Home Screen widget uses the App Group to read the explicitly shared watchlist. Open Market → Watchlist and turn on Show watchlist on Home Screen. Turn it off to clear the shared snapshot.
+The Connected build configuration enables the live entitlements. Select it in the scheme's Run configuration after registering the associated domain and the group.com.ziidiassist.portfolio App Group for the app and widget targets. Standard Debug and Release request only the shared App Group. Apple provisioning profiles for both `com.ziidiassist.portfolio` and `com.ziidiassist.portfolio.quote` must authorize the same group. The Home Screen widget uses the App Group to read the explicitly shared watchlist. Open Market → Watchlist and turn on Show watchlist on Home Screen. Turn it off to clear the shared snapshot.
 
 Portfolio Replay is also available as an App Shortcut. It opens the native history view once a portfolio is loaded. AI Assistance can explain a small summary locally on devices where Apple Foundation Models is available. When unavailable, the local view shows the recorded figures. Signed-in users can explicitly select Dashboard AI for the existing server-backed assistant.
 
@@ -54,11 +54,15 @@ The portfolio opens with account value, cost-relative unrealized return, cash, a
 
 Open **All holdings** to search by ticker or company, sort by market value or unrealized gain or loss, and filter to estimated prices. A holding shows its quote date or estimate, weight, return on cost and purchase preview. On **Market**, swipe a row or use its accessibility action to add or remove it from the watchlist. Quote dates and watchlist membership are visible on the market list.
 
+## Today workspace
+
+Today opens on the latest recorded account value and market breadth. It tallies advances and declines only for instruments with valid observations in the same two saved sessions. Pinned quotes share their ranking and date handling with the Home Screen widget. Featured coverage links to the publisher, while the brief offers the full feed and source list. The bundled portfolio artwork is loaded from the asset catalog and works offline.
+
 ## Watchlist widget and Market Brief
 
-Add **Ziidi Watchlist** in the system widget gallery. Small highlights the largest absolute recorded move. Medium shows up to three instruments. Large shows up to six, with dates, percentage moves and recent price traces. Traces leave gaps where observations are missing. The widget opens Market → Watchlist, and it updates from saved quotes when Ziidi Assist refreshes or pins change. Quote dates remain visible because the widget is a saved snapshot. Test the App Group in a signed Connected build and verify all three sizes after pinning, unpinning, and disabling sharing.
+Add **Ziidi Watchlist** in the system widget gallery. Small highlights the largest absolute recorded move. Medium shows up to three instruments. Large shows up to six, with dates, percentage moves and recent price traces. Traces leave gaps where observations are missing. The widget opens Market → Watchlist, and it updates from saved quotes when Ziidi Assist refreshes or pins change. Quote dates remain visible because the widget is a saved snapshot. Test the App Group in a signed Debug or Connected build and verify all three sizes after pinning, unpinning, and disabling sharing.
 
-**Market brief** combines the [Business Daily Africa RSS feed](https://www.businessdailyafrica.com/service/rss/bd/1939132/feed.rss), optional on-device headline matching for pinned companies, and links to [NSE listed company announcements](https://www.nse.co.ke/listed-company-announcements/) and [corporate actions](https://www.nse.co.ke/corporate-actions/). The remotely loaded banner is [The modern skyline of Nairobi by Nbi101](https://commons.wikimedia.org/wiki/File:The_modern_skyline_of_Nairobi.jpg), licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The app crops it in the card and uses the bundled portfolio image when it cannot load.
+**Market brief** merges [Business Daily Africa](https://www.businessdailyafrica.com/bd/markets) and [The Standard Business RSS feed](https://www.standardmedia.co.ke/rssfeeds). Filter by publisher or by mentions of pinned companies. Stories use publisher-supplied HTTPS thumbnails when available. The brief also links to The EastAfrican, Citizen Digital, Central Bank of Kenya releases, and NSE company announcements and corporate actions. The remotely loaded banner is [The modern skyline of Nairobi by Nbi101](https://commons.wikimedia.org/wiki/File:The_modern_skyline_of_Nairobi.jpg), licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The app crops it in the card and uses the bundled portfolio image when it cannot load.
 
 ## Connected feature map
 

@@ -4,7 +4,8 @@ import WidgetKit
 
 private struct QuoteEntry: TimelineEntry {
     let date: Date
-    let watchlist: WidgetWatchlist
+    let watchlist: WidgetWatchlist?
+    var sharedContainerAvailable = true
 }
 
 private struct QuoteProvider: TimelineProvider {
@@ -22,23 +23,24 @@ private struct QuoteProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<QuoteEntry>) -> Void) {
-        completion(Timeline(entries: [read()], policy: .never))
+        completion(Timeline(entries: [read()], policy: .after(.now.addingTimeInterval(3600))))
     }
 
     private func read() -> QuoteEntry {
-        if let url = WidgetWatchlist.fileURL(),
-           let bytes = try? Data(contentsOf: url),
-           let snapshot = try? JSONDecoder().decode(WidgetWatchlist.self, from: bytes) {
-            return QuoteEntry(date: .now, watchlist: snapshot)
+        guard let url = WidgetWatchlist.fileURL() else {
+            return QuoteEntry(date: .now, watchlist: nil, sharedContainerAvailable: false)
         }
-        return QuoteEntry(date: .now, watchlist: .init(quotes: [], total: 0, isSample: false))
+        let snapshot = (try? Data(contentsOf: url)).flatMap {
+            try? JSONDecoder().decode(WidgetWatchlist.self, from: $0)
+        }
+        return QuoteEntry(date: .now, watchlist: snapshot)
     }
 }
 
 struct QuoteWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetWatchlist.kind, provider: QuoteProvider()) { entry in
-            WatchlistWidgetView(watchlist: entry.watchlist)
+            WatchlistWidgetView(entry: entry)
         }
         .configurationDisplayName("Ziidi Watchlist")
         .description("See dated quotes, session moves and price trends from your pinned instruments.")
@@ -47,7 +49,7 @@ struct QuoteWidget: Widget {
 }
 
 private struct WatchlistWidgetView: View {
-    let watchlist: WidgetWatchlist
+    let entry: QuoteEntry
     @Environment(\.widgetFamily) private var family
 
     private var limit: Int {
@@ -59,6 +61,7 @@ private struct WatchlistWidgetView: View {
     }
 
     var body: some View {
+        let watchlist = entry.watchlist ?? WidgetWatchlist(quotes: [], total: 0, isSample: false)
         VStack(alignment: .leading, spacing: family == .systemLarge ? 7 : 5) {
             HStack(spacing: 4) {
                 Label(watchlist.isSample ? "Sample watchlist" : "Watchlist", systemImage: "waveform.path")
@@ -112,8 +115,7 @@ private struct WatchlistWidgetView: View {
                 Spacer(minLength: 0)
             } else {
                 Spacer(minLength: 0)
-                Text("Open Market to pin stocks and share your watchlist.")
-                    .font(.subheadline.weight(.medium))
+                Text(emptyMessage).font(.subheadline.weight(.medium))
                 Spacer(minLength: 0)
             }
         }
@@ -124,6 +126,14 @@ private struct WatchlistWidgetView: View {
         }
         .widgetURL(WidgetWatchlist.watchlistURL)
         .privacySensitive()
+    }
+
+    private var emptyMessage: String {
+        if !entry.sharedContainerAvailable { return "This build can’t access the shared watchlist." }
+        if entry.watchlist == nil || entry.watchlist?.sharingEnabled == false {
+            return "Open Market → Watchlist to share your pinned stocks."
+        }
+        return "Pin stocks in Market to see their quotes here."
     }
 
     private func dateLabel(_ quote: WidgetWatchlist.Quote, compact: Bool) -> some View {

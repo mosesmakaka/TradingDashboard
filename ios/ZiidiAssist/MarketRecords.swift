@@ -164,42 +164,12 @@ extension WidgetWatchlist {
         guard let url = fileURL() else {
             throw AppFailure("The watchlist widget requires a build with App Groups enabled.")
         }
-        let quotes = data?.instruments.compactMap { stock -> Quote? in
-            guard pins.contains(stock.ticker) else { return nil }
-            let recorded = stock.history.suffix(12)
-            let date = stock.date.flatMap { stamp -> String? in
-                if stamp.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil { return stamp }
-                let parser = ISO8601DateFormatter()
-                parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-                var observed = parser.date(from: stamp)
-                if observed == nil {
-                    parser.formatOptions = [.withInternetDateTime]
-                    observed = parser.date(from: stamp)
-                }
-                let nairobi = TimeZone(identifier: "Africa/Nairobi")!
-                return observed?.formatted(Date.ISO8601FormatStyle(dateSeparator: .dash, timeZone: nairobi).year().month().day())
-            }
-            let change: Double?
-            if let latest = recorded.last, let prior = recorded.dropLast().last,
-               date == latest.date, let price = stock.price, price == latest.value,
-               let previous = prior.value, previous > 0 {
-                change = price / previous - 1
-            } else {
-                change = nil
-            }
-            return Quote(ticker: stock.ticker, price: stock.price, date: date, change: change,
-                         history: recorded.map(\.value))
-        } ?? []
-        let ranked = quotes.sorted {
-            let lhs = $0.change.map(abs) ?? -1
-            let rhs = $1.change.map(abs) ?? -1
-            if lhs != rhs { return lhs > rhs }
-            if ($0.price != nil) != ($1.price != nil) { return $0.price != nil }
-            return $0.ticker < $1.ticker
-        }
+        let ranked = data?.instruments.filter { pins.contains($0.ticker) }
+            .map(\.marketSignal).sorted(by: Quote.rankedBefore) ?? []
         let snapshot = WidgetWatchlist(
             quotes: Array(ranked.prefix(6)), total: ranked.count,
-            isSample: data?.source == "Synthetic demonstration quotes"
+            isSample: data?.source == "Synthetic demonstration quotes",
+            sharingEnabled: data != nil
         )
         if let existing = try? Data(contentsOf: url),
            (try? JSONDecoder().decode(WidgetWatchlist.self, from: existing)) == snapshot { return }
@@ -540,88 +510,22 @@ private struct ListingMark: View {
     }
 }
 
-private struct NewsItem: Identifiable {
-    let title: String
-    let url: URL
-    let date: Date?
-    var id: URL { url }
-
-    func matches(_ stock: Dashboard.Instrument) -> Bool {
-        let aliases = ["KPLC": ["Kenya Power"], "SCOM": ["Safaricom"], "ABSA": ["Absa"], "KPC": ["Kenya Pipeline"], "EQTY": ["Equity Bank", "Equity Group"]]
-        let names = (aliases[stock.ticker] ?? []) + [stock.name, stock.ticker].filter { $0.count >= 3 }
-        return names.contains { name in
-            title.range(of: #"(?i)\b"# + NSRegularExpression.escapedPattern(for: name) + #"\b"#,
-                        options: .regularExpression) != nil
-        }
-    }
-
-}
-
-private final class BusinessFeed: NSObject, XMLParserDelegate {
-    var items: [NewsItem] = []
-    private var fields: [String:String] = [:]
-    private var active = false
-    private var key = ""
-    private let dates: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier:"en_US_POSIX")
-        formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss Z"
-        return formatter
-    }()
-    func parser(_ parser: XMLParser, didStartElement elementName:String, namespaceURI:String?, qualifiedName:String?, attributes:[String:String]) {
-        if elementName == "item" { fields = [:]; active = true }
-        key = elementName
-    }
-    func parser(_ parser: XMLParser, foundCharacters string: String) {
-        if active && ["title","link","pubDate"].contains(key) { fields[key,default:""] += string }
-    }
-    func parser(_ parser: XMLParser, foundCDATA data: Data) {
-        self.parser(parser,foundCharacters:String(decoding:data,as:UTF8.self))
-    }
-    func parser(_ parser: XMLParser, didEndElement elementName:String, namespaceURI:String?, qualifiedName:String?) {
-        key = ""
-        guard elementName == "item" else { return }
-        active = false
-        guard let title = fields["title"]?.trimmingCharacters(in:.whitespacesAndNewlines), !title.isEmpty,
-              let raw = fields["link"]?.trimmingCharacters(in:.whitespacesAndNewlines),
-              let url = URL(string:raw),url.scheme == "https",
-              ["www.businessdailyafrica.com","businessdailyafrica.com"].contains(url.host ?? "") else { return }
-        items.append(NewsItem(title:title,url:url,date:fields["pubDate"].flatMap { dates.date(from:$0.trimmingCharacters(in:.whitespacesAndNewlines)) }))
-    }
-}
-
-private actor NewsDesk {
-    static let shared = NewsDesk()
-    private var cache: (Date,[NewsItem])?
-    func headlines(force: Bool = false) async throws -> [NewsItem] {
-        if !force, let cache,Date().timeIntervalSince(cache.0)<900 { return cache.1 }
-        let endpoint = URL(string:"https://www.businessdailyafrica.com/service/rss/bd/1939132/feed.rss")!
-        let (data,response) = try await URLSession.shared.data(from:endpoint)
-        guard let http=response as? HTTPURLResponse,(200..<300).contains(http.statusCode),data.count<3_000_000 else { throw AppFailure("Feed unavailable.") }
-        let feed=BusinessFeed(), parser=XMLParser(data:data)
-        parser.delegate=feed
-        guard parser.parse(), !feed.items.isEmpty else { throw AppFailure("Feed unavailable.") }
-        var seen=Set<URL>()
-        let articles=feed.items.filter { seen.insert($0.url).inserted }
-        cache=(Date(),articles)
-        return articles
-    }
-}
-
-private struct MarketBrief: View {
+struct MarketBrief: View {
     let data: Dashboard
     @ObservedObject var account: AccountConnection
     @State private var articles: [NewsItem] = []
     @State private var loading = false
-    @State private var newsUnavailable = false
+    @State private var unavailable: [NewsSource] = []
+    @State private var selectedSource: NewsSource?
     @State private var pinnedNewsOnly = false
     @AppStorage(WidgetWatchlist.watchlistKey) private var savedPins = Data()
 
     private var visibleArticles: [NewsItem] {
-        guard pinnedNewsOnly else { return Array(articles.prefix(8)) }
+        let selected = articles.filter { selectedSource == nil || $0.source == selectedSource }
+        guard pinnedNewsOnly else { return Array(selected.prefix(12)) }
         let pins = (try? JSONDecoder().decode(Set<String>.self, from: savedPins)) ?? []
         let stocks = data.instruments.filter { pins.contains($0.ticker) }
-        return Array(articles.filter { item in stocks.contains { item.matches($0) } }.prefix(8))
+        return Array(selected.filter { item in stocks.contains { item.matches($0) } }.prefix(12))
     }
 
     private let photo = URL(string: "https://upload.wikimedia.org/wikipedia/commons/f/fe/The_modern_skyline_of_Nairobi.jpg")!
@@ -634,7 +538,7 @@ private struct MarketBrief: View {
                         if let image = phase.image {
                             image.resizable().scaledToFill()
                         } else {
-                            Image("PortfolioGlass.jpg").resizable().scaledToFill()
+                            Image("PortfolioGlass").resizable().scaledToFill()
                         }
                     }
                     .frame(height: 150).frame(maxWidth: .infinity)
@@ -661,33 +565,33 @@ private struct MarketBrief: View {
                     }
                 }
             }
-            Section("Business Daily headlines") {
+            Section("Headlines") {
                 Picker("Headlines", selection: $pinnedNewsOnly) {
                     Text("All headlines").tag(false)
                     Text("Watchlist").tag(true)
                 }
                 .pickerStyle(.segmented)
+                Picker("Publisher", selection: $selectedSource) {
+                    Text("All publishers").tag(nil as NewsSource?)
+                    ForEach(NewsSource.allCases) { Text($0.rawValue).tag(Optional($0)) }
+                }
                 if loading && articles.isEmpty { ProgressView("Loading headlines") }
-                if newsUnavailable {
-                    Text(articles.isEmpty ? "The publisher feed is unavailable." : "Refresh failed. Showing the last loaded headlines.")
-                        .foregroundStyle(.secondary)
-                    Button("Retry headlines") { Task { await load() } }
+                if !unavailable.isEmpty {
+                    Text("Couldn’t refresh " + unavailable.map(\.rawValue).joined(separator: ", ") + ".")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    Button("Retry headlines") { Task { await load(force: true) } }
                 }
                 if !loading && !articles.isEmpty && visibleArticles.isEmpty {
-                    Text("No recent headlines mention a pinned instrument.").foregroundStyle(.secondary)
+                    Text(pinnedNewsOnly ? "No recent headlines mention a pinned instrument." : "No headlines from this publisher.")
+                        .foregroundStyle(.secondary)
                 }
-                ForEach(visibleArticles) { article in
-                    Link(destination: article.url) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(article.title).font(.headline).foregroundStyle(.primary)
-                            Text(article.date?.formatted(date: .abbreviated, time: .omitted) ?? "Business Daily")
-                                .font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                }
+                ForEach(visibleArticles) { NewsRow(article: $0) }
             }
             Section("Sources") {
-                Link("Business Daily Africa", destination: URL(string: "https://www.businessdailyafrica.com/")!)
+                ForEach(NewsSource.allCases) { Link($0.rawValue, destination: $0.website) }
+                Link("The EastAfrican · Business & Tech", destination: URL(string: "https://www.theeastafrican.co.ke/tea/business-tech")!)
+                Link("Citizen Digital · Business", destination: URL(string: "https://citizen.digital/business")!)
+                Link("Central Bank of Kenya releases", destination: URL(string: "https://www.centralbank.go.ke/press/")!)
                 Link("NSE listed company announcements", destination: URL(string: "https://www.nse.co.ke/listed-company-announcements/")!)
                 Link("NSE corporate actions", destination: URL(string: "https://www.nse.co.ke/corporate-actions/")!)
                 Link("Nairobi photo by Nbi101 · CC BY-SA 4.0", destination: URL(string: "https://commons.wikimedia.org/wiki/File:The_modern_skyline_of_Nairobi.jpg")!)
@@ -701,58 +605,32 @@ private struct MarketBrief: View {
     @MainActor private func load(force: Bool = false) async {
         guard !loading else { return }
         loading = true
-        newsUnavailable = false
         defer { loading = false }
-        do {
-            articles = try await NewsDesk.shared.headlines(force: force)
-        } catch {
-            if !Task.isCancelled { newsUnavailable = true }
-        }
+        let edition = await NewsDesk.shared.headlines(force: force)
+        guard !Task.isCancelled else { return }
+        articles = edition.articles
+        unavailable = edition.unavailable
     }
 }
 
 private struct ListingNews: View {
     let stock: Dashboard.Instrument
     @State private var articles: [NewsItem] = []
-    @State private var status = "Checking Business Daily…"
+    @State private var status = "Checking publishers…"
     @State private var attempt = 0
-    private var archive: (String,String,String)? {
-        switch stock.ticker {
-        case "ABSA": return ("Absa lifts dividend 17pc on net profit growth to Sh22.9bn","4 Mar 2026","https://www.businessdailyafrica.com/bd/corporate/companies/absa-lifts-dividend-17pc-on-net-profit-growth-to-sh22-9bn-5379836")
-        case "KPLC": return ("Kenya Power dividend up 43pc as profit declines","7 Oct 2025","https://www.businessdailyafrica.com/bd/corporate/industry/kenya-power-dividend-up-43pc-as-profit-declines-5220700")
-        default: return nil
-        }
-    }
     var body: some View {
         Section("Related coverage") {
-            ForEach(articles) { story in
-                Link(destination:story.url) {
-                    VStack(alignment:.leading,spacing:5) {
-                        Text(story.title).font(.headline).foregroundStyle(.primary)
-                        Text(["Business Daily",story.date?.formatted(date:.abbreviated,time:.omitted)].compactMap{$0}.joined(separator:" · ")).font(.caption)
-                    }
-                }
-            }
+            ForEach(articles) { NewsRow(article: $0) }
             if articles.isEmpty { Text(status).font(.subheadline).foregroundStyle(.secondary) }
-            if let archive, let url=URL(string:archive.2), !articles.contains(where: { $0.url == url }) {
-                Link(destination:url) {
-                    VStack(alignment:.leading,spacing:5) {
-                        Text(archive.0).foregroundStyle(.primary)
-                        Text("Business Daily archive · "+archive.1).font(.caption)
-                    }
-                }
-            }
-            if status == "Publisher feed unavailable." {
+            if status == "Publisher feeds are unavailable." {
                 Button("Retry") { attempt += 1 }
             }
-        }.task(id:stock.ticker+"-"+String(attempt)) {
-            articles=[]; status="Checking Business Daily…"
-            do {
-                let all = try await NewsDesk.shared.headlines()
-                try Task.checkCancellation()
-                articles = Array(all.filter { $0.matches(stock) }.prefix(5))
-                status="No matching headlines in the recent feed."
-            } catch { if !Task.isCancelled { status="Publisher feed unavailable." } }
+        }
+        .task(id: stock.ticker + "-" + String(attempt)) {
+            let edition = await NewsDesk.shared.headlines(force: attempt != 0)
+            guard !Task.isCancelled else { return }
+            articles = Array(edition.articles.filter { $0.matches(stock) }.prefix(5))
+            status = edition.articles.isEmpty ? "Publisher feeds are unavailable." : "No matching headlines in recent feeds."
         }
     }
 }

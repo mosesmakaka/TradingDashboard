@@ -1,0 +1,282 @@
+import SwiftUI
+
+extension Dashboard.Instrument {
+    var marketSignal: WidgetWatchlist.Quote {
+        let recorded = history.suffix(12)
+        let session = date.flatMap { stamp -> String? in
+            if stamp.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil { return stamp }
+            let parser = ISO8601DateFormatter()
+            parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            var observed = parser.date(from: stamp)
+            if observed == nil {
+                parser.formatOptions = [.withInternetDateTime]
+                observed = parser.date(from: stamp)
+            }
+            let nairobi = TimeZone(identifier: "Africa/Nairobi")!
+            return observed?.formatted(Date.ISO8601FormatStyle(dateSeparator: .dash, timeZone: nairobi).year().month().day())
+        }
+        let change: Double?
+        if let latest = recorded.last, let prior = recorded.dropLast().last,
+           session == latest.date, let price, price == latest.value,
+           let previous = prior.value, previous > 0 {
+            let move = price / previous - 1
+            change = move.isFinite ? move : nil
+        } else {
+            change = nil
+        }
+        return .init(ticker: ticker, price: price, date: session, change: change, history: recorded.map(\.value))
+    }
+}
+
+struct TodayWorkspace: View {
+    let data: Dashboard
+    @ObservedObject var account: AccountConnection
+    @ObservedObject private var route = PortfolioNavigation.shared
+    @AppStorage(WidgetWatchlist.watchlistKey) private var savedPins = Data()
+    @State private var leadStory: NewsItem?
+    @State private var loadingNews = true
+    let reloadPortfolio: () async -> Void
+
+    private var sample: Bool { data.source == "Synthetic demonstration quotes" }
+    private var pins: Set<String> { (try? JSONDecoder().decode(Set<String>.self, from: savedPins)) ?? [] }
+
+    var body: some View {
+        let signals = data.instruments.map(\.marketSignal)
+        let paired = signals.filter { $0.change != nil && $0.date == data.date }
+        let watched = signals.filter { pins.contains($0.ticker) }.sorted(by: WidgetWatchlist.Quote.rankedBefore)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                hero
+                sessionCard(paired)
+                watchlist(watched)
+                coverage
+                if account.connected {
+                    VStack(spacing: 10) {
+                        NavigationLink {
+                            TradingMonitor(account: account)
+                        } label: {
+                            actionLabel("Alerts & broker orders", icon: "bell.badge",
+                                        subtitle: "Review your rules and broker activity")
+                        }
+                        NavigationLink {
+                            ResearchLab(account: account)
+                        } label: {
+                            actionLabel("Research lab", icon: "chart.line.uptrend.xyaxis",
+                                        subtitle: "Explore price moves and test scenarios")
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: 620)
+            .padding(.horizontal, 18)
+            .padding(.bottom, 24)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Color(uiColor: .systemGroupedBackground))
+        .navigationTitle("Today")
+        .refreshable {
+            if account.connected { await reloadPortfolio() }
+            await headlines(force: true)
+        }
+        .task { await headlines() }
+    }
+
+    private var hero: some View {
+        Button {
+            route.tab = "portfolio"
+        } label: {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Label(sample ? "Sample portfolio" : "Portfolio", systemImage: "circle.hexagongrid.fill")
+                        .font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Image(systemName: "arrow.up.right").accessibilityHidden(true)
+                }
+                Spacer(minLength: 26)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Account value").font(.subheadline).foregroundStyle(.white.opacity(0.86))
+                    Text(kes(data.summary.account)).font(.system(.largeTitle, design: .rounded, weight: .bold))
+                        .monospacedDigit().minimumScaleFactor(0.65).lineLimit(1)
+                }
+                .accessibilityElement(children: .combine)
+                Text(data.date.map { "Valuation · " + $0 } ?? "Awaiting a recorded valuation")
+                    .font(.footnote).foregroundStyle(.white.opacity(0.86))
+            }
+            .padding(21)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(.white)
+            .background {
+                GeometryReader { geometry in
+                    Image("PortfolioGlass")
+                        .resizable().scaledToFill()
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        .clipped().opacity(0.52)
+                }
+                .background(Color(red: 0.02, green: 0.15, blue: 0.20))
+                .overlay {
+                    LinearGradient(colors: [.black.opacity(0.09), .black.opacity(0.75)],
+                                   startPoint: .topTrailing, endPoint: .bottomLeading)
+                }
+                .accessibilityHidden(true)
+            }
+            .clipShape(.rect(cornerRadius: 25))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens the portfolio")
+    }
+
+    private func sessionCard(_ paired: [WidgetWatchlist.Quote]) -> some View {
+        let advancing = paired.filter { ($0.change ?? 0) > 0 }.count
+        let declining = paired.filter { ($0.change ?? 0) < 0 }.count
+        let flat = paired.count - advancing - declining
+        return VStack(alignment: .leading, spacing: 12) {
+            Label("Market pulse", systemImage: "waveform.path")
+                .font(.title3.bold()).accessibilityAddTraits(.isHeader)
+            if paired.isEmpty {
+                Text("Session moves appear when two saved sessions contain matching quotes.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            } else {
+                GeometryReader { geometry in
+                    HStack(spacing: 0) {
+                        segment(advancing, of: paired.count, width: geometry.size.width, color: .teal)
+                        segment(flat, of: paired.count, width: geometry.size.width, color: .gray)
+                        segment(declining, of: paired.count, width: geometry.size.width, color: .orange)
+                    }
+                    .clipShape(.capsule)
+                }
+                .frame(height: 9).accessibilityHidden(true)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 16) { breadth(advancing, flat, declining) }
+                    VStack(alignment: .leading, spacing: 5) { breadth(advancing, flat, declining) }
+                }
+                .font(.subheadline.weight(.medium))
+                Text("\(paired.count) instruments with comparable quotes" + (sample ? " · Sample data" : ""))
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .padding(17)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 20))
+    }
+
+    private func segment(_ count: Int, of total: Int, width: CGFloat, color: Color) -> some View {
+        color.frame(width: width * CGFloat(count) / CGFloat(total))
+    }
+
+    @ViewBuilder private func breadth(_ advancing: Int, _ flat: Int, _ declining: Int) -> some View {
+        Label("\(advancing) up", systemImage: "arrow.up.right").foregroundStyle(.teal)
+        Label("\(flat) flat", systemImage: "minus").foregroundStyle(.secondary)
+        Label("\(declining) down", systemImage: "arrow.down.right").foregroundStyle(.orange)
+    }
+
+    private func watchlist(_ watched: [WidgetWatchlist.Quote]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Watchlist").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button(watched.isEmpty ? "Find stocks" : "View all") {
+                    route.watchlistRequested = !watched.isEmpty
+                    route.tab = "market"
+                }
+                .font(.subheadline.weight(.semibold))
+            }
+            if watched.isEmpty {
+                Text("Pin instruments in Market to follow their saved quotes here and on your Home Screen.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(16)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
+            } else {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 9) {
+                        ForEach(watched.prefix(6)) { quote in
+                            Button {
+                                route.watchlistRequested = true
+                                route.tab = "market"
+                            } label: {
+                                quoteTile(quote)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+            }
+        }
+    }
+
+    private func quoteTile(_ quote: WidgetWatchlist.Quote) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(quote.ticker).font(.headline)
+            Text(quote.priceLabel).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+            if let change = quote.change {
+                Label(change.formatted(.percent.precision(.fractionLength(1))),
+                      systemImage: change > 0 ? "arrow.up.right" : change < 0 ? "arrow.down.right" : "minus")
+                    .foregroundStyle(change < 0 ? Color.orange : Color.teal)
+                    .font(.caption.weight(.semibold))
+                    .accessibilityLabel("Session change " + change.formatted(.percent))
+            }
+            Text(quote.date ?? "Quote date unavailable").font(.caption2).foregroundStyle(.secondary)
+        }
+        .padding(14)
+        .frame(minWidth: 115, minHeight: 103, alignment: .topLeading)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var coverage: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Market news").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+            if let leadStory {
+                Link(destination: leadStory.url) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if leadStory.imageURL != nil {
+                            NewsThumbnail(article: leadStory).frame(height: 140)
+                        }
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(leadStory.byline).font(.caption.weight(.semibold)).foregroundStyle(.teal)
+                            Text(leadStory.title).font(.headline).foregroundStyle(.primary)
+                        }
+                        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .background(Color(uiColor: .secondarySystemGroupedBackground))
+                    .clipShape(.rect(cornerRadius: 18))
+                }
+            } else if loadingNews {
+                ProgressView("Loading headlines")
+            }
+            NavigationLink {
+                MarketBrief(data: data, account: account)
+            } label: {
+                actionLabel("Read the market brief", icon: "newspaper", subtitle: "Publishers, disclosures and watchlist coverage")
+            }
+        }
+    }
+
+    private func actionLabel(_ title: String, icon: String, subtitle: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.title3)
+                .frame(width: 40, height: 40)
+                .foregroundStyle(.teal)
+                .background(.teal.opacity(0.12), in: .rect(cornerRadius: 12))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.headline).foregroundStyle(.primary)
+                Text(subtitle).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 2)
+            Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary).accessibilityHidden(true)
+        }
+        .padding(13)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
+    }
+
+    @MainActor private func headlines(force: Bool = false) async {
+        let edition = await NewsDesk.shared.headlines(force: force)
+        guard !Task.isCancelled else { return }
+        leadStory = edition.articles.first
+        loadingNews = false
+    }
+}

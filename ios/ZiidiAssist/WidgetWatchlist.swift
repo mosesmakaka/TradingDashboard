@@ -15,6 +15,14 @@ struct WidgetWatchlist: Codable, Equatable {
         let history: [Double?]
         var id: String { ticker }
 
+        static func rankedBefore(_ first: Self, _ second: Self) -> Bool {
+            let lhs = first.change.map(abs) ?? -1
+            let rhs = second.change.map(abs) ?? -1
+            if lhs != rhs { return lhs > rhs }
+            if (first.price != nil) != (second.price != nil) { return first.price != nil }
+            return first.ticker < second.ticker
+        }
+
         var priceLabel: String {
             price.map { "KSh " + $0.formatted(.number.precision(.fractionLength(2))) } ?? "No quote"
         }
@@ -23,6 +31,7 @@ struct WidgetWatchlist: Codable, Equatable {
     let quotes: [Quote]
     let total: Int
     let isSample: Bool
+    var sharingEnabled: Bool? = nil
 
     static func fileURL() -> URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?
