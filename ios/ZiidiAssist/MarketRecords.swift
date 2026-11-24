@@ -118,6 +118,7 @@ struct RecordsScreen: View {
             NavigationLink("AI Assistance") { AssistantScreen(account:account,data:data) }
             if account.connected {
                 Section {
+                    NavigationLink("Portfolio performance") { PerformanceReportScreen(account: account) }
                     NavigationLink("Import M-Pesa CSV") { StatementScreen(account:account) }
                 }
             }
@@ -482,6 +483,123 @@ private struct ListingNews: View {
                 } }.prefix(5))
                 status="No matching headlines in the recent feed."
             } catch { if !Task.isCancelled { status="Publisher feed unavailable." } }
+        }
+    }
+}
+
+private struct PerformanceReportScreen: View {
+    let account: AccountConnection
+    @State private var from = Calendar(identifier: .gregorian).date(byAdding: .month, value: -1, to: .now) ?? .now
+    @State private var to = Date.now
+    @State private var report: Report?
+    @State private var errorMessage: String?
+    @State private var submitting = false
+
+    private let nairobi = TimeZone(identifier: "Africa/Nairobi")!
+
+    var body: some View {
+        Form {
+            Section("Reporting period") {
+                DatePicker("Start date", selection: $from, in: ...Date.now, displayedComponents: .date)
+                DatePicker("End date", selection: $to, in: ...Date.now, displayedComponents: .date)
+                Button("Calculate performance") { Task { await load() } }
+                    .disabled(submitting || dateKey(from) >= dateKey(to))
+                if submitting { ProgressView("Loading report") }
+                if let errorMessage { Text(errorMessage).foregroundStyle(.secondary) }
+            }
+            .environment(\.timeZone, nairobi)
+            .onChange(of: from) { report = nil; errorMessage = nil }
+            .onChange(of: to) { report = nil; errorMessage = nil }
+            if let report {
+                Section("Performance") {
+                    if let notice = report.notice { Text(notice).foregroundStyle(.secondary) }
+                    LabeledContent("Period earnings", value: report.money(report.gainMinor))
+                    LabeledContent("Period return", value: report.returnPct.map {
+                        ($0 / 100).formatted(.percent.precision(.fractionLength(2)))
+                    } ?? "Unavailable")
+                    LabeledContent("Net deposits", value: report.money(report.netExternalFlowMinor))
+                    LabeledContent("Dividends", value: report.money(report.dividendsMinor))
+                    LabeledContent("Fees", value: report.money(report.feesMinor))
+                    LabeledContent("Taxes", value: report.money(report.taxesMinor))
+                    Text("Modified Dietz estimate using end-of-day cash flows. The return covers the selected period.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                if let points = report.points, !points.isEmpty {
+                    Section("Dated valuations") {
+                        ForEach(points.reversed()) { point in
+                            VStack(alignment: .leading) {
+                                LabeledContent(point.date, value: report.money(point.equityMinor))
+                                Text("Cash: " + report.money(point.cashMinor))
+                                    .font(.caption).foregroundStyle(.secondary)
+                                if !point.missing.isEmpty {
+                                    Text("Missing quotes: " + point.missing.joined(separator: ", "))
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Portfolio performance")
+    }
+
+    private func dateKey(_ date: Date) -> String {
+        date.formatted(Date.ISO8601FormatStyle(dateSeparator: .dash, timeZone: nairobi).year().month().day())
+    }
+
+    @MainActor private func load() async {
+        guard !submitting else { return }
+        let start = dateKey(from), end = dateKey(to)
+        submitting = true
+        report = nil
+        errorMessage = nil
+        defer { submitting = false }
+        do {
+            let bytes = try await account.request("/api/v1/ledger/performance?from=\(start)&to=\(end)")
+            let result = try JSONDecoder().decode(Report.self, from: bytes)
+            if start == dateKey(from), end == dateKey(to) { report = result }
+        } catch {
+            if start == dateKey(from), end == dateKey(to) { errorMessage = error.localizedDescription }
+        }
+    }
+
+    private struct Report: Decodable {
+        struct Point: Decodable, Identifiable {
+            let date: String
+            let cashMinor: Int
+            let equityMinor: Int?
+            let missing: [String]
+            var id: String { date }
+        }
+
+        let currency, status: String
+        let date: String?
+        let gainMinor, netExternalFlowMinor, dividendsMinor, feesMinor, taxesMinor: Int?
+        let returnPct: Double?
+        let points: [Point]?
+
+        func money(_ minor: Int?) -> String {
+            minor.map { (Double($0) / 100).formatted(.currency(code: currency)) } ?? "Unavailable"
+        }
+
+        var notice: String? {
+            let message: String
+            switch status {
+            case "ok": return nil
+            case "opening_statement_required": message = "Add an opening statement dated on or before the start date to the dashboard’s historical journal."
+            case "statement_mismatch": message = "The journal balances differ from a recorded statement."
+            case "fractional_or_unsupported_split": message = "The journal contains a split that could not be applied to whole shares."
+            case "invalid_trade": message = "Review the trade details in the historical journal."
+            case "invalid_inventory": message = "A trade would leave a negative or unsupported share balance."
+            case "receipt_classification_required": message = "Classify the reconciled cash receipt in the historical journal."
+            case "invalid_amount", "invalid_cash_balance", "valuation_out_of_range", "period_totals_out_of_range":
+                message = "Review the journal amounts and balances for this period."
+            case "missing_endpoint_quotes": message = "Choose start and end dates with observed quotes for all open holdings."
+            case "nonpositive_weighted_capital": message = "A return percentage requires positive weighted capital."
+            default: message = "The journal could not calculate a complete report."
+            }
+            return date.map { "\(message) (\($0))" } ?? message
         }
     }
 }

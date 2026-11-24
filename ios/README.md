@@ -37,3 +37,13 @@ Portfolio Replay is also available as an App Shortcut. It opens the native histo
 - On a fresh install, try the sample portfolio and check that Portfolio Replay compares two dated observations. Select the earliest date and confirm it explains why there is no earlier session.
 - Open Account and data, switch to the on-device portfolio, and use Record activity to enter a deposit. Check the cash balance after switching to the sample and back, then relaunch the app and check that the ledger reopens.
 - With a small screen or a large Dynamic Type size, confirm you can scroll to all welcome actions.
+
+## Public iPhone release
+
+The iPhone target compiles its app icon from a universal 1024 × 1024 asset catalog entry. Its bundled privacy manifest declares UserDefaults access for the local watchlist. Use Xcode Organizer to check the archive’s compiled icon, privacy report and embedded widget.
+
+For a connected beta, verify passkey sign-in with a dedicated reviewer account and check that the signed archive has the expected App Group and APNs environment. The shared scheme currently archives Release. Connected is a development configuration with a development APNs entitlement. Distribution needs the team’s matching profiles and production push configuration.
+
+In a connected account, open **Records → Portfolio performance** and choose two Nairobi dates. The app uses the existing historical performance endpoint to show earnings, return, cash flows and dated valuations. The historical journal is maintained through the [journal API](../docs/performance-ledger.md). Before distribution, exercise reports with a valid opening statement and observed endpoint quotes, then repeat with missing quotes and an out-of-date opening statement.
+
+Before submission, publish the privacy policy and make it accessible inside the app, verify the App Store Connect privacy disclosures against the production data flow, and provide an in-app account deletion path if registration is offered. The [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) cover these requirements. Verify the signed archive on a physical device before submitting.

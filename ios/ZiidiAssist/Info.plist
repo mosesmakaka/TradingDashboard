@@ -5,16 +5,5 @@
 	<key>NSSupportsLiveActivities</key><true/>
 	<key>CFBundleURLTypes</key>
 	<array><dict><key>CFBundleURLSchemes</key><array><string>com.ziidiassist.portfolio</string></array></dict></array>
-	<key>CFBundleIcons</key>
-	<dict>
-		<key>CFBundlePrimaryIcon</key>
-		<dict>
-			<key>CFBundleIconFiles</key>
-			<array>
-				<string>AppIcon120</string>
-				<string>AppIcon180</string>
-			</array>
-		</dict>
-	</dict>
 </dict>
 </plist>
