@@ -90,36 +90,51 @@ struct TodayWorkspace: View {
             route.tab = "portfolio"
         } label: {
             VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Label(sample ? "Sample portfolio" : "Portfolio", systemImage: "circle.hexagongrid.fill")
-                        .font(.subheadline.weight(.semibold))
-                    Spacer()
-                    Image(systemName: "arrow.up.right").accessibilityHidden(true)
+                HStack(alignment: .firstTextBaseline) {
+                    Label(sample ? "Sample portfolio" : "Nairobi Securities Exchange", systemImage: "circle.hexagongrid.fill")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(ZiidiStyle.champagne)
+                    Spacer(minLength: 4)
+                    Image(systemName: "arrow.up.right")
+                        .font(.caption.weight(.semibold))
+                        .frame(width: 33, height: 33)
+                        .background(.white.opacity(0.12), in: .circle)
+                        .accessibilityHidden(true)
                 }
-                Spacer(minLength: 26)
+                Spacer(minLength: 88)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Account value").font(.subheadline).foregroundStyle(.white.opacity(0.86))
-                    Text(kes(data.summary.account)).font(.system(.largeTitle, design: .rounded, weight: .bold))
+                    Text("Account value").font(.subheadline).foregroundStyle(.white.opacity(0.88))
+                    Text(kes(data.summary.account))
+                        .font(.system(.largeTitle, design: .serif, weight: .semibold).leading(.tight))
                         .monospacedDigit().minimumScaleFactor(0.65).lineLimit(1)
                 }
                 .accessibilityElement(children: .combine)
                 Text(data.date.map { "Valuation · " + $0 } ?? "Awaiting a recorded valuation")
                     .font(.footnote).foregroundStyle(.white.opacity(0.86))
+                Rectangle().fill(.white.opacity(0.23)).frame(height: 1).accessibilityHidden(true)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 26) { heroMetrics }
+                    VStack(alignment: .leading, spacing: 10) { heroMetrics }
+                }
             }
-            .padding(21)
+            .padding(22)
             .frame(maxWidth: .infinity, alignment: .leading)
             .foregroundStyle(.white)
             .background {
                 GeometryReader { geometry in
-                    Image("PortfolioGlass")
+                    Image("NairobiBlueHour")
                         .resizable().scaledToFill()
                         .frame(width: geometry.size.width, height: geometry.size.height)
-                        .clipped().opacity(0.52)
+                        .clipped()
                 }
                 .background(Color(red: 0.02, green: 0.15, blue: 0.20))
                 .overlay {
-                    LinearGradient(colors: [.black.opacity(0.09), .black.opacity(0.75)],
-                                   startPoint: .topTrailing, endPoint: .bottomLeading)
+                    LinearGradient(stops: [
+                        .init(color: ZiidiStyle.ink.opacity(0.60), location: 0),
+                        .init(color: ZiidiStyle.ink.opacity(0.05), location: 0.28),
+                        .init(color: ZiidiStyle.ink.opacity(0.79), location: 0.61),
+                        .init(color: ZiidiStyle.ink, location: 1)
+                    ], startPoint: .top, endPoint: .bottom)
                 }
                 .accessibilityHidden(true)
             }
@@ -133,6 +148,19 @@ struct TodayWorkspace: View {
         }
         .buttonStyle(.plain)
         .accessibilityHint("Opens the portfolio")
+    }
+
+    @ViewBuilder private var heroMetrics: some View {
+        heroMetric("Cash", value: data.summary.cash)
+        heroMetric("Unrealized gain / loss", value: data.summary.pl)
+    }
+
+    private func heroMetric(_ title: String, value: Double) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.caption).foregroundStyle(ZiidiStyle.champagne)
+            Text(kes(value)).font(.subheadline.weight(.semibold).monospacedDigit())
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func sessionCard(_ paired: [WidgetWatchlist.Quote]) -> some View {
@@ -150,7 +178,7 @@ struct TodayWorkspace: View {
                     HStack(spacing: 0) {
                         segment(advancing, of: paired.count, width: geometry.size.width, color: .teal)
                         segment(flat, of: paired.count, width: geometry.size.width, color: .gray)
-                        segment(declining, of: paired.count, width: geometry.size.width, color: .orange)
+                        segment(declining, of: paired.count, width: geometry.size.width, color: ZiidiStyle.loss)
                     }
                     .clipShape(.capsule)
                     .overlay { Capsule().strokeBorder(.primary.opacity(0.08), lineWidth: 1) }
@@ -175,9 +203,21 @@ struct TodayWorkspace: View {
     }
 
     @ViewBuilder private func breadth(_ advancing: Int, _ flat: Int, _ declining: Int) -> some View {
-        Label("\(advancing) up", systemImage: "arrow.up.right").foregroundStyle(.teal)
-        Label("\(flat) flat", systemImage: "minus").foregroundStyle(.secondary)
-        Label("\(declining) down", systemImage: "arrow.down.right").foregroundStyle(.orange)
+        pulseMetric(advancing, title: "Advancing", color: ZiidiStyle.tint)
+        pulseMetric(flat, title: "Unchanged", color: .secondary)
+        pulseMetric(declining, title: "Declining", color: ZiidiStyle.loss)
+
+    }
+
+    private func pulseMetric(_ count: Int, title: String, color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(count.formatted())
+                .font(.system(.title2, design: .serif, weight: .semibold).monospacedDigit())
+                .foregroundStyle(color)
+            Text(title).font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
     private func watchlist(_ watched: [WidgetWatchlist.Quote]) -> some View {
@@ -226,6 +266,13 @@ struct TodayWorkspace: View {
                     .foregroundStyle(change < 0 ? Color.orange : Color.teal)
                     .font(.caption.weight(.semibold))
                     .accessibilityLabel("Session change " + change.formatted(.percent))
+            }
+            if quote.history.indices.dropFirst().contains(where: { quote.history[$0 - 1] != nil && quote.history[$0] != nil }) {
+                TrendLine(values: quote.history)
+                    .stroke((quote.change ?? 0) < 0 ? ZiidiStyle.loss : ZiidiStyle.tint,
+                            style: StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+                    .frame(width: 92, height: 20)
+                    .accessibilityHidden(true)
             }
             Text(quote.date ?? "Quote date unavailable").font(.caption2).foregroundStyle(.secondary)
         }
@@ -314,6 +361,12 @@ enum ZiidiStyle {
             : UIColor(red: 0.995, green: 0.995, blue: 0.98, alpha: 1)
     })
     static let ink = Color(red: 0.02, green: 0.11, blue: 0.15)
+    static let champagne = Color(red: 0.97, green: 0.88, blue: 0.71)
+    static let loss = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 1, green: 0.66, blue: 0.45, alpha: 1)
+            : UIColor(red: 0.65, green: 0.30, blue: 0.16, alpha: 1)
+    })
 }
 
 extension View {

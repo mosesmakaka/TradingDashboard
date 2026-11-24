@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 struct WidgetWatchlist: Codable, Equatable {
     static let kind = "ZiidiQuote"
@@ -36,5 +37,28 @@ struct WidgetWatchlist: Codable, Equatable {
     static func fileURL() -> URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?
             .appendingPathComponent("widget-watchlist.json")
+    }
+}
+
+struct TrendLine: Shape {
+    let values: [Double?]
+
+    func path(in rect: CGRect) -> Path {
+        let observed = values.compactMap { $0 }
+        guard values.count > 1, let low = observed.min(), let high = observed.max() else { return Path() }
+        var path = Path()
+        var previous: CGPoint?
+        for (index, value) in values.enumerated() {
+            guard let value else { previous = nil; continue }
+            let level = high == low ? 0.5 : (value - low) / (high - low)
+            let point = CGPoint(x: rect.width * Double(index) / Double(values.count - 1),
+                                y: 2 + (rect.height - 4) * (1 - level))
+            if let previous {
+                path.move(to: previous)
+                path.addLine(to: point)
+            }
+            previous = point
+        }
+        return path
     }
 }

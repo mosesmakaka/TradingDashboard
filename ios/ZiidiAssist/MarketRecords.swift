@@ -533,25 +533,36 @@ struct MarketBrief: View {
     var body: some View {
         List {
             Section {
-                VStack(alignment: .leading, spacing: 0) {
-                    AsyncImage(url: photo) { phase in
-                        if let image = phase.image {
-                            image.resizable().scaledToFill()
-                        } else {
-                            Image("PortfolioGlass").resizable().scaledToFill()
-                        }
-                    }
-                    .frame(height: 150).frame(maxWidth: .infinity)
-                    .clipped().accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Nairobi market brief").font(.system(.title, design: .serif, weight: .semibold))
-                        Text(data.date.map { "Latest saved quote session · " + $0 } ?? "No saved quote session")
-                            .font(.subheadline).foregroundStyle(.secondary)
-                    }
-                    .padding()
+                VStack(alignment: .leading, spacing: 6) {
+                    Spacer(minLength: 125)
+                    Text("Nairobi market brief")
+                        .font(.system(.largeTitle, design: .serif, weight: .semibold).leading(.tight))
+                        .accessibilityAddTraits(.isHeader)
+                    Text(data.date.map { "Latest saved quote session · " + $0 } ?? "No saved quote session")
+                        .font(.subheadline).foregroundStyle(ZiidiStyle.champagne)
                 }
-                .ziidiSurface(radius: 24)
-                .clipShape(.rect(cornerRadius: 24))
+                .padding(22)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .foregroundStyle(.white)
+                .background {
+                    GeometryReader { area in
+                        AsyncImage(url: photo) { phase in
+                            if let image = phase.image {
+                                image.resizable().scaledToFill()
+                            } else {
+                                Image("PortfolioGlass").resizable().scaledToFill()
+                            }
+                        }
+                        .frame(width: area.size.width, height: area.size.height)
+                        .clipped()
+                    }
+                    .overlay {
+                        LinearGradient(colors: [.clear, ZiidiStyle.ink.opacity(0.2), ZiidiStyle.ink],
+                                       startPoint: .top, endPoint: .bottom)
+                    }
+                    .accessibilityHidden(true)
+                }
+                .clipShape(.rect(cornerRadius: 26))
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             }
