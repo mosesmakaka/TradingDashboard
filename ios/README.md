@@ -82,3 +82,5 @@ For end-to-end verification, use a connected test account. Run Breadth, Movers a
 Today, Portfolio and Market Brief share an adaptive palette, card surfaces and photo framing. Today uses serif section titles and story headlines alongside monospaced quote figures.
 
 Today’s portfolio hero uses original AI-generated Nairobi blue-hour artwork bundled in the asset catalog. Market Brief uses the credited Wikimedia photograph. Watchlist tiles use the widget’s gap-aware price traces.
+
+Today uses a Ziidi masthead, a blue-hour portfolio hero and a dark market breadth panel with counts in mint, white and coral. Counts and quote dates remain visible in light and dark mode.

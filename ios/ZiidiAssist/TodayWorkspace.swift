@@ -45,7 +45,8 @@ struct TodayWorkspace: View {
         let paired = signals.filter { $0.change != nil && $0.date == data.date }
         let watched = signals.filter { pins.contains($0.ticker) }.sorted(by: WidgetWatchlist.Quote.rankedBefore)
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 23) {
+                masthead
                 hero
                 sessionCard(paired)
                 watchlist(watched)
@@ -78,11 +79,33 @@ struct TodayWorkspace: View {
                 .ignoresSafeArea()
         }
         .navigationTitle("Today")
+        .navigationBarTitleDisplayMode(.inline)
         .refreshable {
             if account.connected { await reloadPortfolio() }
             await headlines(force: true)
         }
         .task { await headlines() }
+    }
+
+    private var masthead: some View {
+        HStack(alignment: .bottom, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Ziidi Assist")
+                    .font(.system(.largeTitle, design: .serif, weight: .regular).leading(.tight))
+                    .accessibilityAddTraits(.isHeader)
+                Text("Nairobi Securities Exchange")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "circle.hexagongrid.fill")
+                .font(.system(.title, weight: .medium))
+                .foregroundStyle(ZiidiStyle.tint)
+                .frame(width: 52, height: 52)
+                .background(ZiidiStyle.tint.opacity(0.08), in: .circle)
+                .accessibilityHidden(true)
+        }
+        .padding(.top, 12)
     }
 
     private var hero: some View {
@@ -91,7 +114,7 @@ struct TodayWorkspace: View {
         } label: {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .firstTextBaseline) {
-                    Label(sample ? "Sample portfolio" : "Nairobi Securities Exchange", systemImage: "circle.hexagongrid.fill")
+                    Label(sample ? "Sample portfolio" : "Your portfolio", systemImage: "wallet.bifold")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(ZiidiStyle.champagne)
                     Spacer(minLength: 4)
@@ -105,7 +128,7 @@ struct TodayWorkspace: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Account value").font(.subheadline).foregroundStyle(.white.opacity(0.88))
                     Text(kes(data.summary.account))
-                        .font(.system(.largeTitle, design: .serif, weight: .semibold).leading(.tight))
+                        .font(.system(.largeTitle, design: .serif, weight: .bold).leading(.tight))
                         .monospacedDigit().minimumScaleFactor(0.65).lineLimit(1)
                 }
                 .accessibilityElement(children: .combine)
@@ -167,54 +190,63 @@ struct TodayWorkspace: View {
         let advancing = paired.filter { ($0.change ?? 0) > 0 }.count
         let declining = paired.filter { ($0.change ?? 0) < 0 }.count
         let flat = paired.count - advancing - declining
-        return VStack(alignment: .leading, spacing: 12) {
-            Label("Market pulse", systemImage: "waveform.path")
-                .font(.system(.title2, design: .serif, weight: .semibold)).accessibilityAddTraits(.isHeader)
+        let mint = Color(red: 0.48, green: 0.91, blue: 0.76)
+        let coral = Color(red: 1, green: 0.64, blue: 0.48)
+
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Market pulse")
+                    .font(.system(.title2, design: .serif, weight: .semibold))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 4)
+                Image(systemName: "waveform.path").foregroundStyle(mint).accessibilityHidden(true)
+            }
             if paired.isEmpty {
                 Text("Session moves appear when two saved sessions contain matching quotes.")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(.white.opacity(0.79))
             } else {
                 GeometryReader { geometry in
                     HStack(spacing: 0) {
-                        segment(advancing, of: paired.count, width: geometry.size.width, color: .teal)
-                        segment(flat, of: paired.count, width: geometry.size.width, color: .gray)
-                        segment(declining, of: paired.count, width: geometry.size.width, color: ZiidiStyle.loss)
+                        mint.frame(width: geometry.size.width * CGFloat(advancing) / CGFloat(paired.count))
+                        Color.white.opacity(0.42).frame(width: geometry.size.width * CGFloat(flat) / CGFloat(paired.count))
+                        coral.frame(width: geometry.size.width * CGFloat(declining) / CGFloat(paired.count))
                     }
                     .clipShape(.capsule)
-                    .overlay { Capsule().strokeBorder(.primary.opacity(0.08), lineWidth: 1) }
                 }
-                .frame(height: 9).accessibilityHidden(true)
+                .frame(height: 7).accessibilityHidden(true)
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 16) { breadth(advancing, flat, declining) }
-                    VStack(alignment: .leading, spacing: 5) { breadth(advancing, flat, declining) }
+                    HStack(spacing: 20) {
+                        pulseMetric(advancing, title: "Advancing", color: mint)
+                        pulseMetric(flat, title: "Unchanged", color: .white)
+                        pulseMetric(declining, title: "Declining", color: coral)
+                    }
+                    VStack(alignment: .leading, spacing: 9) {
+                        pulseMetric(advancing, title: "Advancing", color: mint)
+                        pulseMetric(flat, title: "Unchanged", color: .white)
+                        pulseMetric(declining, title: "Declining", color: coral)
+                    }
                 }
-                .font(.subheadline.weight(.medium))
                 Text("\(paired.count) instruments with comparable quotes" + (sample ? " · Sample data" : ""))
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote).foregroundStyle(.white.opacity(0.74))
             }
         }
-        .padding(17)
+        .padding(19)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .ziidiSurface(radius: 22)
-    }
-
-    private func segment(_ count: Int, of total: Int, width: CGFloat, color: Color) -> some View {
-        color.frame(width: width * CGFloat(count) / CGFloat(total))
-    }
-
-    @ViewBuilder private func breadth(_ advancing: Int, _ flat: Int, _ declining: Int) -> some View {
-        pulseMetric(advancing, title: "Advancing", color: ZiidiStyle.tint)
-        pulseMetric(flat, title: "Unchanged", color: .secondary)
-        pulseMetric(declining, title: "Declining", color: ZiidiStyle.loss)
-
+        .foregroundStyle(.white)
+        .background {
+            RoundedRectangle(cornerRadius: 24)
+                .fill(LinearGradient(colors: [Color(red: 0.08, green: 0.24, blue: 0.22), ZiidiStyle.ink],
+                                     startPoint: .topTrailing, endPoint: .bottomLeading))
+                .strokeBorder(.white.opacity(0.13), lineWidth: 1)
+        }
     }
 
     private func pulseMetric(_ count: Int, title: String, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(count.formatted())
-                .font(.system(.title2, design: .serif, weight: .semibold).monospacedDigit())
+                .font(.system(.title, design: .serif, weight: .medium).monospacedDigit())
                 .foregroundStyle(color)
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(title).font(.caption).foregroundStyle(.white.opacity(0.81))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
