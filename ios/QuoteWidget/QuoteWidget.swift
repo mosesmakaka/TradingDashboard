@@ -1,3 +1,4 @@
+import ActivityKit
 import SwiftUI
 import WidgetKit
 
@@ -26,7 +27,7 @@ private struct QuoteProvider: TimelineProvider {
     }
 }
 
-@main struct QuoteWidget: Widget {
+struct QuoteWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind:"ZiidiQuote",provider:QuoteProvider()) { entry in
             VStack(alignment:.leading,spacing:6) {
@@ -39,4 +40,29 @@ private struct QuoteProvider: TimelineProvider {
             }.containerBackground(.background,for:.widget)
         }.configurationDisplayName("Market quote").description("A dated quote you selected in Ziidi Assist.").supportedFamilies([.systemSmall])
     }
+}
+
+struct BrokerOrderWidget: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for:OrderActivity.self) { context in
+            VStack(alignment:.leading) {
+                Text("\(context.state.ticker) · \(context.state.status.capitalized)").font(.headline)
+                Text("\(context.state.filled) of \(context.state.quantity) shares filled")
+                Text("Reserved \((Double(context.state.reservedMinor)/100).formatted(.currency(code:"KES")))")
+                Text("Broker report · \(context.state.updatedAt)").font(.caption)
+            }.padding().privacySensitive()
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) { Text(context.state.ticker) }
+                DynamicIslandExpandedRegion(.trailing) { Text(context.state.status.capitalized) }
+                DynamicIslandExpandedRegion(.bottom) { Text("\(context.state.filled) filled · \(context.state.remaining) remaining") }
+            } compactLeading: { Text(context.state.ticker) }
+              compactTrailing: { Text("\(context.state.filled)/\(context.state.quantity)") }
+              minimal: { Image(systemName:"list.bullet.rectangle") }
+        }
+    }
+}
+
+@main struct ZiidiWidgetBundle: WidgetBundle {
+    var body: some Widget { QuoteWidget(); BrokerOrderWidget() }
 }

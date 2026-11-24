@@ -3,6 +3,7 @@ import SwiftUI
 
 @main
 struct ZiidiAssistApp: App {
+    @UIApplicationDelegateAdaptor(MonitorDelegate.self) private var pushDelegate
     var body: some Scene {
         WindowGroup { DashboardHome() }
     }
