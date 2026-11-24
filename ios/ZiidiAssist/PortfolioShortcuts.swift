@@ -5,6 +5,7 @@ import SwiftUI
     static let shared = PortfolioNavigation()
     @Published var tab = "portfolio"
     @Published var replayRequested = false
+    @Published var watchlistRequested = false
     func openReplay() {
         tab = "portfolio"
         replayRequested = true

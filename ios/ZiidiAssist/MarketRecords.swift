@@ -5,10 +5,13 @@ import FoundationModels
 
 struct MarketScreen: View {
     let data: Dashboard
+    @ObservedObject var account: AccountConnection
     @State private var widgetNotice = ""
     @State private var search = ""
     @State private var pinnedOnly = false
-    @AppStorage("watchlist.symbols") private var saved = Data()
+    @AppStorage(WidgetWatchlist.watchlistKey) private var saved = Data()
+    @AppStorage(WidgetWatchlist.preference) private var widgetEnabled = false
+    @ObservedObject private var route = PortfolioNavigation.shared
     private var pins: Set<String> { (try? JSONDecoder().decode(Set<String>.self, from:saved)) ?? [] }
     private var results: [Dashboard.Instrument] {
         data.instruments.filter {
@@ -21,6 +24,37 @@ struct MarketScreen: View {
                 Text("All instruments").tag(false)
                 Text("Watchlist").tag(true)
             }.pickerStyle(.segmented)
+            if !pinnedOnly && search.isEmpty {
+                Section {
+                    NavigationLink {
+                        MarketBrief(data: data, account: account)
+                    } label: {
+                        Label("Market brief", systemImage: "newspaper")
+                    }
+                    if account.connected {
+                        NavigationLink {
+                            ResearchLab(account: account)
+                        } label: {
+                            Label("Research lab", systemImage: "chart.xyaxis.line")
+                        }
+                        NavigationLink {
+                            TradingMonitor(account: account)
+                        } label: {
+                            Label("Alerts and broker orders", systemImage: "bell.badge")
+                        }
+                    }
+                }
+            }
+            if pinnedOnly {
+                Section {
+                    Toggle("Show watchlist on Home Screen", isOn: Binding(get: { widgetEnabled }, set: setWidgetSharing))
+                    if !widgetNotice.isEmpty {
+                        Text(widgetNotice).font(.footnote).foregroundStyle(.secondary)
+                    }
+                } footer: {
+                    Text("Shares pinned tickers, their dated quotes and recent quote history with the Ziidi Watchlist widget.")
+                }
+            }
             if results.isEmpty {
                 if pinnedOnly && search.isEmpty {
                     ContentUnavailableView {
@@ -44,12 +78,6 @@ struct MarketScreen: View {
                             watchlistButton(stock)
                         }
                         ListingNews(stock:stock)
-                        Section("Home Screen widget") {
-                            Button("Show this quote in widget") { updateWidget(stock) }
-                                .disabled(stock.price == nil || stock.date == nil)
-                            Button("Clear widget quote") { updateWidget(nil) }
-                            if !widgetNotice.isEmpty { Text(widgetNotice).font(.caption) }
-                        }
                         NavigationLink("Compare recorded prices") { HistoryScreen(points:stock.history,title:stock.ticker) }
                     }.navigationTitle(stock.ticker)
                 } label: {
@@ -87,6 +115,12 @@ struct MarketScreen: View {
         }
         .searchable(text: $search, prompt: "Ticker or company")
         .navigationTitle("Market")
+        .onChange(of: route.watchlistRequested, initial: true) {
+            guard route.watchlistRequested else { return }
+            pinnedOnly = true
+            search = ""
+            route.watchlistRequested = false
+        }
     }
 
     private func watchlistButton(_ stock: Dashboard.Instrument) -> some View {
@@ -101,20 +135,76 @@ struct MarketScreen: View {
         var next = pins
         if next.remove(id) == nil { next.insert(id) }
         if let encoded = try? JSONEncoder().encode(next) { saved = encoded }
-    }
-    private func updateWidget(_ stock: Dashboard.Instrument?) {
-        guard let folder=FileManager.default.containerURL(forSecurityApplicationGroupIdentifier:"group.com.ziidiassist.portfolio") else {
-            widgetNotice="Sharing a quote requires the App Groups signing capability."
-            return
-        }
-        let url=folder.appendingPathComponent("widget-quote.json")
+        guard widgetEnabled else { return }
         do {
-            if let stock, let price=stock.price, let date=stock.date {
-                try JSONEncoder().encode(["ticker":stock.ticker,"quote":kes(price),"date":date]).write(to:url,options:.atomic)
-            } else if FileManager.default.fileExists(atPath:url.path) { try FileManager.default.removeItem(at:url) }
-            WidgetCenter.shared.reloadTimelines(ofKind:"ZiidiQuote")
-            widgetNotice=stock == nil ? "Widget cleared." : "Saved this dated quote to your widget."
-        } catch { widgetNotice=error.localizedDescription }
+            try WidgetWatchlist.publish(data, pins: next)
+            widgetNotice = ""
+        } catch { widgetNotice = error.localizedDescription }
+    }
+
+    private func setWidgetSharing(_ enabled: Bool) {
+        do {
+            try WidgetWatchlist.publish(enabled ? data : nil, pins: pins)
+            widgetEnabled = enabled
+            widgetNotice = ""
+        } catch { widgetNotice = error.localizedDescription }
+    }
+}
+
+extension WidgetWatchlist {
+    static func sync(_ data: Dashboard?) {
+        guard UserDefaults.standard.bool(forKey: preference) else { return }
+        let saved = UserDefaults.standard.data(forKey: watchlistKey) ?? Data()
+        let pins = (try? JSONDecoder().decode(Set<String>.self, from: saved)) ?? []
+        do { try publish(data, pins: pins) }
+        catch { NSLog("Watchlist widget snapshot could not be updated.") }
+    }
+
+    static func publish(_ data: Dashboard?, pins: Set<String>) throws {
+        guard let url = fileURL() else {
+            throw AppFailure("The watchlist widget requires a build with App Groups enabled.")
+        }
+        let quotes = data?.instruments.compactMap { stock -> Quote? in
+            guard pins.contains(stock.ticker) else { return nil }
+            let recorded = stock.history.suffix(12)
+            let date = stock.date.flatMap { stamp -> String? in
+                if stamp.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil { return stamp }
+                let parser = ISO8601DateFormatter()
+                parser.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+                var observed = parser.date(from: stamp)
+                if observed == nil {
+                    parser.formatOptions = [.withInternetDateTime]
+                    observed = parser.date(from: stamp)
+                }
+                let nairobi = TimeZone(identifier: "Africa/Nairobi")!
+                return observed?.formatted(Date.ISO8601FormatStyle(dateSeparator: .dash, timeZone: nairobi).year().month().day())
+            }
+            let change: Double?
+            if let latest = recorded.last, let prior = recorded.dropLast().last,
+               date == latest.date, let price = stock.price, price == latest.value,
+               let previous = prior.value, previous > 0 {
+                change = price / previous - 1
+            } else {
+                change = nil
+            }
+            return Quote(ticker: stock.ticker, price: stock.price, date: date, change: change,
+                         history: recorded.map(\.value))
+        } ?? []
+        let ranked = quotes.sorted {
+            let lhs = $0.change.map(abs) ?? -1
+            let rhs = $1.change.map(abs) ?? -1
+            if lhs != rhs { return lhs > rhs }
+            if ($0.price != nil) != ($1.price != nil) { return $0.price != nil }
+            return $0.ticker < $1.ticker
+        }
+        let snapshot = WidgetWatchlist(
+            quotes: Array(ranked.prefix(6)), total: ranked.count,
+            isSample: data?.source == "Synthetic demonstration quotes"
+        )
+        if let existing = try? Data(contentsOf: url),
+           (try? JSONDecoder().decode(WidgetWatchlist.self, from: existing)) == snapshot { return }
+        try JSONEncoder().encode(snapshot).write(to: url, options: .atomic)
+        WidgetCenter.shared.reloadTimelines(ofKind: kind)
     }
 }
 
@@ -126,6 +216,8 @@ struct RecordsScreen: View {
     @State private var confirmUndo = false
     @State private var exporting = false
     @State private var exportNotice = ""
+    @State private var confirmStatementRemoval = false
+    @State private var removingStatements = false
     private var filteredTrades: [Dashboard.Trade] {
         data.trades.filter { trade in
             (side == "All" || trade.side.lowercased() == side.lowercased()) &&
@@ -165,7 +257,18 @@ struct RecordsScreen: View {
             if account.connected {
                 Section {
                     NavigationLink("Portfolio performance") { PerformanceReportScreen(account: account) }
+                    NavigationLink("Historical journal") { PerformanceJournal(account: account, receipts: data.statements) }
                     NavigationLink("Import M-Pesa CSV") { StatementScreen(account:account) }
+                    if !data.statements.isEmpty {
+                        Button("Delete imported M-Pesa records", role: .destructive) { confirmStatementRemoval = true }
+                            .disabled(removingStatements)
+                            .confirmationDialog("Delete all imported M-Pesa records and reverse their applied ledger effects?",
+                                                isPresented: $confirmStatementRemoval, titleVisibility: .visible) {
+                                Button("Delete imported records", role: .destructive) {
+                                    Task { await removeStatements() }
+                                }
+                            }
+                    }
                 }
             }
             if !data.statements.isEmpty {
@@ -222,6 +325,18 @@ struct RecordsScreen: View {
                 }
             }
     }
+
+    @MainActor private func removeStatements() async {
+        guard !removingStatements else { return }
+        removingStatements = true
+        defer { removingStatements = false }
+        do {
+            _ = try await account.request("/api/mpesa/delete", body: ["confirm": true])
+            do { try await account.reload() }
+            catch { account.notice = "Imported records were deleted. Reload to refresh the portfolio." }
+        } catch { account.notice = error.localizedDescription }
+    }
+
 }
 
 private struct AssistantScreen: View {
@@ -430,6 +545,16 @@ private struct NewsItem: Identifiable {
     let url: URL
     let date: Date?
     var id: URL { url }
+
+    func matches(_ stock: Dashboard.Instrument) -> Bool {
+        let aliases = ["KPLC": ["Kenya Power"], "SCOM": ["Safaricom"], "ABSA": ["Absa"], "KPC": ["Kenya Pipeline"], "EQTY": ["Equity Bank", "Equity Group"]]
+        let names = (aliases[stock.ticker] ?? []) + [stock.name, stock.ticker].filter { $0.count >= 3 }
+        return names.contains { name in
+            title.range(of: #"(?i)\b"# + NSRegularExpression.escapedPattern(for: name) + #"\b"#,
+                        options: .regularExpression) != nil
+        }
+    }
+
 }
 
 private final class BusinessFeed: NSObject, XMLParserDelegate {
@@ -468,8 +593,8 @@ private final class BusinessFeed: NSObject, XMLParserDelegate {
 private actor NewsDesk {
     static let shared = NewsDesk()
     private var cache: (Date,[NewsItem])?
-    func headlines() async throws -> [NewsItem] {
-        if let cache,Date().timeIntervalSince(cache.0)<900 { return cache.1 }
+    func headlines(force: Bool = false) async throws -> [NewsItem] {
+        if !force, let cache,Date().timeIntervalSince(cache.0)<900 { return cache.1 }
         let endpoint = URL(string:"https://www.businessdailyafrica.com/service/rss/bd/1939132/feed.rss")!
         let (data,response) = try await URLSession.shared.data(from:endpoint)
         guard let http=response as? HTTPURLResponse,(200..<300).contains(http.statusCode),data.count<3_000_000 else { throw AppFailure("Feed unavailable.") }
@@ -480,6 +605,109 @@ private actor NewsDesk {
         let articles=feed.items.filter { seen.insert($0.url).inserted }
         cache=(Date(),articles)
         return articles
+    }
+}
+
+private struct MarketBrief: View {
+    let data: Dashboard
+    @ObservedObject var account: AccountConnection
+    @State private var articles: [NewsItem] = []
+    @State private var loading = false
+    @State private var newsUnavailable = false
+    @State private var pinnedNewsOnly = false
+    @AppStorage(WidgetWatchlist.watchlistKey) private var savedPins = Data()
+
+    private var visibleArticles: [NewsItem] {
+        guard pinnedNewsOnly else { return Array(articles.prefix(8)) }
+        let pins = (try? JSONDecoder().decode(Set<String>.self, from: savedPins)) ?? []
+        let stocks = data.instruments.filter { pins.contains($0.ticker) }
+        return Array(articles.filter { item in stocks.contains { item.matches($0) } }.prefix(8))
+    }
+
+    private let photo = URL(string: "https://upload.wikimedia.org/wikipedia/commons/f/fe/The_modern_skyline_of_Nairobi.jpg")!
+
+    var body: some View {
+        List {
+            Section {
+                VStack(alignment: .leading, spacing: 0) {
+                    AsyncImage(url: photo) { phase in
+                        if let image = phase.image {
+                            image.resizable().scaledToFill()
+                        } else {
+                            Image("PortfolioGlass.jpg").resizable().scaledToFill()
+                        }
+                    }
+                    .frame(height: 150).frame(maxWidth: .infinity)
+                    .clipped().accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Nairobi market brief").font(.title2.bold())
+                        Text(data.date.map { "Latest saved quote session · " + $0 } ?? "No saved quote session")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    .padding()
+                }
+                .background(.background)
+                .clipShape(.rect(cornerRadius: 20))
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+            }
+            if account.connected {
+                Section("Track the market") {
+                    NavigationLink { ResearchLab(account: account) } label: {
+                        Label("Research lab", systemImage: "chart.line.uptrend.xyaxis")
+                    }
+                    NavigationLink { TradingMonitor(account: account) } label: {
+                        Label("Alerts and broker orders", systemImage: "bell.badge")
+                    }
+                }
+            }
+            Section("Business Daily headlines") {
+                Picker("Headlines", selection: $pinnedNewsOnly) {
+                    Text("All headlines").tag(false)
+                    Text("Watchlist").tag(true)
+                }
+                .pickerStyle(.segmented)
+                if loading && articles.isEmpty { ProgressView("Loading headlines") }
+                if newsUnavailable {
+                    Text(articles.isEmpty ? "The publisher feed is unavailable." : "Refresh failed. Showing the last loaded headlines.")
+                        .foregroundStyle(.secondary)
+                    Button("Retry headlines") { Task { await load() } }
+                }
+                if !loading && !articles.isEmpty && visibleArticles.isEmpty {
+                    Text("No recent headlines mention a pinned instrument.").foregroundStyle(.secondary)
+                }
+                ForEach(visibleArticles) { article in
+                    Link(destination: article.url) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(article.title).font(.headline).foregroundStyle(.primary)
+                            Text(article.date?.formatted(date: .abbreviated, time: .omitted) ?? "Business Daily")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            Section("Sources") {
+                Link("Business Daily Africa", destination: URL(string: "https://www.businessdailyafrica.com/")!)
+                Link("NSE listed company announcements", destination: URL(string: "https://www.nse.co.ke/listed-company-announcements/")!)
+                Link("NSE corporate actions", destination: URL(string: "https://www.nse.co.ke/corporate-actions/")!)
+                Link("Nairobi photo by Nbi101 · CC BY-SA 4.0", destination: URL(string: "https://commons.wikimedia.org/wiki/File:The_modern_skyline_of_Nairobi.jpg")!)
+            }
+        }
+        .navigationTitle("Market brief")
+        .task { await load() }
+        .refreshable { await load(force: true) }
+    }
+
+    @MainActor private func load(force: Bool = false) async {
+        guard !loading else { return }
+        loading = true
+        newsUnavailable = false
+        defer { loading = false }
+        do {
+            articles = try await NewsDesk.shared.headlines(force: force)
+        } catch {
+            if !Task.isCancelled { newsUnavailable = true }
+        }
     }
 }
 
@@ -519,14 +747,10 @@ private struct ListingNews: View {
             }
         }.task(id:stock.ticker+"-"+String(attempt)) {
             articles=[]; status="Checking Business Daily…"
-            let aliases=["KPLC":["Kenya Power","KPLC"],"SCOM":["Safaricom"],"ABSA":["Absa"],"KCB":["KCB"],"KPC":["Kenya Pipeline"],"EQTY":["Equity Bank","Equity Group"]]
-            let names=(aliases[stock.ticker] ?? []) + (stock.name.count >= 4 ? [stock.name] : [])
             do {
-                let all=try await NewsDesk.shared.headlines()
+                let all = try await NewsDesk.shared.headlines()
                 try Task.checkCancellation()
-                articles=Array(all.filter { story in names.contains { name in
-                    story.title.range(of:"(?i)\\b"+NSRegularExpression.escapedPattern(for:name)+"\\b",options:.regularExpression) != nil
-                } }.prefix(5))
+                articles = Array(all.filter { $0.matches(stock) }.prefix(5))
                 status="No matching headlines in the recent feed."
             } catch { if !Task.isCancelled { status="Publisher feed unavailable." } }
         }

@@ -28,7 +28,7 @@ Replay shows share value across saved market sessions and includes changes in qu
 
 M-Pesa input uses the existing server format: transaction_id,date,description,amount,currency. Preview sends the selected CSV to the signed-in account's Worker. Import requires a second confirmation. Mapping to cash, a recorded trade or ignored status requires confirmation and uses the server's validation and duplicate checks.
 
-The Connected build configuration enables the live entitlements. Select it in the scheme's Run configuration after registering the associated domain and the group.com.ziidiassist.portfolio App Group for the app and widget targets. Standard Debug and Release configurations support development without those entitlements. The widget only displays the explicitly shared ticker, formatted quote and recorded date. Select Clear widget quote to erase it.
+The Connected build configuration enables the live entitlements. Select it in the scheme's Run configuration after registering the associated domain and the group.com.ziidiassist.portfolio App Group for the app and widget targets. Standard Debug and Release configurations support development without those entitlements. The Home Screen widget uses the App Group to read the explicitly shared watchlist. Open Market → Watchlist and turn on Show watchlist on Home Screen. Turn it off to clear the shared snapshot.
 
 Portfolio Replay is also available as an App Shortcut. It opens the native history view once a portfolio is loaded. AI Assistance can explain a small summary locally on devices where Apple Foundation Models is available. When unavailable, the local view shows the recorded figures. Signed-in users can explicitly select Dashboard AI for the existing server-backed assistant.
 
@@ -44,7 +44,7 @@ The iPhone target compiles its app icon from a universal 1024 × 1024 asset cata
 
 For a connected beta, verify passkey sign-in with a dedicated reviewer account and check that the signed archive has the expected App Group and APNs environment. The shared scheme currently archives Release. Connected is a development configuration with a development APNs entitlement. Distribution needs the team’s matching profiles and production push configuration.
 
-In a connected account, open **Records → Portfolio performance** and choose two Nairobi dates. The app uses the existing historical performance endpoint to show earnings, return, cash flows and dated valuations. The historical journal is maintained through the [journal API](../docs/performance-ledger.md). Before distribution, exercise reports with a valid opening statement and observed endpoint quotes, then repeat with missing quotes and an out-of-date opening statement.
+In a connected account, open **Records → Portfolio performance** and choose two Nairobi dates. The app uses the existing historical performance endpoint to show earnings, return, cash flows and dated valuations. Maintain the historical journal in Records → Historical journal. It uses the [journal API](../docs/performance-ledger.md). Before distribution, exercise reports with a valid opening statement and observed endpoint quotes, then repeat with missing quotes and an out-of-date opening statement.
 
 Before submission, publish the privacy policy and make it accessible inside the app, verify the App Store Connect privacy disclosures against the production data flow, and provide an in-app account deletion path if registration is offered. The [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) cover these requirements. Verify the signed archive on a physical device before submitting.
 
@@ -53,3 +53,24 @@ Before submission, publish the privacy policy and make it accessible inside the 
 The portfolio opens with account value, cost-relative unrealized return, cash, and quote coverage. The overview shows three positions and the latest recorded share values. The history preview preserves gaps, and Allocation values expands to show the percentage of account equity held in each position and in cash.
 
 Open **All holdings** to search by ticker or company, sort by market value or unrealized gain or loss, and filter to estimated prices. A holding shows its quote date or estimate, weight, return on cost and purchase preview. On **Market**, swipe a row or use its accessibility action to add or remove it from the watchlist. Quote dates and watchlist membership are visible on the market list.
+
+## Watchlist widget and Market Brief
+
+Add **Ziidi Watchlist** in the system widget gallery. Small highlights the largest absolute recorded move. Medium shows up to three instruments. Large shows up to six, with dates, percentage moves and recent price traces. Traces leave gaps where observations are missing. The widget opens Market → Watchlist, and it updates from saved quotes when Ziidi Assist refreshes or pins change. Quote dates remain visible because the widget is a saved snapshot. Test the App Group in a signed Connected build and verify all three sizes after pinning, unpinning, and disabling sharing.
+
+**Market brief** combines the [Business Daily Africa RSS feed](https://www.businessdailyafrica.com/service/rss/bd/1939132/feed.rss), optional on-device headline matching for pinned companies, and links to [NSE listed company announcements](https://www.nse.co.ke/listed-company-announcements/) and [corporate actions](https://www.nse.co.ke/corporate-actions/). The remotely loaded banner is [The modern skyline of Nairobi by Nbi101](https://commons.wikimedia.org/wiki/File:The_modern_skyline_of_Nairobi.jpg), licensed [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The app crops it in the card and uses the bundled portfolio image when it cannot load.
+
+## Connected feature map
+
+| Backend capability | iPhone entry point |
+| --- | --- |
+| Passkey sign-in, sign-out, portfolio data and provider refresh | Account and data |
+| Historical performance, journal entries and corrections | Records → Portfolio performance or Historical journal |
+| M-Pesa preview, import, reconciliation and deletion | Records |
+| Account AI and on-device assistance | Records → AI Assistance |
+| All published v1 research tools and their inputs | Market → Research lab |
+| Rules, alert history, broker import and report revisions, ledger reconciliation, APNs and Live Activities | Market → Alerts and broker orders |
+| Registration, email recovery and account-access management | Existing web dashboard |
+| Health, scheduled market capture and notification delivery | Service operations |
+
+For end-to-end verification, use a connected test account. Run Breadth, Movers and a trade-planning calculation, then add an opening statement, run a performance report and inspect a broker order’s report history.

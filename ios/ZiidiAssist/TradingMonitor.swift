@@ -19,6 +19,7 @@ private struct MonitorReport: Decodable {
     struct Rule: Decodable, Identifiable { let id,ticker,kind:String; let threshold:Double }
     struct Event: Decodable { let ticker,kind,asOf:String; let previous,value:Double }
     let rules:[Rule], events:[Event], orders:[OrderActivity.ContentState], pushConfigured:Bool
+    let reservedMinor: Int?
 }
 @MainActor struct TradingMonitor: View {
     @ObservedObject var account:AccountConnection
@@ -71,6 +72,9 @@ private struct MonitorReport: Decodable {
                     }
                 }
                 Section("Broker orders") {
+                    if let reserved = report.reservedMinor {
+                        LabeledContent("Reserved cash", value: kes(Double(reserved) / 100))
+                    }
                     Button("Import broker reports from JSON") {importing=true}
                     if !pending.isEmpty {
                         Text("\(pending.count) reports · \(pending.first?.ticker ?? "")").font(.caption)
@@ -84,6 +88,7 @@ private struct MonitorReport: Decodable {
                         VStack(alignment:.leading,spacing:5) {
                             Text("\(order.ticker) · \(order.side.capitalized) · \(order.status.capitalized)").font(.headline)
                             Text("\(order.filled)/\(order.quantity) filled · \(order.updatedAt)").font(.caption)
+                            NavigationLink("Report history") { BrokerRevisionHistory(account: account, order: order) }
                             if order.filled>0 {
                                 Button("Check against trade ledger") { run {
                                     struct Match:Decodable {struct Candidate:Decodable {let id,date:String};let status:String;let candidates:[Candidate]}
@@ -149,5 +154,54 @@ private struct MonitorReport: Decodable {
     }
     private func run(_ operation:@escaping @MainActor () async throws -> Void) {
         Task {working=true;defer{working=false};do {message="";try await operation();try await reload()} catch {message=error.localizedDescription}}
+    }
+}
+
+private struct BrokerRevisionHistory: View {
+    let account: AccountConnection
+    let order: OrderActivity.ContentState
+    @State private var revisions: [OrderActivity.ContentState] = []
+    @State private var loading = false
+    @State private var failure: String?
+
+    var body: some View {
+        List {
+            if loading { ProgressView("Loading reports") }
+            if let failure { Text(failure).foregroundStyle(.secondary) }
+            if revisions.isEmpty && !loading && failure == nil {
+                ContentUnavailableView("No saved revisions", systemImage: "clock.arrow.circlepath")
+            }
+            ForEach(Array(revisions.enumerated()), id: \.offset) { _, revision in
+                Section(revision.updatedAt) {
+                    LabeledContent("Status", value: revision.status.capitalized)
+                    LabeledContent("Filled", value: "\(revision.filled) of \(revision.quantity)")
+                    LabeledContent("Remaining", value: revision.remaining.formatted())
+                    LabeledContent("Reserved", value: kes(Double(revision.reservedMinor) / 100))
+                    if revision.filled > 0 {
+                        LabeledContent("Average fill price", value: kes(Double(revision.averagePriceMinor) / 100))
+                        LabeledContent("Fees", value: kes(Double(revision.feesMinor) / 100))
+                    }
+                }
+            }
+        }
+        .navigationTitle(order.ticker + " report history")
+        .task { await load() }
+        .refreshable { await load() }
+    }
+
+    @MainActor private func load() async {
+        guard !loading else { return }
+        loading = true
+        failure = nil
+        defer { loading = false }
+        do {
+            struct Response: Decodable { let revisions: [OrderActivity.ContentState] }
+            var url = URLComponents()
+            url.path = "/api/v1/monitor/revisions"
+            url.queryItems = [URLQueryItem(name: "id", value: order.id)]
+            guard let path = url.string else { throw AppFailure("The order ID is unavailable.") }
+            let bytes = try await account.request(path)
+            revisions = Array(try JSONDecoder().decode(Response.self, from: bytes).revisions.reversed())
+        } catch { if !Task.isCancelled { failure = error.localizedDescription } }
     }
 }

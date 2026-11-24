@@ -27,7 +27,7 @@ struct DashboardHome: View {
                                 .refreshable { if account.connected { await refresh() } }
                         }
                     }
-                    Tab("Market", systemImage: "chart.bar.xaxis",value:"market") { NavigationStack { MarketScreen(data: data).toolbar { accountButton } } }
+                    Tab("Market", systemImage: "chart.bar.xaxis",value:"market") { NavigationStack { MarketScreen(data: data, account: account).toolbar { accountButton } } }
                     Tab("Records", systemImage: "list.bullet.rectangle",value:"records") { NavigationStack { RecordsScreen(data: data, account: account).toolbar { accountButton } } }
                 }.id(account.generation)
             } else {
@@ -77,6 +77,12 @@ struct DashboardHome: View {
                 }
             }
         }
+        .onOpenURL { url in
+            guard url == WidgetWatchlist.watchlistURL else { return }
+            route.tab = "market"
+            route.watchlistRequested = true
+        }
+        .onReceive(account.$dashboard.dropFirst()) { WidgetWatchlist.sync($0) }
         .onChange(of: phase) { previous, next in
             if previous == .background && next == .active && account.connected && !account.busy {
                 Task { await refresh() }
@@ -133,6 +139,7 @@ private struct AccountScreen: View {
                 if account.connected {
                     Section("Dashboard account") {
                         NavigationLink("Alerts and broker orders") { TradingMonitor(account:account) }
+                        Link("Manage passkeys and account access", destination: URL(string: AccountConnection.origin + "/manage")!)
                         Button("Refresh saved portfolio") { run { try await account.reload() } }
                         Button("Fetch latest market quotes") { run { _ = try await account.request("/api/refresh", body: [:]); try await account.reload() } }
                         Button("Sign out", role: .destructive) { run {
@@ -185,6 +192,7 @@ private struct AccountScreen: View {
                         Button("Sign in with passkey", systemImage:"person.badge.key") { run {
                             try await account.signIn(using: browser)
                         } }
+                        Link("Create or recover a dashboard account", destination: URL(string: AccountConnection.origin + "/login")!)
                     }
                     Section("Open local dashboard data") {
                         Button("Choose portfolio and prices files", systemImage:"folder") { importing = true }
