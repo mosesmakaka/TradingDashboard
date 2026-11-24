@@ -214,7 +214,7 @@ test("dashboard exposes device settings, watchlist, and keyboard navigation", ()
   assert.match(app, /function latestSnapshot\(\)/);
   assert.match(app, /function formatSnapshotTime\(snapshot\)/);
   assert.match(app, /valueSeries\(P\.trades, marketSnapshotsByDate\(\)\)/);
-  assert.match(app, /function marketSnapshotsByDate\(\) \{ return history\.snapshotsByDate\(D\.prices\.snapshots, isMarketSnapshot\); \}/);
+  assert.match(app, /function marketSnapshotsByDate\(\) \{ return history\.snapshotsByDate\(D\.prices\.snapshots, demo \? undefined : isMarketSnapshot\); \}/);
   assert.match(app, /No API price snapshot has been saved yet/);
   assert.match(app, /1 complete API snapshot · /);
   assert.match(app, /history\.filterSeriesByRange\(allPts, state\.historyRange\)/);
@@ -382,4 +382,16 @@ test("every dashboard script parses before the loading screen is dismissed", () 
   for (const [, source] of sources) {
     assert.doesNotThrow(() => new Script(text("public/" + source), { filename: source }));
   }
+});
+
+test("the offline product demo embeds only the synthetic portfolio", () => {
+  const html = build({ demo: true });
+  assert.match(html, /<body data-demo="true">/);
+  assert.match(html, /<h1>Sample portfolio<\/h1>/);
+  const inline = html.match(/<script type="application\/json" id="inline-data">([\s\S]*?)<\/script>/);
+  const data = JSON.parse(inline[1]);
+  assert.deepEqual(data.portfolio, require("../ios/ZiidiAssist/SamplePortfolio.json"));
+  assert.deepEqual(data.prices, require("../ios/ZiidiAssist/SamplePrices.json"));
+  assert.ok(data.prices.snapshots.every(snapshot => snapshot.source === "Synthetic demonstration quotes"));
+  assert.doesNotMatch(html, /<link rel="manifest"/);
 });

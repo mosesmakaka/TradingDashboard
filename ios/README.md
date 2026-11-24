@@ -4,13 +4,13 @@ Open ZiidiAssist.xcodeproj and select the ZiidiAssist scheme. The minimum deploy
 
 ## Data sources
 
-The sample runs entirely on-device. Account and data also accepts the dashboard's portfolio.json and prices.json together through Files. These contain private data. The app keeps imported file previews in memory. The personal portfolio is stored separately on this iPhone. Kill the app or select Close local portfolio to discard a local session.
+Choose **Explore sample portfolio** to see the app with fictional trades and prices. **Account and data** lets you switch between the sample and your personal portfolio. The personal ledger is kept when switching. Account and data also accepts the dashboard's portfolio.json and prices.json together through Files. These contain private data. The app keeps imported file previews in memory. The personal portfolio is stored separately on this iPhone. Kill the app or select Close local portfolio to discard a local session.
 
 The app bundles the repository's pure calculation and market-history scripts by reference. Those two JavaScript resources execute in JavaScriptCore. The app reads only its own synthetic fixtures at build time. Dashboard browsing, charts, records, and controls are implemented in SwiftUI.
 
 ## Personal portfolio
 
-Open **My portfolio** on the welcome screen and use **+** to record a deposit, withdrawal, buy, sell or manual quote. Dates use Nairobi time. Historical entries must leave later cash balances and share quantities valid. The ledger reopens on launch and uses the dashboard’s shared valuation engine. Its last recorded prices come from trades and manually entered quotes.
+Choose **Open my portfolio** on the welcome screen and choose **Record activity** to record a deposit, withdrawal, buy, sell or manual quote. Dates use Nairobi time. Historical entries must leave later cash balances and share quantities valid. The ledger reopens on launch and uses the dashboard’s shared valuation engine. Its last recorded prices come from trades and manually entered quotes.
 
 Records shows the full activity history and supports removing the latest dated entry after confirmation. In **Account and data**, save a JSON backup to Files or restore one into an empty personal portfolio. This on-device ledger is separate from the connected Worker account and session-only file previews.
 
@@ -31,3 +31,9 @@ M-Pesa input uses the existing server format: transaction_id,date,description,am
 The Connected build configuration enables the live entitlements. Select it in the scheme's Run configuration after registering the associated domain and the group.com.ziidiassist.portfolio App Group for the app and widget targets. Standard Debug and Release configurations support development without those entitlements. The widget only displays the explicitly shared ticker, formatted quote and recorded date. Select Clear widget quote to erase it.
 
 Portfolio Replay is also available as an App Shortcut. It opens the native history view once a portfolio is loaded. AI Assistance can explain a small summary locally on devices where Apple Foundation Models is available. When unavailable, the local view shows the recorded figures. Signed-in users can explicitly select Dashboard AI for the existing server-backed assistant.
+
+## First-run verification
+
+- On a fresh install, try the sample portfolio and check that Portfolio Replay compares two dated observations. Select the earliest date and confirm it explains why there is no earlier session.
+- Open Account and data, switch to the on-device portfolio, and use Record activity to enter a deposit. Check the cash balance after switching to the sample and back, then relaunch the app and check that the ledger reopens.
+- With a small screen or a large Dynamic Type size, confirm you can scroll to all welcome actions.

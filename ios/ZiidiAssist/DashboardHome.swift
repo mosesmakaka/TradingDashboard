@@ -17,7 +17,11 @@ struct DashboardHome: View {
                 TabView(selection:$route.tab) {
                     Tab("Portfolio", systemImage: "chart.xyaxis.line",value:"portfolio") {
                         NavigationStack {
-                            PortfolioOverview(data: data, source: account.connected ? "Connected account" : account.personal != nil ? "Personal portfolio" : localSource)
+                            PortfolioOverview(
+                                data: data,
+                                source: account.connected ? "Connected account" : account.personal != nil ? "Personal portfolio" : localSource,
+                                recordActivity: account.personal != nil ? { entrySheet = true } : nil
+                            )
                                 .toolbar { accountButton }
                                 .navigationDestination(isPresented:$route.replayRequested) { HistoryScreen(points:data.daily,title:"Portfolio Replay") }
                                 .refreshable { if account.connected { await refresh() } }
@@ -30,27 +34,46 @@ struct DashboardHome: View {
                 ZStack {
                     LinearGradient(colors: [Color.teal.opacity(0.23), Color(uiColor: .systemBackground)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
-                    VStack(alignment: .leading, spacing: 16) {
-                        Image("PortfolioGlass.jpg").resizable().scaledToFill().frame(maxWidth:.infinity).frame(height:150).clipped().clipShape(.rect(cornerRadius:18)).accessibilityHidden(true)
-                        Text("Ziidi Assist").font(.system(.largeTitle, design: .rounded).bold())
-                        Text("Your Nairobi Securities Exchange portfolio").foregroundStyle(.secondary)
-                        Divider()
-                        if account.connected {
-                            Button("Reload portfolio") { Task { await refresh() } }
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 16) {
+                            Image("PortfolioGlass.jpg")
+                                .resizable().scaledToFill()
+                                .frame(maxWidth: .infinity).frame(height: 150)
+                                .clipped().clipShape(.rect(cornerRadius: 18))
+                                .accessibilityHidden(true)
+                            Text("Ziidi Assist")
+                                .font(.system(.largeTitle, design: .rounded).bold())
+                                .accessibilityAddTraits(.isHeader)
+                            Text("Track your Nairobi Securities Exchange holdings, cash and recorded prices.")
+                                .foregroundStyle(.secondary)
+                            Divider()
+                            if account.connected {
+                                Button("Reload portfolio", systemImage: "arrow.clockwise") { Task { await refresh() } }
+                                    .buttonStyle(.glassProminent)
+                            } else {
+                                Button("Open my portfolio", systemImage: "wallet.bifold") {
+                                    do { try account.openPersonal(create: true) }
+                                    catch { account.notice = error.localizedDescription }
+                                }
                                 .buttonStyle(.glassProminent)
-                        } else {
-                            Button("Open my portfolio", systemImage: "wallet.bifold") {
-                                do { try account.openPersonal(create:true) } catch { account.notice = error.localizedDescription }
-                            }.buttonStyle(.glassProminent)
-                            Button("Open sample portfolio", systemImage: "chart.bar.xaxis") { sample() }
+                                Text("Record cash and trades on this iPhone.")
+                                    .font(.footnote).foregroundStyle(.secondary)
+                                Button("Explore sample portfolio", systemImage: "chart.bar.xaxis") {
+                                    do { try sample() }
+                                    catch { account.notice = error.localizedDescription }
+                                }
+                                .buttonStyle(.glass)
+                            }
+                            Button(account.connected ? "Account and data" : "Sign in or import files",
+                                   systemImage: "person.crop.circle") { showAccount = true }
                                 .buttonStyle(.glass)
                         }
-                        Button("Account and data", systemImage: "person.crop.circle") { showAccount = true }
-                            .buttonStyle(.glass)
+                        .controlSize(.large).padding(24).frame(maxWidth: 440, alignment: .leading)
+                        .background(.background, in: .rect(cornerRadius: 28))
+                        .padding()
+                        .frame(maxWidth: .infinity)
                     }
-                    .controlSize(.large).padding(24).frame(maxWidth: 440, alignment: .leading)
-                    .background(.background, in: .rect(cornerRadius: 28))
-                    .padding()
+                    .defaultScrollAnchor(.center, for: .alignment)
                 }
             }
         }
@@ -67,7 +90,7 @@ struct DashboardHome: View {
         .sheet(isPresented:$entrySheet) { LedgerEntryForm(account:account) }
         .tint(.teal)
         .overlay { if phase != .active { Rectangle().fill(.background).ignoresSafeArea().overlay { Label("Ziidi Assist", systemImage:"lock.fill") } } }
-        .sheet(isPresented: $showAccount) { AccountScreen(account: account, localSource: $localSource) }
+        .sheet(isPresented: $showAccount) { AccountScreen(account: account, localSource: $localSource, openSample: sample) }
         .alert("Ziidi Assist", isPresented: Binding(get: { account.notice != nil && !showAccount }, set: { if !$0 { account.notice = nil } })) { Button("OK") {} } message: { Text(account.notice ?? "") }
     }
     @ToolbarContentBuilder private var accountButton: some ToolbarContent {
@@ -81,21 +104,24 @@ struct DashboardHome: View {
     private func refresh() async {
         do { try await account.reload() } catch { account.notice = error.localizedDescription }
     }
-    private func sample() {
-        do {
-            let urls = try ["SamplePortfolio", "SamplePrices"].map { name in
-                guard let url = Bundle.main.url(forResource: name, withExtension: "json") else { throw AppFailure("Sample unavailable.") }
-                return try Data(contentsOf: url)
+    private func sample() throws {
+        let files = try ["SamplePortfolio", "SamplePrices"].map { name in
+            guard let url = Bundle.main.url(forResource: name, withExtension: "json") else {
+                throw AppFailure("Sample unavailable.")
             }
-            account.dashboard = try Dashboard.load(urls[0], urls[1])
-            localSource = "Sample portfolio"
-        } catch { account.notice = error.localizedDescription }
+            return try Data(contentsOf: url)
+        }
+        let model = try Dashboard.load(files[0], files[1])
+        account.reset()
+        account.dashboard = model
+        localSource = "Sample portfolio"
     }
 }
 
 private struct AccountScreen: View {
     @ObservedObject var account: AccountConnection
     @Binding var localSource: String
+    let openSample: () throws -> Void
     @Environment(\.webAuthenticationSession) private var browser
     @Environment(\.dismiss) private var dismiss
     @State private var importing = false
@@ -143,8 +169,17 @@ private struct AccountScreen: View {
                             }
                         }
                     }
-                    if account.personal == nil {
-                        Button("Open my on-device portfolio") { run { try account.openPersonal(create:true) } }
+                    Section("On this iPhone") {
+                        if account.personal == nil {
+                            Button("Open my on-device portfolio", systemImage: "wallet.bifold") {
+                                run { try account.openPersonal(create: true) }
+                            }
+                        }
+                        if account.dashboard == nil || account.personal != nil || localSource != "Sample portfolio" {
+                            Button("Explore sample portfolio", systemImage: "chart.bar.xaxis") {
+                                run { try openSample() }
+                            }
+                        }
                     }
                     Section("Existing dashboard passkey") {
                         Button("Sign in with passkey", systemImage:"person.badge.key") { run {
@@ -200,6 +235,7 @@ private struct AccountScreen: View {
 private struct PortfolioOverview: View {
     let data: Dashboard
     let source: String
+    let recordActivity: (() -> Void)?
     @State private var currency = "KES"
     private var balance: String {
         guard currency != "KES", let rate = data.fx[currency], rate > 0, data.fxDate != nil else { return kes(data.summary.account) }
@@ -232,6 +268,13 @@ private struct PortfolioOverview: View {
                 LabeledContent("Available cash", value:kes(data.summary.cash))
                 LabeledContent("Shares", value:kes(data.summary.holdings))
                 LabeledContent("Shares vs cost", value:kes(data.summary.pl))
+            }
+            if let recordActivity, data.rows.isEmpty {
+                Section("Get started") {
+                    Text("Record a deposit to add cash, then record your trades to see your holdings here.")
+                        .foregroundStyle(.secondary)
+                    Button("Record activity", systemImage: "plus", action: recordActivity)
+                }
             }
             Section("Closing brief") {
                 if let last = data.daily.last, let previous = data.daily.dropLast().last, let a = previous.value, let b = last.value {
@@ -315,11 +358,20 @@ struct HistoryScreen: View {
                             withAnimation(reduceMotion ? nil : .smooth) { comparing.toggle() }
                         }.buttonStyle(.glass).glassEffectID("comparison",in:controls)
                     }
-                    if comparing, let first {
-                        Picker("Compare from", selection:Binding(get:{first.date},set:{start=$0})) {
-                            ForEach(earlier) { Text($0.date).tag($0.date) }
+                    .disabled(!comparing && first == nil)
+                    if let first {
+                        if comparing {
+                            Picker("Compare from", selection:Binding(get:{first.date},set:{start=$0})) {
+                                ForEach(earlier) { Text($0.date).tag($0.date) }
+                            }
+                            LabeledContent("Change",value:first.value.flatMap { a in selected.value.map { kes($0-a) } } ?? "Incomplete coverage")
                         }
-                        LabeledContent("Change",value:first.value.flatMap { a in selected.value.map { kes($0-a) } } ?? "Incomplete coverage")
+                    } else {
+                        Text(points.count == 1
+                             ? "Save another session to compare values."
+                             : "Select a later ending session to compare values.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 Section("Saved observations") { ForEach(points.reversed()) { row in LabeledContent(row.date,value:row.value.map(kes) ?? "Missing") } }

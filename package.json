@@ -15,6 +15,7 @@
     "db:apply": "wrangler d1 migrations apply nse-portfolio-dashboard --remote",
     "deploy": "wrangler deploy",
     "test": "node --test",
+    "build:demo": "npm run build:ui && node scripts/build-standalone.js --demo",
     "build:ui": "node scripts/build-overview.mjs",
     "test:browser": "playwright test e2e/"
   },

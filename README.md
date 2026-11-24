@@ -36,6 +36,8 @@ To enable quote refresh locally, put `RAPIDAPI_NSE_KEY` in the ignored `.env` fi
 
 Do not serve `public/` with a generic static file server. That bypasses authentication and exposes the portfolio JSON.
 
+To make a shareable, offline product demo, run `npm run build:demo` and open or share `dist/demo.html`. It uses the iPhone app’s synthetic portfolio and needs no account.
+
 `npm run build` creates `dist/standalone.html` with the complete portfolio data embedded. It is not access-controlled; never publish or share it.
 
 ## Install and offline behavior

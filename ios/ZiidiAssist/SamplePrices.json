@@ -12,7 +12,7 @@
   "snapshots": [
     {
       "date": "2026-11-16",
-      "source": "RapidAPI Nairobi Securities Exchange",
+      "source": "Synthetic demonstration quotes",
       "quotes": {
         "DEMO-A": {
           "price": 40,
@@ -26,7 +26,7 @@
     },
     {
       "date": "2026-11-17",
-      "source": "RapidAPI Nairobi Securities Exchange",
+      "source": "Synthetic demonstration quotes",
       "quotes": {
         "DEMO-A": {
           "price": 41,
@@ -40,7 +40,7 @@
     },
     {
       "date": "2026-11-18",
-      "source": "RapidAPI Nairobi Securities Exchange",
+      "source": "Synthetic demonstration quotes",
       "quotes": {
         "DEMO-A": {
           "price": 41,
@@ -54,7 +54,7 @@
     },
     {
       "date": "2026-11-19",
-      "source": "RapidAPI Nairobi Securities Exchange",
+      "source": "Synthetic demonstration quotes",
       "quotes": {
         "DEMO-A": {
           "price": 43,
@@ -68,7 +68,7 @@
     },
     {
       "date": "2026-11-20",
-      "source": "RapidAPI Nairobi Securities Exchange",
+      "source": "Synthetic demonstration quotes",
       "quotes": {
         "DEMO-A": {
           "price": 42,

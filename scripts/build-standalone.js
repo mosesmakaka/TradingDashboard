@@ -16,7 +16,7 @@ const read = (p) => fs.readFileSync(path.join(pub, p), "utf8");
 function safeScript(js) { return js.replace(/<\/script/gi, "<\\/script"); }
 function safeJson(obj) { return JSON.stringify(obj).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029"); }
 
-function build() {
+function build({ demo = false } = {}) {
   let html = read("index.html");
   html = html.replace(/<link rel="stylesheet" href="(css\/[^"?]+)(?:\?[^"]*)?">/g, (_, file) => {
     const css = read(file).replace(/url\("..\/fonts\/dm-sans-latin.woff2"\)/g, () => {
@@ -25,7 +25,18 @@ function build() {
     });
     return "<style>\n" + css + "\n</style>";
   });
-  const data = { portfolio: JSON.parse(read("data/portfolio.json")), prices: JSON.parse(read("data/prices.json")) };
+  const data = demo
+    ? {
+        portfolio: JSON.parse(read("../ios/ZiidiAssist/SamplePortfolio.json")),
+        prices: JSON.parse(read("../ios/ZiidiAssist/SamplePrices.json"))
+      }
+    : { portfolio: JSON.parse(read("data/portfolio.json")), prices: JSON.parse(read("data/prices.json")) };
+  if (demo) {
+    html = html.replace(/<link rel="(?:manifest|icon|apple-touch-icon)"[^>]*>\n/g, "")
+      .replace("<body>", '<body data-demo="true">')
+      .replace("<title>Ziidi Assist · NSE portfolio dashboard</title>", "<title>Ziidi Assist · Sample portfolio</title>")
+      .replace("<h1>Portfolio overview</h1>", "<h1>Sample portfolio</h1><p>Explore Ziidi Assist using fictional holdings and prices.</p>");
+  }
   html = html.replace(/<script src="js\/calc\.js"><\/script>/, () => {
     return '<script type="application/json" id="inline-data">' + safeJson(data) + '</script>\n<script>\n' + safeScript(read("js/calc.js")) + "\n</script>";
   });
@@ -38,9 +49,10 @@ function build() {
 }
 
 if (require.main === module) {
-  const out = path.join(root, "dist", "standalone.html");
+  const demo = process.argv.includes("--demo");
+  const out = path.join(root, "dist", demo ? "demo.html" : "standalone.html");
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  const html = build();
+  const html = build({ demo });
   fs.writeFileSync(out, html);
   console.log("Wrote " + path.relative(root, out) + " (" + Math.round(html.length / 1024) + " KB)");
 }

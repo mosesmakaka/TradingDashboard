@@ -1,8 +1,20 @@
 {
   "account": {
+    "name": "Sample portfolio",
+    "exchange": "Nairobi Securities Exchange",
     "cash": 20000
   },
-  "assumptions": {},
+  "assumptions": {
+    "exitFeePct": 1.6,
+    "withholdingTaxPct": 5,
+    "includeDividends": false,
+    "scenarioMonths": 6,
+    "shocks": {
+      "bear": { "DEMO-A": -20, "DEMO-B": -10 },
+      "base": { "DEMO-A": 0, "DEMO-B": 0 },
+      "bull": { "DEMO-A": 20, "DEMO-B": 10 }
+    }
+  },
   "trades": [
     {
       "id": "sample-DEMO-A",

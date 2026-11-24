@@ -6,7 +6,8 @@
   "use strict";
 
   var calc = NSE.calc, insightsLib = NSE.insights, charts = NSE.charts, history = NSE.marketHistory, ai = NSE.ai;
-  var STORE = "nse-portfolio-v2";
+  var demo = document.body.dataset.demo === "true";
+  var STORE = demo ? "ziidi-assist-demo-v1" : "nse-portfolio-v2";
   var MARKET_SOURCES = ["MansaAPI Nairobi Securities Exchange", "RapidAPI Nairobi Securities Exchange"];
   function isMarketSnapshot(snapshot) { return MARKET_SOURCES.indexOf(snapshot.source) !== -1; }
   var D = { portfolio: null, prices: null };
@@ -131,7 +132,7 @@
     } catch (e) { /* storage unavailable */ }
   }
   function snapshotsByDate() { return history.snapshotsByDate(D.prices.snapshots); }
-  function marketSnapshotsByDate() { return history.snapshotsByDate(D.prices.snapshots, isMarketSnapshot); }
+  function marketSnapshotsByDate() { return history.snapshotsByDate(D.prices.snapshots, demo ? undefined : isMarketSnapshot); }
   function quotedDates() {
     return history.snapshotsByDate(D.prices.snapshots, function (snapshot) {
       return Object.keys(snapshot.quotes || {}).length > 0;
