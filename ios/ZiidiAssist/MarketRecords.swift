@@ -544,14 +544,14 @@ struct MarketBrief: View {
                     .frame(height: 150).frame(maxWidth: .infinity)
                     .clipped().accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("Nairobi market brief").font(.title2.bold())
+                        Text("Nairobi market brief").font(.system(.title, design: .serif, weight: .semibold))
                         Text(data.date.map { "Latest saved quote session · " + $0 } ?? "No saved quote session")
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
                     .padding()
                 }
-                .background(.background)
-                .clipShape(.rect(cornerRadius: 20))
+                .ziidiSurface(radius: 24)
+                .clipShape(.rect(cornerRadius: 24))
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             }
@@ -597,6 +597,8 @@ struct MarketBrief: View {
                 Link("Nairobi photo by Nbi101 · CC BY-SA 4.0", destination: URL(string: "https://commons.wikimedia.org/wiki/File:The_modern_skyline_of_Nairobi.jpg")!)
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(ZiidiStyle.canvas.ignoresSafeArea())
         .navigationTitle("Market brief")
         .task { await load() }
         .refreshable { await load(force: true) }

@@ -72,7 +72,11 @@ struct TodayWorkspace: View {
             .padding(.bottom, 24)
             .frame(maxWidth: .infinity)
         }
-        .background(Color(uiColor: .systemGroupedBackground))
+        .background {
+            LinearGradient(colors: [ZiidiStyle.tint.opacity(0.08), ZiidiStyle.canvas, ZiidiStyle.canvas],
+                           startPoint: .topTrailing, endPoint: .bottomLeading)
+                .ignoresSafeArea()
+        }
         .navigationTitle("Today")
         .refreshable {
             if account.connected { await reloadPortfolio() }
@@ -119,7 +123,13 @@ struct TodayWorkspace: View {
                 }
                 .accessibilityHidden(true)
             }
-            .clipShape(.rect(cornerRadius: 25))
+            .clipShape(.rect(cornerRadius: 28))
+            .overlay {
+                RoundedRectangle(cornerRadius: 28)
+                    .strokeBorder(.white.opacity(0.20), lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
+            .shadow(color: ZiidiStyle.ink.opacity(0.20), radius: 15, y: 7)
         }
         .buttonStyle(.plain)
         .accessibilityHint("Opens the portfolio")
@@ -131,7 +141,7 @@ struct TodayWorkspace: View {
         let flat = paired.count - advancing - declining
         return VStack(alignment: .leading, spacing: 12) {
             Label("Market pulse", systemImage: "waveform.path")
-                .font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                .font(.system(.title2, design: .serif, weight: .semibold)).accessibilityAddTraits(.isHeader)
             if paired.isEmpty {
                 Text("Session moves appear when two saved sessions contain matching quotes.")
                     .font(.subheadline).foregroundStyle(.secondary)
@@ -143,6 +153,7 @@ struct TodayWorkspace: View {
                         segment(declining, of: paired.count, width: geometry.size.width, color: .orange)
                     }
                     .clipShape(.capsule)
+                    .overlay { Capsule().strokeBorder(.primary.opacity(0.08), lineWidth: 1) }
                 }
                 .frame(height: 9).accessibilityHidden(true)
                 ViewThatFits(in: .horizontal) {
@@ -156,7 +167,7 @@ struct TodayWorkspace: View {
         }
         .padding(17)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 20))
+        .ziidiSurface(radius: 22)
     }
 
     private func segment(_ count: Int, of total: Int, width: CGFloat, color: Color) -> some View {
@@ -172,7 +183,7 @@ struct TodayWorkspace: View {
     private func watchlist(_ watched: [WidgetWatchlist.Quote]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("Watchlist").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                Text("Watchlist").font(.system(.title2, design: .serif, weight: .semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button(watched.isEmpty ? "Find stocks" : "View all") {
                     route.watchlistRequested = !watched.isEmpty
@@ -185,7 +196,7 @@ struct TodayWorkspace: View {
                     .font(.subheadline).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(16)
-                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
+                    .ziidiSurface(radius: 18)
             } else {
                 ScrollView(.horizontal) {
                     HStack(spacing: 9) {
@@ -220,13 +231,13 @@ struct TodayWorkspace: View {
         }
         .padding(14)
         .frame(minWidth: 115, minHeight: 103, alignment: .topLeading)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
+        .ziidiSurface(radius: 18)
         .accessibilityElement(children: .combine)
     }
 
     private var coverage: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Market news").font(.title3.bold()).accessibilityAddTraits(.isHeader)
+            Text("Market news").font(.system(.title2, design: .serif, weight: .semibold)).accessibilityAddTraits(.isHeader)
             if let leadStory {
                 Link(destination: leadStory.url) {
                     VStack(alignment: .leading, spacing: 0) {
@@ -235,12 +246,12 @@ struct TodayWorkspace: View {
                         }
                         VStack(alignment: .leading, spacing: 5) {
                             Text(leadStory.byline).font(.caption.weight(.semibold)).foregroundStyle(.teal)
-                            Text(leadStory.title).font(.headline).foregroundStyle(.primary)
+                            Text(leadStory.title).font(.system(.title3, design: .serif, weight: .semibold)).foregroundStyle(.primary)
                         }
                         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .background(Color(uiColor: .secondarySystemGroupedBackground))
-                    .clipShape(.rect(cornerRadius: 18))
+                    .ziidiSurface(radius: 20)
+                    .clipShape(.rect(cornerRadius: 20))
                 }
             } else if loadingNews {
                 ProgressView("Loading headlines")
@@ -258,8 +269,13 @@ struct TodayWorkspace: View {
             Image(systemName: icon)
                 .font(.title3)
                 .frame(width: 40, height: 40)
-                .foregroundStyle(.teal)
-                .background(.teal.opacity(0.12), in: .rect(cornerRadius: 12))
+                .foregroundStyle(ZiidiStyle.tint)
+                .background {
+                    RoundedRectangle(cornerRadius: 13).fill(
+                        LinearGradient(colors: [ZiidiStyle.tint.opacity(0.19), ZiidiStyle.tint.opacity(0.06)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing)
+                    )
+                }
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.headline).foregroundStyle(.primary)
@@ -270,7 +286,7 @@ struct TodayWorkspace: View {
                 .foregroundStyle(.secondary).accessibilityHidden(true)
         }
         .padding(13)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: .rect(cornerRadius: 16))
+        .ziidiSurface(radius: 18)
     }
 
     @MainActor private func headlines(force: Bool = false) async {
@@ -278,5 +294,35 @@ struct TodayWorkspace: View {
         guard !Task.isCancelled else { return }
         leadStory = edition.articles.first
         loadingNews = false
+    }
+}
+
+enum ZiidiStyle {
+    static let tint = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.44, green: 0.85, blue: 0.76, alpha: 1)
+            : UIColor(red: 0.03, green: 0.37, blue: 0.33, alpha: 1)
+    })
+    static let canvas = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.05, green: 0.09, blue: 0.11, alpha: 1)
+            : UIColor(red: 0.96, green: 0.96, blue: 0.93, alpha: 1)
+    })
+    static let paper = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.10, green: 0.15, blue: 0.17, alpha: 1)
+            : UIColor(red: 0.995, green: 0.995, blue: 0.98, alpha: 1)
+    })
+    static let ink = Color(red: 0.02, green: 0.11, blue: 0.15)
+}
+
+extension View {
+    func ziidiSurface(radius: CGFloat) -> some View {
+        background {
+            RoundedRectangle(cornerRadius: radius)
+                .fill(ZiidiStyle.paper)
+                .strokeBorder(ZiidiStyle.tint.opacity(0.12), lineWidth: 1)
+                .shadow(color: ZiidiStyle.ink.opacity(0.07), radius: 8, y: 3)
+        }
     }
 }

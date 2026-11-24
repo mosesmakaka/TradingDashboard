@@ -100,7 +100,7 @@ struct DashboardHome: View {
             do { try account.openPersonal() } catch { account.notice = error.localizedDescription }
         }
         .sheet(isPresented:$entrySheet) { LedgerEntryForm(account:account) }
-        .tint(.teal)
+        .tint(ZiidiStyle.tint)
         .overlay { if phase != .active { Rectangle().fill(.background).ignoresSafeArea().overlay { Label("Ziidi Assist", systemImage:"lock.fill") } } }
         .sheet(isPresented: $showAccount) { AccountScreen(account: account, localSource: $localSource, openSample: sample) }
         .alert("Ziidi Assist", isPresented: Binding(get: { account.notice != nil && !showAccount }, set: { if !$0 { account.notice = nil } })) { Button("OK") {} } message: { Text(account.notice ?? "") }
@@ -358,6 +358,8 @@ private struct PortfolioOverview: View {
                     .foregroundStyle(.secondary)
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(ZiidiStyle.canvas.ignoresSafeArea())
         .navigationTitle("Portfolio")
     }
 
@@ -408,6 +410,7 @@ private struct PortfolioOverview: View {
                 LinearGradient(colors: [.black.opacity(0.5), .clear], startPoint: .leading, endPoint: .trailing)
             }
             .clipShape(.rect(cornerRadius: 24))
+            .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(.white.opacity(0.18)) }
             .accessibilityHidden(true)
         }
     }

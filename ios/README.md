@@ -78,3 +78,5 @@ Add **Ziidi Watchlist** in the system widget gallery. Small highlights the large
 | Health, scheduled market capture and notification delivery | Service operations |
 
 For end-to-end verification, use a connected test account. Run Breadth, Movers and a trade-planning calculation, then add an opening statement, run a performance report and inspect a broker order’s report history.
+
+Today, Portfolio and Market Brief share an adaptive palette, card surfaces and photo framing. Today uses serif section titles and story headlines alongside monospaced quote figures.
