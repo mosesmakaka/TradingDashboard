@@ -241,87 +241,309 @@ private struct PortfolioOverview: View {
         guard currency != "KES", let rate = data.fx[currency], rate > 0, data.fxDate != nil else { return kes(data.summary.account) }
         return (data.summary.account/rate).formatted(.currency(code:currency))
     }
+    private var estimatedCount: Int { data.rows.filter(\.estimated).count }
+
     var body: some View {
         List {
             Section {
-                VStack(alignment:.leading, spacing:9) {
-                    Text(source).font(.caption.bold()).foregroundStyle(.white.opacity(0.9))
-                    Text(balance).font(.system(.largeTitle, design:.rounded).bold()).minimumScaleFactor(0.65)
-                    Text("Account value · " + (data.date ?? "No saved session")).font(.subheadline)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 12)
-                .foregroundStyle(.white)
-                .listRowBackground(GeometryReader { area in
-                    Image("PortfolioGlass.jpg").resizable().scaledToFill()
-                        .frame(width:area.size.width,height:area.size.height).clipped()
-                        .overlay(LinearGradient(colors:[.black.opacity(0.76),.black.opacity(0.36),.clear],startPoint:.leading,endPoint:.trailing))
-                        .accessibilityHidden(true)
-                })
-                if let fxDate=data.fxDate {
-                    Picker("Display currency", selection:$currency) {
+                summaryCard
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                if let fxDate = data.fxDate {
+                    Picker("Account value currency", selection: $currency) {
                         Text("KES").tag("KES")
-                        ForEach(["USD","EUR"].filter { (data.fx[$0] ?? 0)>0 },id:\.self) { Text($0).tag($0) }
+                        ForEach(["USD", "EUR"].filter { (data.fx[$0] ?? 0) > 0 }, id: \.self) {
+                            Text($0).tag($0)
+                        }
                     }
-                    if currency != "KES" { Text("Conversion dated "+fxDate).font(.caption) }
+                    if currency != "KES" {
+                        Text("Conversion dated " + fxDate).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
-                LabeledContent("Available cash", value:kes(data.summary.cash))
-                LabeledContent("Shares", value:kes(data.summary.holdings))
-                LabeledContent("Shares vs cost", value:kes(data.summary.pl))
-            }
-            if let recordActivity, data.rows.isEmpty {
-                Section("Get started") {
-                    Text("Record a deposit to add cash, then record your trades to see your holdings here.")
-                        .foregroundStyle(.secondary)
-                    Button("Record activity", systemImage: "plus", action: recordActivity)
+                LabeledContent("Available cash", value: kes(data.summary.cash))
+                LabeledContent("Shares", value: kes(data.summary.holdings))
+                if estimatedCount > 0 {
+                    Label {
+                        Text(estimatedCount == 1 ? "1 holding uses an estimated price" : "\(estimatedCount) holdings use estimated prices")
+                    } icon: {
+                        Image(systemName: "clock.badge.exclamationmark").foregroundStyle(.orange)
+                    }
+                    .font(.subheadline)
                 }
             }
-            Section("Closing brief") {
-                if let last = data.daily.last, let previous = data.daily.dropLast().last, let a = previous.value, let b = last.value {
-                    Text("Share value moved by \(kes(b-a)) between \(previous.date) and \(last.date). This includes changes in shares held.")
-                } else { Text("Two fully quoted sessions are needed for a comparison.") }
-                NavigationLink("Replay saved sessions") { HistoryScreen(points:data.daily, title:"Share value") }
-                NavigationLink("Explain unrealized gain or loss") { WaterfallScreen(data:data) }
-                if !data.rows.isEmpty { NavigationLink("Stress test holdings") { RiskScreen(data:data) } }
-                if source == "Sample portfolio" { NavigationLink("Explore sample cash-flow replay") { PortfolioReplay() } }
+
+            Section("Holdings") {
+                if data.rows.isEmpty {
+                    Text("No open positions").foregroundStyle(.secondary)
+                    if let recordActivity {
+                        Button("Record activity", systemImage: "plus", action: recordActivity)
+                    }
+                }
+                ForEach(data.rows.prefix(3)) { holding in
+                    HoldingLink(holding: holding, data: data)
+                }
+                if !data.rows.isEmpty {
+                    NavigationLink {
+                        HoldingsScreen(data: data)
+                    } label: {
+                        Label("All holdings (\(data.rows.count))", systemImage: "list.bullet")
+                    }
+                }
             }
+
+            Section("Share value history") {
+                historySummary
+                NavigationLink {
+                    HistoryScreen(points: data.daily, title: "Share value")
+                } label: {
+                    Label("Replay saved sessions", systemImage: "clock.arrow.circlepath")
+                }
+            }
+
             if data.summary.account > 0, data.summary.cash >= 0 {
                 Section("Account allocation") {
                     Chart {
-                        ForEach(data.rows) { row in
-                            SectorMark(angle:.value("Value",row.val),innerRadius:.ratio(0.64),angularInset:1)
-                                .foregroundStyle(by:.value("Asset",row.ticker))
+                        ForEach(data.rows.filter { $0.val > 0 }) { row in
+                            SectorMark(angle: .value("Value", row.val), innerRadius: .ratio(0.67), angularInset: 2)
+                                .foregroundStyle(by: .value("Asset", row.ticker))
                         }
                         if data.summary.cash > 0 {
-                            SectorMark(angle:.value("Value",data.summary.cash),innerRadius:.ratio(0.64),angularInset:1)
-                                .foregroundStyle(by:.value("Asset","Cash"))
+                            SectorMark(angle: .value("Value", data.summary.cash), innerRadius: .ratio(0.67), angularInset: 2)
+                                .foregroundStyle(by: .value("Asset", "Cash"))
                         }
-                    }.frame(height:160)
+                    }
+                    .frame(height: 160)
+                    DisclosureGroup("Allocation values") {
+                        ForEach(data.rows) { row in
+                            LabeledContent(row.ticker, value: weight(row.val))
+                        }
+                        LabeledContent("Cash", value: weight(data.summary.cash))
+                    }
                 }
             }
-            Section("Holdings") {
-                if data.rows.isEmpty { Text("No open positions") }
-                ForEach(data.rows) { row in
+
+            Section("Analysis") {
+                NavigationLink {
+                    WaterfallScreen(data: data)
+                } label: {
+                    Label("Unrealized gain or loss", systemImage: "chart.bar.xaxis")
+                }
+                if !data.rows.isEmpty {
                     NavigationLink {
-                        List {
-                            LabeledContent("Shares", value:row.shares.formatted())
-                            NavigationLink {
-                                PurchasePreview(holding: row, cash: data.summary.cash, accountValue: data.summary.account)
-                            } label: { Label("Preview a purchase", systemImage: "plus.forwardslash.minus") }
-                            LabeledContent("Average cost", value:kes(row.avg))
-                            LabeledContent("Price", value:kes(row.px))
-                            LabeledContent("Value", value:kes(row.val))
-                            LabeledContent("Gain or loss", value:kes(row.pl))
-                            Text(row.estimated ? "Estimated from last trade" : "Quote dated " + (row.quoteDate ?? data.date ?? "unknown"))
-                            if let instrument = data.instruments.first(where: { $0.id == row.id }) {
-                                NavigationLink("Price history") { HistoryScreen(points:instrument.history,title:row.ticker) }
-                            }
-                        }.navigationTitle(row.ticker)
-                    } label: { LabeledContent(row.ticker, value:kes(row.val)) }
+                        RiskScreen(data: data)
+                    } label: {
+                        Label("Stress test holdings", systemImage: "slider.horizontal.3")
+                    }
+                }
+                if source == "Sample portfolio" {
+                    NavigationLink("Explore sample cash-flow replay") { PortfolioReplay() }
                 }
             }
-            Section("Source") { Text(source == "Sample portfolio" ? "Synthetic demonstration quotes" : data.source ?? "Source unavailable") }
-        }.navigationTitle("Portfolio")
+            Section("Quote source") {
+                Text(source == "Sample portfolio" ? "Synthetic demonstration quotes" : data.source ?? "Source unavailable")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Portfolio")
+    }
+
+    private var summaryCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(source, systemImage: "wallet.bifold")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white.opacity(0.86))
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Account value")
+                    .font(.subheadline)
+                Text(balance)
+                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.72)
+            }
+            .accessibilityElement(children: .combine)
+
+            VStack(alignment: .leading, spacing: 4) {
+                if data.summary.cost > 0 {
+                    let change = data.summary.pl / data.summary.cost
+                    Label {
+                        Text(kes(data.summary.pl) + " (" + change.formatted(.percent.precision(.fractionLength(1))) + ") unrealized")
+                            .monospacedDigit()
+                    } icon: {
+                        Image(systemName: change == 0 ? "minus" : change > 0 ? "arrow.up.right" : "arrow.down.right")
+                    }
+                    .font(.subheadline.weight(.semibold))
+                }
+                Text(data.date.map { "Valuation dated " + $0 } ?? "No saved quote session")
+                    .font(.footnote)
+                    .foregroundStyle(.white.opacity(0.86))
+            }
+        }
+        .padding(22)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .foregroundStyle(.white)
+        .background {
+            ZStack {
+                Color(red: 0.03, green: 0.18, blue: 0.22)
+                GeometryReader { area in
+                    Image("PortfolioGlass.jpg")
+                        .resizable().scaledToFill()
+                        .frame(width: area.size.width, height: area.size.height)
+                        .clipped()
+                        .opacity(0.35)
+                }
+                LinearGradient(colors: [.black.opacity(0.5), .clear], startPoint: .leading, endPoint: .trailing)
+            }
+            .clipShape(.rect(cornerRadius: 24))
+            .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder private var historySummary: some View {
+        let recent = Array(data.daily.suffix(12))
+        if recent.contains(where: { $0.value != nil }) {
+            Chart {
+                ForEach(recent) { point in
+                    if let value = point.value {
+                        PointMark(x: .value("Session", point.date), y: .value("Share value in KSh", value))
+                            .foregroundStyle(.teal)
+                    }
+                }
+            }
+            .chartXScale(domain: recent.map(\.date))
+            .chartXAxis(.hidden)
+            .chartYScale(domain: .automatic(includesZero: false))
+            .frame(height: 96)
+            .accessibilityLabel("Recorded share values for the latest sessions")
+        }
+        if let last = recent.last, let previous = recent.dropLast().last,
+           let start = previous.value, let end = last.value {
+            LabeledContent("Latest session change", value: kes(end - start))
+            Text("\(previous.date) to \(last.date). Includes changes in shares held.")
+                .font(.footnote).foregroundStyle(.secondary)
+        } else {
+            Text("Two consecutive sessions with full quote coverage are needed for a comparison.")
+                .font(.subheadline).foregroundStyle(.secondary)
+        }
+    }
+
+    private func weight(_ value: Double) -> String {
+        (value / data.summary.account).formatted(.percent.precision(.fractionLength(1)))
+    }
+}
+
+private struct HoldingsScreen: View {
+    let data: Dashboard
+    @State private var query = ""
+    @State private var sort = Sort.value
+    @State private var estimatedOnly = false
+
+    private enum Sort: String, CaseIterable, Identifiable {
+        case value = "Market value"
+        case gain = "Largest gain"
+        case loss = "Largest loss"
+        case ticker = "Ticker"
+        var id: Self { self }
+
+        func precedes(_ lhs: Dashboard.Holding, _ rhs: Dashboard.Holding) -> Bool {
+            switch self {
+            case .value where lhs.val != rhs.val: return lhs.val > rhs.val
+            case .gain where lhs.pl != rhs.pl: return lhs.pl > rhs.pl
+            case .loss where lhs.pl != rhs.pl: return lhs.pl < rhs.pl
+            default: return lhs.ticker < rhs.ticker
+            }
+        }
+    }
+
+    var body: some View {
+        let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let instruments = Dictionary(data.instruments.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+        let matches = data.rows.filter {
+            (!estimatedOnly || $0.estimated) &&
+            (search.isEmpty || $0.ticker.localizedCaseInsensitiveContains(search) ||
+                (instruments[$0.id]?.localizedCaseInsensitiveContains(search) ?? false))
+        }.sorted(by: sort.precedes)
+        List {
+            Section {
+                Picker("Sort by", selection: $sort) {
+                    ForEach(Sort.allCases) { Text($0.rawValue).tag($0) }
+                }
+                Toggle("Estimated prices only", isOn: $estimatedOnly)
+            }
+            if matches.isEmpty {
+                ContentUnavailableView("No matching holdings", systemImage: "magnifyingglass")
+            } else {
+                Section("\(matches.count) holdings") {
+                    ForEach(matches) { holding in
+                        HoldingLink(holding: holding, data: data)
+                    }
+                }
+            }
+        }
+        .searchable(text: $query, prompt: "Ticker or company")
+        .navigationTitle("Holdings")
+    }
+}
+
+private struct HoldingLink: View {
+    let holding: Dashboard.Holding
+    let data: Dashboard
+
+    var body: some View {
+        NavigationLink {
+            List {
+                Section("Position") {
+                    LabeledContent("Market value", value: kes(holding.val))
+                    LabeledContent("Unrealized gain or loss", value: kes(holding.pl))
+                    if holding.cost > 0 {
+                        LabeledContent("Return on cost", value: (holding.pl / holding.cost).formatted(.percent.precision(.fractionLength(1))))
+                    }
+                    if data.summary.account > 0 {
+                        LabeledContent("Account weight", value: (holding.val / data.summary.account).formatted(.percent.precision(.fractionLength(1))))
+                    }
+                    LabeledContent("Shares", value: holding.shares.formatted())
+                    LabeledContent("Average cost", value: kes(holding.avg))
+                }
+                Section("Valuation") {
+                    LabeledContent("Price per share", value: kes(holding.px))
+                    Text(quoteDescription).foregroundStyle(.secondary)
+                    if let instrument = data.instruments.first(where: { $0.id == holding.id }) {
+                        NavigationLink("Price history") {
+                            HistoryScreen(points: instrument.history, title: holding.ticker)
+                        }
+                    }
+                }
+                NavigationLink {
+                    PurchasePreview(holding: holding, cash: data.summary.cash, accountValue: data.summary.account)
+                } label: {
+                    Label("Preview a purchase", systemImage: "plus.forwardslash.minus")
+                }
+            }
+            .navigationTitle(holding.ticker)
+        } label: {
+            VStack(alignment: .leading, spacing: 5) {
+                LabeledContent {
+                    Text(kes(holding.val)).monospacedDigit().foregroundStyle(.primary)
+                } label: {
+                    Text(holding.ticker).font(.headline)
+                }
+                LabeledContent {
+                    Text("Unrealized " + kes(holding.pl))
+                        .monospacedDigit()
+                        .foregroundStyle(holding.pl < 0 ? Color.orange : Color.secondary)
+                        .accessibilityLabel("Unrealized gain or loss " + kes(holding.pl))
+                } label: {
+                    Text(quoteDescription)
+                }
+                .font(.caption)
+            }
+            .padding(.vertical, 3)
+        }
+    }
+
+    private var quoteDescription: String {
+        if holding.estimated { return "Estimated from last trade" }
+        if let date = holding.quoteDate { return "Quote dated " + date }
+        return "Quote date unavailable"
     }
 }
 

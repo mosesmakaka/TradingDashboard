@@ -47,3 +47,9 @@ For a connected beta, verify passkey sign-in with a dedicated reviewer account a
 In a connected account, open **Records → Portfolio performance** and choose two Nairobi dates. The app uses the existing historical performance endpoint to show earnings, return, cash flows and dated valuations. The historical journal is maintained through the [journal API](../docs/performance-ledger.md). Before distribution, exercise reports with a valid opening statement and observed endpoint quotes, then repeat with missing quotes and an out-of-date opening statement.
 
 Before submission, publish the privacy policy and make it accessible inside the app, verify the App Store Connect privacy disclosures against the production data flow, and provide an in-app account deletion path if registration is offered. The [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) cover these requirements. Verify the signed archive on a physical device before submitting.
+
+## Portfolio and market workspace
+
+The portfolio opens with account value, cost-relative unrealized return, cash, and quote coverage. The overview shows three positions and the latest recorded share values. The history preview preserves gaps, and Allocation values expands to show the percentage of account equity held in each position and in cash.
+
+Open **All holdings** to search by ticker or company, sort by market value or unrealized gain or loss, and filter to estimated prices. A holding shows its quote date or estimate, weight, return on cost and purchase preview. On **Market**, swipe a row or use its accessibility action to add or remove it from the watchlist. Quote dates and watchlist membership are visible on the market list.

@@ -21,7 +21,19 @@ struct MarketScreen: View {
                 Text("All instruments").tag(false)
                 Text("Watchlist").tag(true)
             }.pickerStyle(.segmented)
-            if results.isEmpty { ContentUnavailableView("No matching instruments",systemImage:"magnifyingglass") }
+            if results.isEmpty {
+                if pinnedOnly && search.isEmpty {
+                    ContentUnavailableView {
+                        Label("No pinned instruments", systemImage: "star")
+                    } description: {
+                        Text("Pin instruments from the market list to keep their recorded prices here.")
+                    } actions: {
+                        Button("Browse instruments") { pinnedOnly = false }
+                    }
+                } else {
+                    ContentUnavailableView("No matching instruments", systemImage: "magnifyingglass")
+                }
+            }
             ForEach(results) { stock in
                 NavigationLink {
                     List {
@@ -29,11 +41,7 @@ struct MarketScreen: View {
                             LabeledContent("Price",value:stock.price.map(kes) ?? "Unavailable")
                             LabeledContent("Quote date",value:stock.date ?? "Unknown")
                             if !stock.sector.isEmpty { LabeledContent("Sector",value:stock.sector) }
-                            Button(pins.contains(stock.id) ? "Remove from watchlist" : "Add to watchlist") {
-                                var next = pins
-                                if next.contains(stock.id) { next.remove(stock.id) } else { next.insert(stock.id) }
-                                if let encoded = try? JSONEncoder().encode(next) { saved = encoded }
-                            }
+                            watchlistButton(stock)
                         }
                         ListingNews(stock:stock)
                         Section("Home Screen widget") {
@@ -47,14 +55,52 @@ struct MarketScreen: View {
                 } label: {
                     HStack(spacing:12) {
                         ListingMark(ticker:stock.ticker)
-                        VStack(alignment:.leading) {
-                        LabeledContent(stock.ticker,value:stock.price.map(kes) ?? "—")
-                        Text(stock.name).font(.caption).foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 4) {
+                            LabeledContent {
+                                Text(stock.price.map(kes) ?? "Unavailable")
+                                    .monospacedDigit().foregroundStyle(.primary)
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Text(stock.ticker).font(.headline)
+                                    if pins.contains(stock.id) {
+                                        Image(systemName: "star.fill")
+                                            .imageScale(.small).foregroundStyle(.teal)
+                                            .accessibilityLabel("On watchlist")
+                                    }
+                                }
+                            }
+                            Text(stock.name).font(.subheadline).foregroundStyle(.secondary)
+                            if let date = stock.date {
+                                Text("Quote dated " + date).font(.caption).foregroundStyle(.secondary)
+                            }
                         }
                     }
+                    .padding(.vertical, 4)
+                }
+                .swipeActions(allowsFullSwipe: false) {
+                    watchlistButton(stock).tint(.teal)
+                }
+                .accessibilityAction(named: pins.contains(stock.id) ? Text("Remove from watchlist") : Text("Add to watchlist")) {
+                    togglePin(stock.id)
                 }
             }
-        }.searchable(text:$search,prompt:"Ticker or company").navigationTitle("Market")
+        }
+        .searchable(text: $search, prompt: "Ticker or company")
+        .navigationTitle("Market")
+    }
+
+    private func watchlistButton(_ stock: Dashboard.Instrument) -> some View {
+        let pinned = pins.contains(stock.id)
+        return Button(pinned ? "Remove from watchlist" : "Add to watchlist",
+                      systemImage: pinned ? "star.slash" : "star") {
+            togglePin(stock.id)
+        }
+    }
+
+    private func togglePin(_ id: String) {
+        var next = pins
+        if next.remove(id) == nil { next.insert(id) }
+        if let encoded = try? JSONEncoder().encode(next) { saved = encoded }
     }
     private func updateWidget(_ stock: Dashboard.Instrument?) {
         guard let folder=FileManager.default.containerURL(forSecurityApplicationGroupIdentifier:"group.com.ziidiassist.portfolio") else {
