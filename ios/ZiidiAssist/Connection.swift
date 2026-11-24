@@ -1,3 +1,4 @@
+import ActivityKit
 import AuthenticationServices
 import SwiftUI
 import CryptoKit
@@ -45,6 +46,8 @@ import CryptoKit
     }
 
     func reset() {
+        let previousActivities = Activity<OrderActivity>.activities
+        Task { for activity in previousActivities { await activity.end(nil, dismissalPolicy:.immediate) } }
         session.invalidateAndCancel()
         session = Self.newSession()
         generation = UUID()
@@ -118,6 +121,7 @@ import CryptoKit
             throw AppFailure("Sign-in could not be confirmed. Try again.")
         }
         _ = try await request("/auth/mobile/exchange", body: ["code": code, "verifier": verifier])
+        for previous in Activity<OrderActivity>.activities { await previous.end(nil, dismissalPolicy:.immediate) }
         connected = true
         personal = nil
         dashboard = nil

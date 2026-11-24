@@ -106,6 +106,7 @@ private struct AccountScreen: View {
             Form {
                 if account.connected {
                     Section("Dashboard account") {
+                        NavigationLink("Alerts and broker orders") { TradingMonitor(account:account) }
                         Button("Refresh saved portfolio") { run { try await account.reload() } }
                         Button("Fetch latest market quotes") { run { _ = try await account.request("/api/refresh", body: [:]); try await account.reload() } }
                         Button("Sign out", role: .destructive) { run {

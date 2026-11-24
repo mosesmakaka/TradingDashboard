@@ -6,6 +6,7 @@ import {
 } from "@simplewebauthn/server";
 import { portfolioEvidence, generateAnswer } from "./scripts/portfolio-assistant.mjs";
 import { mobileAuth } from "./scripts/mobile-auth.mjs";
+import * as monitor from "./scripts/order-monitor.mjs";
 import ledger from "./scripts/performance-ledger.js";
 import research from "./scripts/research/index.js";
 import marketData from "./scripts/market-data.js";
@@ -612,7 +613,9 @@ async function routeAuth(request, env, url) {
   if (path === "/auth/logout" && request.method === "POST") {
     const current = await requireSession(env, request);
     if (!current) { return json(401, { error: "Sign in with a passkey to continue." }); }
-    await db(env, "DELETE FROM sessions WHERE token_hash = ?", await digest(current.id)).run();
+    const hash=await digest(current.id);
+    await env.DB.batch([db(env,"DELETE FROM monitor_delivery WHERE token IN (SELECT token FROM monitor_devices WHERE session_hash=?)",hash),
+      db(env,"DELETE FROM monitor_devices WHERE session_hash=?",hash), db(env,"DELETE FROM sessions WHERE token_hash=?",hash)]);
     return json(200, { ok: true }, { "set-cookie": makeCookie(request, "", 0) });
   }
 
@@ -703,10 +706,15 @@ async function routeAuth(request, env, url) {
 }
 
 export default {
-  async scheduled(_event, env) {
-    if (marketData.status(env).available) { await marketData.captureMarketDay({ env }); }
+  async scheduled(event, env) {
+    if (event.cron === "*/5 * * * *") { await monitor.deliver(env); return; }
+    if (marketData.status(env).available) {
+      await marketData.captureMarketDay({env});
+      const archive = await marketData.withMarketHistory(env,{snapshots:[]});
+      await monitor.monitorTick(env,monitor.latestDay(archive));
+    }
   },
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     try {
       const url = new URL(request.url);
       if (url.pathname === "/healthz" && (request.method === "GET" || request.method === "HEAD")) {
@@ -741,6 +749,15 @@ export default {
             marketData: marketStatus
           }));
         }
+        if (url.pathname === "/api/v1/monitor" || url.pathname.startsWith("/api/v1/monitor/")) {
+          const response = await monitor.route(request,env,url,current,{json,bodyJson,sameOrigin});
+          if (response.ok && url.pathname.endsWith("/orders/import")) ctx?.waitUntil(monitor.deliver(env));
+          if (response.ok && url.pathname.endsWith("/rules")) {
+            const archive = await marketData.withMarketHistory(env,{snapshots:[]});
+            await monitor.evaluate(env,current.userId,monitor.latestDay(archive));
+          }
+          return withSecurityHeaders(request,response);
+        }
         if (url.pathname.startsWith(ledger.prefix + "/")) {
           await ensureUserData(env, request, current.userId);
           const result = await ledger.handle({
@@ -774,6 +791,7 @@ export default {
         if (url.pathname === "/api/refresh" && request.method === "POST") {
           if (!sameOrigin(request)) { return withSecurityHeaders(request, json(403, { error: "Request origin not allowed." })); }
           const result = await marketData.refresh({ env, userId: current.userId });
+          ctx?.waitUntil(marketData.withMarketHistory(env,{snapshots:[]}).then(archive => monitor.monitorTick(env,monitor.latestDay(archive))));
           return withSecurityHeaders(request, json(200, result));
         }
         if (url.pathname === "/api/mpesa/preview" && request.method === "POST") {
