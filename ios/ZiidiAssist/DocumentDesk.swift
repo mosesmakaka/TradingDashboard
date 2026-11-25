@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct DocumentDeskSnapshot: Codable {
     struct Source: Codable, Identifiable, Hashable {
@@ -236,8 +237,34 @@ struct DocumentDeskScreen: View {
     let account: AccountConnection?
     @StateObject private var store = DocumentDeskStore()
     @State private var selectedIDs = Set<String>()
+    @State private var search = ""
+    @State private var statusFilter = "All"
+    @State private var typeFilter = "All"
+    @State private var sourceFilter = ""
 
     init(account: AccountConnection? = nil) { self.account = account }
+
+    private var statuses: [String] { ["All"] + store.snapshot.documents.map(\.status).sorted() }
+    private var typeFilters: [String] { ["All"] + Set(store.snapshot.documents.map(\.type)).sorted() }
+    private var filteredDocuments: [DocumentDeskSnapshot.Document] {
+        store.snapshot.documents
+            .filter { search.isEmpty || $0.title.localizedCaseInsensitiveContains(search)
+                                         || $0.issuer.localizedCaseInsensitiveContains(search)
+                                         || $0.summary.localizedCaseInsensitiveContains(search) }
+            .filter { typeFilter == "All" || $0.type == typeFilter }
+            .filter { statusFilter == "All" || $0.status == statusFilter }
+            .filter { sourceFilter.isEmpty || $0.sourceKey == sourceFilter }
+    }
+    private var sortedDocuments: [DocumentDeskSnapshot.Document] {
+        filteredDocuments.sorted { lhs, rhs in
+            let dateOrder = lhs.publishedAt.compare(rhs.publishedAt)
+            if dateOrder != .orderedSame { return dateOrder == .orderedDescending }
+            return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+        }
+    }
+    private var selectedOrdered: [DocumentDeskSnapshot.Document] {
+        store.snapshot.documents.filter { selectedIDs.contains($0.id) }
+    }
 
     var body: some View {
         ScrollView {
@@ -246,11 +273,28 @@ struct DocumentDeskScreen: View {
                 if store.isLoading { Text("Loading dated documents…").font(.subheadline).foregroundStyle(.secondary) }
                 if let notice = store.notice { Text(notice).font(.footnote).foregroundStyle(.red) }
                 List {
+                    Section("Filters") {
+                        Picker("Status", selection: $statusFilter) {
+                            ForEach(statuses, id: \.self) { Text($0).tag($0) }
+                        }.pickerStyle(.segmented)
+                        Picker("Type", selection: $typeFilter) {
+                            ForEach(typeFilters, id: \.self) { Text($0).tag($0) }
+                        }.pickerStyle(.segmented)
+                        if !store.snapshot.sources.isEmpty {
+                            Picker("Source", selection: $sourceFilter) {
+                                Text("All sources").tag("")
+                                ForEach(store.snapshot.sources) { source in Text(source.name).tag(source.key) }
+                            }.pickerStyle(.segmented)
+                        }
+                        NavigationLink { DocumentDeskSourcesScreen(snapshot: store.snapshot) } label: {
+                            Label("Sources", systemImage: "globe")
+                        }
+                    }
                     Section {
-                        if store.snapshot.documents.isEmpty {
-                            Text("No dated documents are available in this environment.")
+                        if sortedDocuments.isEmpty {
+                            Text("No dated documents match the filters.")
                         } else {
-                            ForEach(store.snapshot.documents, id: \.id) { document in
+                            ForEach(sortedDocuments, id: \.id) { document in
                                 NavigationLink { DocumentDetailView(document: document) } label: { documentRow(document) }
                             }
                             if selectedOrdered.count == 2 {
@@ -261,15 +305,15 @@ struct DocumentDeskScreen: View {
                         }
                     }
                     Section("Compiled briefing") {
-                        if let briefing = store.snapshot.briefings.first(where: { $0.scope == "portfolio" }), !briefing.items.isEmpty {
-                            ForEach(briefing.items.prefix(3)) { item in
-                                briefingRow(item)
-                            }
+                        let briefing = store.snapshot.briefings.first { $0.scope == "portfolio" }
+                        if let briefing, !briefing.items.isEmpty {
+                            ForEach(briefing.items.prefix(3)) { item in briefingRow(item) }
                         } else {
                             Text("The selected documents are not linked to a current briefing.").font(.subheadline)
                         }
                     }
                 }
+                .searchable(text: $search, prompt: "Search documents, issuers and summaries")
             }
         }
         .background(ZiidiStyle.canvas.ignoresSafeArea())
@@ -282,15 +326,12 @@ struct DocumentDeskScreen: View {
         }
     }
 
-    private var selectedOrdered: [DocumentDeskSnapshot.Document] {
-        store.snapshot.documents.filter { selectedIDs.contains($0.id) }
-    }
     private func documentRow(_ document: DocumentDeskSnapshot.Document) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(document.title, systemImage: document.type.hasPrefix("annual") ? "document.fill" : "rectangle.stack")
+            Label(document.title, systemImage: documentIcon(document))
                 .font(.headline.weight(.semibold))
                 .accessibilityElement(children: .combine)
-            Text("\(document.issuer) · \(document.publishedAt) · \(document.status.capitalized)")
+            Text([document.issuer, document.publishedAt, document.status.capitalized].joined(separator: " · "))
                 .font(.footnote).foregroundStyle(.secondary)
             Button {
                 selectedIDs.insert(document.id)
@@ -314,6 +355,11 @@ struct DocumentDeskScreen: View {
             }
         }
     }
+    private func documentIcon(_ document: DocumentDeskSnapshot.Document) -> String {
+        if document.type.contains("annual") { return "document.fill" }
+        if document.type.contains("report") { return "chart.line.uptrend" }
+        return "rectangle.stack"
+    }
     private var masthead: some View {
         VStack(alignment: .leading, spacing: 6) {
             Label("NAIROBI · DOCUMENT DESK", systemImage: "square.and.arrow.up.on.document.fill")
@@ -325,8 +371,41 @@ struct DocumentDeskScreen: View {
     }
 }
 
+struct DocumentDeskSourcesScreen: View {
+    let snapshot: DocumentDeskSnapshot
+    private var orderedSources: [DocumentDeskSnapshot.Source] {
+        snapshot.sources.sorted { $0.status.compare($1.status) != .orderedDescending }
+    }
+    var body: some View {
+        List {
+            Section("Document sources") {
+                if orderedSources.isEmpty {
+                    Text("No source registry entries are available.")
+                } else {
+                    ForEach(orderedSources) { source in
+                        VStack(alignment: .leading, spacing: 5) {
+                            LabeledContent(source.name, value: source.status.capitalized)
+                            Text(source.url).font(.caption).foregroundStyle(.tertiary)
+                            Text("Authority: " + source.authority + " · Licence: " + source.licenseStatus)
+                                .font(.caption).foregroundStyle(.secondary)
+                            if let url = URL(string: source.url) {
+                                Link("Open source", destination: url)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .background(ZiidiStyle.canvas.ignoresSafeArea())
+        .navigationTitle("Document sources")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
 struct DocumentDetailView: View {
     let document: DocumentDeskSnapshot.Document
+    @State private var exporting = false
+
     private var facts: [DocumentDeskSnapshot.Fact] { document.detailFacts }
     private var localeOrder: [DocumentDeskSnapshot.Fact] { facts.sorted { $0.metric < $1.metric } }
 
@@ -338,29 +417,34 @@ struct DocumentDetailView: View {
                     Section("Dated facts") {
                         if facts.isEmpty { Text("This document has no recorded facts in this environment.") }
                         else {
-                            ForEach(localeOrder.enumerated(), id: \.element) { _, fact in
+                            ForEach(localeOrder, id: \.id) { fact in
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(fact.metric.replacingOccurrences(of: "_", with: " ").capitalized)
-                                        .fontWeight(.semibold)
+                                    Text(factName(fact)).fontWeight(.semibold)
                                     if fact.value != nil {
-                                        Text(factText(fact)).font(.title3.weight(.semibold)).monospacedDigit()
-                                            .financialPrivacyMasked()
+                                        Text(factText(fact)).monospacedDigit().financialPrivacyMasked()
                                     } else {
-                                        Text("Unavailable").font(.title3).foregroundStyle(.secondary)
+                                        Text("Unavailable")
                                     }
                                     Text([fact.unit, fact.denominator, fact.periodFrom + " to " + fact.periodTo, fact.status.capitalized].joined(separator: " · "))
-                                        .font(.footnote).foregroundStyle(.secondary)
-                                    if !fact.citation.isEmpty {
-                                        Text(fact.citation).font(.caption).foregroundStyle(.tertiary)
-                                    }
+                                        .font(.caption).foregroundStyle(.tertiary)
                                 }
                             }
+                            .onTapGesture { }
+                            Button("Export facts as CSV", systemImage: "square.and.arrow.up") { exporting = true }
+                                .buttonStyle(.glass)
+                                .fileExporter(isPresented: $exporting, document: FactCSV(facts: localeOrder), contentType: .commaSeparatedText, defaultFilename: document.id + "-facts") { result in
+                                    _ = result
+                                }
                         }
                     }
                     Section("Context") {
                         LabeledContent("Source") { sourceLink }
-                        LabeledContent("Document status") { Text(document.status.capitalized).foregroundStyle(statusColor(document.status)) }
+                        LabeledContent("Document status") { Text(document.status.capitalized) }
                         LabeledContent("Ticker") { Text(document.ticker.isEmpty ? "Unlisted" : document.ticker) }
+                        if !document.publishedAt.isEmpty { LabeledContent("Published") { Text(document.publishedAt) } }
+                    }
+                    if !document.summary.isEmpty {
+                        Section("Summary") { Text(document.summary).font(.subheadline) }
                     }
                 }
             }
@@ -370,18 +454,15 @@ struct DocumentDetailView: View {
         .background(ZiidiStyle.canvas.ignoresSafeArea())
         .navigationTitle(document.title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar { Button("Export facts", systemImage: "square.and.arrow.up") { exporting = true } }
     }
     private var header: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(document.title).font(AtlasDesign.title).accessibilityAddTraits(.isHeader)
             if !document.issuer.isEmpty { Text(document.issuer).font(.title3) }
             Text(document.publishedAt).font(.subheadline).foregroundStyle(.secondary)
-            if !document.summary.isEmpty {
-                Text(document.summary).font(.subheadline).lineLimit(3)
-            }
-            if !document.sourceUrl.isEmpty {
-                sourceLink
-            }
+            if !document.summary.isEmpty { Text(document.summary).font(.subheadline) }
+            if !document.sourceUrl.isEmpty { sourceLink }
         }
     }
     private var sourceLink: some View {
@@ -391,19 +472,36 @@ struct DocumentDetailView: View {
             return AnyView(Text("Source unavailable"))
         }
     }
+    private func factName(_ fact: DocumentDeskSnapshot.Fact) -> String {
+        fact.metric.replacingOccurrences(of: "_", with: " ").capitalized
+    }
     private func factText(_ fact: DocumentDeskSnapshot.Fact) -> String {
         if let value = fact.value, fact.unit.localizedCaseInsensitiveContains("%") {
             return signedPercent(value / 100)
         }
         return kes(fact.value ?? 0)
     }
-    private func statusColor(_ status: String) -> Color {
-        switch status {
-        case "sample": return .secondary
-        case "unavailable", "missing": return ZiidiStyle.loss
-        case "estimated": return ZiidiStyle.champagne
-        default: return ZiidiStyle.tint
+}
+
+struct FactCSV: FileDocument {
+    static var readableContentTypes: [UTType] { [.commaSeparatedText] }
+    static var writableContentTypes: [UTType] { [.commaSeparatedText] }
+    private var text: String
+    private init(text: String) { self.text = text }
+    init(facts: [DocumentDeskSnapshot.Fact]) {
+        var rows = ["metric,value,unit,denominator,period_from,period_to,status,citation"]
+        for fact in facts {
+            rows.append([fact.metric, fact.value.map(String.init(describing:)).map { "\"\($0)\"" } ?? "", fact.unit, fact.denominator, fact.periodFrom, fact.periodTo, fact.status, fact.citation].joined(separator: ","))
         }
+        text = rows.joined(separator: "\n")
+    }
+    init(configuration: ReadConfiguration) throws {
+        guard let data = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
+        text = String(decoding: data, as: UTF8.self)
+    }
+    func write(to url: URL, contentType: UTType) throws -> URL { url }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: Data(text.utf8))
     }
 }
 
@@ -483,7 +581,8 @@ struct TodayCompiledCard: View {
     private var today: DocumentDeskSnapshot.Briefing? {
         store.snapshot.briefings.first(where: { $0.scope == "today" })
     }
-    private var headline: DocumentDeskSnapshot.BriefingItem? { today?.items.first }
+    private var headlines: [DocumentDeskSnapshot.BriefingItem] { today?.items ?? [] }
+    private var headline: DocumentDeskSnapshot.BriefingItem? { headlines.first }
     var body: some View {
         NavigationLink {
             DocumentDeskScreen(account: account)
@@ -497,7 +596,12 @@ struct TodayCompiledCard: View {
                     if let published = parsedDate(headline.publishedAt) {
                         Text("Published: " + published).font(.caption).foregroundStyle(.secondary)
                     }
-                } else {
+                }
+                ForEach(headlines.dropFirst().prefix(1)) { item in
+                    Text(item.headline).font(.subheadline.weight(.medium))
+                    Text(item.detail).font(.caption).foregroundStyle(.tertiary)
+                }
+                if headlines.isEmpty {
                     Text(store.snapshot.documents.isEmpty ? "Opening the Document Desk loads the curated sample set." : "The connected document feed is unavailable.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
