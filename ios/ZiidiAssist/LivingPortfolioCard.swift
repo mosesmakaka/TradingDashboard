@@ -132,37 +132,12 @@ public struct LivingPortfolioCard: View {
                 }
             }
 
-            // Chart
-            Chart {
-                ForEach(series) { point in
-                    if let val = point.value {
-                        PointMark(
-                            x: .value("Date", point.date, unit: .day),
-                            y: .value("Value", val)
-                        )
-                    }
-                }
-            }
-            .chartXAxis(.hidden)
-            .chartYAxis(.hidden)
-            .chartXSelection(value: Binding(
-                get: { selectedDate },
-                set: { newValue in
-                    selectedDate = newValue
-                    if let newValue = newValue {
-                        selected = series.first(where: { $0.date.formatted(date: .numeric, time: .omitted) == newValue })
-                    } else {
-                        selected = nil
-                    }
-                }
-            ))
-            .frame(height: 120)
-            .accessibilityLabel("Portfolio value")
+            portfolioChart
 
             if let selected = selected,
                let val = selected.value {
                 VStack(spacing: 1) {
-                    Text(selected.date.formatted(date: .abbreviated, time: .omitted))
+                    Text(selected.date)
                     Text(kes(val))
                 }
                 .financialPrivacyMasked(true)
@@ -187,4 +162,23 @@ public struct LivingPortfolioCard: View {
                 )
         )
     }
+
+    private var portfolioChart: some View {
+        Chart {
+            ForEach(series) { point in
+                if let value = point.value {
+                    PointMark(x: .value("Date", point.date), y: .value("Value", value))
+                }
+            }
+        }
+        .chartXAxis(.hidden)
+        .chartYAxis(.hidden)
+        .chartXSelection(value: $selectedDate)
+        .onChange(of: selectedDate) { _, date in
+            selected = series.first { $0.date == date }
+        }
+        .frame(height: 120)
+        .accessibilityLabel("Portfolio value")
+    }
+
 }
