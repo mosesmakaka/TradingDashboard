@@ -29,3 +29,5 @@ Records → AI Assistance now has local lookup for holdings, trades, instruments
 Nairobi Atlas now covers the welcome hierarchy, Today edition, company profile, account allocation, Records research entry and AI Assistance. Today, Company and Portfolio prefill editable questions for the same assistant. The company preview exposes dated observations and handles missing prices. The home breadth panel limits observations to its valuation date.
 
 Review the [concepts and selection rationale](renaissance/DESIGN_REVIEW.md). Continue with authenticated, offline and expired-session journeys, the trading journal, notifications, full appearance and accessibility matrices, and physical Instruments measurements before claiming the brief’s 90-point gate.
+
+The signed Renaissance milestone was installed and launched on an iPhone 15 Pro. Use the sample portfolio for screenshot review so the work can be shared without disclosing account values. The first targets are Today in light and dark appearance, a company’s price observation list and the assistant’s prefilled question.

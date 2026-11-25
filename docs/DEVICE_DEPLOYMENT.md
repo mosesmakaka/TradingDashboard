@@ -18,3 +18,7 @@ Inspect Today, Portfolio, Market and Records on device. Pin an instrument, add e
 Both generated signing entitlement inputs contain the expected App Group. An on-device group-directory listing failed with CoreDevice StreamingAction error 3. The widget’s actual rendered contents remain unverified.
 
 On 2026-11-25 the final on-device evidence build installed and launched successfully on the connected iPhone 15 Pro using CoreDevice. The signed build includes both evidence tools and the updated adapter. Model generation on the physical phone and authenticated account lookups were not exercised during this deployment.
+
+## Renaissance
+
+The Renaissance Debug build signed successfully in Xcode 26.5. The previously discovered iPhone 15 Pro became unavailable. CoreDevice rejected the install with error 1011 and a subsequent listing reported the paired phone as unavailable. After the phone was reconnected and unlocked, CoreDevice installed the signed build and launched com.ziidiassist.portfolio successfully. A separate process query confirmed the new installation executable was still running. Physical touch gestures, OLED contrast, haptics and Instruments measurements remain open.

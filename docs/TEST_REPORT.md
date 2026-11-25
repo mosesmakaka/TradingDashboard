@@ -20,3 +20,5 @@ The standalone Swift checks in ios/Tests/PortfolioEvidenceChecks.swift passed ag
 ## Renaissance checkpoint
 
 The repository Node regression suite passed all 104 tests. These tests exercise shared financial, server and adapter behavior. The project still has no configured XCTest target for gesture or screen regression coverage.
+
+Xcode 26.5 signed the Renaissance Debug app and widget for iOS successfully. This build used the checkout with the pre-existing native work in progress. Local Chrome rendered the three concept studies. A screenshot request timed out. The first simulator attempt stalled at device-specific asset processing and was stopped to let the physical build finish.

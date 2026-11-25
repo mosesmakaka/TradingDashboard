@@ -21,3 +21,14 @@ Select Nairobi Atlas. It provides a distinctive local setting while retaining fa
 ## Verification gate
 
 Use the brief’s weighting for hierarchy, clarity, platform fit, originality, interaction, financial readability, consistency, accessibility, performance and assets. Withhold a total where runtime evidence is absent. Verify large type, VoiceOver, reduced motion and transparency, offline news, real quote coverage, active account switching and physical-device responsiveness before granting release acceptance.
+
+### Critique after implementation
+
+| Surface | Source review | Acceptance still needed |
+| --- | --- | --- |
+| Welcome and Today | The account figure enters earlier in the skyline composition. Explicit dates limit the breadth sample. Lens is available without a tab switch. | Check whether the account figure and next action both fit above the tab bar at default text size. Test Dynamic Type with a long localized amount. |
+| Market and Company | The saved quote and its date have a clear hierarchy. Scrubbing and exact observation rows support different reading tasks. | Verify axis label placement, chart scrubbing, related headlines and pin feedback in both appearances. |
+| Portfolio | Selection reveals the exact equity weight. Cash is explicit and private allocation is omitted in privacy mode. | Verify selection at the boundary between two slices and check VoiceOver navigation of the alternative list. |
+| Records and AI | Existing transaction and data tools remain in the Records route. Lens status distinguishes local model availability and the explicit hosted option. | Verify edit-before-send, account switching, cancellation, offline behavior and stale evidence on device. |
+
+These are implementation observations. A numerical screen score requires actual interaction, contrast and performance evidence.
