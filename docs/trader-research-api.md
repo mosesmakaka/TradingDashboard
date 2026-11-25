@@ -44,3 +44,12 @@ The transport adapters own authentication, headers, bounded JSON parsing and pri
 | Risk and performance | Snapshot coverage supports price analytics. Reliable total return, historical portfolio equity and attribution need deposits, withdrawals, splits, dividends and trustworthy dates for balances. Current cash and current inventory are marked against the latest available prices. |
 | Storage and concurrency | Full per-account JSON documents keep reads simple. Indexed trades and quote observations would reduce whole-document parsing as histories grow. Measure p95 latency and document sizes before changing storage. |
 | Authentication and operations | Research uses the existing session and same-origin gates. Both runtimes exercise the same calculation contract. Production restore drills, service-level measurements and end-to-end biometric sign-in require independent verification. |
+
+## Alpha endpoints
+
+The catalog adds an optional `alpha` object containing `tools` and the source `capabilities` array. Existing `tools` remains compatible with deployed forms.
+
+- POST /api/v1/research/radar accepts `{}`. Result contains the two observation dates, union and paired counts, coverage status, source capabilities and rows with ticker, sector, price, signed change, both provider timestamps, source, baseline count, nullable anomaly score and flag.
+- POST /api/v1/research/screener accepts `{"query":"gain above 2% and price below 100 KES"}`. It returns the same coverage, matched rows and typed filters. The coverage counts describe the unscreened universe. Accepted criteria are price, gain, loss, absolute move, unusual moves and quoted exact sector. At most four clauses joined with `and` and 180 characters. Invalid rules receive HTTP 400 before reading tenant data.
+
+Both routes use the existing authenticated and origin-checked research adapter. The iPhone evaluates the identical bundled calculation locally. See FINANCIAL_METHODOLOGY.md for assumptions.

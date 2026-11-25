@@ -142,6 +142,16 @@ struct CompanyDossier<PinAction: View>: View {
                 .buttonStyle(.plain)
                 .disabled(privacyMode)
 
+                if account.connected {
+                    NavigationLink {
+                        ResearchLab(account: account, initialTicker: stock.ticker)
+                    } label: {
+                        Label("Research and model \(stock.ticker)", systemImage: "slider.horizontal.3")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
+                    .buttonStyle(.glass)
+                }
+
                 ListingNews(stock: stock)
             }
             .frame(maxWidth: 620, alignment: .leading)

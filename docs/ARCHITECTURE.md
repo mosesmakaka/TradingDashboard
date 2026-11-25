@@ -17,3 +17,5 @@ Dashboard.load retains the adapter’s normalized JSON in memory. Each submitted
 Connected sessions can read historical journal and monitor records and request an exact-period performance report. The account-generation check prevents a previous assistant session from fetching records for a newly selected account. Cached connected responses expire with the question. The separate Dashboard AI option still uses the existing hosted assistant.
 
 AtlasDesign provides the native editorial tokens and research artwork. CompanyDossier consumes the existing normalized instrument model and opens the shared AssistantScreen with an editable question. Portfolio and Today use the same assistant route. This presentation milestone adds no network interfaces.
+
+Project Alpha shares one saved-quote validator, screener and anomaly engine through market-history.js. DashboardAdapter produces the local native report, while the existing authorized Worker/Node research route runs the same engine. A source capability registry accompanies the report. Ledger and order previews reuse scripts/money.js for bounded minor-unit rounding.

@@ -22,3 +22,7 @@ On 2026-11-25 the final on-device evidence build installed and launched successf
 ## Renaissance
 
 The Renaissance Debug build signed successfully in Xcode 26.5. The previously discovered iPhone 15 Pro became unavailable. CoreDevice rejected the install with error 1011 and a subsequent listing reported the paired phone as unavailable. After the phone was reconnected and unlocked, CoreDevice installed the signed build and launched com.ziidiassist.portfolio successfully. A separate process query confirmed the new installation executable was still running. Physical touch gestures, OLED contrast, haptics and Instruments measurements remain open.
+
+## Alpha
+
+Xcode 26.5 built and signed the Alpha Debug app and embedded widget. After the iPhone 15 Pro was reconnected and unlocked, CoreDevice installed the signed bundle and launched it successfully on 2026-11-25. The build contains the offline Market → Opportunity Radar route. The production Worker was not published for this milestone.

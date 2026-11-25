@@ -32,7 +32,8 @@ function dashboardModel(portfolioJSON, pricesJSON) {
         ({ticker: book.ticker, capturedAt: book.capturedAt, side, price: level[0], qty: level[1]})));
     const localEvidence = {dayChange: c.dayChange(rows), reference, pastDividends, depth, marketIndex: prices.index, assumptions: p.assumptions,
         unfilled: p.unfilledOrders, unreconciled: p.unreconciled, appSnapshots: p.appSnapshots};
-    return JSON.stringify({localEvidence, fx: prices.fx?.kesPer || {}, fxDate: prices.fx?.asOf, summary,rows,realized,date:latest.date,source:latest.source,fees:fees.totalFees,
+    const alphaRadar = history.radar(prices.snapshots, stocks);
+    return JSON.stringify({alphaRadar, localEvidence, fx: prices.fx?.kesPer || {}, fxDate: prices.fx?.asOf, summary,rows,realized,date:latest.date,source:latest.source,fees:fees.totalFees,
         trades:fees.rows.reverse(), instruments, daily:c.dailyComparisons(p.trades,market),
         statements:(p.mpesaImports || []).map(r=>({id:r.id,date:r.date,description:r.description,amountMinor:r.amountMinor,status:r.reconciliation?.status || "pending"})), dividends, waterfall:c.waterfall(rows,summary), openItems:p.openItems || []});
 }

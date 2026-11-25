@@ -1,5 +1,6 @@
 "use strict";
 
+const {decimalUnits} = require("./money");
 const {sessions} = require("./research/market");
 const prefix = "/api/v1/ledger";
 const maximumEntries = 5000;
@@ -126,7 +127,9 @@ function performance(portfolio,prices,from,to) {
         const quantity=shares+(sell?-e.qty:e.qty);
         if (!Number.isSafeInteger(quantity) || quantity<0) return {...base,status:"invalid_inventory",date,ticker:e.ticker};
         if (quantity) holdings.set(e.ticker,quantity); else holdings.delete(e.ticker);
-        cash+=(sell?1:-1)*Math.round(e.total*100);
+        const totalMinor=decimalUnits(e.total);
+        if (totalMinor===null || totalMinor===0) return {...base,status:"invalid_trade",date,id:e.id};
+        cash+=(sell?1:-1)*totalMinor;
       } else {
         if (e.type==="unclassified" && date>from) return {...base,status:"receipt_classification_required",date,receiptId:e.id};
         const amount=e.signedAmount ?? ((["withdrawal","fee","tax"].includes(e.type)?-1:1)*e.amountMinor);
@@ -149,7 +152,11 @@ function performance(portfolio,prices,from,to) {
     for (const [ticker,qty] of holdings) {
       const quote=pricesByDay.get(date)?.get(ticker);
       if (!quote) missing.push(ticker);
-      else equity+=Math.round(qty*quote.price*100);
+      else {
+        const valueMinor=decimalUnits(quote.price,qty);
+        if (valueMinor===null) return {...base,status:"valuation_out_of_range",date};
+        equity+=valueMinor;
+      }
     }
     if (!Number.isSafeInteger(equity)) return {...base,status:"valuation_out_of_range",date};
     points.push({date,cashMinor:cash,equityMinor:missing.length?null:equity,missing});

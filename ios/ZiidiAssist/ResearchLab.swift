@@ -1,9 +1,11 @@
 import Charts
 import SwiftUI
 import CoreFoundation
+import JavaScriptCore
 
 struct ResearchLab: View {
     @ObservedObject var account: AccountConnection
+    var initialTicker: String? = nil
     @State private var tools: [Tool] = []
     @State private var failure: String?
     @State private var loading = false
@@ -21,12 +23,14 @@ struct ResearchLab: View {
                 }
             }
             ForEach(Tool.Group.allCases) { group in
-                let members = tools.filter { $0.group == group }
+                let members = tools.filter { tool in
+                    tool.group == group && (initialTicker == nil || tool.fields.contains("ticker") || tool.fields.contains("ticker?"))
+                }
                 if !members.isEmpty {
                     Section(group.rawValue) {
                         ForEach(members) { tool in
                             NavigationLink {
-                                ResearchCalculation(account: account, tool: tool)
+                                ResearchCalculation(account: account, tool: tool, initialTicker: initialTicker)
                             } label: {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Label(tool.title, systemImage: group.icon).font(.headline)
@@ -116,7 +120,13 @@ private struct ResearchCalculation: View {
     let account: AccountConnection
     let tool: ResearchLab.Tool
     @Environment(\.locale) private var locale
-    @State private var values: [String: String] = [:]
+    @State private var values: [String: String]
+
+    init(account: AccountConnection, tool: ResearchLab.Tool, initialTicker: String?) {
+        self.account = account
+        self.tool = tool
+        _values = State(initialValue: initialTicker.map { ["ticker": $0] } ?? [:])
+    }
     @State private var report: [String: Any]?
     @State private var failure: String?
     @State private var running = false
@@ -297,5 +307,188 @@ private struct ResearchResultField: View {
         }
         if key == "excessPercentagePoints" { return value.formatted(.number.precision(.fractionLength(0...2))) + " pp" }
         return value.formatted(.number.precision(.fractionLength(0...3)))
+    }
+}
+
+struct AlphaRadarReport: Codable, Equatable {
+    struct Row: Codable, Equatable, Identifiable {
+        let ticker, asOf, previousAsOf: String
+        let sector, source: String?
+        let price, changePct: Double
+        let baselineCount: Int
+        let anomalyScore: Double?
+        let unusual: Bool
+        var id: String { ticker }
+    }
+
+    struct Capability: Codable, Equatable, Identifiable {
+        let id, status, note: String
+    }
+
+    let capabilities: [Capability]
+    let quoteDate, previousDate: String?
+    let observedSymbols, paired: Int
+    let status: String
+    let rows: [Row]
+
+    struct Filter: Decodable, Identifiable {
+        let field, operation: String
+        let displayValue: String
+        var id: String { field + operation + displayValue }
+        enum CodingKeys: String, CodingKey { case field, operation = "operator", value }
+
+        init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            field = try values.decode(String.self, forKey: .field)
+            operation = try values.decode(String.self, forKey: .operation)
+            if let text = try? values.decode(String.self, forKey: .value) {
+                displayValue = text
+            } else if let number = try? values.decode(Double.self, forKey: .value) {
+                displayValue = number.formatted() + (field == "price" ? " KES" : "%")
+            } else {
+                displayValue = "yes"
+            }
+        }
+    }
+
+    struct Screen: Decodable {
+        let filters: [Filter]
+        let rows: [Row]
+    }
+
+    func screen(_ query: String) throws -> Screen {
+        guard let js = JSContext(), let source = Bundle.main.url(forResource: "market-history", withExtension: "js") else {
+            throw AppFailure("Screening engine unavailable.")
+        }
+        js.evaluateScript(try String(contentsOf: source, encoding: .utf8))
+        let report = String(decoding: try JSONEncoder().encode(self), as: UTF8.self)
+        let fn = js.evaluateScript("(function(report, query) { try { return JSON.stringify(NSE.marketHistory.screenRadar(JSON.parse(report), query)); } catch (e) { return JSON.stringify({error: e.message}); } })")
+        guard let output = fn?.call(withArguments: [report, query])?.toString() else {
+            throw AppFailure("Screening engine unavailable.")
+        }
+        struct Failure: Decodable { let error: String }
+        let data = Data(output.utf8)
+        if let failure = try? JSONDecoder().decode(Failure.self, from: data) { throw AppFailure(failure.error) }
+        return try JSONDecoder().decode(Screen.self, from: data)
+    }
+}
+
+struct OpportunityRadar<Destination: View>: View {
+    let report: AlphaRadarReport?
+    @ViewBuilder let destination: (String) -> Destination
+    @AppStorage("privacyMode") private var privacyMode = false
+    @State private var query = ""
+    @State private var screen: AlphaRadarReport.Screen?
+    @State private var failure: String?
+
+    var body: some View {
+        List {
+            if let report {
+                coverage(report)
+                filters(report)
+                results(report)
+                dataSources(report)
+                method
+            } else {
+                ContentUnavailableView("Quote history unavailable", systemImage: "scope")
+            }
+        }
+        .onChange(of: query) { screen = nil; failure = nil }
+        .onChange(of: report) { screen = nil; failure = nil }
+        .scrollContentBackground(.hidden)
+        .background(ZiidiStyle.canvas.ignoresSafeArea())
+        .navigationTitle("Opportunity Radar")
+    }
+
+    private func coverage(_ report: AlphaRadarReport) -> some View {
+        Section {
+            if let latest = report.quoteDate, let prior = report.previousDate {
+                Text(prior + " → " + latest).font(.subheadline.monospacedDigit())
+            }
+            Text("\(report.paired) comparable symbols out of \(report.observedSymbols) observed on either date.")
+            Text(report.status == "sample" ? "Synthetic example data" : "Saved observations · coverage may be incomplete")
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+
+    private func filters(_ report: AlphaRadarReport) -> some View {
+        Section("Screen saved quotes") {
+            TextField("gain above 2% and price below 100 KES", text: $query, axis: .vertical)
+                .textInputAutocapitalization(.never)
+            Button("Apply filters", systemImage: "line.3.horizontal.decrease") {
+                do { screen = try report.screen(query); failure = nil }
+                catch { screen = nil; failure = error.localizedDescription }
+            }
+            .disabled(query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || privacyMode)
+            if let failure { Label(failure, systemImage: "exclamationmark.circle").font(.footnote) }
+            if let applied = screen {
+                ForEach(Array(applied.filters.enumerated()), id: \.offset) { _, filter in
+                    Text("\(filter.field) \(filter.operation) \(filter.displayValue)").font(.footnote)
+                }
+                Button("Clear filters") { query = ""; screen = nil; failure = nil }
+            }
+        }
+    }
+
+    private func results(_ report: AlphaRadarReport) -> some View {
+        Section(screen == nil ? "Recorded moves" : "Matches") {
+            if privacyMode {
+                Label("Quotes hidden in privacy mode", systemImage: "eye.slash")
+            } else {
+                let rows = screen?.rows ?? report.rows
+                if rows.isEmpty {
+                    Text(screen == nil ? "No comparable quote pair is available." : "No saved quote matches these filters.")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(rows) { row in
+                    NavigationLink { destination(row.ticker) } label: {
+                        RadarQuoteRow(row: row)
+                    }
+                }
+            }
+        }
+    }
+
+    private func dataSources(_ report: AlphaRadarReport) -> some View {
+        Section("Data coverage") {
+            DisclosureGroup("Available market sources") {
+                ForEach(report.capabilities) { source in
+                    VStack(alignment: .leading, spacing: 4) {
+                        LabeledContent(source.id.replacingOccurrences(of: "-", with: " ").capitalized,
+                            value: source.status.replacingOccurrences(of: "_", with: " ").capitalized)
+                            .font(.subheadline)
+                        Text(source.note).font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+
+    private var method: some View {
+        Section("Method") {
+            Text("Moves compare the two latest saved Nairobi dates using the same source per symbol. Anomaly flags compare against recent historical moves. Prices are unadjusted for corporate actions.")
+                .font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+}
+
+private struct RadarQuoteRow: View {
+    let row: AlphaRadarReport.Row
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            LabeledContent(row.ticker, value: signedPercent(row.changePct / 100))
+                .font(.headline.monospacedDigit())
+                .foregroundStyle(row.changePct < 0 ? ZiidiStyle.loss : Color.primary)
+            Text(kes(row.price) + " · " + (row.source ?? "Source not recorded"))
+                .font(.subheadline.monospacedDigit())
+            Text("Observed " + row.asOf).font(.caption).foregroundStyle(.secondary)
+            if row.unusual {
+                Label("Unusual vs. \(row.baselineCount) recorded moves", systemImage: "waveform.path")
+                    .font(.caption)
+            } else if row.anomalyScore == nil {
+                Text("Anomaly estimate unavailable").font(.caption).foregroundStyle(.secondary)
+            }
+        }
     }
 }

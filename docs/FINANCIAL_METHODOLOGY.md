@@ -9,3 +9,9 @@ For reconciled period performance, start with an actual opening statement and re
 See [ledger assumptions and correction rules](performance-ledger.md) and test/performance-ledger.test.js for replay examples.
 
 Renaissance company charts plot positive, finite saved prices in KES per share on a dated scale. Missing observations break the line and date selection resolves to the nearest plotted quote. The preview shows at most 24 observations. Account allocation uses account equity as its denominator and includes cash.
+
+## Alpha calculations
+
+Ledger marks multiply the stored decimal price by whole shares, then round once to minor units using decimal half-away-from-zero. Trade totals use the same decimal rule. Order previews round gross to cents, apply the modeled fee to that rounded gross, then calculate cash in minor units. A numeric value whose source was already rounded cannot regain precision during conversion.
+
+Radar pairs the two latest saved Nairobi snapshot dates per ticker, rejecting mismatched quote dates and cross-source pairs. The anomaly baseline uses up to 20 prior adjacent saved-date returns from the same source. The latest move is held out. With at least ten valid baseline moves and a nonzero median absolute deviation, the score is 0.67448975 × (latest percentage move − baseline median) ÷ median absolute deviation. Flag at absolute score ≥ 3.5. Source-less, sparse or zero-dispersion baselines have an unavailable score. This is an exploratory, unadjusted price signal. It cannot establish earnings, causation or a forecast.

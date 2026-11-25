@@ -10,3 +10,5 @@
 For on-device assistance, expose paginated evidence tools to Apple Foundation Models. A single large prompt would drop late records when an account outgrows the context window. A session can instead look up exact symbols and dates and follow a continuation offset. Connected performance comes from the ledger calculation already used by Records.
 
 Adopt Nairobi Atlas for native Renaissance screens. Retain native tabs, put financial values above supplementary art and use a shared research lens in Today, Company and Portfolio. See the [design review](renaissance/DESIGN_REVIEW.md) and [visual studies](renaissance/concepts.html).
+
+Alpha uses a constrained, auditable screening grammar before introducing model interpretation. The screen exposes its parsed rules. The same source supplies the native adapter and server to prevent drift. Estimates stay unavailable when quote coverage or adjustment provenance is insufficient.

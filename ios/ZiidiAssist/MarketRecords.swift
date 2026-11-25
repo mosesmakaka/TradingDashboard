@@ -27,6 +27,17 @@ struct MarketScreen: View {
             if !pinnedOnly && search.isEmpty {
                 Section {
                     NavigationLink {
+                        OpportunityRadar(report: data.alphaRadar) { ticker in
+                            if let stock = data.instruments.first(where: { $0.ticker == ticker }) {
+                                CompanyDossier(stock: stock, data: data, account: account) {
+                                    watchlistButton(stock)
+                                }
+                            }
+                        }
+                    } label: {
+                        Label("Opportunity Radar", systemImage: "scope")
+                    }
+                    NavigationLink {
                         MarketBrief(data: data, account: account)
                     } label: {
                         Label("Market brief", systemImage: "newspaper")

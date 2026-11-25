@@ -31,3 +31,7 @@ Nairobi Atlas now covers the welcome hierarchy, Today edition, company profile, 
 Review the [concepts and selection rationale](renaissance/DESIGN_REVIEW.md). Continue with authenticated, offline and expired-session journeys, the trading journal, notifications, full appearance and accessibility matrices, and physical Instruments measurements before claiming the brief’s 90-point gate.
 
 The signed Renaissance milestone was installed and launched on an iPhone 15 Pro. Use the sample portfolio for screenshot review so the work can be shared without disclosing account values. The first targets are Today in light and dark appearance, a company’s price observation list and the assistant’s prefilled question.
+
+## Project Alpha
+
+See [Project Alpha](PROJECT_ALPHA.md) for the 20-capability audit, dependencies and next implementation slices. Opportunity Radar and the constrained screener are integrated in Market. The existing ledger and pre-trade calculator use precise decimal rounding for the affected calculations. Company detail passes the ticker into existing connected research. Continuous monitoring, validated fundamentals and full lifecycle coverage remain open.

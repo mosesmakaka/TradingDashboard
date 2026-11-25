@@ -37,6 +37,8 @@ struct Dashboard: Decodable {
     let dividends: [Dividend]
     let openItems: [Item]
 
+    let alphaRadar: AlphaRadarReport?
+
     private(set) var evidenceJSON: Data?
 
     static func load(_ portfolio: Data, _ prices: Data) throws -> Dashboard {

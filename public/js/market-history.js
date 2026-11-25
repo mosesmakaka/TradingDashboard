@@ -80,7 +80,126 @@
       : "NSE quote refresh is not configured; this is stored snapshot data, not live.");
   }
 
+  function timestamp(value) {
+    const ms = Date.parse(value);
+    return Number.isFinite(ms) ? ms : null;
+  }
+
+  function observedSessions(snapshots) {
+    const dates = new Map();
+    for (const snapshot of snapshots) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(snapshot.date) || !Object.keys(snapshot.quotes || {}).length) continue;
+      const quotes = dates.get(snapshot.date) || new Map();
+      dates.set(snapshot.date, quotes);
+      for (const [symbol, q] of Object.entries(snapshot.quotes)) {
+        if (!Number.isFinite(q?.price) || q.price <= 0) continue;
+        const asOf = q.asOf || snapshot.asOf || snapshot.timestamp || snapshot.date;
+        const ms = timestamp(asOf);
+        if (ms === null || new Date(ms + 10800000).toISOString().slice(0, 10) !== snapshot.date) continue;
+        const previous = quotes.get(symbol);
+        const cached = timestamp(snapshot.cachedAt) ?? 0;
+        if (!previous || ms > previous.ms || (ms === previous.ms && cached >= previous.cached)) {
+          quotes.set(symbol, { price: q.price, asOf, source: snapshot.source || null, ms, cached });
+        }
+      }
+    }
+    return Array.from(dates, ([date, quotes]) => ({date, quotes})).sort((a,b) => a.date.localeCompare(b.date));
+  }
+
+  function radar(snapshots, references) {
+    const days = observedSessions(snapshots).slice(-22);
+    const latest = days.at(-1);
+    const prior = days.at(-2);
+    const byTicker = new Set([...(latest?.quotes.keys() || []), ...(prior?.quotes.keys() || [])]);
+    const median = values => {
+      const sorted = values.slice().sort((a,b) => a-b);
+      const middle = Math.floor(sorted.length / 2);
+      return sorted.length % 2 ? sorted[middle] : (sorted[middle-1]+sorted[middle])/2;
+    };
+    const changes = (a,b) => {
+      const move = (a.price / b.price - 1) * 100;
+      return Number.isFinite(move) ? move : null;
+    };
+    const rows = [];
+    for (const ticker of byTicker) {
+      const quote = latest?.quotes.get(ticker);
+      const previous = prior?.quotes.get(ticker);
+      if (!quote || !previous || quote.source !== previous.source) continue;
+      const changePct = changes(quote, previous);
+      if (changePct === null) continue;
+      const baseline = [];
+      for (let i = 1; i < days.length - 1; i++) {
+        const left = days[i-1].quotes.get(ticker);
+        const right = days[i].quotes.get(ticker);
+        if (!left || !right || left.source !== quote.source || right.source !== quote.source) continue;
+        const move = changes(right,left);
+        if (move !== null) baseline.push(move);
+      }
+      const center = baseline.length >= 10 ? median(baseline) : null;
+      const mad = center === null ? null : median(baseline.map(value => Math.abs(value - center)));
+      const score = quote.source && mad > 0 ? 0.67448975 * (changePct-center) / mad : null;
+      const anomalyScore = Number.isFinite(score) ? score : null;
+      rows.push({ticker, sector: typeof references?.[ticker]?.sector === "string" ? references[ticker].sector : null,
+        price: quote.price, changePct, asOf: quote.asOf, previousAsOf: previous.asOf, source: quote.source,
+        baselineCount: baseline.length, anomalyScore, unusual: anomalyScore !== null && Math.abs(anomalyScore) >= 3.5});
+    }
+    rows.sort((a,b) => Number(b.unusual)-Number(a.unusual) || Math.abs(b.changePct)-Math.abs(a.changePct) || a.ticker.localeCompare(b.ticker));
+    const quoteDate = latest?.date ?? null;
+    return {quoteDate, previousDate: prior?.date ?? null, observedSymbols: byTicker.size, paired: rows.length,
+      capabilities: alphaCapabilities,
+      status: [...(latest?.quotes.values() || [])].some(quote => quote.source === "Synthetic demonstration quotes") ? "sample" :
+        rows.length === 0 ? "incomplete" :
+        rows.length < byTicker.size || rows.some(row => !row.source) ? "incomplete" : "available", rows};
+  }
+
+  function parseScreen(query) {
+    if (typeof query !== "string" || !query.trim() || query.length > 180) throw Error("Enter up to 180 characters of screening criteria.");
+    const clauses = query.trim().match(/(?:[^"\s]+|"[^"]*")+/g);
+    if (!clauses || clauses.join(" ").replace(/\s+/g," ") !== query.trim().replace(/\s+/g," ")) throw Error("Check your quotation marks.");
+    const groups = [[]];
+    for (const token of clauses) {
+      if (token.toLowerCase() === "and") groups.push([]);
+      else groups.at(-1).push(token);
+    }
+    if (groups.length > 4) throw Error("Use up to four filters joined by and.");
+    return groups.map(tokens => {
+      const clause = tokens.join(" ");
+      if (/^unusual moves?$/i.test(clause)) return {field:"unusual", operator:"is", value:true};
+      const sector = /^sector "([^"]{1,60})"$/i.exec(clause);
+      if (sector) return {field:"sector", operator:"is", value:sector[1]};
+      const match = /^(price|gain|loss|absolute move) (above|below) (\d+(?:\.\d{1,4})?)\s*(KES|%)$/i.exec(clause);
+      if (!match) throw Error('Use price above 20 KES, gain above 2%, loss above 2%, absolute move above 2%, unusual moves, or sector "Banking".');
+      const [,field,operator,number,unit] = match.map(token => token.toLowerCase());
+      const value = Number(number);
+      if ((field === "price") !== (unit === "kes") || value > 1e8) throw Error("Use KES for price and % for moves.");
+      return {field, operator, value};
+    });
+  }
+
+  function screenRadar(report, query) {
+    const filters = parseScreen(query);
+    const rows = report.rows.filter(row => filters.every(({field,operator,value}) => {
+      if (field === "unusual") return row.unusual;
+      if (field === "sector") return row.sector?.toLowerCase() === value.toLowerCase();
+      if ((field === "gain" && row.changePct <= 0) || (field === "loss" && row.changePct >= 0)) return false;
+      const observed = field === "price" ? row.price : Math.abs(row.changePct);
+      return operator === "above" ? observed > value : observed < value;
+    }));
+    return {filters, rows};
+  }
+
+  const alphaCapabilities = [
+    {id:"equity-quotes", status:"delayed", note:"Dated, saved observations. Coverage varies by symbol and session."},
+    {id:"fundamentals", status:"incomplete", note:"No verified point-in-time company statement series connected."},
+    {id:"corporate-actions", status:"incomplete", note:"Manual ledger entries exist. Screening prices lack verified corporate-action adjustments."},
+    {id:"historical-fx", status:"incomplete", note:"A dated FX reference may exist. Historical attribution needs a point-in-time series."},
+    {id:"execution-depth", status:"externally_restricted", note:"Saved order-book snapshots only. A licensed continuous feed is required for execution replay."},
+    {id:"non-equity-markets", status:"unsupported", note:"No structured Treasury, fund or macroeconomic feeds connected."}
+  ];
+
   return {
+    radar, screenRadar, parseScreen, alphaCapabilities,
+    observedSessions: observedSessions,
     snapshotsByDate: snapshotsByDate,
     filterSeriesByRange: filterSeriesByRange,
     snapshotProvenance: snapshotProvenance,

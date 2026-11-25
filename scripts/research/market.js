@@ -1,31 +1,7 @@
 "use strict";
 
 const percent = (end, start) => (end / start - 1) * 100;
-function timestamp(value) {
-  const ms = Date.parse(value);
-  return Number.isFinite(ms) ? ms : null;
-}
-
-function sessions(snapshots) {
-  const dates = new Map();
-  for (const snapshot of snapshots) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(snapshot.date) || !Object.keys(snapshot.quotes || {}).length) continue;
-    const quotes = dates.get(snapshot.date) || new Map();
-    dates.set(snapshot.date, quotes);
-    for (const [symbol, q] of Object.entries(snapshot.quotes)) {
-      if (!Number.isFinite(q?.price) || q.price <= 0) continue;
-      const asOf = q.asOf || snapshot.asOf || snapshot.timestamp || snapshot.date;
-      const ms = timestamp(asOf);
-      if (ms === null || new Date(ms + 10800000).toISOString().slice(0, 10) !== snapshot.date) continue;
-      const previous = quotes.get(symbol);
-      const cached = timestamp(snapshot.cachedAt) ?? 0;
-      if (!previous || ms > previous.ms || (ms === previous.ms && cached >= previous.cached)) {
-        quotes.set(symbol, { price: q.price, asOf, source: snapshot.source || null, ms, cached });
-      }
-    }
-  }
-  return Array.from(dates, ([date, quotes]) => ({date, quotes})).sort((a,b) => a.date.localeCompare(b.date));
-}
+const { observedSessions: sessions } = require("../../public/js/market-history.js");
 
 function changes(days) {
   const last = days.at(-1)?.quotes || new Map();

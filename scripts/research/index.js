@@ -1,9 +1,12 @@
 "use strict";
 
 const calc = require("../../public/js/calc.js");
+const {decimalUnits} = require("../money");
 const market = require("./market.js");
+const { radar, parseScreen, screenRadar, alphaCapabilities } = require("../../public/js/market-history.js");
 const prefix = "/api/v1/research";
 const features = {
+  radar: [], screener: ["query"],
   breadth: [], movers: [], momentum: ["ticker","periods"], drawdown: ["ticker","periods"],
   breakout: ["ticker","periods"], "relative-strength": ["ticker","benchmark","periods"],
   correlation: ["ticker","benchmark","periods"], concentration: [], stress: ["shockPct","ticker?"],
@@ -29,6 +32,8 @@ function validate(tool, input) {
     if (tool === "stress" && key === "ticker" && value === undefined) continue;
     if (key === "ticker" || key === "benchmark") {
       if (typeof value !== "string" || !/^[A-Z0-9][A-Z0-9.-]{0,19}$/.test(value)) fail("Enter an uppercase listing symbol.");
+    } else if (key === "query") {
+      try { parseScreen(value); } catch (error) { fail(error.message); }
     } else if (key === "side") {
       if (!["buy","sell"].includes(value)) fail("Side must be buy or sell.");
     } else {
@@ -73,10 +78,15 @@ function plan(tool, p, days, v) {
   const {rows} = calc.buildPositions(p.trades, Object.fromEntries(latest));
   const holding = rows.find(row => row.ticker === v.ticker);
   if (tool === "order-preview") {
-    const gross = money(v.price*v.quantity), fees = money(gross*fee);
-    const cashAfter = money(cash + (v.side === "buy" ? -gross-fees : gross-fees));
+    const grossMinor = decimalUnits(v.price,v.quantity);
+    const feesMinor = decimalUnits(v.feePct,grossMinor,-2);
+    const cashMinor = decimalUnits(cash);
+    if (grossMinor===null || feesMinor===null || cashMinor===null) return {status:"amount_out_of_range"};
+    const cashAfterMinor = cashMinor + (v.side === "buy" ? -grossMinor-feesMinor : grossMinor-feesMinor);
     const sharesAfter = (holding?.shares || 0) + (v.side === "buy" ? v.quantity : -v.quantity);
-    return {gross, fees, cashAfter, sharesAfter, affordable:cashAfter>=0, inventoryAvailable:sharesAfter>=0};
+    if (!Number.isSafeInteger(cashAfterMinor) || !Number.isSafeInteger(sharesAfter)) return {status:"amount_out_of_range"};
+    return {gross:grossMinor/100, fees:feesMinor/100, cashAfter:cashAfterMinor/100, sharesAfter,
+      affordable:cashAfterMinor>=0, inventoryAvailable:sharesAfter>=0};
   }
   if (tool === "exit-targets") return {rows:rows.map(row => ({ticker:row.ticker, shares:row.shares,
     breakEvenPrice:row.avg/(1-fee), targetPrice:row.avg*(1+v.returnPct/100)/(1-fee)}))};
@@ -100,7 +110,7 @@ function plan(tool, p, days, v) {
     wholeShareGap:Math.trunc(delta/quote.price), price:quote.price};
 }
 async function handle({path,method,trusted,readBody,load}) {
-  if (path === prefix && method === "GET") return {version:1, tools:catalog};
+  if (path === prefix && method === "GET") return {version:1, tools:catalog.filter(tool => !["radar","screener"].includes(tool.tool)), alpha: {tools:catalog.filter(tool => ["radar","screener"].includes(tool.tool)), capabilities:alphaCapabilities}};
   const tool = path.slice(prefix.length+1);
   if (!Object.hasOwn(features, tool)) fail("Unknown research tool.",404);
   if (method !== "POST") fail("Use POST for a research calculation.",405);
@@ -108,6 +118,12 @@ async function handle({path,method,trusted,readBody,load}) {
   const input = await readBody();
   validate(tool,input);
   const {portfolio,prices} = await load();
+  if (tool === "radar" || tool === "screener") {
+    const report = radar(prices.snapshots, prices.stocks);
+    const result = tool === "screener" ? {...report, ...screenRadar(report,input.query)} : report;
+    return {version:1, tool, inputs:input, currency:"KES", quoteDate:report.quoteDate,
+      sources:[...new Set(report.rows.map(row => row.source).filter(Boolean))], cashAsOf:null, result};
+  }
   const days = market.sessions(prices.snapshots);
   const result = marketTools.has(tool) ? market.analyze(tool,days,input) : plan(tool,portfolio,days,input);
   const latest = days.at(-1);

@@ -22,3 +22,9 @@ The standalone Swift checks in ios/Tests/PortfolioEvidenceChecks.swift passed ag
 The repository Node regression suite passed all 104 tests. These tests exercise shared financial, server and adapter behavior. The project still has no configured XCTest target for gesture or screen regression coverage.
 
 Xcode 26.5 signed the Renaissance Debug app and widget for iOS successfully. This build used the checkout with the pre-existing native work in progress. Local Chrome rendered the three concept studies. A screenshot request timed out. The first simulator attempt stalled at device-specific asset processing and was stopped to let the physical build finish.
+
+## Alpha checkpoint
+
+The full Node suite passed 108 tests. The added fixtures verify same-session freshness, held-out anomaly scoring, unavailable estimates for constant baselines, quoted sector filters, input rejection before tenant reads, decimal half-cent rounding and parity between the server report and the native JavaScript adapter. The bundled sample yields two comparable symbols and is identified as synthetic.
+
+Wrangler 4.149.0 bundled the Worker successfully using a deployment dry run. Xcode 26.5 successfully built and signed the Alpha app and widget after splitting the SwiftUI view and correcting a state binding. The physical build includes the pre-existing native worktree changes. Production Worker deployment and authenticated end-to-end research calls remain outside this verification.
