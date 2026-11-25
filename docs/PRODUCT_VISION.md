@@ -13,3 +13,5 @@ For client growth, let prospective investors understand the product before accou
 Market research should bring official issuer disclosures and regulator research into the company workflow. Show provenance, discovery times and coverage gaps alongside observations.
 
 Central Intelligence should make it easy to find what changed, see how much of the market is covered, and move from a source link to an evidence question.
+
+Central Intelligence serves the iPhone from a separate public research service. Traders can look up source material, trace disclosure and deal coverage and inspect what the feed knows before using an analysis.

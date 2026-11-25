@@ -1,0 +1,19 @@
+name = "ziidi-central-intelligence"
+main = "worker.mjs"
+compatibility_date = "2026-10-13"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[vars]
+CENTRAL_AI_ENABLED = "0"
+
+[ai]
+binding = "AI"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ziidi-central-intelligence"
+database_id = "97f77b77-2295-4c69-be57-ea640103dcc7"
+
+[triggers]
+crons = ["15 */6 * * *"]

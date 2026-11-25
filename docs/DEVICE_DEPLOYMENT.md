@@ -38,3 +38,7 @@ Xcode 26.5 built the iPhone app and widget from committed source at 7b1f336. The
 ## Metal research build
 
 Xcode built the Metal research milestone for iPhone. The development signatures for the app and widget passed strict verification. CoreDevice listed the paired iPhone 15 Pro as unavailable during this checkpoint. The physical verification path is Today or Market, Central Intelligence, section selection, rotation buttons and horizontal drag, then Reduce Motion and VoiceOver. Source refresh requires the hosted Worker edition.
+
+## Standalone research API handoff
+
+The iPhone Debug compile passed with the separate research origin and new news and company media consumers. The updated app has no recorded physical install in this milestone. The public service is reachable independently of the phone.

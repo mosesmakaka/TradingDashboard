@@ -1,5 +1,31 @@
 import SwiftUI
 
+enum CentralIntelligenceAPI {
+    static let origin = URL(string: "https://ziidi-central-intelligence.moseskax.workers.dev")!
+
+    static func read(_ path: String) async throws -> Data {
+        let url = origin.appending(path: path)
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.finishTasksAndInvalidate() }
+        let (data, response) = try await session.data(for: URLRequest(url: url, timeoutInterval: 15))
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200,
+              http.url == url, http.mimeType == "application/json", data.count <= 512_000 else {
+            throw AppFailure("Central Intelligence is unavailable.")
+        }
+        return data
+    }
+
+    static func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let value = try decoder.singleValueContainer().decode(String.self)
+            if let precise = try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(value) { return precise }
+            return try Date.ISO8601FormatStyle().parse(value)
+        }
+        return try decoder.decode(type, from: data)
+    }
+}
+
 @MainActor
 final class IssuerIntelligence: ObservableObject {
     static let shared = IssuerIntelligence()
@@ -11,6 +37,43 @@ final class IssuerIntelligence: ObservableObject {
         let breadth: Breadth?
         let coverage: Coverage?
         let activity: [Activity]?
+        let market: Market?
+        let brief: Brief?
+        let signals: [Signal]?
+    }
+
+    struct Market: Decodable {
+        let status: String
+        let report: AlphaRadarReport
+    }
+
+    struct Media: Decodable {
+        let role: String
+        let url: URL
+        let sourceURL: URL
+    }
+
+    struct Brief: Decodable {
+        struct Citation: Decodable, Identifiable {
+            let id: Int
+            let publisher: String
+            let url: URL
+        }
+        struct Point: Decodable {
+            let text: String
+            let citations: [Citation]
+        }
+        let status: String
+        let generatedAt: Date
+        let points: [Point]
+    }
+
+    struct Signal: Decodable, Identifiable {
+        let title, type, attribution, evidence: String
+        let url: URL
+        let tickers: [String]
+        let observedAt: Date?
+        var id: URL { url }
     }
 
     struct Coverage: Decodable {
@@ -30,6 +93,7 @@ final class IssuerIntelligence: ObservableObject {
         let lastSuccessAt: Date?
         let newDisclosures: Int?
         let documents: [Document]
+        let media: [Media]?
         var id: String { ticker }
     }
 
@@ -58,33 +122,16 @@ final class IssuerIntelligence: ObservableObject {
             .appendingPathComponent("ziidi-public-issuer-edition.json")
     }
 
-    private func decode(_ data: Data) throws -> Edition {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .custom { decoder in
-            let value = try decoder.singleValueContainer().decode(String.self)
-            if let precise = try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(value) { return precise }
-            return try Date.ISO8601FormatStyle().parse(value)
-        }
-        return try decoder.decode(Edition.self, from: data)
-    }
-
     func refresh() async {
         guard !loading else { return }
         loading = true
         defer { loading = false }
         if edition == nil, let cacheURL, let data = try? Data(contentsOf: cacheURL) {
-            edition = try? decode(data)
+            edition = try? CentralIntelligenceAPI.decode(Edition.self, from: data)
         }
         do {
-            let url = URL(string: AccountConnection.origin + "/api/v1/issuer-intelligence")!
-            let session = URLSession(configuration: .ephemeral)
-            defer { session.finishTasksAndInvalidate() }
-            let (bytes, response) = try await session.data(for: URLRequest(url: url, timeoutInterval: 15))
-            guard let http = response as? HTTPURLResponse, http.statusCode == 200, http.url == url else {
-                throw AppFailure("Issuer feed unavailable.")
-            }
-            guard bytes.count <= 512_000 else { throw AppFailure("Issuer feed exceeded the edition size limit.") }
-            let fresh = try decode(bytes)
+            let bytes = try await CentralIntelligenceAPI.read("v1/edition")
+            let fresh = try CentralIntelligenceAPI.decode(Edition.self, from: bytes)
             if edition.map({ fresh.checkedAt >= $0.checkedAt }) ?? true {
                 edition = fresh
                 if let cacheURL { try? bytes.write(to: cacheURL, options: .atomic) }
@@ -93,6 +140,11 @@ final class IssuerIntelligence: ObservableObject {
         } catch {
             if !Task.isCancelled { unavailable = true }
         }
+    }
+
+    func media(for ticker: String, role: String) -> URL? {
+        edition?.companies.first { $0.ticker == ticker }?.media?
+            .first { $0.role == role && $0.url.scheme == "https" }?.url
     }
 
     func disclosureEvidence() -> [[String: String]] {
@@ -217,7 +269,10 @@ struct CentralIntelligenceView: View {
                 MetalResearchView(section: selected)
                 editionStatus
                 switch selected {
-                case .market: marketStudy
+                case .market:
+                    marketStudy
+                    researchBrief
+                    dealWatch
                 case .disclosures: disclosureActivity
                 case .sources: sourceCoverage
                 }
@@ -251,6 +306,40 @@ struct CentralIntelligenceView: View {
         } else {
             Label("No issuer edition is available.", systemImage: "wifi.slash")
                 .font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private var researchBrief: some View {
+        if let brief = feed.edition?.brief, !brief.points.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(brief.status == "ai-assisted" ? "AI research briefing" : "Sourced research briefing")
+                    .font(AtlasDesign.heading).accessibilityAddTraits(.isHeader)
+                Text(brief.generatedAt.formatted(date: .abbreviated, time: .shortened))
+                    .font(.footnote).foregroundStyle(.secondary)
+                ForEach(Array(brief.points.enumerated()), id: \.offset) { _, point in
+                    Text(point.text).font(.subheadline)
+                    ForEach(point.citations) { citation in
+                        if citation.url.scheme == "https" {
+                            Link(citation.publisher, destination: citation.url).font(.footnote)
+                        }
+                    }
+                }
+            }
+            .padding(16).frame(maxWidth: .infinity, alignment: .leading).ziidiSurface(radius: 20)
+        }
+    }
+
+    @ViewBuilder private var dealWatch: some View {
+        let deals = (feed.edition?.signals ?? []).filter { $0.type == "deal" && $0.url.scheme == "https" }
+        if !deals.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Deal watch").font(AtlasDesign.heading).accessibilityAddTraits(.isHeader)
+                ForEach(deals.prefix(6)) { deal in
+                    let date = deal.observedAt?.formatted(date: .abbreviated, time: .omitted)
+                    evidenceLink(deal.title, detail: [deal.attribution, deal.evidence, date].compactMap { $0 }.joined(separator: " · "), url: deal.url)
+                }
+            }
+            .padding(16).frame(maxWidth: .infinity, alignment: .leading).ziidiSurface(radius: 20)
         }
     }
 

@@ -69,6 +69,7 @@ struct CompanyDossier<PinAction: View>: View {
     @AppStorage("privacyMode") private var privacyMode = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectedDate: Date?
+    @ObservedObject private var intelligence = IssuerIntelligence.shared
 
     private struct Quote: Identifiable {
         let date: String
@@ -96,6 +97,16 @@ struct CompanyDossier<PinAction: View>: View {
         ScrollView {
             VStack(alignment: .leading, spacing: AtlasDesign.spacing) {
                 VStack(alignment: .leading, spacing: 8) {
+                    if let url = intelligence.media(for: stock.ticker, role: "companyImage") {
+                        AsyncImage(url: url) { phase in
+                            if let image = phase.image {
+                                image.resizable().scaledToFill()
+                                    .frame(maxWidth: .infinity).frame(height: 140)
+                                    .clipped().clipShape(.rect(cornerRadius: 18))
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                    }
                     ListingMark(ticker: stock.ticker)
                     Text(stock.name).font(AtlasDesign.title).accessibilityAddTraits(.isHeader)
                     if !stock.sector.isEmpty { Text(stock.sector).foregroundStyle(.secondary) }

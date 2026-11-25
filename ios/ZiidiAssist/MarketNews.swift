@@ -5,13 +5,6 @@ enum NewsSource: String, CaseIterable, Identifiable, Sendable {
     case standard = "The Standard"
     var id: Self { self }
 
-    var feed: URL {
-        switch self {
-        case .businessDaily: URL(string: "https://www.businessdailyafrica.com/service/rss/bd/1939132/feed.rss")!
-        case .standard: URL(string: "https://www.standardmedia.co.ke/rss/business.php")!
-        }
-    }
-
     var website: URL {
         switch self {
         case .businessDaily: URL(string: "https://www.businessdailyafrica.com/bd/markets")!
@@ -52,116 +45,47 @@ struct NewsItem: Identifiable, Sendable {
     }
 }
 
-private final class PublisherFeed: NSObject, XMLParserDelegate {
-    private let source: NewsSource
-    private var fields: [String: String] = [:]
-    private var articleImage: URL?
-    private var active = false
-    private var key = ""
-    private(set) var items: [NewsItem] = []
-
-    init(source: NewsSource) { self.source = source }
-
-    func parser(_ parser: XMLParser, didStartElement element: String, namespaceURI: String?,
-                qualifiedName: String?, attributes: [String: String]) {
-        if element == "item" {
-            fields = [:]
-            articleImage = nil
-            active = true
-        }
-        key = element
-        guard active, articleImage == nil, let location = attributes["url"] else { return }
-        let isImage = attributes["type"]?.hasPrefix("image/") == true || attributes["medium"] == "image"
-        if element == "media:thumbnail" || element == "media:content" && isImage || element == "enclosure" && isImage {
-            articleImage = image(location)
-        }
-    }
-
-    func parser(_ parser: XMLParser, foundCharacters string: String) {
-        if active && ["title", "link", "pubDate", "description"].contains(key) {
-            fields[key, default: ""] += string
-        }
-    }
-
-    func parser(_ parser: XMLParser, foundCDATA data: Data) {
-        self.parser(parser, foundCharacters: String(decoding: data, as: UTF8.self))
-    }
-
-    func parser(_ parser: XMLParser, didEndElement element: String, namespaceURI: String?, qualifiedName: String?) {
-        if key == element { key = "" }
-        guard element == "item" else { return }
-        active = false
-        guard let title = fields["title"]?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty,
-              let link = fields["link"]?.trimmingCharacters(in: .whitespacesAndNewlines),
-              let url = URL(string: link), source.accepts(url) else { return }
-        let date = fields["pubDate"]?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let dates = DateFormatter()
-        dates.locale = Locale(identifier: "en_US_POSIX")
-        dates.dateFormat = "EEE, dd MMM yyyy HH:mm:ss Z"
-        items.append(NewsItem(title: title, url: url, date: date.flatMap { dates.date(from: $0) },
-                              source: source, imageURL: articleImage ?? descriptionImage()))
-    }
-
-    private func descriptionImage() -> URL? {
-        guard let html = fields["description"],
-              let match = html.range(of: #"(?i)<img\b[^>]*?\s+src\s*=\s*["']https://[^"']+"#, options: .regularExpression),
-              let source = html[match].range(of: "https://", options: .caseInsensitive) else { return nil }
-        return image(String(html[source.lowerBound..<match.upperBound]).replacingOccurrences(of: "&amp;", with: "&"))
-    }
-
-    private func image(_ raw: String) -> URL? {
-        guard let url = URL(string: raw), source.accepts(url, image: true) else { return nil }
-        return url
-    }
-}
-
 actor NewsDesk {
     struct Edition: Sendable {
         let articles: [NewsItem]
         let unavailable: [NewsSource]
     }
 
-    static let shared = NewsDesk()
-    private var cache: [NewsSource: (Date, [NewsItem])] = [:]
-
-    var cachedHeadlines: [NewsItem] {
-        cache.values.flatMap { $0.1 }.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+    private struct ResearchNews: Decodable {
+        struct Article: Decodable {
+            let title, publisher: String
+            let url: URL
+            let imageURL: URL?
+            let publishedAt: Date?
+        }
+        struct Feed: Decodable { let publisher, status: String }
+        let articles: [Article]
+        let feeds: [Feed]
     }
+
+    static let shared = NewsDesk()
+    private var cached: Edition?
+    private var fetchedAt: Date?
+    var cachedHeadlines: [NewsItem] { cached?.articles ?? [] }
 
     func headlines(force: Bool = false) async -> Edition {
-        let needed = NewsSource.allCases.filter { source in
-            force || cache[source].map { Date().timeIntervalSince($0.0) >= 900 } ?? true
+        if !force, let cached, let fetchedAt, Date().timeIntervalSince(fetchedAt) < 900 { return cached }
+        do {
+            let data = try await CentralIntelligenceAPI.read("v1/news")
+            let result = try CentralIntelligenceAPI.decode(ResearchNews.self, from: data)
+            let articles = result.articles.compactMap { item -> NewsItem? in
+                guard let publisher = NewsSource(rawValue: item.publisher), publisher.accepts(item.url) else { return nil }
+                let image = item.imageURL.flatMap { publisher.accepts($0, image: true) ? $0 : nil }
+                return NewsItem(title: item.title, url: item.url, date: item.publishedAt, source: publisher, imageURL: image)
+            }
+            let unavailable = result.feeds.filter { $0.status != "indexed" }.compactMap { NewsSource(rawValue: $0.publisher) }
+            let edition = Edition(articles: articles, unavailable: unavailable)
+            cached = edition
+            fetchedAt = Date()
+            return edition
+        } catch {
+            return Edition(articles: cached?.articles ?? [], unavailable: NewsSource.allCases)
         }
-        let updates = await withTaskGroup(of: (NewsSource, [NewsItem]?).self) { group in
-            for source in needed { group.addTask { (source, try? await Self.fetch(source)) } }
-            return await group.reduce(into: [(NewsSource, [NewsItem]?)]()) { $0.append($1) }
-        }
-        var unavailable: [NewsSource] = []
-        for (source, items) in updates {
-            if let items { cache[source] = (Date(), items) }
-            else { unavailable.append(source) }
-        }
-        var seen = Set<URL>()
-        var titles = Set<String>()
-        let merged = cache.values.flatMap { $0.1 }.sorted {
-            let left = $0.date ?? .distantPast, right = $1.date ?? .distantPast
-            return left == right ? $0.url.absoluteString < $1.url.absoluteString : left > right
-        }.filter { seen.insert($0.url).inserted && titles.insert($0.title.lowercased()).inserted }
-        return Edition(articles: merged, unavailable: unavailable.sorted { $0.rawValue < $1.rawValue })
-    }
-
-    private static func fetch(_ source: NewsSource) async throws -> [NewsItem] {
-        let (data, response) = try await URLSession.shared.data(for: URLRequest(url: source.feed, timeoutInterval: 12))
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
-              let final = http.url, source.accepts(final), data.count <= 3_000_000 else {
-            throw AppFailure("Feed unavailable.")
-        }
-        let feed = PublisherFeed(source: source)
-        let parser = XMLParser(data: data)
-        parser.shouldResolveExternalEntities = false
-        parser.delegate = feed
-        guard parser.parse(), !feed.items.isEmpty else { throw AppFailure("Feed unavailable.") }
-        return feed.items
     }
 }
 

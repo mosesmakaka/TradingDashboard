@@ -6,6 +6,7 @@ import FoundationModels
 struct MarketScreen: View {
     let data: Dashboard
     @ObservedObject var account: AccountConnection
+    @ObservedObject private var intelligence = IssuerIntelligence.shared
     @State private var widgetNotice = ""
     @State private var search = ""
     @State private var pinnedOnly = false
@@ -18,6 +19,13 @@ struct MarketScreen: View {
         data.instruments.filter {
             (!pinnedOnly || pins.contains($0.id)) && (search.isEmpty || ($0.name + " " + $0.id).localizedCaseInsensitiveContains(search))
         }
+    }
+    private var radarReport: AlphaRadarReport? {
+        if let report = intelligence.edition?.market?.report, report.paired > 0,
+           (report.quoteDate ?? "") >= (data.alphaRadar?.quoteDate ?? "") {
+            return report
+        }
+        return data.alphaRadar
     }
     private var shareableMarketPulse: String {
         let quoted = data.instruments.filter { $0.price.map { $0.isFinite && $0 > 0 } == true }
@@ -62,7 +70,7 @@ struct MarketScreen: View {
                     .buttonStyle(.plain)
                     .accessibilityHint("Shares saved market coverage and its date. Your personal account data is not included.")
                     NavigationLink {
-                        OpportunityRadar(report: data.alphaRadar) { ticker in
+                        OpportunityRadar(report: radarReport) { ticker in
                             if let stock = data.instruments.first(where: { $0.ticker == ticker }) {
                                 CompanyDossier(stock: stock, data: data, account: account) {
                                     watchlistButton(stock)
@@ -173,6 +181,7 @@ struct MarketScreen: View {
         .background(ZiidiStyle.canvas.ignoresSafeArea())
         .searchable(text: $search, prompt: "Ticker or company")
         .navigationTitle("Market")
+        .task { if intelligence.edition == nil { await intelligence.refresh() } }
         .onChange(of: route.watchlistRequested, initial: true) {
             guard route.watchlistRequested else { return }
             pinnedOnly = true
@@ -661,19 +670,34 @@ private struct TradeCSV: FileDocument {
 
 struct ListingMark: View {
     let ticker: String
+    @ObservedObject private var intelligence = IssuerIntelligence.shared
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 12).fill(ZiidiStyle.paper)
-            if let logo = UIImage(named: "Issuer" + ticker) {
-                Image(uiImage: logo).resizable().scaledToFit().padding(5)
+            if let url = intelligence.media(for: ticker, role: "logo") {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFit().padding(5)
+                    } else {
+                        fallback
+                    }
+                }
             } else {
-                Text(String(ticker.prefix(5))).font(.caption2.bold()).foregroundStyle(ZiidiStyle.tint)
+                fallback
             }
         }
         .frame(width: 46, height: 46)
         .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.09)) }
         .accessibilityHidden(true)
     }
+    @ViewBuilder private var fallback: some View {
+        if let logo = UIImage(named: "Issuer" + ticker) {
+            Image(uiImage: logo).resizable().scaledToFit().padding(5)
+        } else {
+            Text(String(ticker.prefix(5))).font(.caption2.bold()).foregroundStyle(ZiidiStyle.tint)
+        }
+    }
+
 }
 
 struct MarketBrief: View {

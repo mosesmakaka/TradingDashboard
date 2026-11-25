@@ -32,3 +32,5 @@ Public GET /api/v1/issuer-intelligence returns version 1, checkedAt, companies, 
 Mobile exchange retains the nonce and verifier handoff. A successful exchange sets the existing secure, revocable session cookie with a 30-day lifetime. The web invite email uses the independent-account enrollment fragment.
 
 Issuer editions optionally include coverage counters and up to 36 added or retitled links from the last 14 days. observedAt and firstIndexedAt are collection timestamps. Breadth adds quoteSources and scoredSymbols. The iPhone accepts older version 1 editions that omit these fields. Source fetching accepts at most two redirects within the approved issuer host, with transport and size bounds.
+
+The standalone public research API serves status, editions, news, company dossiers, deal signals, market coverage, a constrained screener and cited research briefs. Search accepts q, ticker, type, from, limit and offset. Results identify evidence type, date basis and source status. The API and deployment contract are in [Central Intelligence](../central-intelligence/README.md). Account data continues through the authenticated dashboard endpoints.

@@ -21,3 +21,5 @@ Use the existing Worker and D1 binding for the first issuer intelligence service
 Explicit Foundation Models argument schemas keep the same evidence tool interface and remove the build dependency on the Foundation Models macro plugin. Include the privacy and quote model definitions the native screens require in the committed device source.
 
 Keep Metal geometry independent of private financial figures and let native SwiftUI own navigation, accessibility and evidence. Retain source coverage and disclosure activity in the existing edition to preserve compatibility with earlier clients and D1 deployments.
+
+Deploy Central Intelligence as its own Cloudflare Worker with a separate D1 database. Use cached public editions and reserve AI work on a schedule. Enable AI inference only when the account's free allowance is confirmed. Require a separately configured quote provider for the public market endpoints.

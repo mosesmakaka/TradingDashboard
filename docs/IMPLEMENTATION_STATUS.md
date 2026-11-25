@@ -54,3 +54,7 @@ The feedback build was installed and launched on the iPhone 15 Pro from committe
 ## Metal research and issuer intelligence
 
 Today and Market open Central Intelligence. Company profiles open the disclosure view scoped to their symbol. Three interactive Metal scenes accompany the market study, disclosure activity and source coverage. The native app can show a cached edition and a local market study, including explicitly labeled samples. The on-device assistant can look up indexed disclosure links. Source activity and coverage changes are ready for Worker deployment. Live ingestion and physical gesture acceptance remain open.
+
+## Standalone Central Intelligence
+
+The separate Worker is live and has a scheduled collector, dedicated database, independent research origin, company dossiers, bounded search, media links and a sourced briefing. The first live index reached five of seven issuer and regulator sources and both publisher feeds. AI inference is disabled pending confirmation of the free allowance. Public market screening needs an authorized quote provider. The iPhone client compiles with the new public research origin. Physical acceptance remains open.

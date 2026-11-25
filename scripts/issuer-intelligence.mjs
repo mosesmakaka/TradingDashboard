@@ -22,6 +22,7 @@ function allowedURL(url, page) {
 export function curateLinks(anchors, page) {
   const entries = new Map();
   for (const { href, label } of anchors) {
+    if (typeof href !== "string" || !href || href.length > 2048) continue;
     const title = label.replace(/\s+/g, " ").trim();
     if (title.length < 12 || title.length > 240 || !titlePattern.test(title)) continue;
     let url;
@@ -92,6 +93,7 @@ async function scan(page, fetcher) {
   }));
   const anchors = [];
   let current;
+  let imageURL;
   const parsed = new HTMLRewriter().on("a[href]", {
     element(element) {
       current = { href: element.getAttribute("href"), label: "", title: element.getAttribute("title") || "" };
@@ -104,12 +106,22 @@ async function scan(page, fetcher) {
     text(chunk) {
       if (current && current.label.length <= 240) current.label += chunk.text;
     }
+  }).on('meta[property="og:image"]', {
+    element(element) {
+      if (imageURL) return;
+      const value = element.getAttribute("content");
+      if (!value || value.length > 2048) return;
+      try {
+        const url = new URL(value, location);
+        if (allowedURL(url, page) && /\.(?:png|jpe?g|webp)$/i.test(url.pathname)) imageURL = url.href;
+      } catch { /* invalid issuer artwork URL */ }
+    }
   }).transform(new Response(bounded, { headers: { "content-type": response.headers.get("content-type") } }));
   const reader = parsed.body.getReader();
   while (!(await reader.read()).done) { /* parsing is streamed */ }
   const documents = curateLinks(anchors, location.href);
   if (!documents.length) throw new Error("No matching disclosures");
-  return documents;
+  return { documents, imageURL };
 }
 
 export async function readIntelligence(db) {
@@ -148,12 +160,12 @@ export async function collectIntelligence(db, loadSnapshots, fetcher = fetch, no
     const old = ticker === regulator[0] ? previous?.marketSource : previous?.companies.find(company => company.ticker === ticker);
     try {
       const indexed = await scan(sourceURL, fetcher);
-      const { documents, activity } = reconcileDisclosures(indexed, old, ticker, checkedAt);
+      const { documents, activity } = reconcileDisclosures(indexed.documents, old, ticker, checkedAt);
       const newDisclosures = old?.lastSuccessAt ? activity.filter(item => item.change === "added").length : null;
-      return { ticker, issuer, sourceURL, checkedAt, lastSuccessAt: checkedAt, status: "indexed", newDisclosures, documents, activity };
+      return { ticker, issuer, sourceURL, checkedAt, lastSuccessAt: checkedAt, status: "indexed", imageURL: indexed.imageURL, newDisclosures, documents, activity };
     } catch {
       return { ticker, issuer, sourceURL, checkedAt, lastSuccessAt: old?.lastSuccessAt ?? null,
-        status: old?.documents.length ? "stale" : "unavailable", documents: old?.documents ?? [] };
+        status: old?.documents.length ? "stale" : "unavailable", imageURL: old?.imageURL, documents: old?.documents ?? [] };
     }
   }));
   let breadth = previous?.breadth ? { ...previous.breadth, status: "stale" } : null;

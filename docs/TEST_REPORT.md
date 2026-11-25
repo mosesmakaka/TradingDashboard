@@ -48,3 +48,9 @@ The clean source build exposed missing privacy and quote model definitions, a da
 ## Metal and Central Intelligence verification
 
 Xcode 26.5 completed the iPhone Debug compile using the previously documented separate asset and signing path. The Mac Metal runtime compiled the embedded shader and created a pipeline with the specified color and depth attachments. Four issuer intelligence regression checks passed. Wrangler packaged the Worker in a dry run. A local Workerd and D1 fixture verified initial indexing, additions, retitled links and retained activity after a source failure. The shader check establishes pipeline creation. It does not exercise the finished iPhone view, its gestures or accessibility settings.
+
+## Standalone API verification
+
+Eight targeted Node tests passed. They cover issuer changes, source boundaries, publisher dates and imagery, ticker and deal classification, research pagination, assistant citation validation, company dossiers and unavailable quotes. Wrangler packaged the standalone Worker. The native iPhone Debug build succeeded.
+
+On 2026-11-25 the standalone Cloudflare Worker stored its first live edition and its six-hour cron was registered. Public health, status, edition, news, market, brief, deals, company and search routes returned 200 JSON. The index reported five of seven issuer and regulator sources, two publisher feeds and 36 headlines. KCB returned 12 disclosures and 12 matching search records. The edition had no matching deal signals. The market screen returned the documented 503 because the provider is unconfigured. The live brief was evidence-only. Free allowance, live quote credentials and physical iPhone acceptance were not verified.
