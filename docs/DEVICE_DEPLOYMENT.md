@@ -1,0 +1,18 @@
+# Physical iPhone deployment
+
+On 2026-11-25, Xcode 26.5 (17F42) built the ZiidiAssist shared scheme in Debug for iphoneos, including QuoteWidget. Both targets declare iOS 26.0. The source was branch ios/portfolio-replay at 3c6e05d plus the existing staged and unstaged native edits.
+
+CoreDevice identified one connected iPhone 15 Pro. The signed application installed successfully. The process launch command returned success for com.ziidiassist.portfolio, and a subsequent process-list query returned the ZiidiAssist executable with PID 7184. This verifies installation, launch and continued execution at the time of the check.
+
+## Reproduce
+
+1. Check the checkout and working-tree diff. Use xcrun devicectl list devices to identify the intended device.
+2. Run xcodebuild -project ios/ZiidiAssist.xcodeproj -scheme ZiidiAssist -configuration Debug -destination 'generic/platform=iOS' -derivedDataPath /tmp/ziidi-mission-dd build.
+3. Run xcrun devicectl device install app --device DEVICE /tmp/ziidi-mission-dd/Build/Products/Debug-iphoneos/ZiidiAssist.app.
+4. Run xcrun devicectl device process launch --device DEVICE com.ziidiassist.portfolio and query device info processes for the app executable. Substitute the actual device identifier locally.
+
+## Outstanding acceptance
+
+Inspect Today, Portfolio, Market and Records on device. Pin an instrument, add each supported widget family on the Home Screen, open the watchlist deep link and disable sharing. Exercise authenticated flows with a dedicated account. Capture sanitized screenshots and measure launch time and scrolling with Instruments. Distribution signing and App Store submission are separate release milestones.
+
+Both generated signing entitlement inputs contain the expected App Group. An on-device group-directory listing failed with CoreDevice StreamingAction error 3. The widget’s actual rendered contents remain unverified.

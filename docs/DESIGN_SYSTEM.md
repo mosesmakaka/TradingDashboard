@@ -45,3 +45,11 @@ There is no Storybook or component runtime in the repository. The native UI elem
 ## Known gaps
 
 The tokens are an additive compatibility layer; existing CSS still contains legacy literal palette values and some page-specific inline styles. Login and manage pages share the token layer, but retain page-specific form layouts rather than shared components. Only the headline history chart currently has a complete table alternative. There is no browser visual-regression or Storybook harness. Do not treat this inventory as WCAG certification.
+
+## Native iPhone
+
+The preceding web tokens apply to the browser client. On iPhone, DashboardHome owns navigation and account controls. TodayWorkspace uses a serif Ziidi masthead, original Nairobi skyline art and a dark Market Pulse surface. The watchlist ranks observations and shows signed movements alongside dates. Text labels and tabular numbers carry the financial meaning.
+
+Use dynamic system text styles, system control hit areas and flexible vertical layouts when horizontal metrics cannot fit. Use native glass on interactive controls and keep chart labels over legible surfaces. Check Reduce Motion, Reduce Transparency, Dynamic Type and VoiceOver on device. Confirm that privacy masking suppresses the accessibility value as well as the visible amount. The four proposed appearance environments require implementation and verification across all destinations.
+
+Platform references are [Apple’s Liquid Glass guide](https://developer.apple.com/documentation/swiftui/applying-liquid-glass-to-custom-views) and [WidgetFamily](https://developer.apple.com/documentation/widgetkit/widgetfamily).

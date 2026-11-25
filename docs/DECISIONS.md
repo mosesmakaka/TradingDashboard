@@ -1,0 +1,8 @@
+# Engineering and product decisions
+
+| Date | Decision | Consequence |
+| --- | --- | --- |
+| 2026-11-25 | Retain the existing native app, separate WidgetKit extension and shared financial adapter. | New UI can reuse existing accounting rules and data sources. Verify adapter units when introducing charts. |
+| 2026-11-25 | Keep the current skyline and editorial Today hierarchy from commits 80b1484 and 3c6e05d. | Subsequent visual work can target other screens and accessibility without recreating the artwork. |
+| 2026-11-25 | Preserve the pre-existing partially staged native work during documentation checkpoints. | Device builds reflect the working tree. A source commit alone cannot reproduce those builds until the outstanding edits are reviewed and committed. |
+| 2026-11-25 | Track install, launch, sustained execution and screen-level acceptance separately. | Release claims must cite the corresponding evidence in DEVICE_DEPLOYMENT.md and TEST_REPORT.md. |
