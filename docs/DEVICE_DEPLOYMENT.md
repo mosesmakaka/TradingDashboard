@@ -30,3 +30,7 @@ Xcode 26.5 built and signed the Alpha Debug app and embedded widget. After the i
 ## Issuer intelligence and feedback milestone
 
 The new build has no recorded physical installation. Verify Today pull to refresh and its menu action, the three layouts, issuer marks, signed-in cold launch, expired session and sign-out on a dedicated iPhone account. The hosted Worker must serve the new endpoint before live-feed acceptance.
+
+### Physical installation on 2026-11-25
+
+Xcode 26.5 built the iPhone app and widget from committed source at 7b1f336. The standard signed build stalled, so the asset catalog was compiled with Xcode's actool and the two Debug bundles were signed separately with the existing Apple Development profiles and the project's Debug entitlements. Signature verification passed. CoreDevice installed and launched Ziidi Assist on the iPhone 15 Pro. A separate process query confirmed that it was running. In-app refresh, sign-in and the live issuer feed were outside this launch check.
