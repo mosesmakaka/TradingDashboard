@@ -152,6 +152,7 @@ struct CompanyDossier<PinAction: View>: View {
                     .buttonStyle(.glass)
                 }
 
+                IssuerResearchPanel(ticker: stock.ticker)
                 ListingNews(stock: stock)
             }
             .frame(maxWidth: 620, alignment: .leading)
@@ -197,5 +198,158 @@ struct CompanyDossier<PinAction: View>: View {
                 }
             }
         }
+    }
+}
+
+@MainActor
+final class IssuerIntelligence: ObservableObject {
+    static let shared = IssuerIntelligence()
+
+    struct Edition: Decodable {
+        let checkedAt: Date
+        let companies: [Company]
+        let marketSource: Company?
+        let breadth: Breadth?
+    }
+
+    struct Company: Decodable, Identifiable {
+        let ticker, issuer, status: String
+        let sourceURL: URL
+        let lastSuccessAt: Date?
+        let newDisclosures: Int?
+        let documents: [Document]
+        var id: String { ticker }
+    }
+
+    struct Document: Decodable, Identifiable {
+        let url: URL
+        let title, category: String
+        var id: URL { url }
+    }
+
+    struct Breadth: Decodable {
+        let quoteDate, status: String
+        let comparableSymbols, rising, falling, unchanged: Int
+        let unusual: Int?
+    }
+
+    @Published private(set) var edition: Edition?
+    @Published private(set) var unavailable = false
+    @Published private(set) var loading = false
+
+    func refresh() async {
+        guard !loading else { return }
+        loading = true
+        defer { loading = false }
+        do {
+            let url = URL(string: AccountConnection.origin + "/api/v1/issuer-intelligence")!
+            let session = URLSession(configuration: .ephemeral)
+            defer { session.finishTasksAndInvalidate() }
+            let (bytes, response) = try await session.data(for: URLRequest(url: url, timeoutInterval: 15))
+            guard let http = response as? HTTPURLResponse, http.statusCode == 200, http.url == url else {
+                throw AppFailure("Issuer feed unavailable.")
+            }
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .custom { decoder in
+                let value = try decoder.singleValueContainer().decode(String.self)
+                return try Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(value)
+            }
+            edition = try decoder.decode(Edition.self, from: bytes)
+            unavailable = false
+        } catch {
+            if !Task.isCancelled { unavailable = true }
+        }
+    }
+}
+
+struct IssuerResearchPanel: View {
+    var ticker: String? = nil
+    @ObservedObject private var feed = IssuerIntelligence.shared
+
+    private var company: IssuerIntelligence.Company? {
+        feed.edition?.companies.first { $0.ticker == ticker }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Label(ticker == nil ? "Market intelligence" : "Issuer disclosures", systemImage: "building.columns")
+                .font(AtlasDesign.heading)
+                .accessibilityAddTraits(.isHeader)
+            if feed.loading && feed.edition == nil {
+                ProgressView("Loading research")
+            } else if feed.edition == nil || feed.unavailable {
+                Text(feed.edition == nil ? "Issuer research is currently unavailable." : "Could not refresh. Showing the last indexed edition.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+
+            if let checked = feed.edition?.checkedAt, Date().timeIntervalSince(checked) > 172_800 {
+                Text("The index has not run in the past 48 hours.").font(.footnote).foregroundStyle(.secondary)
+            }
+
+            if let ticker {
+                if let company {
+                    Link("Open \(company.issuer) investor relations", destination: company.sourceURL)
+                    if let checked = company.lastSuccessAt {
+                        Text("Indexed " + checked.formatted(date: .abbreviated, time: .omitted))
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    if company.status != "indexed" {
+                        Text(company.status == "stale" ? "Showing the last successful index." : "The source could not be indexed.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    if let count = company.newDisclosures, count > 0 {
+                        Text("\(count) new links since the previous index.").font(.footnote)
+                    }
+                    ForEach(company.documents.prefix(5)) { document in
+                        Link(destination: document.url) {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(document.title).font(.subheadline.weight(.semibold))
+                                Text(document.category).font(.caption).foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        }
+                    }
+                } else if feed.edition != nil {
+                    Text("Issuer coverage is not available for \(ticker).").font(.footnote).foregroundStyle(.secondary)
+                }
+            } else if let edition = feed.edition {
+                if let breadth = edition.breadth, breadth.comparableSymbols > 0 {
+                    LabeledContent("Saved market session", value: breadth.quoteDate)
+                    Text("\(breadth.rising) rose · \(breadth.falling) fell · \(breadth.unchanged) unchanged")
+                        .font(.headline.monospacedDigit())
+                    Text("Across \(breadth.comparableSymbols) instruments with comparable prices from the same source.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    if breadth.status == "stale" { Text("Market analysis refresh failed.").font(.footnote) }
+                } else {
+                    Text("No comparable saved market prices.").font(.footnote).foregroundStyle(.secondary)
+                }
+                if let count = edition.breadth?.unusual, count > 0 {
+                    Text("\(count) unusual moves against their own saved price history.").font(.footnote)
+                }
+                if let regulator = edition.marketSource {
+                    Link(regulator.issuer + " market reports", destination: regulator.sourceURL)
+                    ForEach(regulator.documents.prefix(2)) { document in
+                        Link(document.title, destination: document.url).font(.subheadline)
+                    }
+                }
+                let covered = edition.companies.filter { !$0.documents.isEmpty }.count
+                Text("Disclosures indexed for \(covered) of \(edition.companies.count) monitored issuers.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+        .ziidiSurface(radius: 20)
+        .task { if feed.edition == nil { await feed.refresh() } }
+    }
+}
+
+struct AtlasDepthButton: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .rotation3DEffect(.degrees(configuration.isPressed && !reduceMotion ? 5 : 0), axis: (x: 1, y: 0, z: 0), anchor: .top)
+            .offset(y: configuration.isPressed && !reduceMotion ? 3 : 0)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: configuration.isPressed)
     }
 }

@@ -11,6 +11,7 @@ import ledger from "./scripts/performance-ledger.js";
 import research from "./scripts/research/index.js";
 import marketData from "./scripts/market-data.js";
 import mpesaImport from "./scripts/mpesa-import.js";
+import { collectIntelligence, readIntelligence } from "./scripts/issuer-intelligence.mjs";
 import documentDesk from "./scripts/document-desk.js";
 
 const SESSION_TTL = 12 * 60 * 60 * 1000;
@@ -243,11 +244,11 @@ async function session(env, request) {
   return { id, userId: found.user_id, credentialId: found.credential_id };
 }
 
-async function createSession(env, request, userId, credentialId) {
+async function createSession(env, request, userId, credentialId, ttl = SESSION_TTL) {
   const id = token();
   await db(env, "INSERT INTO sessions (token_hash, credential_id, expires_at, user_id) VALUES (?, ?, ?, ?)",
-    await digest(id), credentialId, Date.now() + SESSION_TTL, userId).run();
-  return makeCookie(request, id, Math.floor(SESSION_TTL / 1000));
+    await digest(id), credentialId, Date.now() + ttl, userId).run();
+  return makeCookie(request, id, Math.floor(ttl / 1000));
 }
 
 function loginRedirect() {
@@ -694,7 +695,7 @@ async function routeAuth(request, env, url) {
     await db(env, "INSERT INTO email_tokens (token_hash, purpose, user_id, email, expires_at, created_at) VALUES (?, 'invite', ?, ?, ?, ?)",
       await digest(rawToken), current.userId, email, expires, Date.now()).run();
     try {
-      const link = new URL("/login#invite=" + encodeURIComponent(rawToken), url.origin).toString();
+      const link = new URL("/login#account-invite=" + encodeURIComponent(rawToken), url.origin).toString();
       await deliverEmail(env, { to: email, subject: "Invitation to Ziidi Assist", text: "Create your private Ziidi Assist account: " + link });
     } catch (error) {
       await db(env, "DELETE FROM email_tokens WHERE token_hash = ?", await digest(rawToken)).run();
@@ -733,6 +734,10 @@ async function routeAuth(request, env, url) {
 
 export default {
   async scheduled(event, env) {
+    if (event.cron === "10 16 * * *") {
+      await collectIntelligence(env.DB, async () => (await marketData.withMarketHistory(env, {snapshots: []})).snapshots);
+      return;
+    }
     if (event.cron === "*/5 * * * *") { await monitor.deliver(env); return; }
     if (marketData.status(env).available) {
       await marketData.captureMarketDay({env});
@@ -753,6 +758,11 @@ export default {
       if (PUBLIC_PWA_ASSETS.has(url.pathname) && (request.method === "GET" || request.method === "HEAD")) {
         const asset = await env.ASSETS.fetch(request);
         return withSecurityHeaders(request, asset);
+      }
+      if (url.pathname === "/api/v1/issuer-intelligence" && request.method === "GET") {
+        const snapshot = await readIntelligence(env.DB);
+        return withSecurityHeaders(request, snapshot
+          ? json(200, snapshot) : json(503, { error: "Issuer indexing has not run yet." }));
       }
       if (url.pathname.startsWith("/auth/")) {
         return withSecurityHeaders(request, await routeAuth(request, env, url));

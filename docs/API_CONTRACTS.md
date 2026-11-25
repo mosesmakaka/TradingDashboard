@@ -24,3 +24,9 @@ The on-device assistant reuses authenticated GET /api/v1/ledger/entries, GET /ap
 The Alpha research catalog adds an optional source capability registry. Authenticated `radar` and `screener` requests use the existing research origin and body limits. The bundled iPhone path works offline on the selected portfolio’s saved data. See [Alpha endpoints](trader-research-api.md#alpha-endpoints).
 
 The connected iPhone's account invitation form POSTs `{ "email": "..." }` to authenticated `/auth/invites/email`. The existing Worker and Node handlers validate the address, rate-limit delivery, reject an existing account and send a 24-hour email invitation. The recipient creates an independent account. The Market Pulse share uses only the local instrument quote count, portfolio observation date/source, static educational caveat and the public login link; it makes no network request and contains no account-specific data.
+
+## Issuer intelligence
+
+Public GET /api/v1/issuer-intelligence returns version 1, checkedAt, companies, marketSource and nullable breadth. Each source identifies its official page, last successful index time, status and disclosure links. referenceYear is inferred from a title. firstIndexedAt records discovery by Ziidi Assist. Neither is a publication date. The route returns 503 until the scheduler has stored an edition. Only aggregate quote counts are published. The scheduler uses the existing D1 app_meta table and has no write API for clients.
+
+Mobile exchange retains the nonce and verifier handoff. A successful exchange sets the existing secure, revocable session cookie with a 30-day lifetime. The web invite email uses the independent-account enrollment fragment.

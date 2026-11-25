@@ -31,7 +31,8 @@ struct TodayWorkspace: View {
     @AppStorage(WidgetWatchlist.watchlistKey) private var savedPins = Data()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("privacyMode") private var atlasPrivacy = false
-    @State private var leadStory: NewsItem?
+    @State private var stories: [NewsItem] = []
+    @AppStorage("today.layout") private var layout = "portfolio"
     @State private var loadingNews = true
     @Environment(\.privacyMode) private var privacyMode
     let reloadPortfolio: () async -> Void
@@ -46,12 +47,23 @@ struct TodayWorkspace: View {
         ScrollView {
             VStack(alignment: .leading, spacing: AtlasDesign.spacing) {
                 masthead
-                hero
-                LivingPortfolioCard(data: data)
-                sessionCard(reported)
+                if layout == "market" {
+                    sessionCard(reported)
+                    watchlist(watched)
+                    coverage
+                    hero
+                } else {
+                    hero
+                    if layout != "compact" { LivingPortfolioCard(data: data) }
+                    sessionCard(reported)
+                    watchlist(watched)
+                    if layout != "compact" { coverage }
+                }
+                if let status = account.refreshStatus {
+                    Text(status).font(.footnote).foregroundStyle(.secondary)
+                }
                 lens
-                watchlist(watched)
-                coverage
+                IssuerResearchPanel()
                 TodayCompiledCard(account: account)
                 if account.connected {
                     VStack(spacing: 10) {
@@ -75,18 +87,31 @@ struct TodayWorkspace: View {
             .padding(.bottom, 24)
             .frame(maxWidth: .infinity)
         }
-        .background {
-            LinearGradient(colors: [ZiidiStyle.tint.opacity(0.08), ZiidiStyle.canvas, ZiidiStyle.canvas],
-                           startPoint: .topTrailing, endPoint: .bottomLeading)
-                .ignoresSafeArea()
-        }
+        .background(ZiidiStyle.canvas.ignoresSafeArea())
+        .scrollBounceBehavior(.always)
         .navigationTitle("Today")
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable {
-            if account.connected { await reloadPortfolio() }
-            await headlines(force: true)
+        .refreshable { await refreshEdition() }
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Menu("Today layout", systemImage: "slider.horizontal.3") {
+                    Picker("Today layout", selection: $layout) {
+                        Text("Portfolio first").tag("portfolio")
+                        Text("Market first").tag("market")
+                        Text("Compact").tag("compact")
+                    }
+                    Button("Refresh Today", systemImage: "arrow.clockwise") { Task { await refreshEdition() } }
+                }
+            }
         }
         .task { await headlines() }
+    }
+
+    private func refreshEdition() async {
+        if account.connected { await reloadPortfolio() }
+        async let news: Void = headlines(force: true)
+        async let research: Void = IssuerIntelligence.shared.refresh()
+        _ = await (news, research)
     }
 
     private var masthead: some View {
@@ -175,7 +200,7 @@ struct TodayWorkspace: View {
             }
             .shadow(color: ZiidiStyle.ink.opacity(0.20), radius: 15, y: 7)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(AtlasDepthButton())
         .accessibilityHint("Opens the portfolio")
     }
 
@@ -336,7 +361,7 @@ struct TodayWorkspace: View {
     private var coverage: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Market news").font(.system(.title2, design: .serif, weight: .semibold)).accessibilityAddTraits(.isHeader)
-            if let leadStory {
+            ForEach(stories) { leadStory in
                 Link(destination: leadStory.url) {
                     VStack(alignment: .leading, spacing: 0) {
                         if leadStory.imageURL != nil {
@@ -351,7 +376,8 @@ struct TodayWorkspace: View {
                     .ziidiSurface(radius: 20)
                     .clipShape(.rect(cornerRadius: 20))
                 }
-            } else if loadingNews {
+            }
+            if loadingNews && stories.isEmpty {
                 ProgressView("Loading headlines")
             }
             NavigationLink {
@@ -390,7 +416,7 @@ struct TodayWorkspace: View {
     @MainActor private func headlines(force: Bool = false) async {
         let edition = await NewsDesk.shared.headlines(force: force)
         guard !Task.isCancelled else { return }
-        leadStory = edition.articles.first
+        stories = Array(edition.articles.prefix(3))
         loadingNews = false
     }
 }

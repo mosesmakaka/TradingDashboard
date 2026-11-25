@@ -26,3 +26,7 @@ The Renaissance Debug build signed successfully in Xcode 26.5. The previously di
 ## Alpha
 
 Xcode 26.5 built and signed the Alpha Debug app and embedded widget. After the iPhone 15 Pro was reconnected and unlocked, CoreDevice installed the signed bundle and launched it successfully on 2026-11-25. The build contains the offline Market → Opportunity Radar route. The production Worker was not published for this milestone.
+
+## Issuer intelligence and feedback milestone
+
+The new build has no recorded physical installation. Verify Today pull to refresh and its menu action, the three layouts, issuer marks, signed-in cold launch, expired session and sign-out on a dedicated iPhone account. The hosted Worker must serve the new endpoint before live-feed acceptance.

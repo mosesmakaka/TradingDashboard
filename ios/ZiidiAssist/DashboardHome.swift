@@ -9,6 +9,7 @@ struct DashboardHome: View {
     @State private var showAccount = false
     @State private var entrySheet = false
     @State private var restored = false
+    @State private var restoringAccount = true
     @State private var localSource = "Sample portfolio"
     @AppStorage("growth.firstRunFocus") private var firstRunFocus = "portfolio"
     @Environment(\.scenePhase) private var phase
@@ -37,19 +38,20 @@ struct DashboardHome: View {
                                 .refreshable { await refresh() }
                         }
                     }
-                    Tab("Market", systemImage: "chart.bar.xaxis",value:"market") { NavigationStack { MarketScreen(data: data, account: account).toolbar { accountButton } }
-                        .refreshable { await refresh() } }
-                    Tab("Records", systemImage: "list.bullet.rectangle",value:"records") { NavigationStack { RecordsScreen(data: data, account: account).toolbar { accountButton } }
-                        .refreshable { await refresh() } }
+                    Tab("Market", systemImage: "chart.bar.xaxis",value:"market") { NavigationStack { MarketScreen(data: data, account: account).refreshable { await refresh(); await IssuerIntelligence.shared.refresh() }.toolbar { accountButton } } }
+                    Tab("Records", systemImage: "list.bullet.rectangle",value:"records") { NavigationStack { RecordsScreen(data: data, account: account).refreshable { await refresh() }.toolbar { accountButton } } }
                     // Document Desk is read-only and also available without an account.
                 }.id(account.generation)
             } else {
                 ZStack {
-                    LinearGradient(colors: [ZiidiStyle.tint.opacity(0.13), ZiidiStyle.canvas],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
+                    ZiidiStyle.canvas.ignoresSafeArea()
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
-                            welcomeEdition
+                            if restoringAccount {
+                                ProgressView("Opening Ziidi Assist")
+                            } else {
+                                welcomeEdition
+                            }
                         }
                         .controlSize(.large).padding(24).frame(maxWidth: 440, alignment: .leading)
                         .background(.background, in: .rect(cornerRadius: 28))
@@ -67,26 +69,16 @@ struct DashboardHome: View {
         }
         .onReceive(account.$dashboard.dropFirst()) { WidgetWatchlist.sync($0) }
         .onChange(of: phase) { previous, next in
-            if previous == .background && next == .active {
-                if account.connected && !account.busy {
-                    Task { await refresh() }
-                }
-                account.startQuoteMonitoring()
-            } else if next == .background {
-                account.stopQuoteMonitoring()
+            if previous == .background && next == .active && account.connected && !account.busy {
+                Task { try? await account.reload() }
             }
         }
         .task {
             guard !restored else { return }
             restored = true
-            do { try account.openPersonal() } catch { account.notice = error.localizedDescription }
-            if account.connected { account.startQuoteMonitoring() }
-        }
-        .onChange(of: account.connected) { _, isConnected in
-            if isConnected {
-                account.startQuoteMonitoring(immediate: true)
-            } else {
-                account.stopQuoteMonitoring()
+            defer { restoringAccount = false }
+            if !(await account.restoreSession()) {
+                do { try account.openPersonal() } catch { account.notice = error.localizedDescription }
             }
         }
         .sheet(isPresented:$entrySheet) { LedgerEntryForm(account:account) }
@@ -113,9 +105,12 @@ struct DashboardHome: View {
     private var welcomeEdition: some View {
         VStack(alignment: .leading, spacing: 18) {
             ZStack(alignment: .bottomLeading) {
-                RoundedRectangle(cornerRadius: 24)
-                    .fill(LinearGradient(colors: [ZiidiStyle.tint, ZiidiStyle.tint.opacity(0.72), Color(red: 0.12, green: 0.20, blue: 0.23)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                Circle().fill(.white.opacity(0.10)).frame(width: 190).offset(x: 190, y: -38).blur(radius: 1)
+                GeometryReader { proxy in
+                    Image("NairobiBlueHour").resizable().scaledToFill()
+                        .frame(width: proxy.size.width, height: proxy.size.height)
+                        .clipped().overlay(ZiidiStyle.ink.opacity(0.65))
+                }
+                .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 8) {
                     Label("NAIROBI · MARKET EDITION", systemImage: "sun.horizon.fill")
                         .font(.caption.weight(.bold)).tracking(1.2).foregroundStyle(ZiidiStyle.champagne)
@@ -129,7 +124,7 @@ struct DashboardHome: View {
                 }
                 .padding(22)
             }
-            .frame(height: 210).clipShape(.rect(cornerRadius: 24))
+            .frame(minHeight: 210).clipShape(.rect(cornerRadius: 24))
             .accessibilityElement(children: .combine)
 
             VStack(alignment: .leading, spacing: 4) {
@@ -193,7 +188,11 @@ struct DashboardHome: View {
         } catch { account.notice = error.localizedDescription }
     }
     private func refresh() async {
-        do { try await account.fetchLatestQuotes() } catch { account.notice = error.localizedDescription }
+        if account.connected {
+            await account.refreshDashboard()
+        } else {
+            _ = await NewsDesk.shared.headlines(force: true)
+        }
     }
     private func sample() throws {
         let files = try ["SamplePortfolio", "SamplePrices"].map { name in
@@ -229,7 +228,7 @@ private struct AccountScreen: View {
                         NavigationLink("Alerts and broker orders") { TradingMonitor(account:account) }
                         Link("Manage passkeys and account access", destination: URL(string: AccountConnection.origin + "/manage")!)
                         Button("Refresh saved portfolio") { run { try await account.reload() } }
-                        Button("Fetch latest market quotes") { run { try await account.fetchLatestQuotes() } }
+                        Button("Fetch latest market quotes") { Task { await account.refreshDashboard() } }
                         Button("Sign out", role: .destructive) { run {
                             do { _ = try await account.request("/auth/logout", body: [:]) }
                             catch { account.reset(); throw error }
@@ -307,6 +306,7 @@ private struct AccountScreen: View {
                            systemImage: privacyMode ? "eye.slash" : "eye",
                            isOn: $privacyMode)
                 }
+                if let status = account.refreshStatus { Text(status).font(.footnote) }
                 if account.busy { ProgressView() }
                 if let notice = account.notice { Text(notice).foregroundStyle(.secondary) }
             }.disabled(account.busy).navigationTitle("Account and data")

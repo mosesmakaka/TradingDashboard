@@ -42,3 +42,9 @@ See [Project Alpha](PROJECT_ALPHA.md) for the 20-capability audit, dependencies 
 ## Client growth
 
 Five native acquisition features are in the working tree: editorial first-run design, on-device goal-based personalization, sample-first company discovery, authenticated email account invitations, and privacy-safe sharing of dated market coverage. See [Client growth](CLIENT_GROWTH.md) for evidence, boundaries and measurement gates. Build and device checks are pending for this milestone; no client lift is claimed.
+
+## Issuer intelligence and feedback milestone
+
+Today, Portfolio, Market and Records wire refresh at their scrollable screens. Today has a manual refresh action and three saved layouts. The welcome uses the Nairobi photo, Today shows more available publisher images, and the portfolio hero has press depth. Four issuers have bundled logos. Mobile auth adds Keychain restoration and a longer server-side mobile session. The issuer and regulator index and market study are implemented in the Worker.
+
+Production activation requires Cloudflare access and a successful scheduled run. Safaricom returned HTTP 403 during an issuer probe and Equity returned a challenge page. Both sources may display unavailable until an accessible official endpoint is confirmed. The first release indexes disclosures and computes market indicators. Verified PDF financial extraction, company metric comparisons, broader issuer logo coverage and phone acceptance remain open.

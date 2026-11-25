@@ -28,6 +28,7 @@ struct MarketScreen: View {
     }
     var body: some View {
         List {
+            if let status = account.refreshStatus { Text(status).font(.footnote).foregroundStyle(.secondary) }
             Picker("Market view", selection:$pinnedOnly) {
                 Text("All instruments").tag(false)
                 Text("Watchlist").tag(true)
@@ -70,6 +71,12 @@ struct MarketScreen: View {
                         }
                     } label: {
                         Label("Opportunity Radar", systemImage: "scope")
+                    }
+                    NavigationLink {
+                        ScrollView { IssuerResearchPanel().padding(AtlasDesign.inset) }
+                            .navigationTitle("Market intelligence")
+                    } label: {
+                        Label("Market intelligence", systemImage: "building.columns")
                     }
                     NavigationLink {
                         MarketBrief(data: data, account: account)
@@ -648,17 +655,18 @@ private struct TradeCSV: FileDocument {
 
 struct ListingMark: View {
     let ticker: String
-    private static let domains = ["KPLC":"kplc.co.ke","SCOM":"safaricom.co.ke","ABSA":"absabank.co.ke"]
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius:12).fill(.teal.opacity(0.13))
-            Text(String(ticker.prefix(4))).font(.caption2.bold()).foregroundStyle(.primary)
-            if let domain = Self.domains[ticker], let url = URL(string:"https://www.google.com/s2/favicons?domain="+domain+"&sz=128") {
-                AsyncImage(url:url) { image in
-                    image.resizable().scaledToFit().padding(6).background(.white).clipShape(.rect(cornerRadius:12))
-                } placeholder: { Color.clear }
+            RoundedRectangle(cornerRadius: 12).fill(ZiidiStyle.paper)
+            if let logo = UIImage(named: "Issuer" + ticker) {
+                Image(uiImage: logo).resizable().scaledToFit().padding(5)
+            } else {
+                Text(String(ticker.prefix(5))).font(.caption2.bold()).foregroundStyle(ZiidiStyle.tint)
             }
-        }.frame(width:44,height:44).accessibilityHidden(true)
+        }
+        .frame(width: 46, height: 46)
+        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.09)) }
+        .accessibilityHidden(true)
     }
 }
 

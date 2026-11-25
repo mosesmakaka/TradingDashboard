@@ -1,11 +1,12 @@
 // The system browser verifies the passkey on the Worker's HTTPS origin.
 // Only a short-lived code crosses the callback boundary.
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
+const mobileSessionLifetime = 30 * 24 * 60 * 60 * 1000;
 const callback = "com.ziidiassist.portfolio://auth/finish";
 const page = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sign in to Ziidi Assist</title><style>html{color-scheme:light dark;font:110% system-ui}main{max-width:25rem;margin:15vh auto;padding:1rem}button,input{font:inherit;padding:.7rem}button{width:100%;margin:1rem 0}</style>
 <main><h1>Sign in to Ziidi Assist</h1><p>Use your dashboard passkey to open your portfolio on this iPhone.</p>
-<form><button>Continue with passkey</button><details><summary>Use an account-specific passkey</summary>
+<form><button>Continue securely</button><details><summary>Choose a different account</summary>
 <label>Account email <input type="email" autocomplete="email"></label><p>Leave blank for the original owner account.</p></details></form>
 <p role="status"></p></main><script src="/auth/mobile/client.js"></script></html>`;
 
@@ -25,12 +26,22 @@ const clientScript = `(() => {
     status.textContent = "";
     try {
       const query = new URLSearchParams(location.search);
-      const account = form.querySelector("details").open ? { email: form.querySelector("input").value.trim() } : { discoverable: true };
+      const handoff = { challenge: query.get("challenge"), state: query.get("state") };
+      const useAnotherAccount = form.querySelector("details").open;
+      const existing = useAnotherAccount ? null : await fetch("/auth/mobile/code", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(handoff)
+      });
+      if (existing?.ok) {
+        location.assign((await existing.json()).callback);
+        return;
+      }
+      if (existing && existing.status !== 401) throw new Error("Could not check sign-in. Try again.");
+      const account = useAnotherAccount && form.querySelector("input").value.trim() ? { email: form.querySelector("input").value.trim() } : { discoverable: true };
       const start = await post("/auth/login/options", account);
       const publicKey = PublicKeyCredential.parseRequestOptionsFromJSON(start.options);
       const credential = await navigator.credentials.get({ publicKey });
       await post("/auth/login/verify", { attemptId: start.attemptId, response: credential.toJSON() });
-      const result = await post("/auth/mobile/code", { challenge: query.get("challenge"), state: query.get("state") });
+      const result = await post("/auth/mobile/code", handoff);
       location.assign(result.callback);
     } catch (error) {
       status.textContent = error.message;
@@ -67,7 +78,7 @@ export async function mobileAuth(request, env, url, { db, json, token, digest, s
         WHERE u.status='active' AND c.id=challenges.invite_hash AND u.id=challenges.user_id) RETURNING user_id,invite_hash`,
       await digest(body.code), url.origin, Date.now(), challenge).first();
     if (!grant) return json(401, { error: "Sign-in expired. Try again." });
-    return json(200, { ok: true }, { "set-cookie": await createSession(env, request, grant.user_id, grant.invite_hash) });
+    return json(200, { ok: true }, { "set-cookie": await createSession(env, request, grant.user_id, grant.invite_hash, mobileSessionLifetime) });
   }
   return json(400, { error: "Invalid mobile sign-in request." });
 }

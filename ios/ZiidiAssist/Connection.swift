@@ -2,6 +2,7 @@ import ActivityKit
 import AuthenticationServices
 import SwiftUI
 import CryptoKit
+import Security
 
 @MainActor final class AccountConnection: ObservableObject {
     static let host = "nse-portfolio-dashboard.moseskax.workers.dev"
@@ -12,6 +13,9 @@ import CryptoKit
     @Published var notice: String?
     @Published var busy = false
     @Published var generation = UUID()
+
+    @Published private(set) var refreshStatus: String?
+    private var refreshingDashboard = false
 
     @Published private(set) var personal: PersonalLedger?
 
@@ -48,6 +52,8 @@ import CryptoKit
     func reset() {
         let previousActivities = Activity<OrderActivity>.activities
         Task { for activity in previousActivities { await activity.end(nil, dismissalPolicy:.immediate) } }
+        SecItemDelete(Self.sessionKey as CFDictionary)
+        refreshStatus = nil
         session.invalidateAndCancel()
         session = Self.newSession()
         generation = UUID()
@@ -97,6 +103,80 @@ import CryptoKit
         dashboard = model
     }
 
+    private static let sessionKey: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: "com.ziidiassist.portfolio.session",
+        kSecAttrAccount as String: host
+    ]
+    private static let cookieName = "__Host-admin_session"
+
+    func restoreSession() async -> Bool {
+        var query = Self.sessionKey
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        guard status != errSecInteractionNotAllowed else {
+            notice = "Unlock your iPhone to resume your account."
+            return true
+        }
+        guard status == errSecSuccess, let bytes = item as? Data,
+              let record = try? JSONDecoder().decode(SavedSession.self, from: bytes),
+              record.expires > Date(), let cookie = record.cookie else {
+            SecItemDelete(Self.sessionKey as CFDictionary)
+            return false
+        }
+        session.configuration.httpCookieStorage?.setCookie(cookie)
+        connected = true
+        do { try await reload() } catch {
+            if connected { notice = "Could not reach your account. Try refreshing." }
+        }
+        return connected
+    }
+
+    func refreshDashboard() async {
+        guard connected, !refreshingDashboard else { return }
+        refreshingDashboard = true
+        let stamp = generation
+        defer { refreshingDashboard = false }
+        refreshStatus = "Refreshing…"
+        do {
+            let bytes = try await request("/api/refresh", body: [:])
+            let response = try JSONDecoder().decode(QuoteRefreshResponse.self, from: bytes)
+            try await reload()
+            guard stamp == generation else { return }
+            if let date = dashboard?.date {
+                refreshStatus = (response.report?.cacheHit == true ? "Provider cache · " : "Latest saved session · ") + date
+            } else {
+                refreshStatus = "No dated quote available"
+            }
+        } catch {
+            guard stamp == generation else { return }
+            try? await reload()
+            guard stamp == generation else { return }
+            refreshStatus = "Quote refresh unavailable. Showing saved data."
+        }
+    }
+
+    private struct QuoteRefreshResponse: Decodable {
+        struct Report: Decodable { let cacheHit: Bool? }
+        let report: Report?
+    }
+
+    private struct SavedSession: Codable {
+        let token: String
+        let expires: Date
+
+        @MainActor var cookie: HTTPCookie? {
+            guard token.range(of: #"^[A-Za-z0-9_-]{43}$"#, options: .regularExpression) != nil else { return nil }
+            return HTTPCookie(properties: [
+                .name: AccountConnection.cookieName, .value: token,
+                .originURL: AccountConnection.origin, .domain: AccountConnection.host,
+                .path: "/", .secure: "TRUE", .expires: expires
+            ])
+        }
+    }
+
     func signIn(using browser: WebAuthenticationSession) async throws {
         func nonce() throws -> String {
             var bytes = [UInt8](repeating: 0, count: 32)
@@ -112,7 +192,7 @@ import CryptoKit
         var start = URLComponents(string: Self.origin + "/auth/mobile/authorize")!
         start.queryItems = [.init(name: "state", value: state), .init(name: "challenge", value: challenge)]
         let scheme = "com.ziidiassist.portfolio"
-        let result = try await browser.authenticate(using: start.url!, callbackURLScheme: scheme, preferredBrowserSession: .ephemeral)
+        let result = try await browser.authenticate(using: start.url!, callbackURLScheme: scheme)
         let callback = URLComponents(url: result, resolvingAgainstBaseURL: false)
         let query = callback?.queryItems ?? []
         guard stamp == generation, callback?.scheme == scheme, callback?.host == "auth", callback?.path == "/finish",
@@ -121,6 +201,23 @@ import CryptoKit
             throw AppFailure("Sign-in could not be confirmed. Try again.")
         }
         _ = try await request("/auth/mobile/exchange", body: ["code": code, "verifier": verifier])
+        guard let cookie = session.configuration.httpCookieStorage?.cookies(for: URL(string: Self.origin)!)?
+            .first(where: { $0.name == Self.cookieName && $0.isSecure }), let expires = cookie.expiresDate else {
+            throw AppFailure("The server did not establish an account session.")
+        }
+        let record = SavedSession(token: cookie.value, expires: expires)
+        let bytes = try JSONEncoder().encode(record)
+        let updated = SecItemUpdate(Self.sessionKey as CFDictionary, [kSecValueData as String: bytes] as CFDictionary)
+        if updated == errSecItemNotFound {
+            var item = Self.sessionKey
+            item[kSecValueData as String] = bytes
+            item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            if SecItemAdd(item as CFDictionary, nil) != errSecSuccess {
+                notice = "Signed in for this session. This iPhone could not remember the account."
+            }
+        } else if updated != errSecSuccess {
+            notice = "Signed in for this session. This iPhone could not remember the account."
+        }
         for previous in Activity<OrderActivity>.activities { await previous.end(nil, dismissalPolicy:.immediate) }
         connected = true
         personal = nil

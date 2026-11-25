@@ -9,3 +9,5 @@ Document Desk should surface dated issuer documents and macro context. The nativ
 Ship an understandable local portfolio experience alongside authenticated account workflows. Preserve publisher attribution, quotation dates, account privacy and user control over widget sharing. Keep synthetic examples explicitly labeled. Prioritize an independently verified physical-device experience before public distribution. For hosted NSE data and paid infrastructure, document a verified date, source, license boundary and an approval request before claiming production use.
 
 For client growth, let prospective investors understand the product before account setup, personalize their first useful route, and make trusted invitations and privacy-safe market sharing easy. Growth claims require cohort measurement and App Store experiments; the product must never expose private holdings to create a sharing loop.
+
+Market research should bring official issuer disclosures and regulator research into the company workflow. Show provenance, discovery times and coverage gaps alongside observations.

@@ -20,4 +20,4 @@ migrations_dir = "migrations"
 
 [triggers]
 # 17:15 in Nairobi, Monday through Friday.
-crons = ["15 14 * * MON-FRI", "*/5 * * * *"]
+crons = ["15 14 * * MON-FRI", "*/5 * * * *", "10 16 * * *"]

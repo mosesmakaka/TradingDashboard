@@ -15,3 +15,5 @@ Adopt Nairobi Atlas for native Renaissance screens. Retain native tabs, put fina
 Alpha uses a constrained, auditable screening grammar before introducing model interpretation. The screen exposes its parsed rules. The same source supplies the native adapter and server to prevent drift. Estimates stay unavailable when quote coverage or adjustment provenance is insufficient.
 
 For client growth, add first-run goal choice, sample-first discovery, private account invitation and privacy-safe market sharing; the Nairobi editorial welcome is the design feature. Reuse the local sample and authenticated invite API. Never make holdings shareable by default. App Store uplift and referral conversion remain hypotheses until measured against a released baseline.
+
+Use the existing Worker and D1 binding for the first issuer intelligence service. The cron has fixed source URLs. Index source links and apply deterministic price analysis before introducing financial statement extraction. Bundle verified issuer marks to remove dependence on a favicon service.
