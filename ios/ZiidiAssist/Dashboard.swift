@@ -2,10 +2,12 @@ import Foundation
 import JavaScriptCore
 
 struct Dashboard: Decodable {
-    struct Summary: Decodable { let cash, account, holdings, cost, pl: Double }
+    struct Summary: Decodable { let cash, account, holdings, cost, pl, plPct: Double }
+    struct DayChange: Decodable { let value, pct: Double; let count: Int; let excluded: [String] }
     struct Holding: Decodable, Identifiable {
         let ticker: String
-        let shares, px, cost, val, pl, avg: Double
+        let shares, px, cost, val, pl, plPct, avg: Double
+        let change, changePct: Double?
         let estimated: Bool
         let quoteDate: String?
         var id: String { ticker }
@@ -14,6 +16,7 @@ struct Dashboard: Decodable {
         let ticker, name, sector: String
         let history: [Point]
         let price: Double?
+        let change, changePct: Double?
         let date: String?
         var id: String { ticker }
     }
@@ -27,6 +30,7 @@ struct Dashboard: Decodable {
     let fx: [String:Double]
     let fxDate: String?
     let summary: Summary
+    let dayChange: DayChange
     let rows: [Holding]
     let date, source: String?
     let realized, fees: Double
@@ -64,6 +68,19 @@ struct AppFailure: LocalizedError {
 
 func kes(_ value: Double) -> String {
     "KSh " + value.formatted(.number.precision(.fractionLength(2)))
+}
+
+func signedKes(_ value: Double) -> String {
+    if value > 0 { return "+" + kes(value) }
+    if value < 0 { return "−" + kes(-value) }
+    return kes(0)
+}
+
+func signedPercent(_ fraction: Double) -> String {
+    let text = abs(fraction).formatted(.percent.precision(.fractionLength(2)))
+    if fraction > 0 { return "+" + text }
+    if fraction < 0 { return "−" + text }
+    return text
 }
 
 // The on-device ledger is independent of the connected dashboard account.

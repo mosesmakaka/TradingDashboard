@@ -17,3 +17,5 @@ Alpha uses a constrained, auditable screening grammar before introducing model i
 For client growth, add first-run goal choice, sample-first discovery, private account invitation and privacy-safe market sharing; the Nairobi editorial welcome is the design feature. Reuse the local sample and authenticated invite API. Never make holdings shareable by default. App Store uplift and referral conversion remain hypotheses until measured against a released baseline.
 
 Use the existing Worker and D1 binding for the first issuer intelligence service. The cron has fixed source URLs. Index source links and apply deterministic price analysis before introducing financial statement extraction. Bundle verified issuer marks to remove dependence on a favicon service.
+
+Explicit Foundation Models argument schemas keep the same evidence tool interface and remove the build dependency on the Foundation Models macro plugin. Include the privacy and quote model definitions the native screens require in the committed device source.

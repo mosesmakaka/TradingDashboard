@@ -2,7 +2,7 @@ import SwiftUI
 import Charts
 
 public struct LivingPortfolioCard: View {
-    public init(data: Dashboard) {
+    init(data: Dashboard) {
         self.data = data
     }
 

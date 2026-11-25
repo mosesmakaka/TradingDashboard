@@ -146,17 +146,21 @@ struct LookupPortfolio: Tool {
     let description = "Read dated portfolio records. Search one section by exact ticker or free text, including a date or sector. Page using nextOffset."
     let evidence: PortfolioEvidence
 
-    @Generable struct Arguments {
-        @Guide(description: "One of holdings, trades, instruments, watchlist, priceHistory, holdingsHistory, attribution, projectedDividends, statements, openItems, localLedger, news, fx, journal, orders, rules, events, dayChange, marketIndex, reference, assumptions, pastDividends, depth, unfilled, unreconciled, appSnapshots.")
-        var section: String
-        @Guide(description: "Exact ticker for symbol-based sections. Required for priceHistory. Omit for all rows.") var ticker: String?
-        @Guide(description: "Optional text, date prefix or company name.") var search: String?
-        @Guide(description: "Zero-based offset. Omit for the first page.") var offset: Int?
-    }
-    func call(arguments: Arguments) async throws -> String {
+    let parameters = GenerationSchema(type: GeneratedContent.self, properties: [
+        .init(name: "section", description: "One of holdings, trades, instruments, watchlist, priceHistory, holdingsHistory, attribution, projectedDividends, statements, openItems, localLedger, news, fx, journal, orders, rules, events, dayChange, marketIndex, reference, assumptions, pastDividends, depth, unfilled, unreconciled, appSnapshots.", type: String.self),
+        .init(name: "ticker", description: "Exact ticker for symbol-based sections. Required for priceHistory. Omit for all rows.", type: String?.self),
+        .init(name: "search", description: "Optional text, date prefix or company name.", type: String?.self),
+        .init(name: "offset", description: "Zero-based offset. Omit for the first page.", type: Int?.self)
+    ])
+
+    func call(arguments: GeneratedContent) async throws -> String {
         do {
-            return try await evidence.page(section: arguments.section, ticker: arguments.ticker ?? "",
-                                           search: arguments.search ?? "", offset: arguments.offset ?? 0)
+            return try await evidence.page(
+                section: arguments.value(String.self, forProperty: "section"),
+                ticker: (try? arguments.value(String?.self, forProperty: "ticker")) ?? "",
+                search: (try? arguments.value(String?.self, forProperty: "search")) ?? "",
+                offset: (try? arguments.value(Int?.self, forProperty: "offset")) ?? 0
+            )
         } catch is CancellationError { throw CancellationError() }
         catch { return "This evidence source is unavailable for the current account or connection." }
     }
@@ -167,12 +171,18 @@ struct LookupPeriodPerformance: Tool {
     let description = "Read the connected historical ledger's validated return for an exact date range. A non-ok status indicates incomplete evidence."
     let evidence: PortfolioEvidence
 
-    @Generable struct Arguments {
-        @Guide(description: "Opening date, YYYY-MM-DD.") var from: String
-        @Guide(description: "Closing date, YYYY-MM-DD.") var to: String
-    }
-    func call(arguments: Arguments) async throws -> String {
-        do { return try await evidence.performance(from: arguments.from, to: arguments.to) }
+    let parameters = GenerationSchema(type: GeneratedContent.self, properties: [
+        .init(name: "from", description: "Opening date, YYYY-MM-DD.", type: String.self),
+        .init(name: "to", description: "Closing date, YYYY-MM-DD.", type: String.self)
+    ])
+
+    func call(arguments: GeneratedContent) async throws -> String {
+        do {
+            return try await evidence.performance(
+                from: arguments.value(String.self, forProperty: "from"),
+                to: arguments.value(String.self, forProperty: "to")
+            )
+        }
         catch is CancellationError { throw CancellationError() }
         catch { return "The account performance report is unavailable." }
     }
