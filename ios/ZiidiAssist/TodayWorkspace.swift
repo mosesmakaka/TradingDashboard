@@ -1,4 +1,5 @@
 import SwiftUI
+import Charts
 
 extension Dashboard.Instrument {
     var marketSignal: WidgetWatchlist.Quote {
@@ -15,16 +16,11 @@ extension Dashboard.Instrument {
             let nairobi = TimeZone(identifier: "Africa/Nairobi")!
             return observed?.formatted(Date.ISO8601FormatStyle(dateSeparator: .dash, timeZone: nairobi).year().month().day())
         }
-        let change: Double?
-        if let latest = recorded.last, let prior = recorded.dropLast().last,
-           session == latest.date, let price, price == latest.value,
-           let previous = prior.value, previous > 0 {
-            let move = price / previous - 1
-            change = move.isFinite ? move : nil
-        } else {
-            change = nil
+        let dailyFraction = changePct.flatMap { value -> Double? in
+            let fraction = value / 100
+            return fraction.isFinite ? fraction : nil
         }
-        return .init(ticker: ticker, price: price, date: session, change: change, history: recorded.map(\.value))
+        return .init(ticker: ticker, price: price, date: session, change: dailyFraction, history: recorded.map(\.value))
     }
 }
 
@@ -37,6 +33,7 @@ struct TodayWorkspace: View {
     @AppStorage("privacyMode") private var atlasPrivacy = false
     @State private var leadStory: NewsItem?
     @State private var loadingNews = true
+    @Environment(\.privacyMode) private var privacyMode
     let reloadPortfolio: () async -> Void
 
     private var sample: Bool { data.source == "Synthetic demonstration quotes" }
@@ -50,10 +47,12 @@ struct TodayWorkspace: View {
             VStack(alignment: .leading, spacing: AtlasDesign.spacing) {
                 masthead
                 hero
+                LivingPortfolioCard(data: data)
                 sessionCard(reported)
                 lens
                 watchlist(watched)
                 coverage
+                TodayCompiledCard(account: account)
                 if account.connected {
                     VStack(spacing: 10) {
                         NavigationLink {
@@ -132,7 +131,7 @@ struct TodayWorkspace: View {
                 Spacer(minLength: 32)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Account value").font(.subheadline).foregroundStyle(.white.opacity(0.88))
-                    Text(kes(data.summary.account))
+                    Text(kes(data.summary.account)).financialPrivacyMasked(true)
                         .font(.system(.largeTitle, design: .serif, weight: .bold).leading(.tight))
                         .monospacedDigit().minimumScaleFactor(0.75)
                         .contentTransition(.numericText())
@@ -181,22 +180,35 @@ struct TodayWorkspace: View {
     }
 
     @ViewBuilder private var heroMetrics: some View {
+        if data.dayChange.count > 0 {
+            heroChangeMetric("Today", value: data.dayChange.value, percentFraction: data.dayChange.pct / 100)
+        }
         heroMetric("Cash", value: data.summary.cash)
-        heroMetric("Unrealized gain / loss", value: data.summary.pl)
+        heroMetric("Unrealized P&L", value: data.summary.pl)
     }
 
     private func heroMetric(_ title: String, value: Double) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title).font(.caption).foregroundStyle(ZiidiStyle.champagne)
-            Text(kes(value)).font(.subheadline.weight(.semibold).monospacedDigit())
+            Text(kes(value)).financialPrivacyMasked(true).font(.subheadline.weight(.semibold).monospacedDigit())
         }
         .accessibilityElement(children: .combine)
     }
 
-    private func sessionCard(_ paired: [WidgetWatchlist.Quote]) -> some View {
-        let advancing = paired.filter { ($0.change ?? 0) > 0 }.count
-        let declining = paired.filter { ($0.change ?? 0) < 0 }.count
-        let flat = paired.count - advancing - declining
+    private func heroChangeMetric(_ title: String, value: Double, percentFraction: Double) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.caption).foregroundStyle(ZiidiStyle.champagne)
+            Text(signedKes(value) + " (" + signedPercent(percentFraction) + ")")
+                .financialPrivacyMasked(true)
+                .font(.subheadline.weight(.semibold).monospacedDigit())
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func sessionCard(_ reported: [WidgetWatchlist.Quote]) -> some View {
+        let advancing = reported.filter { ($0.change ?? 0) > 0 }.count
+        let declining = reported.filter { ($0.change ?? 0) < 0 }.count
+        let flat = reported.count - advancing - declining
         let mint = Color(red: 0.48, green: 0.91, blue: 0.76)
         let coral = Color(red: 1, green: 0.64, blue: 0.48)
 
@@ -208,15 +220,15 @@ struct TodayWorkspace: View {
                 Spacer(minLength: 4)
                 Image(systemName: "waveform.path").foregroundStyle(mint).accessibilityHidden(true)
             }
-            if paired.isEmpty {
-                Text("Session moves appear when two saved sessions contain matching quotes.")
+            if reported.isEmpty {
+                Text("Daily market breadth appears when exchange quotes report daily change.")
                     .font(.subheadline).foregroundStyle(.white.opacity(0.79))
             } else {
                 GeometryReader { geometry in
                     HStack(spacing: 0) {
-                        mint.frame(width: geometry.size.width * CGFloat(advancing) / CGFloat(paired.count))
-                        Color.white.opacity(0.42).frame(width: geometry.size.width * CGFloat(flat) / CGFloat(paired.count))
-                        coral.frame(width: geometry.size.width * CGFloat(declining) / CGFloat(paired.count))
+                        mint.frame(width: geometry.size.width * CGFloat(advancing) / CGFloat(reported.count))
+                        Color.white.opacity(0.42).frame(width: geometry.size.width * CGFloat(flat) / CGFloat(reported.count))
+                        coral.frame(width: geometry.size.width * CGFloat(declining) / CGFloat(reported.count))
                     }
                     .clipShape(.capsule)
                 }
@@ -233,7 +245,7 @@ struct TodayWorkspace: View {
                         pulseMetric(declining, title: "Declining", color: coral)
                     }
                 }
-                Text("\(paired.count) instruments with change on the valuation date" + (sample ? " · Sample data" : ""))
+                Text("\(reported.count) instruments with change on the valuation date" + (sample ? " · Sample data" : ""))
                     .font(.footnote).foregroundStyle(.white.opacity(0.74))
             }
         }
@@ -298,13 +310,13 @@ struct TodayWorkspace: View {
     private func quoteTile(_ quote: WidgetWatchlist.Quote) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(quote.ticker).font(.headline)
-            Text(quote.priceLabel).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+            Text(quote.priceLabel).financialPrivacyMasked(true).font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
             if let change = quote.change {
-                Label(change.formatted(.percent.precision(.fractionLength(1))),
+                Label(signedPercent(change),
                       systemImage: change > 0 ? "arrow.up.right" : change < 0 ? "arrow.down.right" : "minus")
-                    .foregroundStyle(change < 0 ? Color.orange : Color.teal)
-                    .font(.caption.weight(.semibold))
-                    .accessibilityLabel("Session change " + change.formatted(.percent))
+                    .foregroundStyle(change < 0 ? ZiidiStyle.loss : change > 0 ? ZiidiStyle.tint : .secondary)
+                    .font(.caption.weight(.semibold).monospacedDigit())
+                    .accessibilityLabel("Daily change " + signedPercent(change))
             }
             if quote.history.indices.dropFirst().contains(where: { quote.history[$0 - 1] != nil && quote.history[$0] != nil }) {
                 TrendLine(values: quote.history)

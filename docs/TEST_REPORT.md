@@ -4,9 +4,9 @@
 
 | Check | Actual result |
 | --- | --- |
-| Full repository Node suite | Node v24.22.3, node --test, 103 passed, zero failed or skipped, 3.08 seconds. Includes historical ledger, market data, order monitor, research, mobile authentication and server tests. |
+| Full repository Node suite | Node v24.22.3, node --test, 114 passed, zero failed or skipped. Includes historical ledger, market data, order monitor, research, mobile authentication, server and Document Desk tests. |
 | Test setup | Initial checkout lacked @simplewebauthn/server. Installed locked dependencies with npm ci --ignore-scripts. A sandboxed rerun denied loopback binds. The final passing run permitted localhost test servers. |
-| Native build | Xcode 26.5, shared ZiidiAssist scheme, Debug, generic iOS device destination. BUILD SUCCEEDED for app and embedded QuoteWidget. One warning about skipping stripping of the signed extension. |
+| Native build | Xcode 26.5, shared ZiidiAssist scheme, Debug, generic iOS device destination. BUILD SUCCEEDED for app and embedded QuoteWidget. One warning about skipping stripping of the signed extension. The Document Desk slice builds and copies the sample resource. |
 | Packaging | Both generated signing entitlement inputs listed group.com.ziidiassist.portfolio. CoreDevice could not enumerate the on-device group directory, reporting StreamingAction error 3. This check does not establish widget runtime behavior. |
 | Physical startup | iPhone 15 Pro install and launch succeeded. Later process query found the executable. See DEVICE_DEPLOYMENT.md. |
 | Native test coverage | The shared scheme has no configured XCTest target. No native UI, VoiceOver, Instruments or screenshot acceptance result was obtained in this run. |
@@ -26,5 +26,11 @@ Xcode 26.5 signed the Renaissance Debug app and widget for iOS successfully. Thi
 ## Alpha checkpoint
 
 The full Node suite passed 108 tests. The added fixtures verify same-session freshness, held-out anomaly scoring, unavailable estimates for constant baselines, quoted sector filters, input rejection before tenant reads, decimal half-cent rounding and parity between the server report and the native JavaScript adapter. The bundled sample yields two comparable symbols and is identified as synthetic.
+
+## Document Desk slice
+
+`public/data/document-desk.json` contains a synthetic sample with source, as-of, period, unit and denominator provenance; `test/document-desk.test.mjs` was added to exercise fixtures, filtering, comparison, briefing paths, persistence and explicit malformed-period/denominator refusals. The Worker and Node server accept the same `/api/v1/documents`, `/api/v1/documents/{id}`, `/api/v1/documents/{id}/facts`, `/api/v1/briefings` and `/api/v1/comparisons` contracts.
+
+Node v24.22.3, `node --test`: 114 tests, 114 passed, 0 failed, 0 skipped. The final run used the repository’s standard suite from `/Users/moses/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node --test` because the default shell PATH did not expose Node. Xcode 26.5 signed and built the Document Desk slice in Debug; physical device workflows were not re-verified in this checkpoint.
 
 Wrangler 4.149.0 bundled the Worker successfully using a deployment dry run. Xcode 26.5 successfully built and signed the Alpha app and widget after splitting the SwiftUI view and correcting a state binding. The physical build includes the pre-existing native worktree changes. Production Worker deployment and authenticated end-to-end research calls remain outside this verification.

@@ -4,4 +4,8 @@ Ziidi Assist helps an NSE investor answer three questions on iPhone. What do I o
 
 Today should surface dated valuation, observed market breadth and relevant coverage. Portfolio should explain holdings, cash, risk and historical performance. Market should connect watchlists, company research and attributed reporting. Records should preserve transactions, reconciliation and the evidence behind returns.
 
-Ship an understandable local portfolio experience alongside authenticated account workflows. Preserve publisher attribution, quotation dates, account privacy and user control over widget sharing. Keep synthetic examples explicitly labeled. Prioritize an independently verified physical-device experience before public distribution.
+Document Desk should surface dated issuer documents and macro context, with compare views that distinguish sample, missing, estimated, stale and curated evidence. It stays read-only and does not encourage trading.
+
+Ship an understandable local portfolio experience alongside authenticated account workflows. Preserve publisher attribution, quotation dates, account privacy and user control over widget sharing. Keep synthetic examples explicitly labeled. Prioritize an independently verified physical-device experience before public distribution. For hosted NSE data and paid infrastructure, document a verified date, source, license boundary and an approval request before claiming production use.
+
+For client growth, let prospective investors understand the product before account setup, personalize their first useful route, and make trusted invitations and privacy-safe market sharing easy. Growth claims require cohort measurement and App Store experiments; the product must never expose private holdings to create a sharing loop.

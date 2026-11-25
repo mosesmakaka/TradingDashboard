@@ -11,6 +11,7 @@ import ledger from "./scripts/performance-ledger.js";
 import research from "./scripts/research/index.js";
 import marketData from "./scripts/market-data.js";
 import mpesaImport from "./scripts/mpesa-import.js";
+import documentDesk from "./scripts/document-desk.js";
 
 const SESSION_TTL = 12 * 60 * 60 * 1000;
 const CHALLENGE_TTL = 5 * 60 * 1000;
@@ -128,6 +129,31 @@ async function aiEnabled(env) {
   if (!env.AI) { return false; }
   const setting = await db(env, "SELECT value FROM app_meta WHERE key = ?", "workers_ai_free_plan").first();
   return setting?.value === "enabled";
+}
+
+async function loadDocumentDesk(env, request) {
+  let marker = await db(env, "SELECT value FROM app_meta WHERE key = ?", documentDesk.seedKey).first();
+  if (!marker) {
+    const asset = await env.ASSETS.fetch(new Request(new URL("/data/document-desk.json", request.url)));
+    if (!asset.ok) { throw new Error("Could not load the initial document desk fixture."); }
+    const fixture = JSON.parse(await asset.text());
+    const run = (sql, ...values) => db(env, sql, ...values).run();
+    await documentDesk.persist(run, fixture);
+    marker = await db(env, "SELECT value FROM app_meta WHERE key = ?", documentDesk.seedKey).first();
+  }
+  const [sources, documents, facts, briefings] = await Promise.all([
+    db(env, "SELECT key, name, url, authority, license_status, status FROM document_sources").all(),
+    db(env, "SELECT id, source_key, body_json FROM investor_documents ORDER BY published_at DESC").all(),
+    db(env, "SELECT document_id, metric, value, unit, period_from, period_to, status, citation FROM document_facts").all(),
+    db(env, "SELECT body_json FROM document_briefings ORDER BY as_of DESC").all()
+  ]);
+  return documentDesk.fromRows({
+    rows: {
+      sources: sources.results || [], documents: documents.results || [],
+      facts: facts.results || [], briefings: briefings.results || []
+    },
+    meta: JSON.parse(marker.value)
+  });
 }
 
 async function seedData(env, request) {
@@ -786,6 +812,13 @@ export default {
             }
           });
           return withSecurityHeaders(request, json(200, report));
+        }
+        if (url.pathname === documentDesk.prefix || url.pathname.startsWith(documentDesk.prefix + "/")
+          || url.pathname === documentDesk.briefingPrefix || url.pathname.startsWith(documentDesk.briefingPrefix + "/")
+          || url.pathname === documentDesk.comparisonPrefix) {
+          const data = await loadDocumentDesk(env, request);
+          const result = documentDesk.handle({ path: url.pathname, method: request.method, data, url });
+          return withSecurityHeaders(request, json(result.status, result.body));
         }
         await ensureUserData(env, request, current.userId);
         if (url.pathname === "/api/refresh" && request.method === "POST") {

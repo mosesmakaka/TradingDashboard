@@ -10,7 +10,10 @@ struct DashboardHome: View {
     @State private var entrySheet = false
     @State private var restored = false
     @State private var localSource = "Sample portfolio"
+    @AppStorage("growth.firstRunFocus") private var firstRunFocus = "portfolio"
     @Environment(\.scenePhase) private var phase
+    @AppStorage("privacyMode") private var privacyMode = false
+
     var body: some View {
         Group {
             if let data = account.dashboard {
@@ -31,11 +34,14 @@ struct DashboardHome: View {
                             )
                                 .toolbar { accountButton }
                                 .navigationDestination(isPresented:$route.replayRequested) { HistoryScreen(points:data.daily,title:"Portfolio Replay") }
-                                .refreshable { if account.connected { await refresh() } }
+                                .refreshable { await refresh() }
                         }
                     }
-                    Tab("Market", systemImage: "chart.bar.xaxis",value:"market") { NavigationStack { MarketScreen(data: data, account: account).toolbar { accountButton } } }
-                    Tab("Records", systemImage: "list.bullet.rectangle",value:"records") { NavigationStack { RecordsScreen(data: data, account: account).toolbar { accountButton } } }
+                    Tab("Market", systemImage: "chart.bar.xaxis",value:"market") { NavigationStack { MarketScreen(data: data, account: account).toolbar { accountButton } }
+                        .refreshable { await refresh() } }
+                    Tab("Records", systemImage: "list.bullet.rectangle",value:"records") { NavigationStack { RecordsScreen(data: data, account: account).toolbar { accountButton } }
+                        .refreshable { await refresh() } }
+                    // Document Desk is read-only and also available without an account.
                 }.id(account.generation)
             } else {
                 ZStack {
@@ -43,36 +49,7 @@ struct DashboardHome: View {
                                    startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
-                            Image("PortfolioGlass")
-                                .resizable().scaledToFill()
-                                .frame(maxWidth: .infinity).frame(height: 150)
-                                .clipped().clipShape(.rect(cornerRadius: 18))
-                                .accessibilityHidden(true)
-                            Text("Ziidi Assist")
-                                .font(AtlasDesign.title)
-                                .accessibilityAddTraits(.isHeader)
-                            Text("Track your Nairobi Securities Exchange holdings, cash and recorded prices.")
-                                .foregroundStyle(.secondary)
-                            if account.connected {
-                                Button("Reload portfolio", systemImage: "arrow.clockwise") { Task { await refresh() } }
-                                    .buttonStyle(.glassProminent)
-                            } else {
-                                Button("Open my portfolio", systemImage: "wallet.bifold") {
-                                    do { try account.openPersonal(create: true) }
-                                    catch { account.notice = error.localizedDescription }
-                                }
-                                .buttonStyle(.glassProminent)
-                                Text("Record cash and trades on this iPhone.")
-                                    .font(.footnote).foregroundStyle(.secondary)
-                                Button("Explore sample portfolio", systemImage: "chart.bar.xaxis") {
-                                    do { try sample() }
-                                    catch { account.notice = error.localizedDescription }
-                                }
-                                .buttonStyle(.glass)
-                            }
-                            Button(account.connected ? "Account and data" : "Sign in or import files",
-                                   systemImage: "person.crop.circle") { showAccount = true }
-                                .buttonStyle(.glass)
+                            welcomeEdition
                         }
                         .controlSize(.large).padding(24).frame(maxWidth: 440, alignment: .leading)
                         .background(.background, in: .rect(cornerRadius: 28))
@@ -90,22 +67,42 @@ struct DashboardHome: View {
         }
         .onReceive(account.$dashboard.dropFirst()) { WidgetWatchlist.sync($0) }
         .onChange(of: phase) { previous, next in
-            if previous == .background && next == .active && account.connected && !account.busy {
-                Task { await refresh() }
+            if previous == .background && next == .active {
+                if account.connected && !account.busy {
+                    Task { await refresh() }
+                }
+                account.startQuoteMonitoring()
+            } else if next == .background {
+                account.stopQuoteMonitoring()
             }
         }
         .task {
             guard !restored else { return }
             restored = true
             do { try account.openPersonal() } catch { account.notice = error.localizedDescription }
+            if account.connected { account.startQuoteMonitoring() }
+        }
+        .onChange(of: account.connected) { _, isConnected in
+            if isConnected {
+                account.startQuoteMonitoring(immediate: true)
+            } else {
+                account.stopQuoteMonitoring()
+            }
         }
         .sheet(isPresented:$entrySheet) { LedgerEntryForm(account:account) }
+        .environment(\.privacyMode, privacyMode)
         .tint(ZiidiStyle.tint)
         .overlay { if phase != .active { Rectangle().fill(.background).ignoresSafeArea().overlay { Label("Ziidi Assist", systemImage:"lock.fill") } } }
         .sheet(isPresented: $showAccount) { AccountScreen(account: account, localSource: $localSource, openSample: sample) }
         .alert("Ziidi Assist", isPresented: Binding(get: { account.notice != nil && !showAccount }, set: { if !$0 { account.notice = nil } })) { Button("OK") {} } message: { Text(account.notice ?? "") }
     }
     @ToolbarContentBuilder private var accountButton: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Button(privacyMode ? "Show values" : "Hide values",
+                   systemImage: privacyMode ? "eye.slash" : "eye") {
+                privacyMode.toggle()
+            }
+        }
         if account.personal != nil {
             ToolbarItem(placement:.topBarTrailing) {
                 Button("Record activity",systemImage:"plus") { entrySheet = true }
@@ -113,8 +110,90 @@ struct DashboardHome: View {
         }
         ToolbarItem(placement:.topBarTrailing) { Button("Account",systemImage:"person.crop.circle") { showAccount = true } }
     }
+    private var welcomeEdition: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            ZStack(alignment: .bottomLeading) {
+                RoundedRectangle(cornerRadius: 24)
+                    .fill(LinearGradient(colors: [ZiidiStyle.tint, ZiidiStyle.tint.opacity(0.72), Color(red: 0.12, green: 0.20, blue: 0.23)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                Circle().fill(.white.opacity(0.10)).frame(width: 190).offset(x: 190, y: -38).blur(radius: 1)
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("NAIROBI · MARKET EDITION", systemImage: "sun.horizon.fill")
+                        .font(.caption.weight(.bold)).tracking(1.2).foregroundStyle(ZiidiStyle.champagne)
+                    Spacer()
+                    Text("Your market,\nwith a point of view.")
+                        .font(.system(.largeTitle, design: .serif, weight: .bold))
+                        .foregroundStyle(.white)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("A calmer way to follow the NSE and understand your portfolio.")
+                        .font(.subheadline).foregroundStyle(.white.opacity(0.85))
+                }
+                .padding(22)
+            }
+            .frame(height: 210).clipShape(.rect(cornerRadius: 24))
+            .accessibilityElement(children: .combine)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text("What brings you here?").font(.title3.weight(.semibold))
+                Text("Choose a starting point. You can change direction any time.").font(.footnote).foregroundStyle(.secondary)
+            }
+            VStack(spacing: 9) {
+                focusChoice("portfolio", title: "Understand my portfolio", detail: "Track holdings and recorded performance", icon: "chart.pie.fill")
+                focusChoice("companies", title: "Follow NSE companies", detail: "Explore dated prices, news and watchlists", icon: "binoculars.fill")
+                focusChoice("learn", title: "See how it works", detail: "Start with a clearly labelled sample", icon: "sparkles.rectangle.stack.fill")
+            }
+            if account.connected {
+                Button("Refresh my portfolio", systemImage: "arrow.clockwise") { Task { await refresh() } }
+                    .buttonStyle(.glassProminent).frame(maxWidth: .infinity)
+            } else {
+                Button(action: beginSelectedJourney) {
+                    Label(firstRunFocus == "portfolio" ? "Create my private portfolio" : "Explore the market edition",
+                          systemImage: firstRunFocus == "portfolio" ? "wallet.bifold" : "arrow.right")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glassProminent)
+                .accessibilityHint(firstRunFocus == "portfolio" ? "Opens an on-device portfolio. No sign-up is needed." : "Opens the sample or market view without using your personal account data.")
+                Button("Sign in or import a portfolio", systemImage: "person.crop.circle") { showAccount = true }
+                    .buttonStyle(.glass).frame(maxWidth: .infinity)
+            }
+            Text("Your account values stay private. The sample contains synthetic data.")
+                .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .center)
+        }
+        .padding(20).frame(maxWidth: .infinity, alignment: .leading)
+        .background(.background, in: .rect(cornerRadius: 28))
+    }
+    private func focusChoice(_ id: String, title: String, detail: String, icon: String) -> some View {
+        let selected = firstRunFocus == id
+        return Button { withAnimation(.snappy(duration: 0.22)) { firstRunFocus = id } } label: {
+            HStack(spacing: 12) {
+                Image(systemName: icon).font(.headline).foregroundStyle(selected ? .white : ZiidiStyle.tint)
+                    .frame(width: 42, height: 42).background(selected ? ZiidiStyle.tint : ZiidiStyle.tint.opacity(0.10), in: .rect(cornerRadius: 14))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
+                    Text(detail).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 4)
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(selected ? ZiidiStyle.tint : Color.secondary.opacity(0.45))
+            }
+            .padding(11).frame(maxWidth: .infinity, alignment: .leading)
+            .background(selected ? ZiidiStyle.tint.opacity(0.07) : Color(uiColor: .secondarySystemBackground), in: .rect(cornerRadius: 17))
+            .overlay(RoundedRectangle(cornerRadius: 17).stroke(selected ? ZiidiStyle.tint.opacity(0.4) : .clear, lineWidth: 1))
+            .contentShape(.rect(cornerRadius: 17))
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+    }
+    private func beginSelectedJourney() {
+        do {
+            if firstRunFocus == "portfolio" {
+                try account.openPersonal(create: true)
+            } else {
+                try sample()
+                if firstRunFocus == "companies" { PortfolioNavigation.shared.tab = "market" }
+            }
+        } catch { account.notice = error.localizedDescription }
+    }
     private func refresh() async {
-        do { try await account.reload() } catch { account.notice = error.localizedDescription }
+        do { try await account.fetchLatestQuotes() } catch { account.notice = error.localizedDescription }
     }
     private func sample() throws {
         let files = try ["SamplePortfolio", "SamplePrices"].map { name in
@@ -136,9 +215,12 @@ private struct AccountScreen: View {
     let openSample: () throws -> Void
     @Environment(\.webAuthenticationSession) private var browser
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("privacyMode") private var privacyMode = false
     @State private var importing = false
     @State private var exportingLedger = false
     @State private var restoringLedger = false
+    @State private var inviteEmail = ""
+    @State private var inviteSent = false
     var body: some View {
         NavigationStack {
             Form {
@@ -147,12 +229,26 @@ private struct AccountScreen: View {
                         NavigationLink("Alerts and broker orders") { TradingMonitor(account:account) }
                         Link("Manage passkeys and account access", destination: URL(string: AccountConnection.origin + "/manage")!)
                         Button("Refresh saved portfolio") { run { try await account.reload() } }
-                        Button("Fetch latest market quotes") { run { _ = try await account.request("/api/refresh", body: [:]); try await account.reload() } }
+                        Button("Fetch latest market quotes") { run { try await account.fetchLatestQuotes() } }
                         Button("Sign out", role: .destructive) { run {
                             do { _ = try await account.request("/auth/logout", body: [:]) }
                             catch { account.reset(); throw error }
                             account.reset()
                         } }
+                    }
+                    Section {
+                        TextField("Their email address", text: $inviteEmail)
+                            .textContentType(.emailAddress).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        Button("Send a private invitation", systemImage: "person.badge.plus") { sendAccountInvitation() }
+                            .disabled(!inviteEmail.contains("@") || account.busy)
+                        if inviteSent {
+                            Label("Invitation sent. They’ll create their own private account.", systemImage: "checkmark.circle.fill")
+                                .font(.footnote).foregroundStyle(ZiidiStyle.tint)
+                        }
+                    } header: {
+                        Text("Invite someone")
+                    } footer: {
+                        Text("Invitations expire after 24 hours. Your portfolio and activity are never shared with the recipient.")
                     }
                 } else {
                     if let ledger = account.personal {
@@ -206,6 +302,11 @@ private struct AccountScreen: View {
                         if account.dashboard != nil { Button("Close local portfolio") { account.reset(); dismiss() } }
                     }
                 }
+                Section("Appearance") {
+                    Toggle("Hide portfolio values",
+                           systemImage: privacyMode ? "eye.slash" : "eye",
+                           isOn: $privacyMode)
+                }
                 if account.busy { ProgressView() }
                 if let notice = account.notice { Text(notice).foregroundStyle(.secondary) }
             }.disabled(account.busy).navigationTitle("Account and data")
@@ -244,6 +345,25 @@ private struct AccountScreen: View {
             do { try await operation(); dismiss() } catch { account.notice = error.localizedDescription }
         }
     }
+    private func sendAccountInvitation() {
+        guard !account.busy else { return }
+        let address = inviteEmail.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard address.range(of: #"^[^\s@]+@[^\s@]+\.[^\s@]+$"#, options: .regularExpression) != nil else {
+            account.notice = "Enter a valid email address."
+            return
+        }
+        account.busy = true
+        account.notice = nil
+        inviteSent = false
+        Task {
+            defer { account.busy = false }
+            do {
+                _ = try await account.request("/auth/invites/email", body: ["email": address])
+                inviteEmail = ""
+                inviteSent = true
+            } catch { account.notice = error.localizedDescription }
+        }
+    }
 }
 
 private struct PortfolioOverview: View {
@@ -277,8 +397,12 @@ private struct PortfolioOverview: View {
                         Text("Conversion dated " + fxDate).font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                LabeledContent("Available cash", value: kes(data.summary.cash))
-                LabeledContent("Shares", value: kes(data.summary.holdings))
+                LabeledContent("Available cash") {
+                    Text(kes(data.summary.cash)).financialPrivacyMasked(true).monospacedDigit()
+                }
+                LabeledContent("Shares") {
+                    Text(kes(data.summary.holdings)).financialPrivacyMasked(true).monospacedDigit()
+                }
                 if estimatedCount > 0 {
                     Label {
                         Text(estimatedCount == 1 ? "1 holding uses an estimated price" : "\(estimatedCount) holdings use estimated prices")
@@ -406,6 +530,7 @@ private struct PortfolioOverview: View {
                 Text("Account value")
                     .font(.subheadline)
                 Text(balance)
+                    .financialPrivacyMasked(true)
                     .font(.system(.largeTitle, design: .rounded, weight: .bold))
                     .monospacedDigit()
                     .minimumScaleFactor(0.72)
@@ -417,6 +542,7 @@ private struct PortfolioOverview: View {
                     let change = data.summary.pl / data.summary.cost
                     Label {
                         Text(kes(data.summary.pl) + " (" + change.formatted(.percent.precision(.fractionLength(1))) + ") unrealized")
+                            .financialPrivacyMasked(true)
                             .monospacedDigit()
                     } icon: {
                         Image(systemName: change == 0 ? "minus" : change > 0 ? "arrow.up.right" : "arrow.down.right")
@@ -548,6 +674,19 @@ private struct HoldingLink: View {
                     if holding.cost > 0 {
                         LabeledContent("Return on cost", value: (holding.pl / holding.cost).formatted(.percent.precision(.fractionLength(1))))
                     }
+                    if let changePct = holding.changePct {
+                        LabeledContent("Today's change") {
+                            Text(signedPercent(changePct / 100))
+                                .foregroundStyle(changePct > 0 ? ZiidiStyle.tint : changePct < 0 ? ZiidiStyle.loss : .secondary)
+                                .monospacedDigit()
+                        }
+                    } else if let change = holding.change {
+                        LabeledContent("Today's change") {
+                            Text(signedKes(change))
+                                .foregroundStyle(change > 0 ? ZiidiStyle.tint : change < 0 ? ZiidiStyle.loss : .secondary)
+                                .monospacedDigit()
+                        }
+                    }
                     if data.summary.account > 0 {
                         LabeledContent("Account weight", value: (holding.val / data.summary.account).formatted(.percent.precision(.fractionLength(1))))
                     }
@@ -573,14 +712,21 @@ private struct HoldingLink: View {
         } label: {
             VStack(alignment: .leading, spacing: 5) {
                 LabeledContent {
-                    Text(kes(holding.val)).monospacedDigit().foregroundStyle(.primary)
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(kes(holding.val)).monospacedDigit().foregroundStyle(.primary)
+                        if let changePct = holding.changePct {
+                            Text(signedPercent(changePct / 100))
+                                .foregroundStyle(changePct > 0 ? ZiidiStyle.tint : changePct < 0 ? ZiidiStyle.loss : .secondary)
+                                .monospacedDigit()
+                        }
+                    }
                 } label: {
                     Text(holding.ticker).font(.headline)
                 }
                 LabeledContent {
                     Text("Unrealized " + kes(holding.pl))
                         .monospacedDigit()
-                        .foregroundStyle(holding.pl < 0 ? Color.orange : Color.secondary)
+                        .foregroundStyle(holding.pl < 0 ? ZiidiStyle.loss : Color.secondary)
                         .accessibilityLabel("Unrealized gain or loss " + kes(holding.pl))
                 } label: {
                     Text(quoteDescription)

@@ -10,6 +10,10 @@ See [ledger assumptions and correction rules](performance-ledger.md) and test/pe
 
 Renaissance company charts plot positive, finite saved prices in KES per share on a dated scale. Missing observations break the line and date selection resolves to the nearest plotted quote. The preview shows at most 24 observations. Account allocation uses account equity as its denominator and includes cash.
 
+## Document comparisons
+
+Document comparisons require matching period, currency, unit and denominator. Samples may be compared with samples; missing or estimated evidence is shown as unavailable rather than interpolated or promoted to reported.
+
 ## Alpha calculations
 
 Ledger marks multiply the stored decimal price by whole shares, then round once to minor units using decimal half-away-from-zero. Trade totals use the same decimal rule. Order previews round gross to cents, apply the modeled fee to that rounded gross, then calculate cash in minor units. A numeric value whose source was already rounded cannot regain precision during conversion.

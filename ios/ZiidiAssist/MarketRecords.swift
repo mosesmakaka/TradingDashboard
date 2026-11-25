@@ -12,11 +12,19 @@ struct MarketScreen: View {
     @AppStorage(WidgetWatchlist.watchlistKey) private var saved = Data()
     @AppStorage(WidgetWatchlist.preference) private var widgetEnabled = false
     @ObservedObject private var route = PortfolioNavigation.shared
+    @Environment(\.privacyMode) private var privacyMode
     private var pins: Set<String> { (try? JSONDecoder().decode(Set<String>.self, from:saved)) ?? [] }
     private var results: [Dashboard.Instrument] {
         data.instruments.filter {
             (!pinnedOnly || pins.contains($0.id)) && (search.isEmpty || ($0.name + " " + $0.id).localizedCaseInsensitiveContains(search))
         }
+    }
+    private var shareableMarketPulse: String {
+        let quoted = data.instruments.filter { $0.price.map { $0.isFinite && $0 > 0 } == true }
+        let date = data.date ?? "No dated session available"
+        let provenance = data.source ?? "Saved market observations"
+        let label = data.source == "Synthetic demonstration quotes" ? "SAMPLE DATA" : "SAVED OBSERVATIONS"
+        return "ZIIDI ASSIST · NAIROBI MARKET EDITION\n\n\(label)\n\(date)\n\n\(quoted.count) of \(data.instruments.count) tracked instruments have a saved price.\n\(provenance)\n\nQuotes retain their recorded dates and may be delayed. This market note is for information, not investment advice.\n\nExplore Ziidi Assist: \(AccountConnection.origin)/login"
     }
     var body: some View {
         List {
@@ -26,6 +34,32 @@ struct MarketScreen: View {
             }.pickerStyle(.segmented)
             if !pinnedOnly && search.isEmpty {
                 Section {
+                    ShareLink(item: shareableMarketPulse) {
+                        HStack(spacing: 14) {
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 16).fill(.white.opacity(0.11))
+                                Image(systemName: "sun.max.trianglebadge.exclamationmark.fill")
+                                    .font(.title2).symbolRenderingMode(.palette)
+                                    .foregroundStyle(ZiidiStyle.champagne, .white)
+                            }
+                            .frame(width: 52, height: 52).accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("The market, in a moment").font(.headline).foregroundStyle(.white)
+                                Text("Share a dated, source-labelled NSE snapshot").font(.caption).foregroundStyle(.white.opacity(0.8))
+                            }
+                            Spacer(minLength: 4)
+                            Image(systemName: "square.and.arrow.up").font(.headline).foregroundStyle(ZiidiStyle.champagne)
+                        }
+                        .padding(14).background {
+                            RoundedRectangle(cornerRadius: 21)
+                                .fill(LinearGradient(colors: [ZiidiStyle.ink, ZiidiStyle.tint.opacity(0.92)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                        }
+                        .overlay(alignment: .topTrailing) {
+                            Circle().fill(.white.opacity(0.08)).frame(width: 100).offset(x: 24, y: -34).clipped().accessibilityHidden(true)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Shares saved market coverage and its date. Your personal account data is not included.")
                     NavigationLink {
                         OpportunityRadar(report: data.alphaRadar) { ticker in
                             if let stock = data.instruments.first(where: { $0.ticker == ticker }) {
@@ -89,8 +123,20 @@ struct MarketScreen: View {
                         ListingMark(ticker:stock.ticker)
                         VStack(alignment: .leading, spacing: 4) {
                             LabeledContent {
-                                Text(stock.price.map(kes) ?? "Unavailable")
-                                    .monospacedDigit().foregroundStyle(.primary)
+                                VStack(alignment: .trailing, spacing: 2) {
+                                    Text(stock.price.map(kes) ?? "Unavailable")
+                                        .financialPrivacyMasked(true)
+                                        .monospacedDigit().foregroundStyle(.primary)
+                                    if let changePct = stock.changePct {
+                                        Text(signedPercent(changePct / 100))
+                                            .font(.caption.monospacedDigit())
+                                            .foregroundStyle(changePct > 0 ? ZiidiStyle.tint : changePct < 0 ? ZiidiStyle.loss : .secondary)
+                                    } else if let change = stock.change {
+                                        Text(signedKes(change))
+                                            .font(.caption.monospacedDigit())
+                                            .foregroundStyle(change > 0 ? ZiidiStyle.tint : change < 0 ? ZiidiStyle.loss : .secondary)
+                                    }
+                                }
                             } label: {
                                 HStack(spacing: 5) {
                                     Text(stock.ticker).font(.headline)
@@ -194,6 +240,7 @@ struct RecordsScreen: View {
     @State private var exportNotice = ""
     @State private var confirmStatementRemoval = false
     @State private var removingStatements = false
+    @Environment(\.privacyMode) private var privacyMode
     private var filteredTrades: [Dashboard.Trade] {
         data.trades.filter { trade in
             (side == "All" || trade.side.lowercased() == side.lowercased()) &&
@@ -226,8 +273,13 @@ struct RecordsScreen: View {
                 }
             }
             Section("Ledger summary") {
-                LabeledContent("Recorded fees",value:kes(data.fees))
-                LabeledContent("Realized gain or loss",value:kes(data.realized))
+                LabeledContent("Recorded fees") { Text(kes(data.fees)).financialPrivacyMasked(true) }
+                LabeledContent("Realized gain or loss") { Text(kes(data.realized)).financialPrivacyMasked(true) }
+            }
+            NavigationLink {
+                DocumentDeskScreen(account: account)
+            } label: {
+                LensBanner(title: "Document Desk", subtitle: "Dated issuer and macro evidence, including comparisons")
             }
             NavigationLink {
                 AssistantScreen(account: account, data: data)
@@ -257,8 +309,10 @@ struct RecordsScreen: View {
                 Section("M-Pesa records") {
                     ForEach(data.statements) { row in
                         if account.connected && row.status == "pending" {
-                            NavigationLink(row.date + " · " + kes(Double(row.amountMinor)/100)) {
+                            NavigationLink {
                                 MatchStatement(row:row, symbols:data.instruments.map(\.ticker), account:account)
+                            } label: {
+                                HStack { Text(row.date); Spacer(minLength: 4); Text(kes(Double(row.amountMinor)/100)).financialPrivacyMasked(true) }
                             }
                         } else {
                             LabeledContent(row.description,value:row.status.capitalized)
@@ -279,11 +333,11 @@ struct RecordsScreen: View {
                 ForEach(Array(filteredTrades.enumerated()),id:\.offset) { _,trade in
                         DisclosureGroup {
                             LabeledContent("Shares",value:trade.qty.formatted())
-                            LabeledContent("Price per share",value:kes(trade.price))
-                            LabeledContent("Fee",value:kes(trade.fee))
+                            LabeledContent("Price per share") { Text(kes(trade.price)).financialPrivacyMasked(true) }
+                            LabeledContent("Fee") { Text(kes(trade.fee)).financialPrivacyMasked(true) }
                         } label: {
                             VStack(alignment:.leading) {
-                                LabeledContent(trade.ticker,value:kes(trade.total))
+                                LabeledContent(trade.ticker) { Text(kes(trade.total)).financialPrivacyMasked(true) }
                                 Text(trade.date+" · "+trade.side.capitalized).font(.caption)
                             }
                         }
@@ -291,7 +345,9 @@ struct RecordsScreen: View {
             }
             Section("Projected dividends") {
                 if data.dividends.isEmpty { Text("No projected dividends in the next six months.") }
-                ForEach(Array(data.dividends.enumerated()),id:\.offset) { _,d in LabeledContent(d.ticker+" · "+d.expectedPay,value:kes(d.net)) }
+                ForEach(Array(data.dividends.enumerated()),id:\.offset) { _,d in
+                    LabeledContent(d.ticker+" · "+d.expectedPay) { Text(kes(d.net)).financialPrivacyMasked(true) }
+                }
             }
             Section("Open items") {
                 if data.openItems.isEmpty { Text("No open items") }

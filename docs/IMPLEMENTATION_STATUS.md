@@ -7,6 +7,7 @@ Read AGENTS.md and docs/{ARCHITECTURE,PRODUCT_VISION,DESIGN_SYSTEM,IMPLEMENTATIO
 | Area | Latest evidence | Next verification or implementation |
 | --- | --- | --- |
 | Native home and art | Commits 80b1484 and 3c6e05d add the skyline, masthead and breadth panel. App installed and running on iPhone 15 Pro. | Review populated, empty and large-text layouts. |
+| Document Desk | `DocumentDesk.swift`, native list/detail/compare, Today card, Records link, migrations/0004, backend routes, D1 tables and tests are in the tree. Node v24.22.3: 114 tests passed, 0 failed. Xcode 26.5 Debug iOS build passed. | Rerun on device, verify dates/citations/privacy masking and compare the sample-versus-connected sample. |
 | Living portfolio card and privacy | Working-tree TodayWorkspace calls LivingPortfolioCard. Root exposes privacy control. | Verify missing observations, accessible values, account switching and scrubbing. Review staged and unstaged diffs before checkpointing this separate work. |
 | Market and news | MarketRecords, MarketNews and ResearchLab provide native entry points. | Verify publisher fetches, attribution and offline behavior. |
 | Watchlist | QuoteWidget builds and embeds. Source declares small, medium and large Home Screen families. | Reproduce reported widget failure on Home Screen and verify saved pins and sharing on/off. |
@@ -17,6 +18,8 @@ Read AGENTS.md and docs/{ARCHITECTURE,PRODUCT_VISION,DESIGN_SYSTEM,IMPLEMENTATIO
 ## Pending mission scope
 
 Track selectable native themes, saved dashboard workspaces, custom visual asset library, weighted heatmaps, company profiles, Portfolio Galaxy, health rings, Dividend Garden, global observatory, calendar, journal, Investor Wrapped and sourced contextual AI as separate milestones. Each needs verified data availability, navigation, accessibility and a reproducible test. Lock Screen widgets, native UI test coverage and Instruments measurements also remain open. No production infrastructure changes were made for this checkpoint.
+
+The Document Desk slice is dynamic from a seed-backed D1 desk but still uses the sample fixture by default. No R2, Vectorize, hosted document AI or paid NSE production licensing is enabled.
 
 Next session should inspect the installed watchlist workflow first. Capture its failing state and compare the signed app and extension entitlements with the shared suite before changing widget layout or timeline code.
 
@@ -35,3 +38,7 @@ The signed Renaissance milestone was installed and launched on an iPhone 15 Pro.
 ## Project Alpha
 
 See [Project Alpha](PROJECT_ALPHA.md) for the 20-capability audit, dependencies and next implementation slices. Opportunity Radar and the constrained screener are integrated in Market. The existing ledger and pre-trade calculator use precise decimal rounding for the affected calculations. Company detail passes the ticker into existing connected research. Continuous monitoring, validated fundamentals and full lifecycle coverage remain open.
+
+## Client growth
+
+Five native acquisition features are in the working tree: editorial first-run design, on-device goal-based personalization, sample-first company discovery, authenticated email account invitations, and privacy-safe sharing of dated market coverage. See [Client growth](CLIENT_GROWTH.md) for evidence, boundaries and measurement gates. Build and device checks are pending for this milestone; no client lift is claimed.

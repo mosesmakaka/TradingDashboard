@@ -1,83 +1,485 @@
 // !$*UTF8*$!
-{ archiveVersion = 1; classes = {}; objectVersion = 56; objects = {
-000000000000000000000081 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrderActivity.swift; sourceTree = "<group>"; };
-000000000000000000000082 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradingMonitor.swift; sourceTree = "<group>"; };
-000000000000000000000083 = { isa = PBXBuildFile; fileRef = 000000000000000000000081; };
-000000000000000000000084 = { isa = PBXBuildFile; fileRef = 000000000000000000000081; };
-000000000000000000000085 = { isa = PBXBuildFile; fileRef = 000000000000000000000082; };
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
 
-000000000000000000000001 = { isa = PBXProject; buildConfigurationList = 000000000000000000000009; compatibilityVersion = "Xcode 14.0"; developmentRegion = en; knownRegions = (en,Base); mainGroup = 000000000000000000000002; productRefGroup = 000000000000000000000003; projectDirPath = ""; projectRoot = ""; targets = (000000000000000000000005,00000000000000000000006B); };
-000000000000000000000002 = { isa = PBXGroup; children = (000000000000000000000004,000000000000000000000064,000000000000000000000003); sourceTree = "<group>"; };
-000000000000000000000003 = { isa = PBXGroup; children = (000000000000000000000006,000000000000000000000066); name = Products; sourceTree = "<group>"; };
-000000000000000000000004 = { isa = PBXGroup; children = (000000000000000000000091,000000000000000000000093,00000000000000000000008F,00000000000000000000008D,A20000000000000000000001,A30000000000000000000001,00000000000000000000008A,000000000000000000000081,000000000000000000000082,000000000000000000000014,000000000000000000000015,000000000000000000000028,000000000000000000000029,00000000000000000000002A,00000000000000000000002B,00000000000000000000002C,00000000000000000000002D,00000000000000000000002E,00000000000000000000002F,000000000000000000000030,000000000000000000000031,000000000000000000000086,000000000000000000000088,000000000000000000000074); path = ZiidiAssist; sourceTree = "<group>"; };
-000000000000000000000005 = { isa = PBXNativeTarget; buildConfigurationList = 00000000000000000000000A; buildPhases = (000000000000000000000007,000000000000000000000055,00000000000000000000006A); buildRules = (); dependencies = (000000000000000000000071); name = ZiidiAssist; productName = ZiidiAssist; productReference = 000000000000000000000006; productType = "com.apple.product-type.application"; };
-000000000000000000000006 = { isa = PBXFileReference; explicitFileType = wrapper.application; path = ZiidiAssist.app; sourceTree = BUILT_PRODUCTS_DIR; };
-000000000000000000000007 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000092,000000000000000000000094,000000000000000000000090,00000000000000000000008E,A20000000000000000000002,A30000000000000000000002,00000000000000000000008B,000000000000000000000083,000000000000000000000085,000000000000000000000016,000000000000000000000017,00000000000000000000003C,00000000000000000000003D,00000000000000000000003E,00000000000000000000003F,000000000000000000000075); runOnlyForDeploymentPostprocessing = 0; };
-000000000000000000000014 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Portfolio.swift; sourceTree = "<group>"; };
-000000000000000000000016 = { isa = PBXBuildFile; fileRef = 000000000000000000000014; };
-000000000000000000000015 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZiidiAssistApp.swift; sourceTree = "<group>"; };
-000000000000000000000017 = { isa = PBXBuildFile; fileRef = 000000000000000000000015; };
-000000000000000000000009 = { isa = XCConfigurationList; buildConfigurations = (00000000000000000000000B,00000000000000000000000C,000000000000000000000072); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
-00000000000000000000000B = { isa = XCBuildConfiguration; buildSettings = { SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 26.0; }; name = Debug; };
-00000000000000000000000C = { isa = XCBuildConfiguration; buildSettings = { SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 26.0; }; name = Release; };
-00000000000000000000000A = { isa = XCConfigurationList; buildConfigurations = (00000000000000000000000D,00000000000000000000000E,000000000000000000000073); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
-00000000000000000000000D = { isa = XCBuildConfiguration; buildSettings = { INFOPLIST_FILE = ZiidiAssist/Info.plist; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; PRODUCT_NAME = ZiidiAssist; ALWAYS_SEARCH_USER_PATHS = NO; PRODUCT_BUNDLE_IDENTIFIER = com.ziidiassist.portfolio; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_CFBundleDisplayName = "Ziidi Assist"; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; MARKETING_VERSION = 0.1; CURRENT_PROJECT_VERSION = 1; CODE_SIGN_STYLE = Automatic; CODE_SIGN_ENTITLEMENTS = "$(ZIIDI_ENTITLEMENTS)"; ZIIDI_ENTITLEMENTS = QuoteWidget/Widget.entitlements; }; name = Debug; };
-00000000000000000000000E = { isa = XCBuildConfiguration; buildSettings = { INFOPLIST_FILE = ZiidiAssist/Info.plist; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; PRODUCT_NAME = ZiidiAssist; ALWAYS_SEARCH_USER_PATHS = NO; PRODUCT_BUNDLE_IDENTIFIER = com.ziidiassist.portfolio; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_CFBundleDisplayName = "Ziidi Assist"; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; MARKETING_VERSION = 0.1; CURRENT_PROJECT_VERSION = 1; CODE_SIGN_STYLE = Automatic; CODE_SIGN_ENTITLEMENTS = "$(ZIIDI_ENTITLEMENTS)"; ZIIDI_ENTITLEMENTS = QuoteWidget/Widget.entitlements; }; name = Release; };
-000000000000000000000028 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Connection.swift"; sourceTree = "<group>"; };
-00000000000000000000003C = { isa = PBXBuildFile; fileRef = 000000000000000000000028; };
-000000000000000000000029 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Dashboard.swift"; sourceTree = "<group>"; };
-00000000000000000000003D = { isa = PBXBuildFile; fileRef = 000000000000000000000029; };
-00000000000000000000002A = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DashboardHome.swift"; sourceTree = "<group>"; };
-00000000000000000000003E = { isa = PBXBuildFile; fileRef = 00000000000000000000002A; };
-00000000000000000000002B = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MarketRecords.swift"; sourceTree = "<group>"; };
-00000000000000000000003F = { isa = PBXBuildFile; fileRef = 00000000000000000000002B; };
-00000000000000000000002C = { isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "DashboardAdapter.js"; sourceTree = "<group>"; };
-000000000000000000000040 = { isa = PBXBuildFile; fileRef = 00000000000000000000002C; };
-00000000000000000000002D = { isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "../../public/js/calc.js"; sourceTree = "<group>"; };
-000000000000000000000041 = { isa = PBXBuildFile; fileRef = 00000000000000000000002D; };
-00000000000000000000002E = { isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "../../public/js/market-history.js"; sourceTree = "<group>"; };
-000000000000000000000042 = { isa = PBXBuildFile; fileRef = 00000000000000000000002E; };
-00000000000000000000002F = { isa = PBXFileReference; lastKnownFileType = text.json; path = "SamplePortfolio.json"; sourceTree = "<group>"; };
-000000000000000000000043 = { isa = PBXBuildFile; fileRef = 00000000000000000000002F; };
-000000000000000000000030 = { isa = PBXFileReference; lastKnownFileType = text.json; path = "SamplePrices.json"; sourceTree = "<group>"; };
-000000000000000000000044 = { isa = PBXBuildFile; fileRef = 000000000000000000000030; };
-000000000000000000000031 = { isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "Live.entitlements"; sourceTree = "<group>"; };
-000000000000000000000055 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000040,000000000000000000000041,000000000000000000000042,000000000000000000000043,000000000000000000000044,000000000000000000000087,000000000000000000000089); runOnlyForDeploymentPostprocessing = 0; };
-00000000000000000000008A = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetWatchlist.swift; sourceTree = "<group>"; };
-00000000000000000000008B = { isa = PBXBuildFile; fileRef = 00000000000000000000008A; };
-00000000000000000000008C = { isa = PBXBuildFile; fileRef = 00000000000000000000008A; };
-00000000000000000000008D = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResearchLab.swift; sourceTree = "<group>"; };
-A20000000000000000000001 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioEvidence.swift; sourceTree = "<group>"; };
-A30000000000000000000001 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AtlasDesign.swift; sourceTree = "<group>"; };
-00000000000000000000008E = { isa = PBXBuildFile; fileRef = 00000000000000000000008D; };
-A20000000000000000000002 = { isa = PBXBuildFile; fileRef = A20000000000000000000001; };
-A30000000000000000000002 = { isa = PBXBuildFile; fileRef = A30000000000000000000001; };
-00000000000000000000008F = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceJournal.swift; sourceTree = "<group>"; };
-000000000000000000000090 = { isa = PBXBuildFile; fileRef = 00000000000000000000008F; };
-000000000000000000000091 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketNews.swift; sourceTree = "<group>"; };
-000000000000000000000092 = { isa = PBXBuildFile; fileRef = 000000000000000000000091; };
-000000000000000000000093 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayWorkspace.swift; sourceTree = "<group>"; };
-000000000000000000000094 = { isa = PBXBuildFile; fileRef = 000000000000000000000093; };
-000000000000000000000086 = { isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-000000000000000000000087 = { isa = PBXBuildFile; fileRef = 000000000000000000000086; };
-000000000000000000000088 = { isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-000000000000000000000089 = { isa = PBXBuildFile; fileRef = 000000000000000000000088; };
-000000000000000000000064 = { isa = PBXGroup; children = (000000000000000000000065); path = QuoteWidget; sourceTree = "<group>"; };
-000000000000000000000065 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuoteWidget.swift; sourceTree = "<group>"; };
-000000000000000000000066 = { isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; path = QuoteWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-000000000000000000000067 = { isa = PBXBuildFile; fileRef = 000000000000000000000065; };
-000000000000000000000068 = { isa = PBXBuildFile; fileRef = 000000000000000000000066; settings = {ATTRIBUTES = (RemoveHeadersOnCopy,);}; };
-000000000000000000000069 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (00000000000000000000008C,000000000000000000000084,000000000000000000000067); runOnlyForDeploymentPostprocessing = 0; };
-00000000000000000000006A = { isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (000000000000000000000068); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
-00000000000000000000006B = { isa = PBXNativeTarget; buildConfigurationList = 00000000000000000000006C; buildPhases = (000000000000000000000069); buildRules = (); dependencies = (); name = QuoteWidget; productName = QuoteWidget; productReference = 000000000000000000000066; productType = "com.apple.product-type.app-extension"; };
-00000000000000000000006C = { isa = XCConfigurationList; buildConfigurations = (00000000000000000000006D,00000000000000000000006E,00000000000000000000006F); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
-00000000000000000000006D = { isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_ENTITLEMENTS = "$(ZIIDI_WIDGET_ENTITLEMENTS)"; ZIIDI_WIDGET_ENTITLEMENTS = QuoteWidget/Widget.entitlements; PRODUCT_NAME = QuoteWidget; PRODUCT_BUNDLE_IDENTIFIER = com.ziidiassist.portfolio.quote; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = QuoteWidget/Info.plist; INFOPLIST_KEY_CFBundleDisplayName = "Ziidi Quote"; CURRENT_PROJECT_VERSION = 1; MARKETING_VERSION = 0.1; ALWAYS_SEARCH_USER_PATHS = NO; SKIP_INSTALL = YES; APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_STYLE = Automatic; }; name = Debug; };
-00000000000000000000006E = { isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_ENTITLEMENTS = "$(ZIIDI_WIDGET_ENTITLEMENTS)"; ZIIDI_WIDGET_ENTITLEMENTS = QuoteWidget/Widget.entitlements; PRODUCT_NAME = QuoteWidget; PRODUCT_BUNDLE_IDENTIFIER = com.ziidiassist.portfolio.quote; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = QuoteWidget/Info.plist; INFOPLIST_KEY_CFBundleDisplayName = "Ziidi Quote"; CURRENT_PROJECT_VERSION = 1; MARKETING_VERSION = 0.1; ALWAYS_SEARCH_USER_PATHS = NO; SKIP_INSTALL = YES; APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_STYLE = Automatic; }; name = Release; };
-00000000000000000000006F = { isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_ENTITLEMENTS = QuoteWidget/Widget.entitlements; PRODUCT_NAME = QuoteWidget; PRODUCT_BUNDLE_IDENTIFIER = com.ziidiassist.portfolio.quote; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_FILE = QuoteWidget/Info.plist; INFOPLIST_KEY_CFBundleDisplayName = "Ziidi Quote"; CURRENT_PROJECT_VERSION = 1; MARKETING_VERSION = 0.1; ALWAYS_SEARCH_USER_PATHS = NO; SKIP_INSTALL = YES; APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_STYLE = Automatic; }; name = Connected; };
-000000000000000000000070 = { isa = PBXContainerItemProxy; containerPortal = 000000000000000000000001; proxyType = 1; remoteGlobalIDString = 00000000000000000000006B; remoteInfo = QuoteWidget; };
-000000000000000000000071 = { isa = PBXTargetDependency; target = 00000000000000000000006B; targetProxy = 000000000000000000000070; };
-000000000000000000000072 = { isa = XCBuildConfiguration; buildSettings = { SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 26.0; }; name = Connected; };
-000000000000000000000073 = { isa = XCBuildConfiguration; buildSettings = { INFOPLIST_FILE = ZiidiAssist/Info.plist; ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; PRODUCT_NAME = ZiidiAssist; ALWAYS_SEARCH_USER_PATHS = NO; PRODUCT_BUNDLE_IDENTIFIER = com.ziidiassist.portfolio; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = 1; GENERATE_INFOPLIST_FILE = YES; INFOPLIST_KEY_CFBundleDisplayName = "Ziidi Assist"; INFOPLIST_KEY_UILaunchScreen_Generation = YES; INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES; MARKETING_VERSION = 0.1; CURRENT_PROJECT_VERSION = 1; CODE_SIGN_STYLE = Automatic; SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) ZIIDI_PUSH"; CODE_SIGN_ENTITLEMENTS = "ZiidiAssist/Live.entitlements"; }; name = Connected; };
-000000000000000000000074 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioShortcuts.swift; sourceTree = "<group>"; };
-000000000000000000000075 = { isa = PBXBuildFile; fileRef = 000000000000000000000074; };
-}; rootObject = 000000000000000000000001; }
+/* Begin PBXBuildFile section */
+		000000000000000000000016 /* Portfolio.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000014 /* Portfolio.swift */; };
+		000000000000000000000017 /* ZiidiAssistApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000015 /* ZiidiAssistApp.swift */; };
+		00000000000000000000003C /* Connection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000028 /* Connection.swift */; };
+		00000000000000000000003D /* Dashboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000029 /* Dashboard.swift */; };
+		00000000000000000000003E /* DashboardHome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000002A /* DashboardHome.swift */; };
+		00000000000000000000003F /* MarketRecords.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000002B /* MarketRecords.swift */; };
+		000000000000000000000040 /* DashboardAdapter.js in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000002C /* DashboardAdapter.js */; };
+		000000000000000000000041 /* ../../public/js/calc.js in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000002D /* ../../public/js/calc.js */; };
+		000000000000000000000042 /* ../../public/js/market-history.js in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000002E /* ../../public/js/market-history.js */; };
+		000000000000000000000043 /* SamplePortfolio.json in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000002F /* SamplePortfolio.json */; };
+		000000000000000000000044 /* SamplePrices.json in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000030 /* SamplePrices.json */; };
+		000000000000000000000067 /* QuoteWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000065 /* QuoteWidget.swift */; };
+		000000000000000000000068 /* QuoteWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 000000000000000000000066 /* QuoteWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		000000000000000000000075 /* PortfolioShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000074 /* PortfolioShortcuts.swift */; };
+		000000000000000000000083 /* OrderActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000081 /* OrderActivity.swift */; };
+		000000000000000000000084 /* OrderActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000081 /* OrderActivity.swift */; };
+		000000000000000000000085 /* TradingMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000082 /* TradingMonitor.swift */; };
+		000000000000000000000087 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000086 /* Assets.xcassets */; };
+		000000000000000000000089 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000088 /* PrivacyInfo.xcprivacy */; };
+		00000000000000000000008B /* WidgetWatchlist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000008A /* WidgetWatchlist.swift */; };
+		00000000000000000000008C /* WidgetWatchlist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000008A /* WidgetWatchlist.swift */; };
+		00000000000000000000008E /* ResearchLab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000008D /* ResearchLab.swift */; };
+		A20000000000000000000002 /* PortfolioEvidence.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000001 /* PortfolioEvidence.swift */; };
+		A30000000000000000000002 /* AtlasDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = A30000000000000000000001 /* AtlasDesign.swift */; };
+		000000000000000000000090 /* PerformanceJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000008F /* PerformanceJournal.swift */; };
+		000000000000000000000092 /* MarketNews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000091 /* MarketNews.swift */; };
+		000000000000000000000094 /* TodayWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000093 /* TodayWorkspace.swift */; };
+		A66A5F7630B6276E00CEFAF9 /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = A66A5F7530B6276E00CEFAF9 /* DesignSystem.swift */; };
+		A66A5F7830B62F2F00CEFAF9 /* LivingPortfolioCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A66A5F7730B62F2F00CEFAF9 /* LivingPortfolioCard.swift */; };
+		D00000000000000010001 /* DocumentDesk.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000010002 /* DocumentDesk.swift */; };
+		D00000000000000010003 /* document-desk.json in Resources */ = {isa = PBXBuildFile; fileRef = D00000000000000010004 /* document-desk.json */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		000000000000000000000070 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 000000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 00000000000000000000006B;
+			remoteInfo = QuoteWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		00000000000000000000006A /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				000000000000000000000068 /* QuoteWidget.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		000000000000000000000006 /* ZiidiAssist.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = ZiidiAssist.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		000000000000000000000014 /* Portfolio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Portfolio.swift; sourceTree = "<group>"; };
+		000000000000000000000015 /* ZiidiAssistApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZiidiAssistApp.swift; sourceTree = "<group>"; };
+		000000000000000000000028 /* Connection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Connection.swift; sourceTree = "<group>"; };
+		000000000000000000000029 /* Dashboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dashboard.swift; sourceTree = "<group>"; };
+		00000000000000000000002A /* DashboardHome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardHome.swift; sourceTree = "<group>"; };
+		00000000000000000000002B /* MarketRecords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketRecords.swift; sourceTree = "<group>"; };
+		00000000000000000000002C /* DashboardAdapter.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = DashboardAdapter.js; sourceTree = "<group>"; };
+		00000000000000000000002D /* ../../public/js/calc.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = ../../public/js/calc.js; sourceTree = "<group>"; };
+		00000000000000000000002E /* ../../public/js/market-history.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = "../../public/js/market-history.js"; sourceTree = "<group>"; };
+		00000000000000000000002F /* SamplePortfolio.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = SamplePortfolio.json; sourceTree = "<group>"; };
+		000000000000000000000030 /* SamplePrices.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = SamplePrices.json; sourceTree = "<group>"; };
+		000000000000000000000031 /* Live.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Live.entitlements; sourceTree = "<group>"; };
+		000000000000000000000065 /* QuoteWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuoteWidget.swift; sourceTree = "<group>"; };
+		000000000000000000000066 /* QuoteWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; path = QuoteWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		000000000000000000000074 /* PortfolioShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioShortcuts.swift; sourceTree = "<group>"; };
+		000000000000000000000081 /* OrderActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrderActivity.swift; sourceTree = "<group>"; };
+		000000000000000000000082 /* TradingMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TradingMonitor.swift; sourceTree = "<group>"; };
+		000000000000000000000086 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		000000000000000000000088 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		00000000000000000000008A /* WidgetWatchlist.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetWatchlist.swift; sourceTree = "<group>"; };
+		00000000000000000000008D /* ResearchLab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResearchLab.swift; sourceTree = "<group>"; };
+		A20000000000000000000001 /* PortfolioEvidence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioEvidence.swift; sourceTree = "<group>"; };
+		A30000000000000000000001 /* AtlasDesign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AtlasDesign.swift; sourceTree = "<group>"; };
+		00000000000000000000008F /* PerformanceJournal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceJournal.swift; sourceTree = "<group>"; };
+		000000000000000000000091 /* MarketNews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketNews.swift; sourceTree = "<group>"; };
+		000000000000000000000093 /* TodayWorkspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayWorkspace.swift; sourceTree = "<group>"; };
+		A66A5F7530B6276E00CEFAF9 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
+		A66A5F7730B62F2F00CEFAF9 /* LivingPortfolioCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LivingPortfolioCard.swift; sourceTree = "<group>"; };
+		D00000000000000010002 /* DocumentDesk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentDesk.swift; sourceTree = "<group>"; };
+		D00000000000000010004 /* document-desk.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../../public/data/document-desk.json"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		000000000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000004 /* ZiidiAssist */,
+				000000000000000000000064 /* QuoteWidget */,
+				000000000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		000000000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000006 /* ZiidiAssist.app */,
+				000000000000000000000066 /* QuoteWidget.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		000000000000000000000004 /* ZiidiAssist */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000091 /* MarketNews.swift */,
+				000000000000000000000093 /* TodayWorkspace.swift */,
+				00000000000000000000008F /* PerformanceJournal.swift */,
+				00000000000000000000008D /* ResearchLab.swift */,
+				A20000000000000000000001 /* PortfolioEvidence.swift */,
+				A30000000000000000000001 /* AtlasDesign.swift */,
+				00000000000000000000008A /* WidgetWatchlist.swift */,
+				000000000000000000000081 /* OrderActivity.swift */,
+				000000000000000000000082 /* TradingMonitor.swift */,
+				000000000000000000000014 /* Portfolio.swift */,
+				000000000000000000000015 /* ZiidiAssistApp.swift */,
+				000000000000000000000028 /* Connection.swift */,
+				000000000000000000000029 /* Dashboard.swift */,
+				00000000000000000000002A /* DashboardHome.swift */,
+				00000000000000000000002B /* MarketRecords.swift */,
+				00000000000000000000002C /* DashboardAdapter.js */,
+				00000000000000000000002D /* ../../public/js/calc.js */,
+				00000000000000000000002E /* ../../public/js/market-history.js */,
+				00000000000000000000002F /* SamplePortfolio.json */,
+				000000000000000000000030 /* SamplePrices.json */,
+				000000000000000000000031 /* Live.entitlements */,
+				000000000000000000000086 /* Assets.xcassets */,
+				000000000000000000000088 /* PrivacyInfo.xcprivacy */,
+				000000000000000000000074 /* PortfolioShortcuts.swift */,
+				A66A5F7530B6276E00CEFAF9 /* DesignSystem.swift */,
+				A66A5F7730B62F2F00CEFAF9 /* LivingPortfolioCard.swift */,
+				D00000000000000010002 /* DocumentDesk.swift */,
+				D00000000000000010004 /* document-desk.json */,
+			);
+			path = ZiidiAssist;
+			sourceTree = "<group>";
+		};
+		000000000000000000000064 /* QuoteWidget */ = {
+			isa = PBXGroup;
+			children = (
+				000000000000000000000065 /* QuoteWidget.swift */,
+			);
+			path = QuoteWidget;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		000000000000000000000005 /* ZiidiAssist */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 00000000000000000000000A /* Build configuration list for PBXNativeTarget "ZiidiAssist" */;
+			buildPhases = (
+				000000000000000000000007 /* Sources */,
+				000000000000000000000055 /* Resources */,
+				00000000000000000000006A /* Embed App Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				000000000000000000000071 /* PBXTargetDependency */,
+			);
+			name = ZiidiAssist;
+			productName = ZiidiAssist;
+			productReference = 000000000000000000000006 /* ZiidiAssist.app */;
+			productType = "com.apple.product-type.application";
+		};
+		00000000000000000000006B /* QuoteWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 00000000000000000000006C /* Build configuration list for PBXNativeTarget "QuoteWidget" */;
+			buildPhases = (
+				000000000000000000000069 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = QuoteWidget;
+			productName = QuoteWidget;
+			productReference = 000000000000000000000066 /* QuoteWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		000000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+			};
+			buildConfigurationList = 000000000000000000000009 /* Build configuration list for PBXProject "ZiidiAssist" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 000000000000000000000002;
+			productRefGroup = 000000000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				000000000000000000000005 /* ZiidiAssist */,
+				00000000000000000000006B /* QuoteWidget */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		000000000000000000000055 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				000000000000000000000040 /* DashboardAdapter.js in Resources */,
+				000000000000000000000041 /* ../../public/js/calc.js in Resources */,
+				000000000000000000000042 /* ../../public/js/market-history.js in Resources */,
+				000000000000000000000043 /* SamplePortfolio.json in Resources */,
+				000000000000000000000044 /* SamplePrices.json in Resources */,
+				D00000000000000010003 /* document-desk.json in Resources */,
+				000000000000000000000087 /* Assets.xcassets in Resources */,
+				000000000000000000000089 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		000000000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				000000000000000000000092 /* MarketNews.swift in Sources */,
+				000000000000000000000094 /* TodayWorkspace.swift in Sources */,
+				000000000000000000000090 /* PerformanceJournal.swift in Sources */,
+				00000000000000000000008E /* ResearchLab.swift in Sources */,
+				A20000000000000000000002 /* PortfolioEvidence.swift in Sources */,
+				A30000000000000000000002 /* AtlasDesign.swift in Sources */,
+				00000000000000000000008B /* WidgetWatchlist.swift in Sources */,
+				A66A5F7830B62F2F00CEFAF9 /* LivingPortfolioCard.swift in Sources */,
+				000000000000000000000083 /* OrderActivity.swift in Sources */,
+				A66A5F7630B6276E00CEFAF9 /* DesignSystem.swift in Sources */,
+				000000000000000000000085 /* TradingMonitor.swift in Sources */,
+				000000000000000000000016 /* Portfolio.swift in Sources */,
+				000000000000000000000017 /* ZiidiAssistApp.swift in Sources */,
+				00000000000000000000003C /* Connection.swift in Sources */,
+				00000000000000000000003D /* Dashboard.swift in Sources */,
+				00000000000000000000003E /* DashboardHome.swift in Sources */,
+				00000000000000000000003F /* MarketRecords.swift in Sources */,
+				D00000000000000010001 /* DocumentDesk.swift in Sources */,
+				000000000000000000000075 /* PortfolioShortcuts.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		000000000000000000000069 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				00000000000000000000008C /* WidgetWatchlist.swift in Sources */,
+				000000000000000000000084 /* OrderActivity.swift in Sources */,
+				000000000000000000000067 /* QuoteWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		000000000000000000000071 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 00000000000000000000006B /* QuoteWidget */;
+			targetProxy = 000000000000000000000070 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		00000000000000000000000B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = iphoneos;
+			};
+			name = Debug;
+		};
+		00000000000000000000000C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = iphoneos;
+			};
+			name = Release;
+		};
+		00000000000000000000000D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "$(ZIIDI_ENTITLEMENTS)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 697NDF9GFC;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ZiidiAssist/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Ziidi Assist";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ziidiassist.portfolio;
+				PRODUCT_NAME = ZiidiAssist;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				ZIIDI_ENTITLEMENTS = QuoteWidget/Widget.entitlements;
+			};
+			name = Debug;
+		};
+		00000000000000000000000E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "$(ZIIDI_ENTITLEMENTS)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 697NDF9GFC;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ZiidiAssist/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Ziidi Assist";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ziidiassist.portfolio;
+				PRODUCT_NAME = ZiidiAssist;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				ZIIDI_ENTITLEMENTS = QuoteWidget/Widget.entitlements;
+			};
+			name = Release;
+		};
+		00000000000000000000006D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = "$(ZIIDI_WIDGET_ENTITLEMENTS)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 697NDF9GFC;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = QuoteWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Ziidi Quote";
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ziidiassist.portfolio.quote;
+				PRODUCT_NAME = QuoteWidget;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				ZIIDI_WIDGET_ENTITLEMENTS = QuoteWidget/Widget.entitlements;
+			};
+			name = Debug;
+		};
+		00000000000000000000006E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = "$(ZIIDI_WIDGET_ENTITLEMENTS)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 697NDF9GFC;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = QuoteWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Ziidi Quote";
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ziidiassist.portfolio.quote;
+				PRODUCT_NAME = QuoteWidget;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				ZIIDI_WIDGET_ENTITLEMENTS = QuoteWidget/Widget.entitlements;
+			};
+			name = Release;
+		};
+		00000000000000000000006F /* Connected */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = QuoteWidget/Widget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 697NDF9GFC;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = QuoteWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Ziidi Quote";
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ziidiassist.portfolio.quote;
+				PRODUCT_NAME = QuoteWidget;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Connected;
+		};
+		000000000000000000000072 /* Connected */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = iphoneos;
+			};
+			name = Connected;
+		};
+		000000000000000000000073 /* Connected */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = ZiidiAssist/Live.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 697NDF9GFC;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = ZiidiAssist/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Ziidi Assist";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ziidiassist.portfolio;
+				PRODUCT_NAME = ZiidiAssist;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) ZIIDI_PUSH";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Connected;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		000000000000000000000009 /* Build configuration list for PBXProject "ZiidiAssist" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				00000000000000000000000B /* Debug */,
+				00000000000000000000000C /* Release */,
+				000000000000000000000072 /* Connected */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		00000000000000000000000A /* Build configuration list for PBXNativeTarget "ZiidiAssist" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				00000000000000000000000D /* Debug */,
+				00000000000000000000000E /* Release */,
+				000000000000000000000073 /* Connected */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		00000000000000000000006C /* Build configuration list for PBXNativeTarget "QuoteWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				00000000000000000000006D /* Debug */,
+				00000000000000000000006E /* Release */,
+				00000000000000000000006F /* Connected */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 000000000000000000000001 /* Project object */;
+}

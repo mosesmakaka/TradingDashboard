@@ -20,6 +20,7 @@ const {
 const marketData = require("./scripts/market-data");
 const { createNodeMarketCache } = require("./scripts/node-market-cache");
 const mpesaImport = require("./scripts/mpesa-import");
+const documentDesk = require("./scripts/document-desk.js");
 
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
@@ -876,6 +877,13 @@ function createServer(options) {
             ai: false, assistance: "on-device",
             refresh: marketStatus.available, marketData: marketStatus
           });
+        }
+        if (url.pathname === documentDesk.prefix || url.pathname.startsWith(documentDesk.prefix + "/")
+          || url.pathname === documentDesk.briefingPrefix || url.pathname.startsWith(documentDesk.briefingPrefix + "/")
+          || url.pathname === documentDesk.comparisonPrefix) {
+          const fixture = JSON.parse(fs.readFileSync(path.join(publicDir, "data", "document-desk.json"), "utf8"));
+          const result = documentDesk.handle({ path: url.pathname, method: req.method, data: fixture, url });
+          return sendJson(res, result.status, result.body);
         }
         if (url.pathname.startsWith(ledger.prefix + "/")) {
           const result = await ledger.handle({

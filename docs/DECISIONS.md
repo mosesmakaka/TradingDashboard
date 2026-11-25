@@ -6,9 +6,12 @@
 | 2026-11-25 | Keep the current skyline and editorial Today hierarchy from commits 80b1484 and 3c6e05d. | Subsequent visual work can target other screens and accessibility without recreating the artwork. |
 | 2026-11-25 | Preserve the pre-existing partially staged native work during documentation checkpoints. | Device builds reflect the working tree. A source commit alone cannot reproduce those builds until the outstanding edits are reviewed and committed. |
 | 2026-11-25 | Track install, launch, sustained execution and screen-level acceptance separately. | Release claims must cite the corresponding evidence in DEVICE_DEPLOYMENT.md and TEST_REPORT.md. |
+| 2026-11-25 | Add a Document Desk slice with sample fixture, D1 tables, deterministic comparison, Node tests and native read-only views. | Hosted AI summaries, private uploads and paid NSE production data remain gated and out of scope. |
 
 For on-device assistance, expose paginated evidence tools to Apple Foundation Models. A single large prompt would drop late records when an account outgrows the context window. A session can instead look up exact symbols and dates and follow a continuation offset. Connected performance comes from the ledger calculation already used by Records.
 
 Adopt Nairobi Atlas for native Renaissance screens. Retain native tabs, put financial values above supplementary art and use a shared research lens in Today, Company and Portfolio. See the [design review](renaissance/DESIGN_REVIEW.md) and [visual studies](renaissance/concepts.html).
 
 Alpha uses a constrained, auditable screening grammar before introducing model interpretation. The screen exposes its parsed rules. The same source supplies the native adapter and server to prevent drift. Estimates stay unavailable when quote coverage or adjustment provenance is insufficient.
+
+For client growth, add first-run goal choice, sample-first discovery, private account invitation and privacy-safe market sharing; the Nairobi editorial welcome is the design feature. Reuse the local sample and authenticated invite API. Never make holdings shareable by default. App Store uplift and referral conversion remain hypotheses until measured against a released baseline.

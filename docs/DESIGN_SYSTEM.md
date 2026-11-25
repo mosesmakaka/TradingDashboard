@@ -59,3 +59,9 @@ Platform references are [Apple’s Liquid Glass guide](https://developer.apple.c
 Use AtlasDesign’s 18-point insets, 20-point section rhythm, semantic serif headings and tabular financial figures. Warm paper and deep blue-green ink establish the editorial layer. Use the static IntelligencePrism for research entry points. The prism is decorative and hidden from VoiceOver. Navigation and pin controls use system Liquid Glass. Content and figures use opaque surfaces.
 
 Numeric and quote-selection transitions use 220 ms ease-in-out and stop under Reduce Motion. Charts retain their actual observations and dates. Allocation selection reveals the exact share of account equity, with a disclosure list as an alternative. No looping effect or custom haptic is required for these controls.
+
+The Document Desk card and list are editorial, translucent and read-only. Published dates, citations, units and denominators are visible and loud. `financialPrivacyMasked` applies to numeric facts, totals and comparison values. Status is never conveyed by colour alone, and sample/missing/estimated/stale labels are explicit.
+
+### Client-growth entry experience
+
+The first-run screen uses a Nairobi Market Edition editorial hero, then presents three clear investor goals as full-width selectable rows. The persistent goal choice controls the next action: a private local portfolio, company discovery in Market, or a clearly synthetic sample in Today. A single prominent action and an explicit sign-in option keep the choice hierarchy understandable. The hero contains no financial values or remote imagery. Selection uses a short animation, system text and explicit selected/accessibility states. The Market Pulse share card uses the brand's deep ink/teal surfaces and champagne action accent; its spoken hint states that account data is excluded.

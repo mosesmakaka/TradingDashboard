@@ -12,9 +12,15 @@ AccountConnection expects a successful JSON response from the requested host and
 | /api/v1/monitor | TradingMonitor uses account rules, alert history and broker revisions. |
 | POST /api/mpesa/preview, /import, /reconcile and /delete under /api/mpesa | Records previews the input, obtains consent and submits decisions. Deletion is explicit. |
 | POST /api/insights | Records submits a question. Provider failure needs a visible unavailable state. |
+| GET /api/v1/documents | DocumentDesk lists public issuer evidence; ticker and type filters are visible and account-scoped server-side. |
+| GET /api/v1/documents/{id} and /documents/{id}/facts | DocumentDesk shows cited dated facts with unit, denominator, period, status and source. |
+| GET /api/v1/briefings | DocumentDesk renders curated portfolio/watchlist/today feeds with freshness states. |
+| GET /api/v1/comparisons | DocumentDesk compares only facts with matching units, denominators and evidence state. |
 
 Additional schemas and limits are in [historical accounting](performance-ledger.md), [research](trader-research-api.md) and [order monitoring](order-monitor.md). The checkout contains fallback-host logic. Mirror deployment, authorization boundaries and session behavior need verification before relying on it.
 
 The on-device assistant reuses authenticated GET /api/v1/ledger/entries, GET /api/v1/monitor and GET /api/v1/ledger/performance?from=YYYY-MM-DD&to=YYYY-MM-DD. The model can select a read operation, a ticker, a date range and a local filter. Host and paths are controlled by the app. Only the two dates are sent for a performance query. Search terms and question text remain on device in this mode.
 
 The Alpha research catalog adds an optional source capability registry. Authenticated `radar` and `screener` requests use the existing research origin and body limits. The bundled iPhone path works offline on the selected portfolio’s saved data. See [Alpha endpoints](trader-research-api.md#alpha-endpoints).
+
+The connected iPhone's account invitation form POSTs `{ "email": "..." }` to authenticated `/auth/invites/email`. The existing Worker and Node handlers validate the address, rate-limit delivery, reject an existing account and send a 24-hour email invitation. The recipient creates an independent account. The Market Pulse share uses only the local instrument quote count, portfolio observation date/source, static educational caveat and the public login link; it makes no network request and contains no account-specific data.

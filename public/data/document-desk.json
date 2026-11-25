@@ -1,0 +1,199 @@
+{
+  "version": 1,
+  "status": "sample",
+  "generatedAt": "2026-11-25",
+  "asOf": "2026-11-25",
+  "notice": "Curated sample fixture. Values are synthetic and were not fetched from NSE, CBK or any broker. Do not treat this as investor advice or an issuer filing.",
+  "sources": [
+    {
+      "key": "nse_issuer_announcements",
+      "name": "NSE listed company announcements (sample reference)",
+      "url": "https://www.nse.co.ke/listed-company-announcements/",
+      "authority": "official-primary",
+      "licenseStatus": "verify-before-production",
+      "status": "sample"
+    },
+    {
+      "key": "cbk_weekly_bulletin",
+      "name": "CBK Weekly Bulletin (sample reference)",
+      "url": "https://www.centralbank.go.ke/releases/weekly-bulletin/",
+      "authority": "official-context",
+      "licenseStatus": "public-page",
+      "status": "sample"
+    }
+  ],
+  "documents": [
+    {
+      "id": "sample-nse-result-2024",
+      "sourceKey": "nse_issuer_announcements",
+      "ticker": "SAMP",
+      "issuer": "Sample Issuer Plc",
+      "title": "SAMPLE · Synthetic annual result · year ended 2024-12-31",
+      "type": "annual_result",
+      "publishedAt": "2025-03-31",
+      "periodFrom": "2024-01-01",
+      "periodTo": "2024-12-31",
+      "currency": "KES",
+      "unit": "millions",
+      "denominator": "per filing period",
+      "status": "sample",
+      "sourceUrl": "https://www.nse.co.ke/listed-company-announcements/",
+      "summary": "Synthetic fixture used to verify document comparison. It is not a filing and contains no real issuer figures.",
+      "citation": "Sample Document Desk fixture · section 1",
+      "facts": [
+        {
+          "metric": "revenue",
+          "value": 1200,
+          "unit": "KES million",
+          "denominator": "per filing period",
+          "periodFrom": "2024-01-01",
+          "periodTo": "2024-12-31",
+          "status": "sample",
+          "citation": "Sample fixture · synthetic table 1"
+        },
+        {
+          "metric": "dividend_per_share",
+          "value": 0.5,
+          "unit": "KES per share",
+          "denominator": "per filing period",
+          "periodFrom": "2024-01-01",
+          "periodTo": "2024-12-31",
+          "status": "sample",
+          "citation": "Sample fixture · synthetic table 1"
+        }
+      ]
+    },
+    {
+      "id": "sample-nse-result-2025",
+      "sourceKey": "nse_issuer_announcements",
+      "ticker": "SAMP",
+      "issuer": "Sample Issuer Plc",
+      "title": "SAMPLE · Synthetic annual result · year ended 2025-12-31",
+      "type": "annual_result",
+      "publishedAt": "2026-03-31",
+      "periodFrom": "2025-01-01",
+      "periodTo": "2025-12-31",
+      "currency": "KES",
+      "unit": "millions",
+      "denominator": "per filing period",
+      "status": "sample",
+      "sourceUrl": "https://www.nse.co.ke/listed-company-announcements/",
+      "summary": "Synthetic fixture used to verify period comparison and citation display.",
+      "citation": "Sample Document Desk fixture · section 2",
+      "facts": [
+        {
+          "metric": "revenue",
+          "value": 1320,
+          "unit": "KES million",
+          "denominator": "per filing period",
+          "periodFrom": "2025-01-01",
+          "periodTo": "2025-12-31",
+          "status": "sample",
+          "citation": "Sample fixture · synthetic table 2"
+        },
+        {
+          "metric": "dividend_per_share",
+          "value": 0.55,
+          "unit": "KES per share",
+          "denominator": "per filing period",
+          "periodFrom": "2025-01-01",
+          "periodTo": "2025-12-31",
+          "status": "sample",
+          "citation": "Sample fixture · synthetic table 2"
+        }
+      ]
+    },
+    {
+      "id": "sample-cbk-weekly-2026-11",
+      "sourceKey": "cbk_weekly_bulletin",
+      "ticker": "",
+      "issuer": "Central Bank of Kenya",
+      "title": "SAMPLE · Synthetic weekly macro bulletin · November 2026",
+      "type": "macro_bulletin",
+      "publishedAt": "2026-11-20",
+      "periodFrom": "2026-11-16",
+      "periodTo": "2026-11-20",
+      "currency": "KES",
+      "unit": "percent",
+      "denominator": "per annum",
+      "status": "sample",
+      "sourceUrl": "https://www.centralbank.go.ke/releases/weekly-bulletin/",
+      "summary": "Synthetic macro context fixture. The real CBK bulletin must supply the date, rate type and source page before production use.",
+      "citation": "Sample Document Desk fixture · section 3",
+      "facts": [
+        {
+          "metric": "central_bank_rate",
+          "value": 13.5,
+          "unit": "percent per annum",
+          "denominator": "per annum",
+          "periodFrom": "2026-11-16",
+          "periodTo": "2026-11-20",
+          "status": "sample",
+          "citation": "Sample fixture · synthetic table 3"
+        }
+      ]
+    }
+  ],
+  "briefings": [
+    {
+      "id": "brief-sample-portfolio",
+      "scope": "portfolio",
+      "asOf": "2026-11-25",
+      "status": "sample",
+      "items": [
+        {
+          "id": "item-sample-issuer",
+          "kind": "issuer_result",
+          "headline": "SAMPLE · Synthetic annual result comparison is ready",
+          "detail": "Compare the two synthetic annual results to review revenue and dividend per share. All figures are labelled sample.",
+          "documentIds": ["sample-nse-result-2025", "sample-nse-result-2024"],
+          "publishedAt": "2026-03-31",
+          "freshness": "sample"
+        },
+        {
+          "id": "item-sample-macro",
+          "kind": "macro_context",
+          "headline": "SAMPLE · Macro bulletin added as context",
+          "detail": "The synthetic CBK bulletin demonstrates dated macro context. It is not a quote or a rate notice.",
+          "documentIds": ["sample-cbk-weekly-2026-11"],
+          "publishedAt": "2026-11-20",
+          "freshness": "sample"
+        }
+      ]
+    },
+    {
+      "id": "brief-sample-watchlist",
+      "scope": "watchlist",
+      "asOf": "2026-11-25",
+      "status": "sample",
+      "items": [
+        {
+          "id": "item-sample-watchlist",
+          "kind": "issuer_result",
+          "headline": "SAMPLE · One synthetic issuer document for SAMP",
+          "detail": "Open the document desk to inspect the dated facts and citations.",
+          "documentIds": ["sample-nse-result-2025"],
+          "publishedAt": "2026-03-31",
+          "freshness": "sample"
+        }
+      ]
+    },
+    {
+      "id": "brief-sample-today",
+      "scope": "today",
+      "asOf": "2026-11-25",
+      "status": "sample",
+      "items": [
+        {
+          "id": "item-sample-today",
+          "kind": "macro_context",
+          "headline": "SAMPLE · Curated documents are available",
+          "detail": "Two synthetic issuer results and one synthetic macro bulletin are ready for review.",
+          "documentIds": ["sample-nse-result-2025", "sample-cbk-weekly-2026-11"],
+          "publishedAt": "2026-11-20",
+          "freshness": "sample"
+        }
+      ]
+    }
+  ]
+}
