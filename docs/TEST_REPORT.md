@@ -38,3 +38,5 @@ Wrangler 4.149.0 bundled the Worker successfully using a deployment dry run. Xco
 ## Issuer intelligence and feedback checkpoint
 
 The full Node regression suite passed all 116 tests, including link curation, cross-source quote exclusion, market breadth and existing mobile handoff checks. Wrangler 4.149.0 packaged the Worker successfully in a deployment dry run. A direct iPhone SDK source check passed with the existing Foundation Models macro call sites omitted in temporary copies. The normal full compile did not finish. The direct full Swift invocation could not load the existing Foundation Models macro plugin. Signed installation and device interaction remain unverified.
+
+A fixture run in the local Workerd runtime exercised the packaged Worker end to end. The API returned 503 before indexing, the daily handler parsed HTML and persisted a D1 edition, and the API returned six indexed issuers and a regulator source afterward. This used fixture HTML. Live upstream extraction and the first hosted cron run remain acceptance checks.
