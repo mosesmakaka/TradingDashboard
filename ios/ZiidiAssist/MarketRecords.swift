@@ -70,16 +70,9 @@ struct MarketScreen: View {
             }
             ForEach(results) { stock in
                 NavigationLink {
-                    List {
-                        Section(stock.name) {
-                            LabeledContent("Price",value:stock.price.map(kes) ?? "Unavailable")
-                            LabeledContent("Quote date",value:stock.date ?? "Unknown")
-                            if !stock.sector.isEmpty { LabeledContent("Sector",value:stock.sector) }
-                            watchlistButton(stock)
-                        }
-                        ListingNews(stock:stock)
-                        NavigationLink("Compare recorded prices") { HistoryScreen(points:stock.history,title:stock.ticker) }
-                    }.navigationTitle(stock.ticker)
+                    CompanyDossier(stock: stock, data: data, account: account) {
+                        watchlistButton(stock)
+                    }
                 } label: {
                     HStack(spacing:12) {
                         ListingMark(ticker:stock.ticker)
@@ -113,6 +106,8 @@ struct MarketScreen: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(ZiidiStyle.canvas.ignoresSafeArea())
         .searchable(text: $search, prompt: "Ticker or company")
         .navigationTitle("Market")
         .onChange(of: route.watchlistRequested, initial: true) {
@@ -223,7 +218,13 @@ struct RecordsScreen: View {
                 LabeledContent("Recorded fees",value:kes(data.fees))
                 LabeledContent("Realized gain or loss",value:kes(data.realized))
             }
-            NavigationLink("AI Assistance") { AssistantScreen(account:account,data:data) }
+            NavigationLink {
+                AssistantScreen(account: account, data: data)
+            } label: {
+                LensBanner(title: "AI Assistance", subtitle: "Ask about the evidence behind your records")
+            }
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
             if account.connected {
                 Section {
                     NavigationLink("Portfolio performance") { PerformanceReportScreen(account: account) }
@@ -287,7 +288,10 @@ struct RecordsScreen: View {
                     VStack(alignment:.leading) { Text(item.title); if let detail=item.detail { Text(detail).font(.caption) } }
                 }
             }
-        }.searchable(text:$search,prompt:"Filter trade ticker").navigationTitle("Records")
+        }
+        .scrollContentBackground(.hidden)
+        .background(ZiidiStyle.canvas.ignoresSafeArea())
+        .searchable(text:$search,prompt:"Filter trade ticker").navigationTitle("Records")
             .fileExporter(isPresented: $exporting, document: TradeCSV(trades: filteredTrades), contentType: .commaSeparatedText, defaultFilename: "Ziidi-Trades") { result in
                 switch result {
                 case .success: exportNotice = "CSV saved."
@@ -309,15 +313,30 @@ struct RecordsScreen: View {
 
 }
 
-private struct AssistantScreen: View {
+struct AssistantScreen: View {
     let account: AccountConnection
     let data: Dashboard
     @State private var onDevice = true
-    @State private var question = ""
+    @State private var question: String
+
+    init(account: AccountConnection, data: Dashboard, initialQuestion: String = "") {
+        self.account = account
+        self.data = data
+        _question = State(initialValue: initialQuestion)
+    }
+
     @State private var answer = ""
     @State private var busy = false
     @AppStorage("privacyMode") private var privacyMode = false
     @AppStorage(WidgetWatchlist.watchlistKey) private var savedPins = Data()
+
+    private var lensStatus: String {
+        if privacyMode { return "Paused in privacy mode" }
+        if busy { return "Preparing your answer" }
+        if !onDevice { return "Dashboard AI" }
+        if SystemLanguageModel.default.availability != .available { return "On-device model unavailable" }
+        return answer.isEmpty ? "On-device research" : "Answer ready"
+    }
 
     private var overview: String {
         let summary = data.summary
@@ -371,6 +390,10 @@ private struct AssistantScreen: View {
     }
     var body: some View {
         Form {
+            LensBanner(title: "Intelligence Lens", subtitle: lensStatus)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .accessibilityAddTraits(.isHeader)
             if account.connected {
                 Picker("Answer using",selection:$onDevice) {
                     Text("On this iPhone").tag(true); Text("Dashboard AI").tag(false)
@@ -386,7 +409,9 @@ private struct AssistantScreen: View {
                 }
             }
             Section("Ask about this portfolio") {
-                TextField("What drove my portfolio return?",text:$question,axis:.vertical)
+                if !privacyMode {
+                    TextField("What drove my portfolio return?", text: $question, axis: .vertical)
+                }
                 Button("Ask AI Assistance") {
                     busy = true
                     Task {
@@ -404,10 +429,13 @@ private struct AssistantScreen: View {
                     }
                 }.disabled(privacyMode || busy || question.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || question.count > 1200)
             }
-            if busy { ProgressView() }
+            if busy && !privacyMode { ProgressView("Reviewing evidence") }
             if privacyMode { Label("Portfolio answers are hidden in privacy mode.", systemImage: "eye.slash") }
             else if !answer.isEmpty { Text(answer).textSelection(.enabled) }
-        }.navigationTitle("AI Assistance")
+        }
+        .scrollContentBackground(.hidden)
+        .background(ZiidiStyle.canvas.ignoresSafeArea())
+        .navigationTitle("AI Assistance")
     }
 }
 
@@ -551,7 +579,7 @@ private struct TradeCSV: FileDocument {
     }
 }
 
-private struct ListingMark: View {
+struct ListingMark: View {
     let ticker: String
     private static let domains = ["KPLC":"kplc.co.ke","SCOM":"safaricom.co.ke","ABSA":"absabank.co.ke"]
     var body: some View {
@@ -683,13 +711,14 @@ struct MarketBrief: View {
     }
 }
 
-private struct ListingNews: View {
+struct ListingNews: View {
     let stock: Dashboard.Instrument
     @State private var articles: [NewsItem] = []
     @State private var status = "Checking publishers…"
     @State private var attempt = 0
     var body: some View {
-        Section("Related coverage") {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Related coverage").font(AtlasDesign.heading).accessibilityAddTraits(.isHeader)
             ForEach(articles) { NewsRow(article: $0) }
             if articles.isEmpty { Text(status).font(.subheadline).foregroundStyle(.secondary) }
             if status == "Publisher feeds are unavailable." {

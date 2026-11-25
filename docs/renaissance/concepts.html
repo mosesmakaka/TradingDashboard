@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ziidi Assist · Renaissance design studies</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#121b1d;color:#f5f2e8;font:16px -apple-system,BlinkMacSystemFont,sans-serif}main{max-width:1380px;margin:auto;padding:40px 24px}h1{font:48px Georgia;margin:0 0 12px}h2{margin:0 0 4px}p{line-height:1.5}.study{margin:40px 0}.screens{display:grid;grid-template-columns:repeat(auto-fit,minmax(225px,1fr));gap:16px}.phone{position:relative;min-height:385px;overflow:hidden;border-radius:28px;padding:24px 20px 56px;background:var(--bg);color:var(--fg);border:1px solid #838d8b55}.phone b{font:34px var(--type);display:block;margin:8px 0}.phone small,.phone em{color:var(--muted)}.phone strong{display:block;font-variant-numeric:tabular-nums;margin:12px 0}.phone hr{border:0;border-top:1px solid currentColor;opacity:.2;margin:18px 0}.panel{padding:15px;border-radius:16px;background:var(--surface);margin-top:14px}.chart{height:60px;display:flex;gap:5px;align-items:end}.chart i{flex:1;background:var(--accent);height:var(--h);opacity:.7}.tab{position:absolute;bottom:12px;left:18px;right:18px;border-radius:20px;padding:9px;text-align:center;background:var(--surface);font-size:12px}.atlas{--bg:#f3f1e7;--fg:#102522;--muted:#45605a;--surface:#e1e8df;--accent:#187467;--type:Georgia}.terminal{--bg:#111926;--fg:#eef3ff;--muted:#a7b8ce;--surface:#263448;--accent:#80c5ff;--type:monospace}.orbit{--bg:#18142e;--fg:#fcf2ff;--muted:#d8bcef;--surface:#352651;--accent:#d6a9ff;--type:Georgia}.orbit .panel{border-radius:80px;text-align:center}.orbit .chart{border-radius:100%;border:2px solid var(--accent);padding:12px}.terminal .phone,.terminal .panel,.terminal .tab{border-radius:5px}.atlas .hero{background:linear-gradient(#0b2629a0,#0b2629),url("../../ios/ZiidiAssist/Assets.xcassets/NairobiBlueHour.imageset/NairobiBlueHour.jpg") center/cover;color:white}
+</style>
+<main><h1>Project Renaissance</h1><p>Three visual studies using fictional figures and an explicitly synthetic security.</p><div id="studies"></div></main>
+<script>
+const studies=[
+ ["atlas","Nairobi Atlas","Editorial serif, enamel paper and deep teal. A dated edition, direct routes, and charts with readable axes.","Account value","Saved quote","Intelligence Lens"],
+ ["terminal","Exchange Desk","Dense monospace, cool steel and blue. Search first, compact rows and aligned comparisons.","Account equity","Quote tape","Research console"],
+ ["orbit","Capital Observatory","Violet night and orbital relationships. Explore each asset spatially, with rows available for exact values.","Exposure map","Security orbit","AI observatory"]
+];
+for(const [key,name,detail,home,stock,ai] of studies){
+ const study=document.createElement("section"); study.className="study "+key;
+ study.innerHTML='<h2>'+name+'</h2><p>'+detail+'</p><div class="screens">'+[
+  ['Today',home,'KSh 124,000','Recorded 18 Nov','Market breadth · 8 up / 5 down'],
+  ['Company',stock,'KSh 42.00','DEMO · recorded 18 Nov','Price history · 5 saved observations'],
+  ['AI Assistance',ai,'Explain the move','Ready · on-device','What observations explain the latest change?']
+ ].map(([label,title,value,stamp,foot],i)=>'<article class="phone"><small>'+label+'</small><b>'+title+'</b><div class="panel '+(i===0?'hero':'')+'"><strong>'+value+'</strong>'+stamp+'</div><hr><div class="panel">'+foot+(i<2?'<div class="chart" aria-hidden="true">'+[33,46,38,55,69,80].map(h=>'<i style="--h:'+h+'%"></i>').join('')+'</div>':'')+'</div><div class="tab">Today　 Portfolio　 Market　 Records</div></article>').join('')+'</div>';
+ document.querySelector("#studies").append(study);
+}
+</script>
+</html>

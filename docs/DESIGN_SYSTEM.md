@@ -53,3 +53,9 @@ The preceding web tokens apply to the browser client. On iPhone, DashboardHome o
 Use dynamic system text styles, system control hit areas and flexible vertical layouts when horizontal metrics cannot fit. Use native glass on interactive controls and keep chart labels over legible surfaces. Check Reduce Motion, Reduce Transparency, Dynamic Type and VoiceOver on device. Confirm that privacy masking suppresses the accessibility value as well as the visible amount. The four proposed appearance environments require implementation and verification across all destinations.
 
 Platform references are [Apple’s Liquid Glass guide](https://developer.apple.com/documentation/swiftui/applying-liquid-glass-to-custom-views) and [WidgetFamily](https://developer.apple.com/documentation/widgetkit/widgetfamily).
+
+### Renaissance · Nairobi Atlas
+
+Use AtlasDesign’s 18-point insets, 20-point section rhythm, semantic serif headings and tabular financial figures. Warm paper and deep blue-green ink establish the editorial layer. Use the static IntelligencePrism for research entry points. The prism is decorative and hidden from VoiceOver. Navigation and pin controls use system Liquid Glass. Content and figures use opaque surfaces.
+
+Numeric and quote-selection transitions use 220 ms ease-in-out and stop under Reduce Motion. Charts retain their actual observations and dates. Allocation selection reveals the exact share of account equity, with a disclosure list as an alternative. No looping effect or custom haptic is required for these controls.

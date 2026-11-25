@@ -33,6 +33,8 @@ struct TodayWorkspace: View {
     @ObservedObject var account: AccountConnection
     @ObservedObject private var route = PortfolioNavigation.shared
     @AppStorage(WidgetWatchlist.watchlistKey) private var savedPins = Data()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("privacyMode") private var atlasPrivacy = false
     @State private var leadStory: NewsItem?
     @State private var loadingNews = true
     let reloadPortfolio: () async -> Void
@@ -42,13 +44,14 @@ struct TodayWorkspace: View {
 
     var body: some View {
         let signals = data.instruments.map(\.marketSignal)
-        let paired = signals.filter { $0.change != nil && $0.date == data.date }
+        let reported = signals.filter { $0.change != nil && $0.date != nil && $0.date == data.date }
         let watched = signals.filter { pins.contains($0.ticker) }.sorted(by: WidgetWatchlist.Quote.rankedBefore)
         ScrollView {
-            VStack(alignment: .leading, spacing: 23) {
+            VStack(alignment: .leading, spacing: AtlasDesign.spacing) {
                 masthead
                 hero
-                sessionCard(paired)
+                sessionCard(reported)
+                lens
                 watchlist(watched)
                 coverage
                 if account.connected {
@@ -69,7 +72,7 @@ struct TodayWorkspace: View {
                 }
             }
             .frame(maxWidth: 620)
-            .padding(.horizontal, 18)
+            .padding(.horizontal, AtlasDesign.inset)
             .padding(.bottom, 24)
             .frame(maxWidth: .infinity)
         }
@@ -88,24 +91,26 @@ struct TodayWorkspace: View {
     }
 
     private var masthead: some View {
-        HStack(alignment: .bottom, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Ziidi Assist")
-                    .font(.system(.largeTitle, design: .serif, weight: .regular).leading(.tight))
-                    .accessibilityAddTraits(.isHeader)
-                Text("Nairobi Securities Exchange")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
-            Image(systemName: "circle.hexagongrid.fill")
-                .font(.system(.title, weight: .medium))
+        VStack(alignment: .leading, spacing: 5) {
+            Text("Nairobi Securities Exchange")
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(ZiidiStyle.tint)
-                .frame(width: 52, height: 52)
-                .background(ZiidiStyle.tint.opacity(0.08), in: .circle)
-                .accessibilityHidden(true)
+            Text("Market edition")
+                .font(AtlasDesign.title)
+                .accessibilityAddTraits(.isHeader)
         }
-        .padding(.top, 12)
+        .padding(.top, 8)
+    }
+
+    private var lens: some View {
+        NavigationLink {
+            AssistantScreen(account: account, data: data,
+                initialQuestion: "What changed in my portfolio in the latest recorded session? Explain which holdings had observed prices and where evidence is missing.")
+        } label: {
+            LensBanner(title: "Intelligence Lens", subtitle: "Explain the latest recorded session", arrow: true)
+        }
+        .buttonStyle(.plain)
+        .disabled(atlasPrivacy)
     }
 
     private var hero: some View {
@@ -124,12 +129,14 @@ struct TodayWorkspace: View {
                         .background(.white.opacity(0.12), in: .circle)
                         .accessibilityHidden(true)
                 }
-                Spacer(minLength: 88)
+                Spacer(minLength: 32)
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Account value").font(.subheadline).foregroundStyle(.white.opacity(0.88))
                     Text(kes(data.summary.account))
                         .font(.system(.largeTitle, design: .serif, weight: .bold).leading(.tight))
-                        .monospacedDigit().minimumScaleFactor(0.65).lineLimit(1)
+                        .monospacedDigit().minimumScaleFactor(0.75)
+                        .contentTransition(.numericText())
+                        .animation(reduceMotion || atlasPrivacy ? nil : AtlasDesign.transition, value: data.summary.account)
                 }
                 .accessibilityElement(children: .combine)
                 Text(data.date.map { "Valuation · " + $0 } ?? "Awaiting a recorded valuation")
@@ -226,7 +233,7 @@ struct TodayWorkspace: View {
                         pulseMetric(declining, title: "Declining", color: coral)
                     }
                 }
-                Text("\(paired.count) instruments with comparable quotes" + (sample ? " · Sample data" : ""))
+                Text("\(paired.count) instruments with change on the valuation date" + (sample ? " · Sample data" : ""))
                     .font(.footnote).foregroundStyle(.white.opacity(0.74))
             }
         }

@@ -16,3 +16,7 @@ The passing Node suite covers repository logic and local service fixtures. Live 
 ## On-device assistant evidence checks
 
 The standalone Swift checks in ios/Tests/PortfolioEvidenceChecks.swift passed against the production evidence actor on macOS. Fixtures exercise ticker filtering, pagination through the last trade, missing historical prices, pinned symbols without quotes, exclusion of private receipt text and row IDs, voided journal entries, incomplete performance reports and malformed date-range input. The final Node suite passed all 104 tests, including the new adapter test for 52-week reference data, historical dividends, empty daily coverage and order-book price/quantity pairs. The signed Debug iOS build succeeded. These checks exercise retrieval and data boundaries. They do not measure the quality of a generated answer.
+
+## Renaissance checkpoint
+
+The repository Node regression suite passed all 104 tests. These tests exercise shared financial, server and adapter behavior. The project still has no configured XCTest target for gesture or screen regression coverage.

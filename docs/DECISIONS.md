@@ -8,3 +8,5 @@
 | 2026-11-25 | Track install, launch, sustained execution and screen-level acceptance separately. | Release claims must cite the corresponding evidence in DEVICE_DEPLOYMENT.md and TEST_REPORT.md. |
 
 For on-device assistance, expose paginated evidence tools to Apple Foundation Models. A single large prompt would drop late records when an account outgrows the context window. A session can instead look up exact symbols and dates and follow a continuation offset. Connected performance comes from the ledger calculation already used by Records.
+
+Adopt Nairobi Atlas for native Renaissance screens. Retain native tabs, put financial values above supplementary art and use a shared research lens in Today, Company and Portfolio. See the [design review](renaissance/DESIGN_REVIEW.md) and [visual studies](renaissance/concepts.html).

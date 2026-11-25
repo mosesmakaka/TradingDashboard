@@ -23,3 +23,9 @@ Next session should inspect the installed watchlist workflow first. Capture its 
 ## On-device evidence milestone
 
 Records → AI Assistance now has local lookup for holdings, trades, instruments, price and holdings history, saved pins, attribution, FX, projected dividends, statement reconciliation status, open items, personal activity and cached news. The adapter also exposes available historical dividend records, market index and 52-week references, saved order-book depth, pending orders, unreconciled transactions, account snapshots and portfolio assumptions. Connected accounts also expose journal entries, broker orders, alert rules/events and dated performance reports. Test results are in TEST_REPORT.md. Pending acceptance includes generated answer quality on the iPhone, connected-account tool calls with reviewer credentials and large-account latency.
+
+## Renaissance milestone
+
+Nairobi Atlas now covers the welcome hierarchy, Today edition, company profile, account allocation, Records research entry and AI Assistance. Today, Company and Portfolio prefill editable questions for the same assistant. The company preview exposes dated observations and handles missing prices. The home breadth panel limits observations to its valuation date.
+
+Review the [concepts and selection rationale](renaissance/DESIGN_REVIEW.md). Continue with authenticated, offline and expired-session journeys, the trading journal, notifications, full appearance and accessibility matrices, and physical Instruments measurements before claiming the brief’s 90-point gate.

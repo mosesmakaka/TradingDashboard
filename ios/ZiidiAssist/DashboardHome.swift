@@ -25,6 +25,7 @@ struct DashboardHome: View {
                         NavigationStack {
                             PortfolioOverview(
                                 data: data,
+                                account: account,
                                 source: account.connected ? "Connected account" : account.personal != nil ? "Personal portfolio" : localSource,
                                 recordActivity: account.personal != nil ? { entrySheet = true } : nil
                             )
@@ -38,7 +39,7 @@ struct DashboardHome: View {
                 }.id(account.generation)
             } else {
                 ZStack {
-                    LinearGradient(colors: [Color.teal.opacity(0.23), Color(uiColor: .systemBackground)],
+                    LinearGradient(colors: [ZiidiStyle.tint.opacity(0.13), ZiidiStyle.canvas],
                                    startPoint: .topLeading, endPoint: .bottomTrailing).ignoresSafeArea()
                     ScrollView {
                         VStack(alignment: .leading, spacing: 16) {
@@ -48,11 +49,10 @@ struct DashboardHome: View {
                                 .clipped().clipShape(.rect(cornerRadius: 18))
                                 .accessibilityHidden(true)
                             Text("Ziidi Assist")
-                                .font(.system(.largeTitle, design: .rounded).bold())
+                                .font(AtlasDesign.title)
                                 .accessibilityAddTraits(.isHeader)
                             Text("Track your Nairobi Securities Exchange holdings, cash and recorded prices.")
                                 .foregroundStyle(.secondary)
-                            Divider()
                             if account.connected {
                                 Button("Reload portfolio", systemImage: "arrow.clockwise") { Task { await refresh() } }
                                     .buttonStyle(.glassProminent)
@@ -248,6 +248,9 @@ private struct AccountScreen: View {
 
 private struct PortfolioOverview: View {
     let data: Dashboard
+    let account: AccountConnection
+    @AppStorage("privacyMode") private var atlasPrivacy = false
+    @State private var allocationAngle: Double?
     let source: String
     let recordActivity: (() -> Void)?
     @State private var currency = "KES"
@@ -316,27 +319,30 @@ private struct PortfolioOverview: View {
 
             if data.summary.account > 0, data.summary.cash >= 0 {
                 Section("Account allocation") {
-                    Chart {
-                        ForEach(data.rows.filter { $0.val > 0 }) { row in
-                            SectorMark(angle: .value("Value", row.val), innerRadius: .ratio(0.67), angularInset: 2)
-                                .foregroundStyle(by: .value("Asset", row.ticker))
-                        }
-                        if data.summary.cash > 0 {
-                            SectorMark(angle: .value("Value", data.summary.cash), innerRadius: .ratio(0.67), angularInset: 2)
-                                .foregroundStyle(by: .value("Asset", "Cash"))
-                        }
+                    if atlasPrivacy {
+                        Label("Allocation hidden", systemImage: "eye.slash")
+                    } else {
+                        allocationChart
                     }
-                    .frame(height: 160)
-                    DisclosureGroup("Allocation values") {
-                        ForEach(data.rows) { row in
-                            LabeledContent(row.ticker, value: weight(row.val))
+                    if !atlasPrivacy {
+                        DisclosureGroup("Allocation values") {
+                            ForEach(data.rows) { row in
+                                LabeledContent(row.ticker, value: weight(row.val))
+                            }
+                            LabeledContent("Cash", value: weight(data.summary.cash))
                         }
-                        LabeledContent("Cash", value: weight(data.summary.cash))
                     }
                 }
             }
 
             Section("Analysis") {
+                NavigationLink {
+                    AssistantScreen(account: account, data: data,
+                        initialQuestion: "Where is my account concentrated? Compare account equity and invested holdings denominators and identify any estimated valuations.")
+                } label: {
+                    Label("Review concentration", systemImage: "scope")
+                }
+                .disabled(atlasPrivacy)
                 NavigationLink {
                     WaterfallScreen(data: data)
                 } label: {
@@ -361,6 +367,34 @@ private struct PortfolioOverview: View {
         .scrollContentBackground(.hidden)
         .background(ZiidiStyle.canvas.ignoresSafeArea())
         .navigationTitle("Portfolio")
+    }
+
+    private var allocationChart: some View {
+        let holdings = data.rows.filter { $0.val > 0 }.map { (ticker: $0.ticker, value: $0.val) }
+        let slices = holdings + (data.summary.cash > 0 ? [(ticker: "Cash", value: data.summary.cash)] : [])
+        let selected = allocationAngle.flatMap { angle in
+            var upper = 0.0
+            return slices.first { slice in
+                upper += slice.value
+                return angle <= upper
+            }
+        }
+        return VStack(alignment: .leading, spacing: 8) {
+            Chart(slices, id: \.ticker) { slice in
+                SectorMark(angle: .value("Market value", slice.value), innerRadius: .ratio(0.72), angularInset: 2)
+                    .foregroundStyle(by: .value("Asset", slice.ticker))
+                    .opacity(selected == nil || selected?.ticker == slice.ticker ? 1 : 0.35)
+            }
+            .chartAngleSelection(value: $allocationAngle)
+            .chartLegend(.hidden)
+            .frame(height: 160)
+            .accessibilityLabel("Account allocation including cash")
+            if let selected {
+                LabeledContent(selected.ticker, value: weight(selected.value)).monospacedDigit()
+            } else {
+                Text("Select a segment to see its share of account value.").font(.footnote).foregroundStyle(.secondary)
+            }
+        }
     }
 
     private var summaryCard: some View {
