@@ -21,7 +21,18 @@ function dashboardModel(portfolioJSON, pricesJSON) {
             history:market.map(s => ({date:s.date, value:s.quotes?.[ticker]?.price ?? null})), date:hasQuote ? (quote.asOf || latest.date) : watch[ticker]?.asOf};
     });
     const dividends = latest.date ? c.dividendCalendar(rows,stocks,p.trades,latest.date,6,p.assumptions?.withholdingTaxPct ?? 5).upcoming : [];
-    return JSON.stringify({fx: prices.fx?.kesPer || {}, fxDate: prices.fx?.asOf, summary,rows,realized,date:latest.date,source:latest.source,fees:fees.totalFees,
+    const reference = [...symbols].map(ticker => {
+        const {lo52, hi52, chg6m} = stocks[ticker] || {};
+        return {ticker, lo52, hi52, chg6m};
+    });
+    const pastDividends = Object.entries(stocks).flatMap(([ticker, stock]) =>
+        (Array.isArray(stock?.dividends) ? stock.dividends.filter(Boolean) : []).map(({ex, pay, amount}) => ({ticker, ex, pay, amount})));
+    const book = p.orderBook || {};
+    const depth = ["bids", "offers"].flatMap(side => (Array.isArray(book[side]) ? book[side] : []).filter(Array.isArray).map(level =>
+        ({ticker: book.ticker, capturedAt: book.capturedAt, side, price: level[0], qty: level[1]})));
+    const localEvidence = {dayChange: c.dayChange(rows), reference, pastDividends, depth, marketIndex: prices.index, assumptions: p.assumptions,
+        unfilled: p.unfilledOrders, unreconciled: p.unreconciled, appSnapshots: p.appSnapshots};
+    return JSON.stringify({localEvidence, fx: prices.fx?.kesPer || {}, fxDate: prices.fx?.asOf, summary,rows,realized,date:latest.date,source:latest.source,fees:fees.totalFees,
         trades:fees.rows.reverse(), instruments, daily:c.dailyComparisons(p.trades,market),
         statements:(p.mpesaImports || []).map(r=>({id:r.id,date:r.date,description:r.description,amountMinor:r.amountMinor,status:r.reconciliation?.status || "pending"})), dividends, waterfall:c.waterfall(rows,summary), openItems:p.openItems || []});
 }

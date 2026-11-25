@@ -12,3 +12,7 @@
 | Native test coverage | The shared scheme has no configured XCTest target. No native UI, VoiceOver, Instruments or screenshot acceptance result was obtained in this run. |
 
 The passing Node suite covers repository logic and local service fixtures. Live passkey authentication, performance on large accounts, privacy masking across routes, widget rendering and public distribution signing still need independent verification.
+
+## On-device assistant evidence checks
+
+The standalone Swift checks in ios/Tests/PortfolioEvidenceChecks.swift passed against the production evidence actor on macOS. Fixtures exercise ticker filtering, pagination through the last trade, missing historical prices, pinned symbols without quotes, exclusion of private receipt text and row IDs, voided journal entries, incomplete performance reports and malformed date-range input. The final Node suite passed all 104 tests, including the new adapter test for 52-week reference data, historical dividends, empty daily coverage and order-book price/quantity pairs. The signed Debug iOS build succeeded. These checks exercise retrieval and data boundaries. They do not measure the quality of a generated answer.

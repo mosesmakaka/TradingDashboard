@@ -37,6 +37,8 @@ struct Dashboard: Decodable {
     let dividends: [Dividend]
     let openItems: [Item]
 
+    private(set) var evidenceJSON: Data?
+
     static func load(_ portfolio: Data, _ prices: Data) throws -> Dashboard {
         guard let js = JSContext() else { throw AppFailure("Calculation engine unavailable.") }
         for file in ["calc", "market-history", "DashboardAdapter"] {
@@ -46,7 +48,10 @@ struct Dashboard: Decodable {
         let args = [String(decoding: portfolio, as: UTF8.self), String(decoding: prices, as: UTF8.self)]
         let result = js.objectForKeyedSubscript("dashboardModel")?.call(withArguments: args)
         guard js.exception == nil, let json = result?.toString() else { throw AppFailure("The portfolio or price data could not be read.") }
-        return try JSONDecoder().decode(Dashboard.self, from: Data(json.utf8))
+        let bytes = Data(json.utf8)
+        var dashboard = try JSONDecoder().decode(Dashboard.self, from: bytes)
+        dashboard.evidenceJSON = bytes
+        return dashboard
     }
 }
 

@@ -9,3 +9,9 @@ QuoteWidget is a separate target. WidgetWatchlist writes a saved snapshot to the
 worker.mjs provides the hosted Cloudflare entry point. server.js provides a Node entry point. Shared scripts implement historical accounting, research, mobile authentication, M-Pesa reconciliation and order monitoring. migrations/ holds database migrations. See API_CONTRACTS.md for client boundaries.
 
 The working tree also contains in-progress Swift service and security files. Inclusion in the folder does not establish target membership or use by the running application.
+
+## On-device portfolio assistance
+
+Dashboard.load retains the adapter’s normalized JSON in memory. Each submitted question creates a new PortfolioEvidence actor and Foundation Models session. The actor takes a snapshot of the selected portfolio, pinned tickers, local ledger and cached publisher headlines. It filters and pages named sections. Tool output uses an allowlist of fields. M-Pesa descriptions, receipt identifiers and device tokens are excluded. No transcript or evidence index is written to disk.
+
+Connected sessions can read historical journal and monitor records and request an exact-period performance report. The account-generation check prevents a previous assistant session from fetching records for a newly selected account. Cached connected responses expire with the question. The separate Dashboard AI option still uses the existing hosted assistant.

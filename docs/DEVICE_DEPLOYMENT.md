@@ -16,3 +16,5 @@ CoreDevice identified one connected iPhone 15 Pro. The signed application instal
 Inspect Today, Portfolio, Market and Records on device. Pin an instrument, add each supported widget family on the Home Screen, open the watchlist deep link and disable sharing. Exercise authenticated flows with a dedicated account. Capture sanitized screenshots and measure launch time and scrolling with Instruments. Distribution signing and App Store submission are separate release milestones.
 
 Both generated signing entitlement inputs contain the expected App Group. An on-device group-directory listing failed with CoreDevice StreamingAction error 3. The widget’s actual rendered contents remain unverified.
+
+On 2026-11-25 the final on-device evidence build installed and launched successfully on the connected iPhone 15 Pro using CoreDevice. The signed build includes both evidence tools and the updated adapter. Model generation on the physical phone and authenticated account lookups were not exercised during this deployment.

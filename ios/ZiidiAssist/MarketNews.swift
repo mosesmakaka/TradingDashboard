@@ -124,6 +124,10 @@ actor NewsDesk {
     static let shared = NewsDesk()
     private var cache: [NewsSource: (Date, [NewsItem])] = [:]
 
+    var cachedHeadlines: [NewsItem] {
+        cache.values.flatMap { $0.1 }.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+    }
+
     func headlines(force: Bool = false) async -> Edition {
         let needed = NewsSource.allCases.filter { source in
             force || cache[source].map { Date().timeIntervalSince($0.0) >= 900 } ?? true
