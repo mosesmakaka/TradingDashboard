@@ -31,3 +31,5 @@ A daily Worker cron fetches six fixed investor relations pages and the Capital M
 The native app restores the server-issued session cookie from device-only Keychain storage into its ephemeral URL session. Logout and server rejection clear the stored credential. A fresh mobile exchange receives a 30-day session. Browser sessions retain their existing lifetime. Returning visitors can reuse a valid browser session or explicitly choose a different account.
 
 Foundation Models tool arguments use explicit Foundation Models schemas. The tool names, section arguments, pagination and account checks remain in the same evidence tools.
+
+Central Intelligence has Market, Disclosures and Sources views backed by a single public edition. The iPhone caches the last valid public edition and falls back to its dated portfolio quotes for market breadth. MetalKit draws three mesh scenes on demand with a shared pipeline and buffers. The research controls and evidence remain native SwiftUI views. On-device questions receive a bounded copy of indexed issuer metadata through the evidence lookup.

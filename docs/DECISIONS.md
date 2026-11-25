@@ -19,3 +19,5 @@ For client growth, add first-run goal choice, sample-first discovery, private ac
 Use the existing Worker and D1 binding for the first issuer intelligence service. The cron has fixed source URLs. Index source links and apply deterministic price analysis before introducing financial statement extraction. Bundle verified issuer marks to remove dependence on a favicon service.
 
 Explicit Foundation Models argument schemas keep the same evidence tool interface and remove the build dependency on the Foundation Models macro plugin. Include the privacy and quote model definitions the native screens require in the committed device source.
+
+Keep Metal geometry independent of private financial figures and let native SwiftUI own navigation, accessibility and evidence. Retain source coverage and disclosure activity in the existing edition to preserve compatibility with earlier clients and D1 deployments.

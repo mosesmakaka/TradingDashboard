@@ -50,3 +50,7 @@ Today, Portfolio, Market and Records wire refresh at their scrollable screens. T
 Production activation requires Cloudflare access and a successful scheduled run. Safaricom returned HTTP 403 during an issuer probe and Equity returned a challenge page. Both sources may display unavailable until an accessible official endpoint is confirmed. The first release indexes disclosures and computes market indicators. Verified PDF financial extraction, company metric comparisons, broader issuer logo coverage and phone acceptance remain open.
 
 The feedback build was installed and launched on the iPhone 15 Pro from committed source at 7b1f336. See DEVICE_DEPLOYMENT.md for the signing path and TEST_REPORT.md for verification. The next phone acceptance pass covers refresh, remembered sign-in and the company research panels.
+
+## Metal research and issuer intelligence
+
+Today and Market open Central Intelligence. Company profiles open the disclosure view scoped to their symbol. Three interactive Metal scenes accompany the market study, disclosure activity and source coverage. The native app can show a cached edition and a local market study, including explicitly labeled samples. The on-device assistant can look up indexed disclosure links. Source activity and coverage changes are ready for Worker deployment. Live ingestion and physical gesture acceptance remain open.

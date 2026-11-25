@@ -11,3 +11,5 @@ Ship an understandable local portfolio experience alongside authenticated accoun
 For client growth, let prospective investors understand the product before account setup, personalize their first useful route, and make trusted invitations and privacy-safe market sharing easy. Growth claims require cohort measurement and App Store experiments; the product must never expose private holdings to create a sharing loop.
 
 Market research should bring official issuer disclosures and regulator research into the company workflow. Show provenance, discovery times and coverage gaps alongside observations.
+
+Central Intelligence should make it easy to find what changed, see how much of the market is covered, and move from a source link to an evidence question.

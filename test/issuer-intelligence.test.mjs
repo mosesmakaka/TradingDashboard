@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { curateLinks, studyMarket, readIntelligence } from "../scripts/issuer-intelligence.mjs";
+import { curateLinks, studyMarket, readIntelligence, reconcileDisclosures, summarizeCoverage } from "../scripts/issuer-intelligence.mjs";
 
 test("issuer curation keeps dated labels, rejects unrelated domains and deduplicates document URLs", () => {
   const page = "https://www.example.com/investors";
@@ -30,4 +30,39 @@ test("market breadth uses the paired population and omits unpaired and source-sw
   assert.equal(study.quoteDate, latest);
   assert.deepEqual([study.comparableSymbols, study.rising, study.falling, study.unchanged, study.unusual], [3, 1, 1, 1, 0]);
   assert.equal(await readIntelligence({ prepare: () => ({ bind: () => ({ first: async () => null }) }) }), null);
+});
+
+test("issuer activity distinguishes a first scan, a new link and a revised title", () => {
+  const previous = "2026-11-24T15:00:00.000Z";
+  const today = "2026-11-25T15:00:00.000Z";
+  const earlier = { url: "https://issuer.example/annual", title: "Annual Report", category: "Annual report" };
+  const revised = { ...earlier, title: "Annual Report (amended)" };
+  const added = { ...earlier, url: "https://issuer.example/half-year" };
+  const baseline = reconcileDisclosures([earlier], null, "ISS", previous);
+  assert.deepEqual(baseline.activity, []);
+  const next = reconcileDisclosures([revised, added], { lastSuccessAt: previous, ...baseline }, "ISS", today);
+  assert.deepEqual(next.activity.map(item => item.change), ["retitled", "added"]);
+  assert.equal(next.documents[0].firstIndexedAt, previous);
+  assert.equal(next.documents[1].firstIndexedAt, today);
+  assert.deepEqual(summarizeCoverage([{ status: "indexed" }, { status: "stale" }, { status: "unavailable" }]),
+    { monitored: 3, indexed: 1, retained: 1, unavailable: 1 });
+});
+
+test("market study excludes sample and local marks and reports anomaly coverage separately", () => {
+  const archive = [
+    ...Array.from({ length: 12 }, (_, i) => {
+      const date = "2026-11-" + String(i + 1).padStart(2, "0");
+      return { date, source: "Direct quotes", quotes: {
+        WIDE: { price: 30 + i + (i % 2), asOf: date },
+        FLAT: { price: 10, asOf: date }
+      } };
+    }),
+    { date: "2026-11-20", source: "Synthetic demonstration quotes", quotes: { TEST: { price: 3 } } },
+    { date: "2026-11-21", source: "Personal ledger", quotes: { TEST: { price: 4 } } }
+  ];
+  const result = studyMarket(archive);
+  assert.equal(result.quoteDate, "2026-11-12");
+  assert.equal(result.comparableSymbols, 2);
+  assert.equal(result.scoredSymbols, 1);
+  assert.deepEqual(result.quoteSources, ["Direct quotes"]);
 });

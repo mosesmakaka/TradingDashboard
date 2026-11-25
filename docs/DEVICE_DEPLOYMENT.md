@@ -34,3 +34,7 @@ The new build has no recorded physical installation. Verify Today pull to refres
 ### Physical installation on 2026-11-25
 
 Xcode 26.5 built the iPhone app and widget from committed source at 7b1f336. The standard signed build stalled, so the asset catalog was compiled with Xcode's actool and the two Debug bundles were signed separately with the existing Apple Development profiles and the project's Debug entitlements. Signature verification passed. CoreDevice installed and launched Ziidi Assist on the iPhone 15 Pro. A separate process query confirmed that it was running. In-app refresh, sign-in and the live issuer feed were outside this launch check.
+
+## Metal research build
+
+Xcode built the Metal research milestone for iPhone. The development signatures for the app and widget passed strict verification. CoreDevice listed the paired iPhone 15 Pro as unavailable during this checkpoint. The physical verification path is Today or Market, Central Intelligence, section selection, rotation buttons and horizontal drag, then Reduce Motion and VoiceOver. Source refresh requires the hosted Worker edition.

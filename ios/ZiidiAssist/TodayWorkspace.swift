@@ -63,7 +63,11 @@ struct TodayWorkspace: View {
                     Text(status).font(.footnote).foregroundStyle(.secondary)
                 }
                 lens
-                IssuerResearchPanel()
+                NavigationLink {
+                    CentralIntelligenceView(report: data.alphaRadar)
+                } label: {
+                    actionLabel("Central Intelligence", icon: "cube.transparent", subtitle: "Market breadth, issuer disclosures and source coverage")
+                }
                 TodayCompiledCard(account: account)
                 if account.connected {
                     VStack(spacing: 10) {

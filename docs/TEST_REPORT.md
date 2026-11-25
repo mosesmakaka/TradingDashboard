@@ -44,3 +44,7 @@ A fixture run in the local Workerd runtime exercised the packaged Worker end to 
 ## Signed iPhone launch verification
 
 The clean source build exposed missing privacy and quote model definitions, a dated chart selection compile error, and a Foundation Models macro plugin failure. Commits ad87ccf and 7b1f336 resolve those build issues. Xcode 26.5 compiled the app and widget, and the separately compiled asset catalog was assembled before development signing. Strict signature verification, physical installation, launch and a separate process query passed. This check establishes startup on the iPhone 15 Pro.
+
+## Metal and Central Intelligence verification
+
+Xcode 26.5 completed the iPhone Debug compile using the previously documented separate asset and signing path. The Mac Metal runtime compiled the embedded shader and created a pipeline with the specified color and depth attachments. Four issuer intelligence regression checks passed. Wrangler packaged the Worker in a dry run. A local Workerd and D1 fixture verified initial indexing, additions, retitled links and retained activity after a source failure. The shader check establishes pipeline creation. It does not exercise the finished iPhone view, its gestures or accessibility settings.

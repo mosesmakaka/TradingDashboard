@@ -11,10 +11,11 @@ actor PortfolioEvidence {
     private let pins: Set<String>
     private let personal: [Row]
     private let news: [Row]
+    private let disclosures: [Row]
     private let fetch: @Sendable (Remote) async throws -> Data
     private var fetched: [Remote: Row] = [:]
 
-    init(snapshot: Data, pins: Set<String>, personal: Data, news: [[String: String]],
+    init(snapshot: Data, pins: Set<String>, personal: Data, news: [[String: String]], disclosures: [[String: String]] = [],
          fetch: @escaping @Sendable (Remote) async throws -> Data) throws {
         guard let dashboard = try JSONSerialization.jsonObject(with: snapshot) as? Row else {
             throw CocoaError(.coderReadCorrupt)
@@ -23,6 +24,7 @@ actor PortfolioEvidence {
         self.pins = pins
         self.personal = try JSONSerialization.jsonObject(with: personal) as? [Row] ?? []
         self.news = news
+        self.disclosures = disclosures
         self.fetch = fetch
     }
 
@@ -85,6 +87,7 @@ actor PortfolioEvidence {
         case "openItems": return (rows("openItems"), "title detail status")
         case "localLedger": return (Array(personal.reversed()), "date kind symbol shares amount fee")
         case "news": return (news, "publisher title published url")
+        case "issuerDisclosures": return (disclosures, "ticker issuer title category url indexed lastIndexed status")
         case "fx":
             let rates = snapshot["fx"] as? Row ?? [:]
             return (rates.keys.sorted().map { ["currency": $0, "kesPerUnit": rates[$0]!, "date": snapshot["fxDate"] ?? NSNull()] }, "currency kesPerUnit date")
@@ -122,8 +125,13 @@ actor PortfolioEvidence {
             }
             var safe = Row()
             for key in keys {
-                if let string = row[key] as? String { safe[key] = String(string.prefix(240)) }
-                else if let value = row[key] { safe[key] = value }
+                if let string = row[key] as? String {
+                    if section == "issuerDisclosures", key == "url" {
+                        if string.utf8.count <= 1024 { safe[key] = string }
+                    } else {
+                        safe[key] = String(string.prefix(240))
+                    }
+                } else if let value = row[key] { safe[key] = value }
             }
             if !search.isEmpty && !safe.values.contains(where: { String(describing: $0).localizedCaseInsensitiveContains(search) }) { continue }
             defer { matched += 1 }
@@ -134,8 +142,10 @@ actor PortfolioEvidence {
             size += bytes.count
         }
         let end = min(matched, start + min(page.count, Int.max - start))
-        let result: Row = ["section": section, "source": snapshot["source"] ?? NSNull(),
-                           "asOf": snapshot["date"] ?? NSNull(), "matched": matched, "rows": page,
+        let sectionSource: Any = section == "issuerDisclosures" ? "Issuer disclosure index" : (snapshot["source"] ?? NSNull())
+        let sectionDate: Any = section == "issuerDisclosures" ? NSNull() : (snapshot["date"] ?? NSNull())
+        let result: Row = ["section": section, "source": sectionSource,
+                           "asOf": sectionDate, "matched": matched, "rows": page,
                            "nextOffset": end < matched ? end as Any : NSNull()]
         return String(decoding: try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]), as: UTF8.self)
     }
@@ -147,7 +157,7 @@ struct LookupPortfolio: Tool {
     let evidence: PortfolioEvidence
 
     let parameters = GenerationSchema(type: GeneratedContent.self, properties: [
-        .init(name: "section", description: "One of holdings, trades, instruments, watchlist, priceHistory, holdingsHistory, attribution, projectedDividends, statements, openItems, localLedger, news, fx, journal, orders, rules, events, dayChange, marketIndex, reference, assumptions, pastDividends, depth, unfilled, unreconciled, appSnapshots.", type: String.self),
+        .init(name: "section", description: "One of holdings, trades, instruments, watchlist, priceHistory, holdingsHistory, attribution, projectedDividends, statements, openItems, localLedger, news, issuerDisclosures, fx, journal, orders, rules, events, dayChange, marketIndex, reference, assumptions, pastDividends, depth, unfilled, unreconciled, appSnapshots.", type: String.self),
         .init(name: "ticker", description: "Exact ticker for symbol-based sections. Required for priceHistory. Omit for all rows.", type: String?.self),
         .init(name: "search", description: "Optional text, date prefix or company name.", type: String?.self),
         .init(name: "offset", description: "Zero-based offset. Omit for the first page.", type: Int?.self)
