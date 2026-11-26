@@ -63,8 +63,8 @@ The separate Worker is live and has a scheduled collector, dedicated database, i
 
 The logo catalog covers 65 company counters from the CMA September 2026 table and Quick Mart's November listing announcement. Public endpoints expose the catalog and its PNG assets. iOS consumes the catalog through the existing research edition. Follow the artwork update procedure in [Central Intelligence](../central-intelligence/README.md) for future listings and rebrands.
 
-The 65 PNGs were seeded to the dedicated Cloudflare D1 database. The production Worker still runs the previous release. Automatic review rejected the Worker update because production deployment authorization was unverified.
+The 65 PNGs are stored in the dedicated Cloudflare D1 database. The production Worker serving the new logo routes was deployed on 2026-11-26. All 65 live PNG responses matched the source-controlled assets.
 
 ## Company event research
 
-The API recognizes issuer names across the full roster and derives sourced event groups for deals, corporate actions and results. Clients can ask for one issuer, one event type or a bounded list across the roster. Public rollout awaits production deployment authorization.
+The API recognizes issuer names across the full roster and derives sourced event groups for deals, corporate actions and results. Clients can ask for one issuer, one event type or a bounded list across the roster. The event endpoint is live. The 2026-11-26 production edition returned three groups, and the filtered KCB request returned a matching group.
