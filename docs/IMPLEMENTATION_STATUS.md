@@ -72,3 +72,5 @@ The API recognizes issuer names across the full roster and derives sourced event
 ## Native Central Intelligence connection
 
 Today loads the public edition on entry. Central Intelligence exposes company events with source evidence, search, publisher status and the public quote screener. Company pages open ticker-scoped research. The live Swift contract check decoded events, search, publisher status and logo metadata. The public screener is wired and currently reports that comparable quotes are unavailable.
+
+The signed native research build was installed and launched on the physical iPhone 15 Pro on 2026-11-26. The app fetched and cached the production Central Intelligence edition with all 65 available company logos.

@@ -70,3 +70,5 @@ The app's Swift HTTP client ran against production on 2026-11-26. It decoded thr
 The final generic iOS Debug build passed with signing and asset catalog compilation disabled. The research SwiftUI panels also passed an iOS SDK type check.
 
 The final Intel iOS Simulator Debug build passed with the app assets and widget included. Simulator launch could not be verified. The isolated iPhone 17 Pro simulator stalled during LaunchServices data migration on two boot attempts and app installation returned a simulator service error.
+
+The physical iPhone Debug build succeeded with signing and app asset compilation enabled. Strict bundle signature verification passed. CoreDevice confirmed installation, launch and a running process on the iPhone 15 Pro. A fresh public cache written after launch decoded as a production Central Intelligence edition dated 06:15 UTC with 65 available logo entries. This verified the on-device edition fetch. The individual research controls were not exercised on the phone.

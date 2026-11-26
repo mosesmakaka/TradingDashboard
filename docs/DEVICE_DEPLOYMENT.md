@@ -49,4 +49,4 @@ The iOS Debug build succeeded against the new optional catalog field and listing
 
 ## Native Central Intelligence connection
 
-The updated app and widget compiled for generic iOS from an isolated source snapshot with signing and asset catalog compilation disabled. Physical acceptance still requires a signed installation and opening Central Intelligence from Today, Market and a company listing. Check event filtering, source links, evidence search and the screener's unavailable state.
+On 2026-11-26 Xcode built and development-signed the app and widget from committed source at `688a02e`, including the asset catalog. CoreDevice installed and launched the build on the connected iPhone 15 Pro and confirmed the process was running. The app wrote a fresh public research cache containing a Central Intelligence edition and 65 available company logos. Physical interaction checks remain open for event filtering, source links, evidence search and the screener.
