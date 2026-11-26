@@ -1,3 +1,5 @@
+import { researchEvents } from "./events.mjs";
+import { logoDirectory, serveLogo } from "./logos.mjs";
 import { researchCompany, researchStatus, searchResearch } from "./research.mjs";
 import marketData from "../scripts/market-data.js";
 import marketHistory from "../public/js/market-history.js";
@@ -170,6 +172,13 @@ export default {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/healthz") return json({ ok: true, service, version: 1 });
     try {
+      if (request.method === "GET" && url.pathname === "/v1/logos") {
+        return json(logoDirectory(url.origin), 200, true);
+      }
+      const logo = /^\/v1\/logos\/([A-Z0-9.-]{1,12})\.png$/.exec(url.pathname);
+      if (logo && (request.method === "GET" || request.method === "HEAD")) {
+        return await serveLogo(logo[1], env.DB, request) ?? json({ error: "Logo unavailable." }, 404);
+      }
       if (url.pathname === "/internal/index" && request.method === "POST" &&
           await authorized(request, env.CENTRAL_REFRESH_TOKEN)) {
         const edition = await refreshEdition(env);
@@ -177,7 +186,7 @@ export default {
           publisherCount: edition.news.feeds.filter(feed => feed.status === "indexed").length,
           briefStatus: edition.brief.status, quoteStatus: edition.market.status });
       }
-      if (request.method !== "GET" || !/^\/v1\/(?:edition|news|market|brief|deals|status|search|screen|companies(?:\/[A-Z0-9.\-]{1,12})?)$/.test(url.pathname)) {
+      if (request.method !== "GET" || !/^\/v1\/(?:edition|news|market|brief|deals|events|status|search|screen|companies(?:\/[A-Z0-9.\-]{1,12})?)$/.test(url.pathname)) {
         return json({ error: "Endpoint unavailable." }, 404);
       }
       const edition = await load(env.DB, editionKey);
@@ -186,7 +195,12 @@ export default {
       const { checkedAt, news, market, brief, signals, companies } = edition;
       const metadata = { service, checkedAt };
       switch (url.pathname) {
-      case "/v1/edition": return json(edition, 200, true);
+      case "/v1/edition": return json({ ...edition, logoDirectory: logoDirectory(url.origin) }, 200, true);
+      case "/v1/events": {
+        const result = researchEvents(edition, url.searchParams);
+        return result ? json({ ...metadata, ...result }, 200, true)
+          : json({ error: "Invalid event filters." }, 400);
+      }
       case "/v1/search": {
         const found = searchResearch(edition, url.searchParams);
         return found ? json({ ...metadata, ...found }, 200, true)

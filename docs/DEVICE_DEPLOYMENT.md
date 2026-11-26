@@ -42,3 +42,7 @@ Xcode built the Metal research milestone for iPhone. The development signatures 
 ## Standalone research API handoff
 
 The iPhone Debug compile passed with the separate research origin and new news and company media consumers. The updated app has no recorded physical install in this milestone. The public service is reachable independently of the phone.
+
+## NSE logo directory
+
+The iOS Debug build succeeded against the new optional catalog field and listing-mark lookup. The compile ran from a clean source snapshot with code signing and asset-catalog compilation disabled. Physical installation and rendering verification remain open.

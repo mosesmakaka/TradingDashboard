@@ -71,3 +71,5 @@ Today uses a solid canvas, an editorial photo, up to three attributed publisher 
 Central Intelligence pairs each research section with a Metal mesh. Market shows a faceted prism, Disclosures shows overlapping cards, and Sources shows stacked layers. A horizontal drag and labeled rotation buttons change the view angle. Reduce Motion keeps the scene static and all research controls available. A Canvas illustration appears when the GPU pipeline is unavailable. Colors and geometry carry no financial meaning. Dated counts, readable links and source status carry the evidence.
 
 Company and listing surfaces use research API artwork when present and retain their local artwork fallbacks. Briefing points link to cited sources. Deal cards identify publisher headlines or issuer index entries so readers can inspect the underlying evidence.
+
+NSE listing marks use aspect-fit company artwork from the Central Intelligence logo catalog. The existing listing tile provides padding for wide wordmarks and uses its bundled mark or ticker when the image is unavailable.

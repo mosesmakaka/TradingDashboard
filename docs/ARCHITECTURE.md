@@ -35,3 +35,11 @@ Foundation Models tool arguments use explicit Foundation Models schemas. The too
 Central Intelligence has Market, Disclosures and Sources views backed by a single public edition. The iPhone caches the last valid public edition and falls back to its dated portfolio quotes for market breadth. MetalKit draws three mesh scenes on demand with a shared pipeline and buffers. The research controls and evidence remain native SwiftUI views. On-device questions receive a bounded copy of indexed issuer metadata through the evidence lookup.
 
 Central Intelligence is now a standalone Worker and D1 deployment under central-intelligence. It collects issuer disclosures, company imagery and publisher RSS independently of the authenticated dashboard. The iPhone uses the research hostname for editions, logo metadata and news. Private account access and local accounting remain separate. The public AI job accepts scheduled evidence only and can reserve one model attempt per UTC day.
+
+## Company logo directory
+
+A roster and an attributed artwork manifest are versioned with Central Intelligence. The standalone Worker serves normalized PNG bytes from its dedicated D1 database. The public catalog is independent of research indexing. The Worker attaches it to editions at read time, so the existing iPhone cache can carry logo metadata without rebuilding an edition.
+
+## Company event research
+
+Ticker recognition uses the company roster, issuer aliases and explicit cashtags. News ingestion, search, company dossiers and the event index reuse this matching. The event endpoint derives recent groups from the stored edition, including original feed articles for attribution and issuer index signals for disclosures. It introduces no external provider or additional database table.

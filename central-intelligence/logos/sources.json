@@ -1,0 +1,327 @@
+{
+  "ABSA": {
+    "kind": "issuer_site",
+    "page": "https://www.absabank.co.ke/",
+    "asset": "https://www.absabank.co.ke/content/dam/kenya/absa/logos/absa-logo-bg.png"
+  },
+  "AMAC": {
+    "kind": "issuer_site",
+    "page": "https://amacplc.com/",
+    "asset": "https://amacplc.com/assets/img/logo.png"
+  },
+  "ARM": {
+    "kind": "issuer_filing",
+    "page": "https://secure.comp-rite.co.ke/Frontend/Downloads/ARM%20Cement%20151123.pdf#page=1",
+    "asset": "https://secure.comp-rite.co.ke/Frontend/Downloads/ARM%20Cement%20151123.pdf"
+  },
+  "BAMB": {
+    "kind": "issuer_site",
+    "page": "https://bamburigroup.com/",
+    "asset": "https://bamburigroup.com/wp-content/uploads/2025/02/Bamburi-Cement-Logo-Centered.jpg"
+  },
+  "BAT": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-BAT/",
+    "asset": "https://s3-symbol-logo.tradingview.com/british-american-tobacco--600.png"
+  },
+  "BKG": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-BKG/",
+    "asset": "https://s3-symbol-logo.tradingview.com/bk-group-plc.svg"
+  },
+  "BOC": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-BOC/",
+    "asset": "https://s3-symbol-logo.tradingview.com/boc-ltd-kenya--600.png"
+  },
+  "BRIT": {
+    "kind": "issuer_site",
+    "page": "https://ke.britam.com/",
+    "asset": "https://ke.britam.com/templates/cassiopeia/images/logo.png"
+  },
+  "CABL": {
+    "kind": "issuer_site",
+    "page": "https://eacables.com/",
+    "asset": "https://media.base44.com/images/public/6a2a6b4e583106a3adadebfd/e0965a87d_logo.png/v1/fit/w_180,h_180/e0965a87d_logo.png"
+  },
+  "CARB": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-CARB/",
+    "asset": "https://s3-symbol-logo.tradingview.com/carbacid-investments.svg"
+  },
+  "CGEN": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-CGEN/",
+    "asset": "https://s3-symbol-logo.tradingview.com/car-and-general.svg"
+  },
+  "CIC": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-CIC/",
+    "asset": "https://s3-symbol-logo.tradingview.com/cic-insurance.svg"
+  },
+  "COOP": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-COOP/",
+    "asset": "https://s3-symbol-logo.tradingview.com/the-co-operative-bank.svg"
+  },
+  "CRWN": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-CRWN/",
+    "asset": "https://s3-symbol-logo.tradingview.com/crown-paints-kenya.svg"
+  },
+  "CTUM": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-CTUM/",
+    "asset": "https://s3-symbol-logo.tradingview.com/centum-investment.svg"
+  },
+  "DCON": {
+    "kind": "issuer_filing",
+    "page": "https://annualreport.cma.or.ke/media/COMMERCIAL%20AND%20SERVICES/Decons%20%28East%20Africa%29%20Plc/documents/2016.pdf#page=1",
+    "asset": "https://annualreport.cma.or.ke/media/COMMERCIAL%20AND%20SERVICES/Decons%20%28East%20Africa%29%20Plc/documents/2016.pdf"
+  },
+  "DTK": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-DTK/",
+    "asset": "https://s3-symbol-logo.tradingview.com/diamond-trust-bank-kenya.svg"
+  },
+  "EABL": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-EABL/",
+    "asset": "https://s3-symbol-logo.tradingview.com/east-african-breweries.svg"
+  },
+  "EGAD": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-EGAD/",
+    "asset": "https://s3-symbol-logo.tradingview.com/eaagads.svg"
+  },
+  "EQTY": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-EQTY/",
+    "asset": "https://s3-symbol-logo.tradingview.com/equity-group-holdings.svg"
+  },
+  "EVRD": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-EVRD/",
+    "asset": "https://s3-symbol-logo.tradingview.com/eveready-east-africa--600.png"
+  },
+  "FMLY": {
+    "kind": "issuer_site",
+    "page": "https://familybank.co.ke/",
+    "asset": "https://familybank.co.ke/family-bank/wp-content/themes/family-bank/assets/images/family-bank-40-logo.jpg"
+  },
+  "FTGH": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-FTGH/",
+    "asset": "https://s3-symbol-logo.tradingview.com/flame-tree-group-holdings.svg"
+  },
+  "HAFR": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-HAFR/",
+    "asset": "https://s3-symbol-logo.tradingview.com/home-afrika.svg"
+  },
+  "HBE": {
+    "kind": "issuer_site",
+    "page": "https://homeboyz.co.ke/",
+    "asset": "https://homeboyz.co.ke/img/homeboyz/homeboyz.png"
+  },
+  "HFCK": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-HFCB/",
+    "asset": "https://s3-symbol-logo.tradingview.com/hf-group.svg"
+  },
+  "IMH": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-IMH/",
+    "asset": "https://s3-symbol-logo.tradingview.com/i-and-m-holdings.svg"
+  },
+  "JUB": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-JUB/",
+    "asset": "https://s3-symbol-logo.tradingview.com/jubilee-holdings.svg"
+  },
+  "KAPC": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-KAPC/",
+    "asset": "https://s3-symbol-logo.tradingview.com/kapchorua-tea.svg"
+  },
+  "KCB": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-KCB/",
+    "asset": "https://s3-symbol-logo.tradingview.com/kcb-group.svg"
+  },
+  "KEGN": {
+    "kind": "issuer_site",
+    "page": "https://www.kengen.co.ke/",
+    "asset": "https://www.kengen.co.ke/wp-content/uploads/2025/03/KenGen_Logo_2020_without_slogan-removebg-preview.png"
+  },
+  "KNRE": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-KNRE/",
+    "asset": "https://s3-symbol-logo.tradingview.com/kenya-reinsurance.svg"
+  },
+  "KPC": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-KPC/",
+    "asset": "https://s3-symbol-logo.tradingview.com/kenya-pipeline-company-plc.svg"
+  },
+  "KPLC": {
+    "kind": "issuer_site",
+    "page": "https://kplc.co.ke/",
+    "asset": "https://kplc.co.ke/images/logo.png"
+  },
+  "KQ": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-KQ/",
+    "asset": "https://s3-symbol-logo.tradingview.com/kenya-airways.svg"
+  },
+  "KUKZ": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-KUKZ/",
+    "asset": "https://s3-symbol-logo.tradingview.com/kakuzi.svg"
+  },
+  "KURV": {
+    "kind": "market_provider",
+    "page": "https://stocks.or.ke/stocks/KURV/",
+    "asset": "https://cdn.stocks.or.ke/company/logos/kurwitu-logo.webp"
+  },
+  "LBTY": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-LBTY/",
+    "asset": "https://s3-symbol-logo.tradingview.com/liberty-kenya-holdings.svg"
+  },
+  "LIMT": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-LIMT/",
+    "asset": "https://s3-symbol-logo.tradingview.com/limuru-tea--600.png"
+  },
+  "LKL": {
+    "kind": "issuer_site",
+    "page": "https://www.longhornpublishers.com/",
+    "asset": "https://www.longhornpublishers.com/wp-content/uploads/2024/02/cropped-Longhorn_Publishers_PLC_logo.png"
+  },
+  "MSC": {
+    "kind": "issuer_site",
+    "page": "https://mumias-sugar.com/",
+    "asset": "https://mumias-sugar.com/images/headers/logo.jpg"
+  },
+  "NBV": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-NBV/",
+    "asset": "https://s3-symbol-logo.tradingview.com/nairobi-business-ventures--600.png"
+  },
+  "NCBA": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-NCBA/",
+    "asset": "https://s3-symbol-logo.tradingview.com/ncba-group.svg"
+  },
+  "NMG": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-NMG/",
+    "asset": "https://s3-symbol-logo.tradingview.com/nation-media.svg"
+  },
+  "NSE": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-NSE/",
+    "asset": "https://s3-symbol-logo.tradingview.com/nairobi-securities-exchange.svg"
+  },
+  "OCH": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-OCH/",
+    "asset": "https://s3-symbol-logo.tradingview.com/olympia-capital-holdings.svg"
+  },
+  "PORT": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-PORT/",
+    "asset": "https://s3-symbol-logo.tradingview.com/e-a-portland-cement.svg"
+  },
+  "QMRT": {
+    "kind": "issuer_filing",
+    "page": "https://corporate.quickmart.co.ke/wp-content/uploads/2026/11/QM-Listing-Event-Press-Release_PDF.pdf#page=1",
+    "asset": "https://corporate.quickmart.co.ke/wp-content/uploads/2026/11/QM-Listing-Event-Press-Release_PDF.pdf"
+  },
+  "SASN": {
+    "kind": "issuer_site",
+    "page": "https://sasini.co.ke/",
+    "asset": "https://sasini.co.ke/wp-content/uploads/2025/01/Sasini-Logo-2025.png"
+  },
+  "SBIC": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-SBIC/",
+    "asset": "https://s3-symbol-logo.tradingview.com/stanbic-ibtc-plc.svg"
+  },
+  "SCAN": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-SCAN/",
+    "asset": "https://s3-symbol-logo.tradingview.com/wpp-scangroup.svg"
+  },
+  "SCBK": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-SCBK/",
+    "asset": "https://s3-symbol-logo.tradingview.com/standard-chartered-bank-kenya.svg"
+  },
+  "SCOM": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-SCOM/",
+    "asset": "https://s3-symbol-logo.tradingview.com/safaricom.svg"
+  },
+  "SGL": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-SGL/",
+    "asset": "https://s3-symbol-logo.tradingview.com/standard-group.svg"
+  },
+  "SKL": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-SKL/",
+    "asset": "https://s3-symbol-logo.tradingview.com/shri-krishana-overseas-ltd.svg"
+  },
+  "SLAM": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-SLAM/",
+    "asset": "https://s3-symbol-logo.tradingview.com/sanlam-limited.svg"
+  },
+  "SMER": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-SMER/",
+    "asset": "https://s3-symbol-logo.tradingview.com/sameer-africa--600.png"
+  },
+  "TCL": {
+    "kind": "issuer_filing",
+    "page": "https://annualreport.cma.or.ke/media/INVESTMENT/Trans-Century%20Ltd/documents/2020.pdf#page=1",
+    "asset": "https://annualreport.cma.or.ke/media/INVESTMENT/Trans-Century%20Ltd/documents/2020.pdf"
+  },
+  "TOTL": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-TOTL/",
+    "asset": "https://s3-symbol-logo.tradingview.com/total.svg"
+  },
+  "TPSE": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-TPSE/",
+    "asset": "https://s3-symbol-logo.tradingview.com/tps-eastern-africa.svg"
+  },
+  "UCHM": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-UCHM/",
+    "asset": "https://s3-symbol-logo.tradingview.com/uchumi-supermarket.svg"
+  },
+  "UMME": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-UMME/",
+    "asset": "https://s3-symbol-logo.tradingview.com/umeme.svg"
+  },
+  "UNGA": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-UNGA/",
+    "asset": "https://s3-symbol-logo.tradingview.com/unga-group.svg"
+  },
+  "WTK": {
+    "kind": "issuer_site",
+    "page": "https://www.williamsontea.com/investor-reports/",
+    "asset": "https://www.williamsontea.com/wp-content/uploads/2024/01/logo.svg"
+  },
+  "XPRS": {
+    "kind": "market_provider",
+    "page": "https://www.tradingview.com/symbols/NSEKE-XPRS/",
+    "asset": "https://s3-symbol-logo.tradingview.com/express-kenya.svg"
+  }
+}

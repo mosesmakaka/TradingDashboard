@@ -1,3 +1,5 @@
+import { articleTickers } from "./sources.mjs";
+
 const tickerPattern = /^[A-Z0-9.-]{1,12}$/;
 const utcDayPattern = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -30,7 +32,7 @@ function searchRows(edition) {
   })));
   const publisherStatus = new Map(edition.news.feeds.map(item => [item.publisher, item.status]));
   const newsRows = edition.news.articles.map(article => ({
-    title: article.title, url: article.url, source: article.publisher, tickers: article.tickers,
+    title: article.title, url: article.url, source: article.publisher, tickers: articleTickers(article),
     type: "news", category: article.category, date: article.publishedAt, dateBasis: "publisher date",
     sourceStatus: publisherStatus.get(article.publisher) ?? "unavailable"
   }));
@@ -68,7 +70,7 @@ export function searchResearch(edition, params) {
 export function researchCompany(edition, ticker) {
   const company = edition.companies.find(item => item.ticker === ticker);
   if (!company) return null;
-  const news = edition.news.articles.filter(item => item.tickers.includes(ticker));
+  const news = edition.news.articles.filter(item => articleTickers(item).includes(ticker));
   const signals = edition.signals.filter(item => item.tickers.includes(ticker));
   const observation = edition.market.report.rows.find(item => item.ticker === ticker) ?? null;
   return {

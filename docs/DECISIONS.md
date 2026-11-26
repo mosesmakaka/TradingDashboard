@@ -23,3 +23,7 @@ Explicit Foundation Models argument schemas keep the same evidence tool interfac
 Keep Metal geometry independent of private financial figures and let native SwiftUI own navigation, accessibility and evidence. Retain source coverage and disclosure activity in the existing edition to preserve compatibility with earlier clients and D1 deployments.
 
 Deploy Central Intelligence as its own Cloudflare Worker with a separate D1 database. Use cached public editions and reserve AI work on a schedule. Enable AI inference only when the account's free allowance is confirmed. Require a separately configured quote provider for the public market endpoints.
+
+Use the CMA roster as the baseline for company logos and supplement it with dated listing notices. Store normalized PNGs in the public research database to keep rendering independent of issuer website uptime and compatible with native image loading. Keep source attribution in Git and in the API. Refresh roster membership through explicit source review.
+
+Derive company events from saved evidence using exact roster identifiers and conservative headline matching. Preserve all source links and evidence dates in a group, distinguish newly indexed issuer documents from published articles, and keep reports with conflicting figures apart.

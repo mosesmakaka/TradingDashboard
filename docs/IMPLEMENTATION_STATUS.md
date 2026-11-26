@@ -58,3 +58,13 @@ Today and Market open Central Intelligence. Company profiles open the disclosure
 ## Standalone Central Intelligence
 
 The separate Worker is live and has a scheduled collector, dedicated database, independent research origin, company dossiers, bounded search, media links and a sourced briefing. The first live index reached five of seven issuer and regulator sources and both publisher feeds. AI inference is disabled pending confirmation of the free allowance. Public market screening needs an authorized quote provider. The iPhone client compiles with the new public research origin. Physical acceptance remains open.
+
+## NSE company artwork
+
+The logo catalog covers 65 company counters from the CMA September 2026 table and Quick Mart's November listing announcement. Public endpoints expose the catalog and its PNG assets. iOS consumes the catalog through the existing research edition. Follow the artwork update procedure in [Central Intelligence](../central-intelligence/README.md) for future listings and rebrands.
+
+The 65 PNGs were seeded to the dedicated Cloudflare D1 database. The production Worker still runs the previous release. Automatic review rejected the Worker update because production deployment authorization was unverified.
+
+## Company event research
+
+The API recognizes issuer names across the full roster and derives sourced event groups for deals, corporate actions and results. Clients can ask for one issuer, one event type or a bounded list across the roster. Public rollout awaits production deployment authorization.

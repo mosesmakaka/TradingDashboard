@@ -15,3 +15,7 @@ Market research should bring official issuer disclosures and regulator research 
 Central Intelligence should make it easy to find what changed, see how much of the market is covered, and move from a source link to an evidence question.
 
 Central Intelligence serves the iPhone from a separate public research service. Traders can look up source material, trace disclosure and deal coverage and inspect what the feed knows before using an analysis.
+
+Company marks help traders recognize NSE counters across listing surfaces, including newly listed issuers and counters with limited trading activity. The API exposes the artwork's origin for each company.
+
+Company events collect related reporting on earnings, deals and corporate actions so traders can trace each development from its headline to the available issuer and publisher evidence.

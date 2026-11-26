@@ -1,3 +1,5 @@
+import roster from "./logos/roster.json" with { type: "json" };
+
 export const publishers = [
   { name: "Business Daily", feed: "https://www.businessdailyafrica.com/service/rss/bd/1939132/feed.rss",
     domains: ["businessdailyafrica.com"], imageDomains: ["businessdailyafrica.com", "nation.africa"] },
@@ -5,13 +7,37 @@ export const publishers = [
     domains: ["standardmedia.co.ke"], imageDomains: ["standardmedia.co.ke"] }
 ];
 
-export const companyNames = {
+const issuerAliases = {
   SCOM: ["Safaricom"], KCB: ["KCB Group", "KCB Bank", "KCB"], EQTY: ["Equity Group", "Equity Bank"],
   ABSA: ["Absa Bank", "Absa Kenya", "Absa"], KPLC: ["Kenya Power", "KPLC"], KEGN: ["KenGen"],
   COOP: ["Co-operative Bank"], EABL: ["East African Breweries", "EABL"], NCBA: ["NCBA"],
   SBIC: ["Stanbic Holdings", "Stanbic Bank"], BAMB: ["Bamburi Cement"], BAT: ["BAT Kenya"],
-  KQ: ["Kenya Airways"], NSE: ["Nairobi Securities Exchange"]
+  KQ: ["Kenya Airways"], NSE: ["Nairobi Securities Exchange"],
+  AMAC: ["Africa Mega Agricorp", "Kenya Orchards", "AMAC PLC"],
+  CABL: ["EA Cables", "E.A. Cables", "East Africa Cables"], CGEN: ["Car and General"],
+  HFCK: ["Housing Finance Group", "HF Group"], KPC: ["Kenya Pipeline", "KPC"],
+  IMH: ["I&M Bank", "I and M Group"], QMRT: ["QuickMart", "Quick Mart"],
+  SCBK: ["Standard Chartered Kenya", "StanChart Kenya"], SCAN: ["Scangroup"],
+  SLAM: ["Sanlam Kenya", "Sanlam Allianz Kenya"], TCL: ["Trans-Century"]
 };
+
+function normalizedName(value) {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+const issuerNames = Object.entries(roster.companies).map(([ticker, issuer]) => [
+  ticker, [...new Set([issuer, ...(issuerAliases[ticker] ?? [])].map(normalizedName))]
+]);
+
+export function identifyIssuers(title) {
+  const normalized = ` ${normalizedName(title)} `;
+  const cashtags = new Set([...title.matchAll(/(?:\$|\bNSE\s*:\s*)([A-Z0-9.-]{1,12})\b/gi)].map(match => {
+    const ticker = match[1].toUpperCase();
+    return roster.aliases[ticker] ?? ticker;
+  }));
+  return issuerNames.filter(([ticker, names]) => cashtags.has(ticker)
+    || names.some(name => normalized.includes(` ${name} `))).map(([ticker]) => ticker);
+}
 
 // Issuer-hosted artwork; the app retains its existing bundled marks offline.
 const logos = {
@@ -70,11 +96,15 @@ function xmlText(value) {
 }
 
 export function classify(title) {
-  if (/\b(?:acquisitions?|mergers?|takeovers?|buyouts?|stake sale|stake purchase|tender offer|divestitures?)\b/i.test(title)) return "deal";
+  if (/\b(?:acquisitions?|acquires?|acquired|mergers?|takeovers?|buyouts?|stake sale|stake purchase|tender offer|divestitures?)\b/i.test(title)) return "deal";
   if (/\b(?:dividends?|buybacks?|rights issue|stock split|bonus issue)\b/i.test(title)) return "corporate action";
   if (/\b(?:financial results|earnings|profit|revenue|annual report|quarterly results)\b/i.test(title)) return "results";
   if (/\b(?:interest rates?|inflation|central bank|monetary policy|exchange rates?)\b/i.test(title)) return "macro";
   return "market news";
+}
+
+export function articleTickers(article) {
+  return [...new Set([...(article.tickers ?? []), ...identifyIssuers(article.title)])];
 }
 
 export function parseFeed(xml, publisher) {
@@ -89,8 +119,7 @@ export function parseFeed(xml, publisher) {
     const mediaTag = item.match(/<(?:media:content|media:thumbnail|enclosure)\b[^>]*\burl\s*=\s*["']([^"']+)["']/i)?.[1];
     const descriptionImage = field("description").match(/<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/i)?.[1];
     const imageURL = approvedURL(xmlText(mediaTag ?? descriptionImage ?? ""), publisher.imageDomains);
-    const tickers = Object.entries(companyNames).filter(([, names]) => names.some(name =>
-      new RegExp("(^|[^a-z0-9])" + name + "(?=$|[^a-z0-9])", "i").test(title))).map(([ticker]) => ticker);
+    const tickers = identifyIssuers(title);
     stories.push({ title, url, publisher: publisher.name, imageURL, tickers, category: classify(title),
       publishedAt: Number.isFinite(stamp) ? new Date(stamp).toISOString() : null });
     if (stories.length >= 18) break;

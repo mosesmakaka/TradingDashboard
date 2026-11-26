@@ -33,6 +33,7 @@ final class IssuerIntelligence: ObservableObject {
     struct Edition: Decodable {
         let checkedAt: Date
         let companies: [Company]
+        let logoDirectory: LogoDirectory?
         let marketSource: Company?
         let breadth: Breadth?
         let coverage: Coverage?
@@ -40,6 +41,21 @@ final class IssuerIntelligence: ObservableObject {
         let market: Market?
         let brief: Brief?
         let signals: [Signal]?
+    }
+
+    struct LogoDirectory: Decodable {
+        struct Entry: Decodable {
+            let ticker: String
+            let url: URL?
+        }
+
+        let aliases: [String: String]
+        let logos: [Entry]
+
+        func url(for ticker: String) -> URL? {
+            let canonical = aliases[ticker] ?? ticker
+            return logos.first { $0.ticker == canonical }?.url
+        }
     }
 
     struct Market: Decodable {
@@ -143,7 +159,11 @@ final class IssuerIntelligence: ObservableObject {
     }
 
     func media(for ticker: String, role: String) -> URL? {
-        edition?.companies.first { $0.ticker == ticker }?.media?
+        if role == "logo", let url = edition?.logoDirectory?.url(for: ticker.uppercased()),
+           url.scheme == "https" {
+            return url
+        }
+        return edition?.companies.first { $0.ticker == ticker }?.media?
             .first { $0.role == role && $0.url.scheme == "https" }?.url
     }
 
