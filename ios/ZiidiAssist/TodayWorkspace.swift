@@ -66,7 +66,7 @@ struct TodayWorkspace: View {
                 NavigationLink {
                     CentralIntelligenceView(report: data.alphaRadar)
                 } label: {
-                    actionLabel("Central Intelligence", icon: "cube.transparent", subtitle: "Market breadth, issuer disclosures and source coverage")
+                    actionLabel("Central Intelligence", icon: "cube.transparent", subtitle: "Market events, issuer research and source coverage")
                 }
                 TodayCompiledCard(account: account)
                 if account.connected {
@@ -108,7 +108,11 @@ struct TodayWorkspace: View {
                 }
             }
         }
-        .task { await headlines() }
+        .task {
+            async let news: Void = headlines()
+            async let research: Void = IssuerIntelligence.shared.refresh()
+            _ = await (news, research)
+        }
     }
 
     private func refreshEdition() async {

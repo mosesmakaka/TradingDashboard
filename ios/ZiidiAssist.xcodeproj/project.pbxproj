@@ -33,6 +33,8 @@
 		A30000000000000000000002 /* AtlasDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = A30000000000000000000001 /* AtlasDesign.swift */; };
 		A40000000000000000000002 /* MetalResearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A40000000000000000000001 /* MetalResearchView.swift */; };
 		A50000000000000000000002 /* CentralIntelligenceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A50000000000000000000001 /* CentralIntelligenceView.swift */; };
+		A50000000000000000000006 /* CentralResearchPanels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A50000000000000000000004 /* CentralResearchPanels.swift */; };
+		A50000000000000000000005 /* CentralResearchAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = A50000000000000000000003 /* CentralResearchAPI.swift */; };
 		000000000000000000000090 /* PerformanceJournal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000008F /* PerformanceJournal.swift */; };
 		000000000000000000000092 /* MarketNews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000091 /* MarketNews.swift */; };
 		000000000000000000000094 /* TodayWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000093 /* TodayWorkspace.swift */; };
@@ -93,6 +95,8 @@
 		A30000000000000000000001 /* AtlasDesign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AtlasDesign.swift; sourceTree = "<group>"; };
 		A40000000000000000000001 /* MetalResearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetalResearchView.swift; sourceTree = "<group>"; };
 		A50000000000000000000001 /* CentralIntelligenceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CentralIntelligenceView.swift; sourceTree = "<group>"; };
+		A50000000000000000000004 /* CentralResearchPanels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CentralResearchPanels.swift; sourceTree = "<group>"; };
+		A50000000000000000000003 /* CentralResearchAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CentralResearchAPI.swift; sourceTree = "<group>"; };
 		00000000000000000000008F /* PerformanceJournal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PerformanceJournal.swift; sourceTree = "<group>"; };
 		000000000000000000000091 /* MarketNews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketNews.swift; sourceTree = "<group>"; };
 		000000000000000000000093 /* TodayWorkspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayWorkspace.swift; sourceTree = "<group>"; };
@@ -132,6 +136,8 @@
 				A30000000000000000000001 /* AtlasDesign.swift */,
 				A40000000000000000000001 /* MetalResearchView.swift */,
 				A50000000000000000000001 /* CentralIntelligenceView.swift */,
+				A50000000000000000000004 /* CentralResearchPanels.swift */,
+				A50000000000000000000003 /* CentralResearchAPI.swift */,
 				00000000000000000000008A /* WidgetWatchlist.swift */,
 				000000000000000000000081 /* OrderActivity.swift */,
 				000000000000000000000082 /* TradingMonitor.swift */,
@@ -259,6 +265,8 @@
 				A30000000000000000000002 /* AtlasDesign.swift in Sources */,
 				A40000000000000000000002 /* MetalResearchView.swift in Sources */,
 				A50000000000000000000002 /* CentralIntelligenceView.swift in Sources */,
+				A50000000000000000000006 /* CentralResearchPanels.swift in Sources */,
+				A50000000000000000000005 /* CentralResearchAPI.swift in Sources */,
 				00000000000000000000008B /* WidgetWatchlist.swift in Sources */,
 				A66A5F7830B62F2F00CEFAF9 /* LivingPortfolioCard.swift in Sources */,
 				000000000000000000000083 /* OrderActivity.swift in Sources */,

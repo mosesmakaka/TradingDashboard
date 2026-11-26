@@ -19,3 +19,5 @@ Central Intelligence serves the iPhone from a separate public research service. 
 Company marks help traders recognize NSE counters across listing surfaces, including newly listed issuers and counters with limited trading activity. The API exposes the artwork's origin for each company.
 
 Company events collect related reporting on earnings, deals and corporate actions so traders can trace each development from its headline to the available issuer and publisher evidence.
+
+Company research opens from each listing and shows the same evidence available through the market-wide research screen. Traders can filter events, expand source links and search headlines or disclosures without signing in to a portfolio account.

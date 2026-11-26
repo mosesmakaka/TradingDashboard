@@ -73,3 +73,5 @@ Central Intelligence pairs each research section with a Metal mesh. Market shows
 Company and listing surfaces use research API artwork when present and retain their local artwork fallbacks. Briefing points link to cited sources. Deal cards identify publisher headlines or issuer index entries so readers can inspect the underlying evidence.
 
 NSE listing marks use aspect-fit company artwork from the Central Intelligence logo catalog. The existing listing tile provides padding for wide wordmarks and uses its bundled mark or ticker when the image is unavailable.
+
+Central Intelligence keeps the Market, Events, Disclosures and Sources sections in a native segmented control. Company research opens on scoped events and omits the market-wide segment. Event rows expand to show publisher or issuer evidence with collection dates and source status. The search sheet separates query entry from paged results. Empty, unavailable and retained results use distinct text.

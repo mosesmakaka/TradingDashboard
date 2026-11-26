@@ -165,9 +165,9 @@ struct CompanyDossier<PinAction: View>: View {
 
                 IssuerResearchPanel(ticker: stock.ticker)
                 NavigationLink {
-                    CentralIntelligenceView(report: data.alphaRadar, ticker: stock.ticker, section: .disclosures)
+                    CentralIntelligenceView(report: data.alphaRadar, ticker: stock.ticker, section: .events)
                 } label: {
-                    Label("Explore disclosure changes", systemImage: "cube.transparent")
+                    Label("Explore company research", systemImage: "cube.transparent")
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 }
                 .buttonStyle(.glass)

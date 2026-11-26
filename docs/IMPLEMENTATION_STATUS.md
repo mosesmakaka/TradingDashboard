@@ -68,3 +68,7 @@ The 65 PNGs are stored in the dedicated Cloudflare D1 database. The production W
 ## Company event research
 
 The API recognizes issuer names across the full roster and derives sourced event groups for deals, corporate actions and results. Clients can ask for one issuer, one event type or a bounded list across the roster. The event endpoint is live. The 2026-11-26 production edition returned three groups, and the filtered KCB request returned a matching group.
+
+## Native Central Intelligence connection
+
+Today loads the public edition on entry. Central Intelligence exposes company events with source evidence, search, publisher status and the public quote screener. Company pages open ticker-scoped research. The live Swift contract check decoded events, search, publisher status and logo metadata. The public screener is wired and currently reports that comparable quotes are unavailable.

@@ -43,3 +43,7 @@ A roster and an attributed artwork manifest are versioned with Central Intellige
 ## Company event research
 
 Ticker recognition uses the company roster, issuer aliases and explicit cashtags. News ingestion, search, company dossiers and the event index reuse this matching. The event endpoint derives recent groups from the stored edition, including original feed articles for attribution and issuer index signals for disclosures. It introduces no external provider or additional database table.
+
+## Native research connection
+
+Today primes the shared public research edition alongside news. Market and company pages reuse that edition for logos, breadth and disclosures. Central Intelligence uses the public API directly for scoped events, evidence search, service status and the market screener. The request client uses an ephemeral session with cookies disabled. Concurrent edition refreshes share an in-flight request and the last valid edition remains cached on the device.

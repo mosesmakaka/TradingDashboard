@@ -29,9 +29,14 @@ struct NewsItem: Identifiable, Sendable {
     let date: Date?
     let source: NewsSource
     let imageURL: URL?
+    let tickers: [String]?
     var id: URL { url }
 
     func matches(_ stock: Dashboard.Instrument) -> Bool {
+        if let tickers {
+            let symbol = CentralIntelligenceAPI.canonicalTicker(stock.ticker)
+            return tickers.contains(symbol)
+        }
         let aliases = ["KPLC": ["Kenya Power"], "SCOM": ["Safaricom"], "ABSA": ["Absa"], "KPC": ["Kenya Pipeline"], "EQTY": ["Equity Bank", "Equity Group"]]
         let names = (aliases[stock.ticker] ?? []) + [stock.name, stock.ticker].filter { $0.count >= 3 }
         return names.contains { name in
@@ -57,6 +62,7 @@ actor NewsDesk {
             let url: URL
             let imageURL: URL?
             let publishedAt: Date?
+            let tickers: [String]?
         }
         struct Feed: Decodable { let publisher, status: String }
         let articles: [Article]
@@ -76,7 +82,7 @@ actor NewsDesk {
             let articles = result.articles.compactMap { item -> NewsItem? in
                 guard let publisher = NewsSource(rawValue: item.publisher), publisher.accepts(item.url) else { return nil }
                 let image = item.imageURL.flatMap { publisher.accepts($0, image: true) ? $0 : nil }
-                return NewsItem(title: item.title, url: item.url, date: item.publishedAt, source: publisher, imageURL: image)
+                return NewsItem(title: item.title, url: item.url, date: item.publishedAt, source: publisher, imageURL: image, tickers: item.tickers)
             }
             let unavailable = result.feeds.filter { $0.status != "indexed" }.compactMap { NewsSource(rawValue: $0.publisher) }
             let edition = Edition(articles: articles, unavailable: unavailable)

@@ -1,31 +1,5 @@
 import SwiftUI
 
-enum CentralIntelligenceAPI {
-    static let origin = URL(string: "https://ziidi-central-intelligence.moseskax.workers.dev")!
-
-    static func read(_ path: String) async throws -> Data {
-        let url = origin.appending(path: path)
-        let session = URLSession(configuration: .ephemeral)
-        defer { session.finishTasksAndInvalidate() }
-        let (data, response) = try await session.data(for: URLRequest(url: url, timeoutInterval: 15))
-        guard let http = response as? HTTPURLResponse, http.statusCode == 200,
-              http.url == url, http.mimeType == "application/json", data.count <= 512_000 else {
-            throw AppFailure("Central Intelligence is unavailable.")
-        }
-        return data
-    }
-
-    static func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .custom { decoder in
-            let value = try decoder.singleValueContainer().decode(String.self)
-            if let precise = try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(value) { return precise }
-            return try Date.ISO8601FormatStyle().parse(value)
-        }
-        return try decoder.decode(type, from: data)
-    }
-}
-
 @MainActor
 final class IssuerIntelligence: ObservableObject {
     static let shared = IssuerIntelligence()
@@ -132,6 +106,7 @@ final class IssuerIntelligence: ObservableObject {
     @Published private(set) var edition: Edition?
     @Published private(set) var unavailable = false
     @Published private(set) var loading = false
+    private var refreshTask: Task<Void, Never>?
 
     private var cacheURL: URL? {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
@@ -139,9 +114,21 @@ final class IssuerIntelligence: ObservableObject {
     }
 
     func refresh() async {
-        guard !loading else { return }
+        if let refreshTask {
+            await refreshTask.value
+            return
+        }
+        let task = Task { await loadEdition() }
+        refreshTask = task
+        await task.value
+    }
+
+    private func loadEdition() async {
         loading = true
-        defer { loading = false }
+        defer {
+            loading = false
+            refreshTask = nil
+        }
         if edition == nil, let cacheURL, let data = try? Data(contentsOf: cacheURL) {
             edition = try? CentralIntelligenceAPI.decode(Edition.self, from: data)
         }
@@ -160,7 +147,7 @@ final class IssuerIntelligence: ObservableObject {
 
     func media(for ticker: String, role: String) -> URL? {
         if role == "logo", let url = edition?.logoDirectory?.url(for: ticker.uppercased()),
-           url.scheme == "https" {
+           url.scheme == "https", url.host == CentralIntelligenceAPI.origin.host {
             return url
         }
         return edition?.companies.first { $0.ticker == ticker }?.media?
@@ -188,7 +175,9 @@ struct IssuerResearchPanel: View {
     @ObservedObject private var feed = IssuerIntelligence.shared
 
     private var company: IssuerIntelligence.Company? {
-        feed.edition?.companies.first { $0.ticker == ticker }
+        guard let ticker else { return nil }
+        let canonical = CentralIntelligenceAPI.canonicalTicker(ticker)
+        return feed.edition?.companies.first { $0.ticker == canonical }
     }
 
     var body: some View {
@@ -203,8 +192,8 @@ struct IssuerResearchPanel: View {
                     .font(.footnote).foregroundStyle(.secondary)
             }
 
-            if let checked = feed.edition?.checkedAt, Date().timeIntervalSince(checked) > 172_800 {
-                Text("The index has not run in the past 48 hours.").font(.footnote).foregroundStyle(.secondary)
+            if let checked = feed.edition?.checkedAt, Date().timeIntervalSince(checked) > 43_200 {
+                Text("The index has not run in the past 12 hours.").font(.footnote).foregroundStyle(.secondary)
             }
 
             if let ticker {
@@ -268,19 +257,21 @@ struct CentralIntelligenceView: View {
     let report: AlphaRadarReport?
     var ticker: String?
     @State private var selected: ResearchSection
+    @State private var showingSearch = false
+    @State private var revision = 0
     @ObservedObject private var feed = IssuerIntelligence.shared
 
     init(report: AlphaRadarReport?, ticker: String? = nil, section: ResearchSection = .market) {
         self.report = report
         self.ticker = ticker
-        _selected = State(initialValue: section)
+        _selected = State(initialValue: ticker != nil && section == .market ? .events : section)
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: AtlasDesign.spacing) {
                 Picker("Research section", selection: $selected) {
-                    ForEach(ResearchSection.allCases) { section in
+                    ForEach(ResearchSection.allCases.filter { ticker == nil || $0 != .market }) { section in
                         Text(section.title).tag(section)
                     }
                 }
@@ -292,9 +283,12 @@ struct CentralIntelligenceView: View {
                 case .market:
                     marketStudy
                     researchBrief
-                    dealWatch
+                    CentralMarketScreener(revision: revision)
+                case .events: CentralCompanyEvents(ticker: ticker, revision: revision)
                 case .disclosures: disclosureActivity
-                case .sources: sourceCoverage
+                case .sources:
+                    CentralSourceStatus(revision: revision)
+                    sourceCoverage
                 }
             }
             .frame(maxWidth: 620, alignment: .leading)
@@ -306,18 +300,25 @@ struct CentralIntelligenceView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             Button("Refresh research", systemImage: "arrow.clockwise") {
-                Task { await feed.refresh() }
+                Task { await refreshResearch() }
             }
             .disabled(feed.loading)
+            Button("Search research", systemImage: "magnifyingglass") { showingSearch = true }
         }
-        .refreshable { await feed.refresh() }
+        .sheet(isPresented: $showingSearch) { CentralEvidenceSearch(ticker: ticker) }
+        .refreshable { await refreshResearch() }
         .task { await feed.refresh() }
+    }
+
+    private func refreshResearch() async {
+        revision += 1
+        await feed.refresh()
     }
 
     @ViewBuilder private var editionStatus: some View {
         if let edition = feed.edition {
             let age = Date().timeIntervalSince(edition.checkedAt)
-            let state = feed.unavailable || age > 172_800 ? "Saved edition" : "Edition checked"
+            let state = feed.unavailable || age > 43_200 ? "Saved edition" : "Edition checked"
             Label(state + " · " + edition.checkedAt.formatted(date: .abbreviated, time: .shortened),
                   systemImage: state == "Saved edition" ? "clock" : "checkmark.circle")
                 .font(.footnote).foregroundStyle(.secondary)
@@ -343,20 +344,6 @@ struct CentralIntelligenceView: View {
                             Link(citation.publisher, destination: citation.url).font(.footnote)
                         }
                     }
-                }
-            }
-            .padding(16).frame(maxWidth: .infinity, alignment: .leading).ziidiSurface(radius: 20)
-        }
-    }
-
-    @ViewBuilder private var dealWatch: some View {
-        let deals = (feed.edition?.signals ?? []).filter { $0.type == "deal" && $0.url.scheme == "https" }
-        if !deals.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("Deal watch").font(AtlasDesign.heading).accessibilityAddTraits(.isHeader)
-                ForEach(deals.prefix(6)) { deal in
-                    let date = deal.observedAt?.formatted(date: .abbreviated, time: .omitted)
-                    evidenceLink(deal.title, detail: [deal.attribution, deal.evidence, date].compactMap { $0 }.joined(separator: " · "), url: deal.url)
                 }
             }
             .padding(16).frame(maxWidth: .infinity, alignment: .leading).ziidiSurface(radius: 20)
@@ -414,15 +401,16 @@ struct CentralIntelligenceView: View {
     }
 
     private var disclosureActivity: some View {
-        let events = (feed.edition?.activity ?? []).filter { ticker == nil || $0.ticker == ticker }
-        let companies = (feed.edition?.companies ?? []).filter { ticker == nil || $0.ticker == ticker }
+        let canonical = ticker.map { feed.edition?.logoDirectory?.aliases[$0] ?? $0 }
+        let events = (feed.edition?.activity ?? []).filter { canonical == nil || $0.ticker == canonical }
+        let companies = (feed.edition?.companies ?? []).filter { canonical == nil || $0.ticker == canonical }
         return VStack(alignment: .leading, spacing: 12) {
             Text(ticker.map { $0 + " disclosure changes" } ?? "Recent disclosure changes")
                 .font(AtlasDesign.heading).accessibilityAddTraits(.isHeader)
             if !events.isEmpty {
                 ForEach(events) { event in
                     if event.url.scheme == "https" {
-                        evidenceLink(event.title, detail: "\(event.ticker) · \(event.change == "retitled" ? "Title changed" : "Link found") · " +
+                        researchLink(event.title, detail: "\(event.ticker) · \(event.change == "retitled" ? "Title changed" : "Link found") · " +
                             event.observedAt.formatted(date: .abbreviated, time: .omitted), url: event.url)
                     }
                 }
@@ -434,27 +422,13 @@ struct CentralIntelligenceView: View {
                 ForEach(companies) { company in
                     ForEach(company.documents.prefix(2)) { document in
                         if document.url.scheme == "https" {
-                            evidenceLink(document.title, detail: company.issuer + " · " + document.category, url: document.url)
+                            researchLink(document.title, detail: company.issuer + " · " + document.category, url: document.url)
                         }
                     }
                 }
             }
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading).ziidiSurface(radius: 20)
-    }
-
-    private func evidenceLink(_ title: String, detail: String, url: URL) -> some View {
-        Link(destination: url) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.subheadline.weight(.semibold))
-                    Text(detail).font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 8)
-                Image(systemName: "arrow.up.right").font(.caption).accessibilityHidden(true)
-            }
-            .frame(minHeight: 44, alignment: .leading)
-        }
     }
 
     private var sourceCoverage: some View {
@@ -469,7 +443,7 @@ struct CentralIntelligenceView: View {
             }
             ForEach(sources) { source in
                 if source.sourceURL.scheme == "https" {
-                    evidenceLink(source.issuer, detail: sourceDetail(source), url: source.sourceURL)
+                    researchLink(source.issuer, detail: sourceDetail(source), url: source.sourceURL)
                 }
             }
             if sources.isEmpty { Text("Source status appears after an edition loads.").font(.subheadline) }

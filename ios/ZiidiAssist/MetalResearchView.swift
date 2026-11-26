@@ -3,13 +3,14 @@ import SwiftUI
 import simd
 
 enum ResearchSection: Int, CaseIterable, Identifiable {
-    case market, disclosures, sources
+    case market, events, disclosures, sources
 
     var id: Int { rawValue }
 
     var title: String {
         switch self {
         case .market: "Market"
+        case .events: "Events"
         case .disclosures: "Disclosures"
         case .sources: "Sources"
         }
@@ -159,7 +160,7 @@ private final class ResearchMetalResources {
                 triangle(V(0, 1.05, 0), b, a, i.isMultiple(of: 3) ? gold : jade)
                 triangle(V(0, -0.62, 0), a, b, blue)
             }
-        case .disclosures:
+        case .events, .disclosures:
             box(center: V(-0.34, 0.13, -0.31), halfSize: V(0.42, 0.64, 0.07), color: blue)
             box(center: V(0, 0, 0.02), halfSize: V(0.42, 0.64, 0.07), color: jade)
             box(center: V(0.34, -0.13, 0.35), halfSize: V(0.42, 0.64, 0.07), color: gold)

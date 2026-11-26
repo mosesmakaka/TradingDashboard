@@ -27,3 +27,5 @@ Deploy Central Intelligence as its own Cloudflare Worker with a separate D1 data
 Use the CMA roster as the baseline for company logos and supplement it with dated listing notices. Store normalized PNGs in the public research database to keep rendering independent of issuer website uptime and compatible with native image loading. Keep source attribution in Git and in the API. Refresh roster membership through explicit source review.
 
 Derive company events from saved evidence using exact roster identifiers and conservative headline matching. Preserve all source links and evidence dates in a group, distinguish newly indexed issuer documents from published articles, and keep reports with conflicting figures apart.
+
+Keep Central Intelligence queries on the public HTTPS origin and leave portfolio authentication on its existing account origin. Use server ticker recognition for news matching and retain the older headline matcher for responses that lack ticker metadata. Present public screener availability independently of the portfolio's saved quotes.

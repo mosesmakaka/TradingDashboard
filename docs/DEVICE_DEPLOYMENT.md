@@ -46,3 +46,7 @@ The iPhone Debug compile passed with the separate research origin and new news a
 ## NSE logo directory
 
 The iOS Debug build succeeded against the new optional catalog field and listing-mark lookup. The compile ran from a clean source snapshot with code signing and asset-catalog compilation disabled. Physical installation and rendering verification remain open.
+
+## Native Central Intelligence connection
+
+The updated app and widget compiled for generic iOS from an isolated source snapshot with signing and asset catalog compilation disabled. Physical acceptance still requires a signed installation and opening Central Intelligence from Today, Market and a company listing. Check event filtering, source links, evidence search and the screener's unavailable state.

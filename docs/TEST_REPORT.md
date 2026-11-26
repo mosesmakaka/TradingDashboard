@@ -62,3 +62,11 @@ The iOS logo consumer compiled in Debug for generic iOS with signing and asset c
 The bundled Worker handler passed a local SQLite integration check. It returned all 65 PNGs byte-for-byte with matching ETags, handled the HF Group alias and conditional requests, injected the catalog into an older stored edition and recognized a Quick Mart results event from saved news. The local Miniflare workerd process reported an internal startup error, so this check ran the bundle under Node with the real SQLite schema and seed data.
 
 After deployment authorization on 2026-11-26, Cloudflare deployed the Worker bundle for `f53b3f5`. All 65 production PNG responses returned HTTP 200 and matched the checked-in bytes and SHA-256 ETags. The HF Group alias, HEAD, conditional 304, unknown-symbol 404 and edition catalog passed. The stored edition at 06:15 UTC returned three event groups with attributed evidence. KCB and event-type filtering passed, as did invalid-filter 400s and health, status and company route checks. Cloudflare confirmed the D1 binding, refresh secret binding, disabled AI flag and six-hour cron remained configured.
+
+## Native Central Intelligence connection
+
+The app's Swift HTTP client ran against production on 2026-11-26. It decoded three event groups, verified the filtered event contract, received 12 KCB evidence matches, decoded publisher status and found 65 logos in the edition. The screener response mapped to the documented comparable-quotes unavailable state.
+
+The final generic iOS Debug build passed with signing and asset catalog compilation disabled. The research SwiftUI panels also passed an iOS SDK type check.
+
+Simulator launch could not be verified. The isolated iPhone 17 Pro simulator stalled during LaunchServices data migration on two boot attempts.
