@@ -34,6 +34,7 @@ struct TodayWorkspace: View {
     @State private var stories: [NewsItem] = []
     @AppStorage("today.layout") private var layout = "portfolio"
     @State private var loadingNews = true
+    @State private var researchRevision = 0
     @Environment(\.privacyMode) private var privacyMode
     let reloadPortfolio: () async -> Void
 
@@ -63,11 +64,7 @@ struct TodayWorkspace: View {
                     Text(status).font(.footnote).foregroundStyle(.secondary)
                 }
                 lens
-                NavigationLink {
-                    CentralIntelligenceView(report: data.alphaRadar)
-                } label: {
-                    actionLabel("Central Intelligence", icon: "cube.transparent", subtitle: "Market events, issuer research and source coverage")
-                }
+                InlineMarketResearch(preferred: Set(data.rows.map(\.ticker)), revision: researchRevision)
                 TodayCompiledCard(account: account)
                 if account.connected {
                     VStack(spacing: 10) {
@@ -116,6 +113,7 @@ struct TodayWorkspace: View {
     }
 
     private func refreshEdition() async {
+        researchRevision += 1
         if account.connected { await reloadPortfolio() }
         async let news: Void = headlines(force: true)
         async let research: Void = IssuerIntelligence.shared.refresh()
@@ -136,10 +134,9 @@ struct TodayWorkspace: View {
 
     private var lens: some View {
         NavigationLink {
-            AssistantScreen(account: account, data: data,
-                initialQuestion: "What changed in my portfolio in the latest recorded session? Explain which holdings had observed prices and where evidence is missing.")
+            AssistantScreen(initialQuestion: "What earnings or corporate actions should I follow on the NSE?")
         } label: {
-            LensBanner(title: "Intelligence Lens", subtitle: "Explain the latest recorded session", arrow: true)
+            LensBanner(title: "Ask about the market", subtitle: "Research NSE developments and source evidence", arrow: true)
         }
         .buttonStyle(.plain)
         .disabled(atlasPrivacy)

@@ -9,33 +9,6 @@ enum AtlasDesign {
     static let transition = Animation.easeInOut(duration: 0.22)
 }
 
-/// A static, resolution-independent illustration for the research entry point.
-struct IntelligencePrism: View {
-    var body: some View {
-        Canvas { context, size in
-            let center = CGPoint(x: size.width / 2, y: size.height / 2)
-            let radius = min(size.width, size.height) * 0.37
-            let points = (0..<6).map { index in
-                let angle = Double(index) * .pi / 3 - .pi / 2
-                return CGPoint(x: center.x + cos(angle) * radius, y: center.y + sin(angle) * radius)
-            }
-            for index in points.indices {
-                var facet = Path()
-                facet.move(to: center)
-                facet.addLine(to: points[index])
-                facet.addLine(to: points[(index + 1) % points.count])
-                facet.closeSubpath()
-                context.fill(facet, with: .color(index.isMultiple(of: 2) ? ZiidiStyle.champagne.opacity(0.18) : .mint.opacity(0.34)))
-                context.stroke(facet, with: .color(.white.opacity(0.65)), lineWidth: 0.7)
-            }
-            let bounds = CGRect(x: center.x - radius * 1.22, y: center.y - radius * 1.22,
-                                width: radius * 2.44, height: radius * 2.44)
-            context.stroke(Path(ellipseIn: bounds), with: .color(.mint.opacity(0.55)), lineWidth: 0.8)
-        }
-        .accessibilityHidden(true)
-    }
-}
-
 struct LensBanner: View {
     let title: String
     let subtitle: String
@@ -43,7 +16,10 @@ struct LensBanner: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            IntelligencePrism().frame(width: 54, height: 60)
+            Image(systemName: "text.magnifyingglass")
+                .font(.title2)
+                .frame(width: 44, height: 44)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(AtlasDesign.heading)
                 Text(subtitle).font(.subheadline).foregroundStyle(.white.opacity(0.82))
@@ -145,10 +121,10 @@ struct CompanyDossier<PinAction: View>: View {
                 .ziidiSurface(radius: 20)
 
                 NavigationLink {
-                    AssistantScreen(account: account, data: data,
-                        initialQuestion: "What do the saved price observations and attributed headlines say about \(stock.ticker)? Distinguish the observed move from possible explanations.")
+                    AssistantScreen(ticker: stock.ticker,
+                        initialQuestion: "What recent developments should I watch for \(stock.ticker)?")
                 } label: {
-                    LensBanner(title: "Explain the move", subtitle: "Investigate \(stock.ticker) with Intelligence Lens", arrow: true)
+                    LensBanner(title: "Ask about the company", subtitle: "Research \(stock.ticker) with source evidence", arrow: true)
                 }
                 .buttonStyle(.plain)
                 .disabled(privacyMode)
@@ -164,13 +140,7 @@ struct CompanyDossier<PinAction: View>: View {
                 }
 
                 IssuerResearchPanel(ticker: stock.ticker)
-                NavigationLink {
-                    CentralIntelligenceView(report: data.alphaRadar, ticker: stock.ticker, section: .events)
-                } label: {
-                    Label("Explore company research", systemImage: "cube.transparent")
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                }
-                .buttonStyle(.glass)
+                InlineMarketResearch(ticker: stock.ticker)
                 ListingNews(stock: stock)
             }
             .frame(maxWidth: 620, alignment: .leading)

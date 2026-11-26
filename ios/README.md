@@ -30,7 +30,7 @@ M-Pesa input uses the existing server format: transaction_id,date,description,am
 
 The Connected build configuration enables the live entitlements. Select it in the scheme's Run configuration after registering the associated domain and the group.com.ziidiassist.portfolio App Group for the app and widget targets. Standard Debug and Release request only the shared App Group. Apple provisioning profiles for both `com.ziidiassist.portfolio` and `com.ziidiassist.portfolio.quote` must authorize the same group. The Home Screen widget uses the App Group to read the explicitly shared watchlist. Open Market → Watchlist and turn on Show watchlist on Home Screen. Turn it off to clear the shared snapshot.
 
-Portfolio Replay is also available as an App Shortcut. It opens the native history view once a portfolio is loaded. AI Assistance can explain a small summary locally on devices where Apple Foundation Models is available. When unavailable, the local view shows the recorded figures. Signed-in users can explicitly select Dashboard AI for the existing server-backed assistant.
+Portfolio Replay is also available as an App Shortcut. It opens the native history view once a portfolio is loaded. Market research sends questions and an optional company symbol to the public research service. The service returns source-linked evidence and labels any AI-assisted response. Private portfolio calculations remain available in the portfolio and records screens.
 
 ## First-run verification
 

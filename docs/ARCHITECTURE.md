@@ -47,3 +47,11 @@ Ticker recognition uses the company roster, issuer aliases and explicit cashtags
 ## Native research connection
 
 Today primes the shared public research edition alongside news. Market and company pages reuse that edition for logos, breadth and disclosures. Central Intelligence uses the public API directly for scoped events, evidence search, service status and the market screener. The request client uses an ephemeral session with cookies disabled. Concurrent edition refreshes share an in-flight request and the last valid edition remains cached on the device.
+
+## Scheduled research desk
+
+The public Worker runs hourly issuer and quote collection with publisher-only editions at the other quarter hours. A D1 lease coordinates operator and scheduled runs. A single batch writes the latest edition and its daily historical summary. Catalyst memory stays with the edition as bounded source-linked records. Public inbox entries carry stable event identifiers. The private account Worker uses its existing alert schedule and APNs transport to fan out public events to opted-in devices. The private database tracks subscriptions and dispatch history.
+
+The research service is backend-only. The app requests a versioned feed from normal Today, Market and company views. The public request contains a market context and optional NSE symbols. Portfolio-based ordering is performed locally. Market source adapters retain their last successful index. Model synthesis is separate from the deterministic collector.
+
+The iPhone market assistant calls the public answer endpoint through an ephemeral HTTPS session with no cookies or redirects. It sends the typed question and optional public ticker. Local account reporting remains deterministic. Model inference is a Worker responsibility and has separate per-day limits for background synthesis and interactive answers.

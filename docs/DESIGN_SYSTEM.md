@@ -75,3 +75,11 @@ Company and listing surfaces use research API artwork when present and retain th
 NSE listing marks use aspect-fit company artwork from the Central Intelligence logo catalog. The existing listing tile provides padding for wide wordmarks and uses its bundled mark or ticker when the image is unavailable.
 
 Central Intelligence keeps the Market, Events, Disclosures and Sources sections in a native segmented control. Company research opens on scoped events and omits the market-wide segment. Event rows expand to show publisher or issuer evidence with collection dates and source status. The search sheet separates query entry from paged results. Empty, unavailable and retained results use distinct text.
+
+The Events section opens the research desk with a watchlist toggle and expandable follow-ups. A follow-up shows its current state and the source links. Scenarios name supporting and weakening evidence in parallel rows. The archive and alert inbox use native lists. Remote research notifications have their own opt-in in Trading Monitor and open ticker-scoped events.
+
+## Embedded research
+
+Today and Market show a What to watch section. Company pages show Company developments. Feed card kinds, evidence quality and available artwork control the layout. The dedicated research screen and decorative Metal scenes were removed. Source dates remain visible.
+
+The market assistant labels AI-assisted answers and sourced answers separately. It shows the edition timestamp and links to the evidence. Company pages set the company scope, and privacy mode pauses research requests.

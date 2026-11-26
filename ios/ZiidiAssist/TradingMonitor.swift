@@ -4,7 +4,22 @@ import UIKit
 import UniformTypeIdentifiers
 import UserNotifications
 
-@MainActor final class MonitorDelegate: NSObject, UIApplicationDelegate {
+@MainActor final class MonitorDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        UNUserNotificationCenter.current().delegate = self
+        return true
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                didReceive response: UNNotificationResponse) async {
+        let info = response.notification.request.content.userInfo
+        guard info["researchAlert"] is String, let ticker = info["ticker"] as? String,
+              ticker.range(of: #"^[A-Z0-9.-]{1,12}$"#, options: .regularExpression) != nil else { return }
+        PortfolioNavigation.shared.tab = "market"
+        PortfolioNavigation.shared.researchTicker = ticker
+    }
+
     static var token: String?
     static let tokenChanged = Notification.Name("ZiidiPushRegistration")
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
@@ -20,6 +35,7 @@ private struct MonitorReport: Decodable {
     struct Event: Decodable { let ticker,kind,asOf:String; let previous,value:Double }
     let rules:[Rule], events:[Event], orders:[OrderActivity.ContentState], pushConfigured:Bool
     let reservedMinor: Int?
+    let researchAlerts: Bool?
 }
 @MainActor struct TradingMonitor: View {
     @ObservedObject var account:AccountConnection
@@ -31,6 +47,7 @@ private struct MonitorReport: Decodable {
     @State private var importing=false
     @State private var pending:[OrderActivity.ContentState]=[]
     @State private var working=false
+    @State private var enablingResearchAlerts = false
     #if ZIIDI_PUSH
     private let signedForPush = true
     #else
@@ -64,6 +81,26 @@ private struct MonitorReport: Decodable {
                             UIApplication.shared.registerForRemoteNotifications()
                         } }
                     } else { Text("Alerts are saved here. Remote delivery needs a push-enabled build and Worker credentials.").font(.footnote) }
+                }
+                Section("Research notifications") {
+                    if report.researchAlerts == true {
+                        Button("Turn off research notifications") {
+                            run { try await post("/research-alerts", ["enabled": false]) }
+                        }
+                    } else if report.pushConfigured && signedForPush {
+                        Button("Turn on research notifications") {
+                            run {
+                                guard try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) else {
+                                    throw AppFailure("Allow notifications in Settings to receive research alerts.")
+                                }
+                                enablingResearchAlerts = true
+                                UIApplication.shared.registerForRemoteNotifications()
+                            }
+                        }
+                    } else {
+                        Text("Remote research notifications are currently unavailable.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
                 Section("Alert history") {
                     if report.events.isEmpty { Text("No crossings recorded.") }
@@ -106,8 +143,18 @@ private struct MonitorReport: Decodable {
         .task { do {try await reload()} catch {message=error.localizedDescription} }
         .refreshable {do {try await reload()} catch {message=error.localizedDescription}}
         .onReceive(NotificationCenter.default.publisher(for:MonitorDelegate.tokenChanged)) { note in
-            if let error=note.object as? String {message=error}
-            else if let token=MonitorDelegate.token {run {try await post("/device",["token":token]);message="Push alerts registered."}}
+            if let error = note.object as? String {
+                enablingResearchAlerts = false
+                message = error
+            } else if let token = MonitorDelegate.token {
+                let enableResearch = enablingResearchAlerts
+                enablingResearchAlerts = false
+                run {
+                    try await post("/device", ["token": token])
+                    if enableResearch { try await post("/research-alerts", ["enabled": true]) }
+                    message = enableResearch ? "Research notifications enabled." : "Push alerts registered."
+                }
+            }
         }
         .fileImporter(isPresented:$importing,allowedContentTypes:[.json]) { result in
             do {

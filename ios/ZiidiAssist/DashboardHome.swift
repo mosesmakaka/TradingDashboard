@@ -38,7 +38,13 @@ struct DashboardHome: View {
                                 .refreshable { await refresh() }
                         }
                     }
-                    Tab("Market", systemImage: "chart.bar.xaxis",value:"market") { NavigationStack { MarketScreen(data: data, account: account).refreshable { await refresh(); await IssuerIntelligence.shared.refresh() }.toolbar { accountButton } } }
+                    Tab("Market", systemImage: "chart.bar.xaxis", value: "market") {
+                        NavigationStack {
+                            MarketScreen(data: data, account: account)
+                                .refreshable { await refresh(); await IssuerIntelligence.shared.refresh() }
+                                .toolbar { accountButton }
+                        }
+                    }
                     Tab("Records", systemImage: "list.bullet.rectangle",value:"records") { NavigationStack { RecordsScreen(data: data, account: account).refreshable { await refresh() }.toolbar { accountButton } } }
                     // Document Desk is read-only and also available without an account.
                 }.id(account.generation)
@@ -460,13 +466,6 @@ private struct PortfolioOverview: View {
             }
 
             Section("Analysis") {
-                NavigationLink {
-                    AssistantScreen(account: account, data: data,
-                        initialQuestion: "Where is my account concentrated? Compare account equity and invested holdings denominators and identify any estimated valuations.")
-                } label: {
-                    Label("Review concentration", systemImage: "scope")
-                }
-                .disabled(atlasPrivacy)
                 NavigationLink {
                     WaterfallScreen(data: data)
                 } label: {

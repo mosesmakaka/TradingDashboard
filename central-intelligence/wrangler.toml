@@ -16,4 +16,4 @@ database_name = "ziidi-central-intelligence"
 database_id = "97f77b77-2295-4c69-be57-ea640103dcc7"
 
 [triggers]
-crons = ["15 */6 * * *"]
+crons = ["15 * * * *", "0,30,45 * * * *"]

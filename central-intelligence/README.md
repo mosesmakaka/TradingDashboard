@@ -31,7 +31,7 @@ Company marks use the attributed artwork catalog below.
 Run Wrangler from the repository root with
 `--config central-intelligence/wrangler.toml`. Initialize the dedicated
 database with `central-intelligence/schema.sql` when bringing up a new
-environment. The cron runs every six hours in UTC. The optional
+environment. See the scheduled research desk below for collection times. The optional
 `CENTRAL_REFRESH_TOKEN` secret authorizes operator-only POST /internal/index.
 Supply it in the Authorization header as a bearer token through a protected
 local configuration. Public requests read the saved edition.
@@ -94,3 +94,62 @@ original evidence per event. The issuer evidence flag identifies groups
 with an issuer index entry. Each item names its source, date basis and
 source freshness. The matching algorithm is deterministic and can run
 against saved editions. It does not need model inference.
+
+## Scheduled research desk
+
+The Worker checks publisher feeds every 15 minutes and runs issuer and market
+collection once an hour at minute 15 UTC. It retains the last successful
+data from a source during feed failures. A D1 lease serializes the scheduled
+and operator collection paths. Apply the additive `research_days` table in
+`schema.sql` before releasing the Worker.
+
+- `GET /v1/desk` serves the market pulse, source freshness, catalyst follow-ups
+  and conditional scenarios. Supply `tickers=KCB,SCOM` to scope the follow-ups
+  and scenarios to up to 20 roster companies. Coverage counts remain market-wide.
+- `GET /v1/inbox` lists recently triggered research alerts. Alerts carry an ID,
+  ticker, event type, headline and UTC trigger time. No subscriber data is public.
+- `GET /v1/archive` returns up to 14 daily edition summaries with source links
+  and coverage. Days are UTC and include the latest recorded run for that day.
+
+The first desk build establishes a baseline without issuing historical alerts.
+New evidence can qualify a developing story for an alert once. The account
+Worker checks the research inbox from its existing delivery schedule, queues
+only future events for opted-in accounts with registered devices and reuses
+its signed Apple push transport. Deploy the account Worker with migration
+`0005_research_alerts.sql` and verify a push-enabled iPhone build before enabling
+remote alerts. APNs keys and watchlist account data stay in the account service.
+
+The optional daily analyst panel gives the same bounded set of public
+evidence to GPT-OSS 20B, Llama 4 Scout and Gemma 4 26B. The models review
+the business transmission channel, counterevidence and next primary check
+respectively. Only validated source IDs may appear in the published brief.
+All three use the same Workers AI budget and require verification of the
+account's included allowance before enabling `CENTRAL_AI_ENABLED`. The
+collector and deterministic analysis continue with the model flag off.
+
+## Embedded iPhone feed
+
+`GET /v1/feed` returns a bounded, versioned set of evidence cards for
+`intent=market`, `intent=following` or `intent=company`. Following takes up
+to 20 NSE tickers. The company scope takes one. Each card has a kind,
+attribution, source link and date basis. It can include a conditional
+scenario, a publisher thumbnail or publisher-declared video and a company
+logo URL. The client chooses the appropriate layout and keeps holding-based
+ordering local. Only explicit watchlist scope or the public listing being
+viewed is sent to the public API.
+
+`GET /v1/sources` reports the monitored issuer, regulator and publisher
+indexes. The hourly collector also checks the NSE announcements page, CBK
+monetary policy and KNBS for supported headline links. The source registry
+distinguishes current data, retained evidence and unavailable sources. It
+does not imply that a market data license is configured.
+
+`POST /v1/answer` accepts only the question and an optional public ticker
+from the native assistant. The request has an 8 KiB body cap, a 1,200
+character question cap and a non-cacheable response. Results carry the
+source edition date, answer status and validated citations. The paid-use
+flag remains off under the project's free-only constraint until a
+hard free allowance can be verified. When enabled, question inference
+shares a separate D1 allowance of at most six model attempts per UTC day.
+Sourced answers and insufficient-evidence responses continue when model
+calls are disabled, unavailable or exhausted.

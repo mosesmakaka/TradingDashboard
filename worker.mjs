@@ -1,3 +1,4 @@
+import { syncResearchAlerts } from "./scripts/research-notifications.mjs";
 import {
   generateAuthenticationOptions,
   generateRegistrationOptions,
@@ -738,7 +739,12 @@ export default {
       await collectIntelligence(env.DB, async () => (await marketData.withMarketHistory(env, {snapshots: []})).snapshots);
       return;
     }
-    if (event.cron === "*/5 * * * *") { await monitor.deliver(env); return; }
+    if (event.cron === "*/5 * * * *") {
+      try { await syncResearchAlerts(env); }
+      catch { console.warn("Research alert collection deferred"); }
+      await monitor.deliver(env, 10);
+      return;
+    }
     if (marketData.status(env).available) {
       await marketData.captureMarketDay({env});
       const archive = await marketData.withMarketHistory(env,{snapshots:[]});

@@ -1,5 +1,12 @@
 import Foundation
 
+private final class ResearchSessionDelegate: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
 enum CentralIntelligenceAPI {
     enum Failure: Error { case unavailable, noComparableQuotes }
     private struct ScreenFailure: Decodable { let status: String? }
@@ -13,7 +20,7 @@ enum CentralIntelligenceAPI {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.httpCookieStorage = nil
         configuration.httpShouldSetCookies = false
-        let session = URLSession(configuration: configuration)
+        let session = URLSession(configuration: configuration, delegate: ResearchSessionDelegate(), delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
         let (data, response) = try await session.data(for: URLRequest(url: url, timeoutInterval: 15))
         guard let http = response as? HTTPURLResponse, http.url == url,
@@ -48,49 +55,54 @@ extension CentralIntelligenceAPI {
         return symbol == "HFCB" ? "HFCK" : symbol
     }
 
-    struct Events: Decodable {
-        struct Event: Decodable, Identifiable {
-            struct Evidence: Decodable, Identifiable {
-                let title, source, sourceStatus, dateBasis: String
-                let url: URL
-                let date: Date
-                var id: URL { url }
+    struct Feed: Decodable {
+        struct Card: Decodable, Identifiable {
+            struct Scenario: Decodable {
+                let supporting, weakening: String
             }
-            let ticker, type, headline: String
-            let lastEvidenceAt: Date
-            let sourceCount: Int
-            let issuerEvidence: Bool
-            let evidence: [Evidence]
-            var id: String { "\(ticker)|\(type)|\(evidence.first?.url.absoluteString ?? headline)" }
-        }
-        let checkedAt: Date
-        let events: [Event]
-    }
 
-    struct Search: Decodable {
-        struct Item: Decodable, Identifiable {
-            let title, source, type, category, dateBasis, sourceStatus: String
-            let date: Date?
+            let id, kind, title, source, dateBasis, sourceStatus: String
+            let detail, ticker: String?
             let url: URL
-            var id: String { "\(type)|\(url.absoluteString)" }
+            let date: Date?
+            let imageURL, videoURL, logoURL: URL?
+            let scenario: Scenario?
         }
-        let matches: Int
-        let items: [Item]
-        let nextOffset: Int?
+
+        let version: Int
+        let asOf: Date
+        let cards: [Card]
+    }
+}
+
+extension CentralIntelligenceAPI {
+    struct Answer: Decodable {
+        struct Citation: Decodable, Identifiable {
+            let title, source: String
+            let url: URL
+            var id: URL { url }
+        }
+
+        let status, text: String
+        let asOf: Date
+        let citations: [Citation]
     }
 
-    struct Status: Decodable {
-        struct Publisher: Decodable, Identifiable {
-            let publisher, status: String
-            let lastSuccessAt: Date?
-            var id: String { publisher }
-        }
-        struct Quotes: Decodable { let status: String; let comparableSymbols: Int }
-        struct Brief: Decodable { let status: String }
-
-        let status: String
-        let publisherCoverage: [Publisher]?
-        let quotes: Quotes?
-        let ai: Brief?
+    static func answer(question: String, ticker: String?) async throws -> Answer {
+        struct Input: Encodable { let question: String; let ticker: String? }
+        let url = origin.appending(path: "v1/answer")
+        var request = URLRequest(url: url, timeoutInterval: 15)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(Input(question: question, ticker: ticker.map(canonicalTicker)))
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        let session = URLSession(configuration: configuration, delegate: ResearchSessionDelegate(), delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200, http.url == url,
+              http.mimeType == "application/json", data.count <= 32_000 else { throw Failure.unavailable }
+        return try decode(Answer.self, from: data)
     }
 }

@@ -74,3 +74,19 @@ The API recognizes issuer names across the full roster and derives sourced event
 Today loads the public edition on entry. Central Intelligence exposes company events with source evidence, search, publisher status and the public quote screener. Company pages open ticker-scoped research. The live Swift contract check decoded events, search, publisher status and logo metadata. The public screener is wired and currently reports that comparable quotes are unavailable.
 
 The signed native research build was installed and launched on the physical iPhone 15 Pro on 2026-11-26. The app fetched and cached the production Central Intelligence edition with all 65 available company logos.
+
+## Scheduled research desk
+
+The Worker and client implement the market pulse, watchlist scope, source freshness, daily archive and alert inbox. Catalyst tracking preserves original links and provides conditional scenarios with follow-up checks. The APNs bridge and client opt-in are implemented. The production account Worker has no APNs keys configured. Public quote credentials remain unconfigured. Account billing access did not establish the AI allowance, so the production model flag remains disabled.
+
+The public Worker release and its quarter-hour publisher and hourly full schedules are active. The first operator-triggered production run populated the desk and archive. The signed iPhone build launched and cached that edition. Account Worker release and end-to-end Apple push acceptance remain pending APNs configuration. A licensed public quote feed is required for comparable-price analysis. Confirm the Cloudflare AI allowance before enabling the daily model run.
+
+## Backend-only research feed
+
+The app surfaces relevant research in Today, Market and issuer views. The dedicated research screen and decorative 3D scenes were removed. The service exposes a source directory and collects supported NSE, CBK and KNBS links. Coverage remains bounded to the configured sources and public quotes remain unconfigured. Three model roles are wired. Their production flag remains off pending verification of the included Workers AI allowance. The account push bridge remains undeployed pending APNs configuration.
+
+## Server-only market assistant
+
+The native assistant now uses the research Worker for market questions. It contains no Foundation Models integration. Today and company pages seed public research questions. Portfolio analysis continues through the existing account screens. The user specified free services only. The server uses sourced answers in production because the connector cannot confirm a hard free AI allowance.
+
+The embedded feed and server answer routes are live. A scheduled production news collection was observed at 07:30 UTC on 2026-11-26. A full collection indexed three NSE announcement links, four CBK links and two KNBS links. The latest native build launched on the iPhone 15 Pro.

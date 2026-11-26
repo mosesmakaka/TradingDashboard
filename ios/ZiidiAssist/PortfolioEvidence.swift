@@ -1,5 +1,4 @@
 import Foundation
-import FoundationModels
 
 /// One immutable dashboard per question. Connected records are fetched only from
 /// fixed, read-only interfaces and are retained for this session only.
@@ -148,52 +147,5 @@ actor PortfolioEvidence {
                            "asOf": sectionDate, "matched": matched, "rows": page,
                            "nextOffset": end < matched ? end as Any : NSNull()]
         return String(decoding: try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]), as: UTF8.self)
-    }
-}
-
-struct LookupPortfolio: Tool {
-    let name = "lookupPortfolio"
-    let description = "Read dated portfolio records. Search one section by exact ticker or free text, including a date or sector. Page using nextOffset."
-    let evidence: PortfolioEvidence
-
-    let parameters = GenerationSchema(type: GeneratedContent.self, properties: [
-        .init(name: "section", description: "One of holdings, trades, instruments, watchlist, priceHistory, holdingsHistory, attribution, projectedDividends, statements, openItems, localLedger, news, issuerDisclosures, fx, journal, orders, rules, events, dayChange, marketIndex, reference, assumptions, pastDividends, depth, unfilled, unreconciled, appSnapshots.", type: String.self),
-        .init(name: "ticker", description: "Exact ticker for symbol-based sections. Required for priceHistory. Omit for all rows.", type: String?.self),
-        .init(name: "search", description: "Optional text, date prefix or company name.", type: String?.self),
-        .init(name: "offset", description: "Zero-based offset. Omit for the first page.", type: Int?.self)
-    ])
-
-    func call(arguments: GeneratedContent) async throws -> String {
-        do {
-            return try await evidence.page(
-                section: arguments.value(String.self, forProperty: "section"),
-                ticker: (try? arguments.value(String?.self, forProperty: "ticker")) ?? "",
-                search: (try? arguments.value(String?.self, forProperty: "search")) ?? "",
-                offset: (try? arguments.value(Int?.self, forProperty: "offset")) ?? 0
-            )
-        } catch is CancellationError { throw CancellationError() }
-        catch { return "This evidence source is unavailable for the current account or connection." }
-    }
-}
-
-struct LookupPeriodPerformance: Tool {
-    let name = "lookupPeriodPerformance"
-    let description = "Read the connected historical ledger's validated return for an exact date range. A non-ok status indicates incomplete evidence."
-    let evidence: PortfolioEvidence
-
-    let parameters = GenerationSchema(type: GeneratedContent.self, properties: [
-        .init(name: "from", description: "Opening date, YYYY-MM-DD.", type: String.self),
-        .init(name: "to", description: "Closing date, YYYY-MM-DD.", type: String.self)
-    ])
-
-    func call(arguments: GeneratedContent) async throws -> String {
-        do {
-            return try await evidence.performance(
-                from: arguments.value(String.self, forProperty: "from"),
-                to: arguments.value(String.self, forProperty: "to")
-            )
-        }
-        catch is CancellationError { throw CancellationError() }
-        catch { return "The account performance report is unavailable." }
     }
 }

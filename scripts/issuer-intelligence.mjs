@@ -12,7 +12,7 @@ const regulator = ["CMA", "Capital Markets Authority", "https://www.cma.or.ke/cm
 const key = "issuer_intelligence_v1";
 const activityWindow = 14 * 24 * 60 * 60 * 1000;
 const maxBytes = 3 * 1024 * 1024;
-const titlePattern = /soundness report|statistical bulletin|annual report|financial (?:report|statement|result)|integrated report|investor (?:presentation|booklet)|dividend|quarterly results|full.year results|half.year results|shareholder meeting|(?:^|\b)AGM\b/i;
+const titlePattern = /monetary policy (?:statement|committee)|consumer price (?:index|indices)|inflation rates|profit warning|merger|takeover|acquisition|trading suspension|listing notice|soundness report|statistical bulletin|annual report|financial (?:report|statement|result)|integrated report|investor (?:presentation|booklet)|dividend|quarterly results|full.year results|half.year results|shareholder meeting|(?:^|\b)AGM\b/i;
 
 function allowedURL(url, page) {
   return url.protocol === "https:" && !url.username && !url.password && !url.port &&
@@ -64,7 +64,7 @@ export function studyMarket(snapshots) {
   };
 }
 
-async function scan(page, fetcher) {
+export async function scan(page, fetcher) {
   const options = {
     redirect: "manual", signal: AbortSignal.timeout(12000),
     headers: { accept: "text/html", "user-agent": "ZiidiAssist/1.0 (issuer disclosure index)" }

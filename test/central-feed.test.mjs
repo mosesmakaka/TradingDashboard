@@ -1,0 +1,113 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { buildFeed, collectMarketSources, marketSources } from "../central-intelligence/feed.mjs";
+import { parseFeed, publishers } from "../central-intelligence/sources.mjs";
+
+test("feed picks issuer evidence and original media for the requested trading context", () => {
+  const edition = {
+    checkedAt: "2026-11-26T10:00:00Z",
+    market: { status: "provider-unconfigured" },
+    companies: [],
+    marketNotes: [{ id: "nse", name: "NSE", scope: "Announcements", status: "indexed", documents: [
+      { url: "https://www.nse.co.ke/kcb-result", title: "KCB Group financial results",
+        firstIndexedAt: "2026-11-26T09:00:00Z" }
+    ] }],
+    news: {
+      articles: [{ title: "Safaricom quarterly earnings", tickers: ["SCOM"], publisher: "Desk",
+        url: "https://news.example/scom" }, { title: "KCB Group earnings", tickers: ["KCB"], publisher: "Desk",
+        url: "https://news.example/kcb", imageURL: "https://news.example/kcb.jpg", videoURL: "https://news.example/kcb.mp4" }],
+      feeds: [{ publisher: "Desk", status: "indexed" }]
+    }
+  };
+  const result = buildFeed(edition, "https://central.example", new URLSearchParams("intent=company&tickers=KCB"));
+  assert.deepEqual(result.cards.map(card => card.kind), ["disclosure", "news"]);
+  assert.equal(result.cards[0].logoURL, "https://central.example/v1/logos/KCB.png");
+  assert.equal(result.cards[1].videoURL, "https://news.example/kcb.mp4");
+  assert.equal(result.quoteStatus, "provider-unconfigured");
+  assert.equal(buildFeed(edition, "https://central.example", new URLSearchParams("intent=following")), null);
+  assert.equal(buildFeed(edition, "https://central.example", new URLSearchParams("tickers=UNKNOWN")), null);
+});
+
+test("typed publisher video is separated from thumbnail and third-party enclosure is excluded", () => {
+  const publisher = publishers[0];
+  const item = url => `<item><title>KCB releases earnings</title>
+    <link>https://www.businessdailyafrica.com/kcb</link>
+    <media:content type="video/mp4" url="${url}" />
+    <media:thumbnail url="https://www.businessdailyafrica.com/kcb.jpg" /></item>`;
+  const [first] = parseFeed(item("https://www.businessdailyafrica.com/kcb.mp4"), publisher);
+  assert.match(first.videoURL, /\.mp4$/);
+  assert.match(first.imageURL, /\.jpg$/);
+  assert.equal(parseFeed(item("https://foreign.example/unknown.mp4"), publisher)[0].videoURL, null);
+});
+
+test("official market collection keeps the last successful index during failure", async () => {
+  const previous = [{ ...marketSources[0], documents: [{ title: "Listing notice" }], lastSuccessAt: "earlier" }];
+  const result = await collectMarketSources(async () => { throw Error("unavailable"); }, previous, fetch, "now");
+  assert.equal(result[0].status, "retained");
+  assert.equal(result[0].lastSuccessAt, "earlier");
+  assert.equal(result[1].status, "unavailable");
+});
+
+test("one analyst panel per UTC day uses three roles and discards uncited model output", async () => {
+  const { dailyBrief } = await import("../central-intelligence/worker.mjs");
+  const seen = [];
+  let stored;
+  const DB = {
+    prepare(query) {
+      return { bind: (...args) => ({
+        first() {
+          if (query.includes("INSERT") && stored === undefined) {
+            stored = "null";
+            return { key: args[0] };
+          }
+          return query.includes("SELECT") ? { value: stored } : null;
+        },
+        run() { stored = args[0]; }
+      }) };
+    }
+  };
+  const env = { DB, CENTRAL_AI_ENABLED: "1", AI: { async run(id, input) {
+    seen.push({ id, role: input.messages[0].content });
+    const sourceIds = id.includes("llama") ? [77] : [1];
+    return { response: JSON.stringify({ points: [{ text: "Evidence needs issuer confirmation.", sourceIds }] }) };
+  } } };
+  const evidence = [{ id: 1, headline: "KCB results", url: "https://example.org/filing" }];
+  const timestamp = "2026-11-26T10:00:00Z";
+  const brief = await dailyBrief(env, evidence, timestamp);
+  assert.equal(new Set(seen.map(item => item.id)).size, 3);
+  assert.equal(new Set(seen.map(item => item.role)).size, 3);
+  assert.equal(brief.models.length, 2);
+  assert.equal(brief.points[0].citations[0].url, evidence[0].url);
+  assert.deepEqual(await dailyBrief(env, evidence, timestamp), brief);
+  assert.equal(seen.length, 3);
+});
+
+test("remote assistant streams only a bounded question and returns cited server evidence", async () => {
+  const { default: worker } = await import("../central-intelligence/worker.mjs");
+  const edition = {
+    checkedAt: "2026-11-26T10:00:00Z", market: { status: "provider-unconfigured" },
+    companies: [], news: { feeds: [], articles: [
+      { title: "KCB Group publishes earnings", tickers: ["KCB"], publisher: "Desk", url: "https://example.org/earnings" }
+    ] }
+  };
+  let modelCalls = 0;
+  const env = { CENTRAL_AI_ENABLED: "1", AI: { async run() {
+    modelCalls += 1;
+    return { response: '{"points":[{"text":"Compare the published results.","sourceIds":[1]}]}' };
+  } }, DB: { prepare(query) { return { bind: () => ({
+    first: async () => query.includes("INSERT") ? { key: "budget" } : { value: JSON.stringify(edition) }
+  }) }; } } };
+  const send = body => worker.fetch(new Request("https://central.example/v1/answer", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body)
+  }), env);
+  const response = await send({ question: "What do KCB earnings show?", ticker: "KCB" });
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  const result = await response.json();
+  assert.equal(result.status, "ai-assisted");
+  assert.equal(result.citations[0].url, "https://example.org/earnings");
+  const personal = await send({ question: "What is my portfolio return?", ticker: "KCB" });
+  assert.deepEqual((await personal.json()).citations, []);
+  assert.equal(modelCalls, 1);
+  assert.equal((await send({ question: "x".repeat(10_000) })).status, 413);
+  assert.equal((await send({ question: "KCB earnings", ticker: "INVALID" })).status, 400);
+});

@@ -6,6 +6,7 @@ import {route,latestDay,evaluate,observation} from "../scripts/order-monitor.mjs
 function fixture(t) {
   const db=new DatabaseSync(":memory:"); t.after(()=>db.close());
   db.exec(readFileSync(new URL("../migrations/0003_order_monitor.sql",import.meta.url),"utf8"));
+  db.exec(readFileSync(new URL("../migrations/0005_research_alerts.sql",import.meta.url),"utf8"));
   const env={DB:{prepare(sql){return {bind(...args){const q=db.prepare(sql);return {
     all:()=>({results:q.all(...args)}),first:()=>q.get(...args),run:()=>({meta:q.run(...args)})
   }}}},batch(statements){db.exec("BEGIN");try{const r=statements.map(s=>s.run());db.exec("COMMIT");return r;}catch(e){db.exec("ROLLBACK");throw e;}}}};

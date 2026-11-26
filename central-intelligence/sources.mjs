@@ -107,6 +107,16 @@ export function articleTickers(article) {
   return [...new Set([...(article.tickers ?? []), ...identifyIssuers(article.title)])];
 }
 
+
+function declaredVideo(item, publisher) {
+  for (const tag of item.matchAll(/<(?:media:content|enclosure)\b[^>]*>/gi)) {
+    if (!/\btype\s*=\s*["']video\/(?:mp4|webm|quicktime)["']/i.test(tag[0])) continue;
+    const url = approvedURL(tag[0].match(/\burl\s*=\s*["']([^"']+)/i)?.[1], publisher.imageDomains);
+    if (url) return url;
+  }
+  return null;
+}
+
 export function parseFeed(xml, publisher) {
   const stories = [];
   for (const match of xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item\s*>/gi)) {
@@ -116,11 +126,12 @@ export function parseFeed(xml, publisher) {
     const url = approvedURL(field("link"), publisher.domains);
     if (!title || !url) continue;
     const stamp = Date.parse(field("pubDate"));
-    const mediaTag = item.match(/<(?:media:content|media:thumbnail|enclosure)\b[^>]*\burl\s*=\s*["']([^"']+)["']/i)?.[1];
+    const photoItem = item.replace(/<(?:media:content|enclosure)\b[^>]*type\s*=\s*["']video\/[^>]+>/gi, "");
+    const mediaTag = photoItem.match(/<(?:media:content|media:thumbnail|enclosure)\b[^>]*\burl\s*=\s*["']([^"']+)["']/i)?.[1];
     const descriptionImage = field("description").match(/<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/i)?.[1];
     const imageURL = approvedURL(xmlText(mediaTag ?? descriptionImage ?? ""), publisher.imageDomains);
     const tickers = identifyIssuers(title);
-    stories.push({ title, url, publisher: publisher.name, imageURL, tickers, category: classify(title),
+    stories.push({ title, url, publisher: publisher.name, imageURL, videoURL: declaredVideo(item, publisher), tickers, category: classify(title),
       publishedAt: Number.isFinite(stamp) ? new Date(stamp).toISOString() : null });
     if (stories.length >= 18) break;
   }

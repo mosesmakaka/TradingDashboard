@@ -29,3 +29,9 @@ Use the CMA roster as the baseline for company logos and supplement it with date
 Derive company events from saved evidence using exact roster identifiers and conservative headline matching. Preserve all source links and evidence dates in a group, distinguish newly indexed issuer documents from published articles, and keep reports with conflicting figures apart.
 
 Keep Central Intelligence queries on the public HTTPS origin and leave portfolio authentication on its existing account origin. Use server ticker recognition for news matching and retain the older headline matcher for responses that lack ticker metadata. Present public screener availability independently of the portfolio's saved quotes.
+
+Keep news cadence independent of the heavier issuer and quote collection. Persist a daily research summary and bounded catalyst history in existing D1. Let the public Worker decide which events qualify for alerts and the authenticated account Worker decide which opted-in devices can receive them. Store durable alert IDs to avoid resending events on repeated polls.
+
+Keep analysis and media curation on the Worker, surface cards in existing workflows and remove the dedicated research UI. Give three segregated editorial jobs to the optional model panel. Keep validated source IDs and the daily usage reservation.
+
+Remove the Foundation Models dependency and the iPhone inference tools. Send market questions to the central research service and retain a sourced answer path when inference is disabled. Use no billable services and leave Workers AI disabled unless a hard free allowance is established for the account.

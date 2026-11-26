@@ -50,3 +50,11 @@ The iOS Debug build succeeded against the new optional catalog field and listing
 ## Native Central Intelligence connection
 
 On 2026-11-26 Xcode built and development-signed the app and widget from committed source at `688a02e`, including the asset catalog. CoreDevice installed and launched the build on the connected iPhone 15 Pro and confirmed the process was running. The app wrote a fresh public research cache containing a Central Intelligence edition and 65 available company logos. Physical interaction checks remain open for event filtering, source links, evidence search and the screener.
+
+## Scheduled research desk
+
+Xcode 26.5 built and development-signed the research desk app and embedded widget with assets enabled. The iPhone 15 Pro accepted the installation. After the phone was unlocked, CoreDevice launched the app and found the running process. The app wrote a fresh public research edition from the production Worker. Remote notification delivery requires a push-enabled build, a configured APNs account Worker and an opted-in test account.
+
+## Embedded feed and server-only assistant
+
+The final development-signed app and widget compiled on 2026-11-26. The bundle signature passed strict verification. CoreDevice installed and launched the final build on the connected iPhone 15 Pro and found the running process. Screen-level gestures and APNs delivery were outside the launch check.

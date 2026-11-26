@@ -21,3 +21,9 @@ Company marks help traders recognize NSE counters across listing surfaces, inclu
 Company events collect related reporting on earnings, deals and corporate actions so traders can trace each development from its headline to the available issuer and publisher evidence.
 
 Company research opens from each listing and shows the same evidence available through the market-wide research screen. Traders can filter events, expand source links and search headlines or disclosures without signing in to a portfolio account.
+
+The research desk follows developments across editions and identifies the next piece of evidence that would change the assessment. Traders can see a market pulse, scope the desk to their watchlist, check source freshness, compare archived daily editions and review the alert inbox.
+
+Traders encounter relevant research within their normal workflow. There is no separate Central Intelligence destination. Media appears when it belongs to an attributed story or issuer.
+
+The market assistant answers public research questions from the server and exposes original sources. Portfolio records and calculations continue to be accessed through native portfolio screens.

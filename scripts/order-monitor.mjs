@@ -88,12 +88,12 @@ export async function monitorTick(env,day) {
   await deliver(env);
 }
 export const latestDay=prices=>market.sessions(prices.snapshots).at(-1);
-export async function deliver(env) {
+export async function deliver(env, limit = 40) {
   if(!configured(env)) return;
   await stmt(env,"DELETE FROM monitor_delivery WHERE expires<=?",Date.now()).run();
   const items=await rows(stmt(env,`SELECT q.*,d.order_id FROM monitor_delivery q JOIN monitor_devices d ON d.token=q.token
     JOIN users u ON u.id=d.user_id JOIN credentials c ON c.id=d.credential_id AND c.user_id=d.user_id
-    WHERE u.status='active' ORDER BY q.expires LIMIT 40`));
+    WHERE u.status='active' ORDER BY q.expires LIMIT ?`,limit));
   for(const item of items) {
     const result=await sendPush(env,item);
     if(result==="invalid") await stmt(env,"DELETE FROM monitor_devices WHERE token=?",item.token).run();
@@ -127,13 +127,14 @@ export async function route(request,env,url,current,{json,bodyJson,sameOrigin}) 
     return json(200,{revisions:history.map(r=>JSON.parse(r.body))});
   }
   if(get && path==="") {
-    const [rules,events,orders]=await Promise.all([
+    const [rules,events,orders,research]=await Promise.all([
       rows(stmt(env,"SELECT id,ticker,kind,threshold,seen FROM monitor_rules WHERE user_id=? ORDER BY ticker",user)),
       rows(stmt(env,"SELECT body FROM monitor_events WHERE user_id=? ORDER BY seq DESC LIMIT 100",user)),
-      rows(stmt(env,"SELECT body FROM monitor_orders WHERE user_id=? ORDER BY stamp DESC",user))]);
+      rows(stmt(env,"SELECT body FROM monitor_orders WHERE user_id=? ORDER BY stamp DESC",user)),
+      stmt(env,"SELECT started_at FROM monitor_research_subscriptions WHERE user_id=?",user).first()]);
     const reports=orders.map(r=>JSON.parse(r.body));
     const reservedMinor=reports.reduce((sum,order)=>sum+order.reservedMinor,0);
-    return json(200,{rules,events:events.map(r=>JSON.parse(r.body)),orders:reports,reservedMinor,pushConfigured:configured(env)});
+    return json(200,{rules,events:events.map(r=>JSON.parse(r.body)),orders:reports,reservedMinor,pushConfigured:configured(env),researchAlerts:Boolean(research)});
   }
   if(request.method!=="POST" || !sameOrigin(request)) return json(403,{error:"A same-origin POST is required."});
   const b=await bodyJson(request,131072);
@@ -170,6 +171,19 @@ export async function route(request,env,url,current,{json,bodyJson,sameOrigin}) 
     }
     if(batch.length) {
       try {await env.DB.batch(batch);} catch(error){if(String(error).includes("order revision conflict")) fail("Concurrent order revision. Reload and retry.",409);throw error;}
+    }
+  } else if(path==="/research-alerts") {
+    if (typeof b.enabled !== "boolean") fail("Choose whether to receive research alerts.");
+    if (b.enabled) {
+      if (!configured(env)) fail("Remote delivery is awaiting Apple push configuration.",503);
+      await stmt(env,"INSERT OR IGNORE INTO monitor_research_subscriptions(user_id,started_at) VALUES (?,?)",
+        user,new Date().toISOString()).run();
+    } else {
+      await env.DB.batch([
+        stmt(env,"DELETE FROM monitor_research_subscriptions WHERE user_id=?",user),
+        stmt(env,`DELETE FROM monitor_delivery WHERE event_key LIKE 'research/%'
+          AND token IN (SELECT token FROM monitor_devices WHERE user_id=?)`,user)
+      ]);
     }
   } else if(path==="/device") {
     if(!configured(env)) fail("Remote delivery is awaiting Apple push configuration.",503);

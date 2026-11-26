@@ -72,3 +72,13 @@ The final generic iOS Debug build passed with signing and asset catalog compilat
 The final Intel iOS Simulator Debug build passed with the app assets and widget included. Simulator launch could not be verified. The isolated iPhone 17 Pro simulator stalled during LaunchServices data migration on two boot attempts and app installation returned a simulator service error.
 
 The physical iPhone Debug build succeeded with signing and app asset compilation enabled. Strict bundle signature verification passed. CoreDevice confirmed installation, launch and a running process on the iPhone 15 Pro. A fresh public cache written after launch decoded as a production Central Intelligence edition dated 06:15 UTC with 65 available logo entries. This verified the on-device edition fetch. The individual research controls were not exercised on the phone.
+
+## Scheduled research desk
+
+The repository tests cover source retention on a scheduled news run, the archive write, stable catalyst identity, repeat-alert suppression and account opt-in isolation. Wrangler dry-run packaging passed for both Workers. Production checks passed for the research desk, watchlist scope, inbox, archive and existing 65-logo catalog after an operator refresh. The 07:14 UTC edition contained 36 headlines, three follow-ups and three conditional scenarios. Five of seven issuer and regulator sources and both publisher feeds indexed. Cloudflare returned both updated cron expressions. The first production refresh was operator-triggered. The local scheduled handler was verified against SQLite and simulated feed failures.
+
+The signed app and widget build passed and was installed and launched on the iPhone 15 Pro. The live app cached the new production edition. APNs delivery and model inference remain unverified in production because the account Worker lacks APNs bindings and available AI allowance could not be verified.
+
+## Embedded feed and server-only assistant
+
+All 137 repository tests passed. The Workers AI tests used simulated responses for the three model roles, source validation and interactive answering. A live Swift contract check decoded 12 general cards and five KCB cards. The production answer endpoint returned three HTTPS citations for a KCB question and kept a portfolio question outside the public research scope. Production inference remained off. The automated 07:30 UTC news run advanced the edition. The operator full run then indexed nine additional official links. The final signed iPhone build passed, installed, launched and was found running.

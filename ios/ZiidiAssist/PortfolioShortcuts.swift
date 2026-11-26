@@ -4,6 +4,7 @@ import SwiftUI
 @MainActor final class PortfolioNavigation: ObservableObject {
     static let shared = PortfolioNavigation()
     @Published var tab = "today"
+    @Published var researchTicker: String?
     @Published var replayRequested = false
     @Published var watchlistRequested = false
     func openReplay() {
