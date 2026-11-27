@@ -58,3 +58,7 @@ Xcode 26.5 built and development-signed the research desk app and embedded widge
 ## Embedded feed and server-only assistant
 
 The final development-signed app and widget compiled on 2026-11-26. The bundle signature passed strict verification. CoreDevice installed and launched the final build on the connected iPhone 15 Pro and found the running process. Screen-level gestures and APNs delivery were outside the launch check.
+
+## Physical release verification on 27 November 2026
+
+Xcode built the app and widget from release commit 67f135a. Strict bundle signature verification passed. CoreDevice installed the build on the paired iPhone 15 Pro, launched it and confirmed a running ZiidiAssist process. Individual screen gestures and VoiceOver behavior were not exercised.

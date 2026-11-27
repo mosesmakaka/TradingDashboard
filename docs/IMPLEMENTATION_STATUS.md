@@ -108,3 +108,7 @@ Implemented the visual Research Lab, public entry points, broader evidence retri
 ## Mobile research delivery and layout
 
 Shipped the compact mobile edition and source-backed follow-ups. Added fallback CBK collection, grouped market research and trade tools, repaired SwiftUI section declarations and simplified the rates renderer.
+
+## Physical release verification on 27 November 2026
+
+Release 67f135a is installed and running on the iPhone 15 Pro. The latest checked production edition contained 94 research records. Source availability for dated CBK readings and a configured public equity quote provider remain open.

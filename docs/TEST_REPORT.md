@@ -94,3 +94,7 @@ On 27 November 2026 all 153 repository tests passed. Wrangler packaged the stand
 ## Mobile research delivery and layout
 
 All 154 tests passed before the final two contract cases were added. All six Lab tests then passed, including both new cases. The deployed 09:30 UTC full edition returned 184,636 bytes and the phone edition returned 76,597 bytes. Both had the same timestamp.
+
+## Physical release verification on 27 November 2026
+
+The complete suite on commit 67f135a passed all 156 tests with zero skips. The signed physical-device build passed. The live 16:45 UTC Lab edition carried 94 source records. CBK readings were unavailable and the public equity quote provider was unconfigured.
