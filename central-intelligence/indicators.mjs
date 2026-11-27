@@ -53,10 +53,17 @@ export function parseIndicators(html, checkedAt) {
 export async function collectIndicators(previous, fetcher, checkedAt) {
   const prior = previous?.readings ?? [];
   try {
-    const response = await fetcher(url, { redirect: "error", signal: AbortSignal.timeout(8500),
-      headers: { accept: "text/html", "user-agent": "ZiidiCentral/1.0" } });
-    if (!response.ok) throw Error("Official rates page unavailable");
-    const observations = parseIndicators(await boundedText(response, 320_000), checkedAt);
+    let observations = [];
+    let sourceURL = url;
+    for (const page of [url, "https://www.centralbank.go.ke/monetary-policy/"]) {
+      try {
+        const response = await fetcher(page, { redirect: "error", signal: AbortSignal.timeout(10000),
+          headers: { accept: "text/html", "user-agent": "ZiidiCentral/1.0" } });
+        if (!response.ok) { await response.body?.cancel(); continue; }
+        observations = parseIndicators(await boundedText(response, 320_000), checkedAt);
+        if (observations.length) { sourceURL = page; break; }
+      } catch { /* A second official table is available during upstream failures. */ }
+    }
     if (!observations.length) throw Error("No dated rate observations");
     const readings = observations.map(item => {
       const old = prior.find(row => row.id === item.id);
@@ -66,15 +73,15 @@ export async function collectIndicators(previous, fetcher, checkedAt) {
       const history = Array.from(points, ([date, value]) => ({ date, value })).sort((a, b) => a.date.localeCompare(b.date)).slice(-14);
       const last = history.at(-2);
       const change = last ? (item.value - last.value) * (item.unit === "percent" ? 100 : 1) : null;
-      return { ...item, retained: false, history, priorDate: last?.date ?? null,
+      return { ...item, sourceURL, retained: false, history, priorDate: last?.date ?? null,
         change: change == null ? null : Number(change.toFixed(4)) };
     });
     for (const row of prior) {
       if (!observations.some(item => item.id === row.id)) readings.push({ ...row, retained: true });
     }
-    return { ...emptyIndicators, status: readings.every(row => row.retained) ? "retained" : "indexed", checkedAt, readings };
+    return { ...emptyIndicators, url: sourceURL, status: readings.every(row => row.retained) ? "retained" : "indexed", checkedAt, readings };
   } catch {
-    return { ...emptyIndicators, status: prior.length ? "retained" : "unavailable", checkedAt,
+    return { ...emptyIndicators, url: previous?.url ?? url, status: prior.length ? "retained" : "unavailable", checkedAt,
       readings: prior.map(row => ({ ...row, retained: true })) };
   }
 }

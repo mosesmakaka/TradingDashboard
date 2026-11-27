@@ -41,3 +41,7 @@ Separate feed presentation limits from research retrieval. Prefer primary record
 ## Visual market research lab
 
 Keep the existing quarter-hour schedule. Eligible lightweight ticks recover overdue full collections. Retain original observation periods on source failures. Display missing equity quotes explicitly and collect independent official macro readings.
+
+## Mobile research delivery and layout
+
+Keep the original edition compatible with earlier clients and give the iPhone an explicitly selected lightweight response. Use native charts for dated financial observations.

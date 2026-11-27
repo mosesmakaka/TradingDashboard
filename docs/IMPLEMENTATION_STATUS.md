@@ -104,3 +104,7 @@ Central Intelligence now parses both RSS and Atom feeds across five Kenyan/East 
 ## Visual market research lab
 
 Implemented the visual Research Lab, public entry points, broader evidence retrieval, verified sector mappings, CBK indicator collection and missed-run recovery.
+
+## Mobile research delivery and layout
+
+Shipped the compact mobile edition and source-backed follow-ups. Added fallback CBK collection, grouped market research and trade tools, repaired SwiftUI section declarations and simplified the rates renderer.

@@ -63,3 +63,7 @@ The public question route searches the whole saved research edition instead of t
 ## Visual market research lab
 
 The public Worker builds a visual research edition from dated quotes, issuer records, official releases and news. Full runs also read the CBK rates table. The iPhone caches the last decoded public Lab edition.
+
+## Mobile research delivery and layout
+
+The native app requests a compact shared edition for company screens. Research Lab and company analysis use separate public routes. Hourly indicator collection attempts the CBK rates table and can recover using the second dated table on the official monetary-policy page.

@@ -133,10 +133,12 @@ export async function refreshEdition(env, fetcher = fetch, now = new Date(), req
   if (Date.parse(previous?.checkedAt) >= now.getTime()) return previous;
   const { mode, catchUp } = collectionPlan(previous, requestedMode, now.getTime());
   const lastFullIssues = mode === "full" ? [] : previous.collection?.lastFullIssues ?? [];
+  let indicators = previous?.indicators;
   let issuer = previous;
   let market = previous?.market;
   let marketNotes = previous?.marketNotes ?? [];
   if (mode === "full") {
+    indicators = await collectIndicators(indicators, fetcher, checkedAt);
     let quoteStatus = marketData.status(env).available ? "saved" : "provider-unconfigured";
     if (quoteStatus === "saved") {
       try { await marketData.captureMarketDay({ env, fetchImpl: fetcher }); }
@@ -171,7 +173,7 @@ export async function refreshEdition(env, fetcher = fetch, now = new Date(), req
   const priorComplete = previous?.collection ? previous.collection.lastCompleteFullAt : previous?.desk?.sources?.lastFullCheckAt;
   edition.collection = { mode, catchUp, lastFullIssues,
     lastCompleteFullAt: mode === "full" && !lastFullIssues.length ? checkedAt : priorComplete ?? null };
-  edition.indicators = mode === "full" ? await collectIndicators(previous?.indicators, fetcher, checkedAt) : previous?.indicators;
+  edition.indicators = indicators;
   edition.analysis = analyzeMarket(edition);
   edition.lab = marketLab(edition);
   edition.brief = await dailyBrief(env, briefEvidence(edition), checkedAt, edition);
@@ -276,6 +278,12 @@ export default {
       const metadata = { service, checkedAt };
       switch (url.pathname) {
       case "/v1/edition": {
+        if (url.searchParams.get("view") === "iphone") {
+          const { marketSource, breadth, coverage, activity } = edition;
+          const { aliases, logos } = logoDirectory(url.origin);
+          return json({ ...metadata, companies, marketSource, breadth, coverage, activity, market, brief, signals,
+            logoDirectory: { aliases, logos: logos.map(({ ticker, url }) => ({ ticker, url })) } }, 200, true);
+        }
         const { desk, ...publicEdition } = edition;
         return json({ ...publicEdition, logoDirectory: logoDirectory(url.origin) }, 200, true);
       }

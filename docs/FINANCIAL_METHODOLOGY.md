@@ -41,3 +41,7 @@ Today describes the existing saved-price movement calculation, the sum of open s
 ## Visual market research lab
 
 Price breadth counts eligible listed counters with two matched KES sessions. Sector moves are unweighted medians. Research counts track distinct source links. One link can cover several sectors. CBK rate differences are basis points and currency differences are shillings per foreign unit, measured from the previous distinct saved source period.
+
+## Mobile research delivery and layout
+
+The fallback CBK table uses the same reference-period and unit validation as the primary table. Active follow-ups require evidence in the displayed seven-day window.

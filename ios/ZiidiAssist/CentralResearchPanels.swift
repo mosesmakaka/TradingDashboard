@@ -159,8 +159,8 @@ struct InlineMarketResearch: View {
             return
         }
         let intent = ticker != nil ? "company" : following ? "following" : "market"
-        var query = [URLQueryItem(name: "intent", value: intent)]
-        if !symbols.isEmpty { query.append(.init(name: "tickers", value: symbols.joined(separator: ","))) }
+        let scopeQuery = symbols.isEmpty ? [] : [URLQueryItem(name: "tickers", value: symbols.joined(separator: ","))]
+        let query = [URLQueryItem(name: "intent", value: intent)] + scopeQuery
         do {
             async let feedFetch = CentralIntelligenceAPI.fetch(CentralIntelligenceAPI.Feed.self, "v1/feed", query: query)
             if let ticker {

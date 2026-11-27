@@ -95,3 +95,24 @@ test("public Lab endpoint reads both older editions and precomputed editions and
   assert.deepEqual(await next.json(), marketLab(edition));
   assert.equal((await get(null)).status, 503);
 });
+
+test("phone edition keeps dossier data and leaves separate research views on their own routes", async () => {
+  const saved = { ...edition, lab: marketLab(edition), analysis: { narrative: "separate research view" } };
+  const DB = { prepare: () => ({ bind: () => ({ first: async () => ({ value: JSON.stringify(saved) }) }) }) };
+  const request = view => worker.fetch(new Request("https://central.example/v1/edition" + view), { DB }).then(r => r.json());
+  const full = await request("");
+  const phone = await request("?view=iphone");
+  assert.deepEqual(phone.companies, full.companies);
+  assert.deepEqual(phone.logoDirectory.logos, full.logoDirectory.logos.map(({ ticker, url }) => ({ ticker, url })));
+  assert.deepEqual(phone.logoDirectory.aliases, full.logoDirectory.aliases);
+  assert.equal("news" in phone || "lab" in phone || "analysis" in phone, false);
+  assert.deepEqual(full.analysis, saved.analysis);
+});
+
+test("Lab follow-ups only link to evidence visible in the same edition", () => {
+  const link = marketLab(edition).research.highlights[0].url;
+  const item = {id: "event", ticker: "KCB", headline: "Issuer update", nextCheck: "Read the filing.", evidence: [{url:link}]};
+  const desk = {followUps: [item, {...item,status:"awaiting update"}, {...item,evidence:[{url:"https://example.org/old"}]}]};
+  const result = marketLab({...edition,desk});
+  assert.deepEqual(result.followUps,[{id:item.id,ticker:"KCB",title:item.headline,nextCheck:item.nextCheck,urls:[link]}]);
+});

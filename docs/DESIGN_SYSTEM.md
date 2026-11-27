@@ -89,3 +89,7 @@ Today, Portfolio and Records render private insights alongside existing data. Th
 ## Visual market research lab
 
 Research Lab shows price breadth, evidence activity and selectable CBK readings with source periods. Evidence links and chart labels support inspection. Native Swift Charts supplies the financial graphics.
+
+## Mobile research delivery and layout
+
+Today groups share movements, the watchlist and their research in Market first. Portfolio first keeps account insights beside valuation. Connected traders can switch directly between the Research Lab overview and analysis tools. Recent follow-ups open their underlying source records.

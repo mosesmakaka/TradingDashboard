@@ -41,3 +41,11 @@ test("last distinct observed date drives changes, partial feeds and failure keep
   assert.equal(answer.citations[0].source, "Central Bank of Kenya");
   assert.equal(answerQuestion({checkedAt,indicators:retained}, "What was the USD rate in 2010?").status, "insufficient-evidence");
 });
+
+test("the second official CBK table supplies dated readings when the rates page fails", async () => {
+  const fallback = await collectIndicators(null, async url => url.endsWith("/new-rates/") ? new Response("", {status: 503}) :
+    new Response(payload("26-11-2026", "130.2", "8.75%")), checkedAt);
+  assert.equal(fallback.status, "indexed");
+  assert.equal(fallback.url, "https://www.centralbank.go.ke/monetary-policy/");
+  assert.equal(fallback.readings[0].sourceURL, fallback.url);
+});

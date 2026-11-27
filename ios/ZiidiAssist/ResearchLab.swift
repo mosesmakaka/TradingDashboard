@@ -13,20 +13,21 @@ struct ResearchLab: View {
     @State private var failure: String?
     @State private var loading = false
 
+    @State private var showingTools = false
+
     var body: some View {
         List {
-            if let edition {
-                MarketLabVisuals(edition: edition, ticker: initialTicker, retained: marketFailure)
-            } else if marketFailure {
-                ContentUnavailableView {
-                    Label("Market research unavailable", systemImage: "antenna.radiowaves.left.and.right.slash")
-                } actions: {
-                    Button("Try again") { Task { await load() } }
-                }
-            } else {
-                ProgressView("Opening the latest market edition")
-            }
             if account.connected {
+                Picker("Research workspace", selection: $showingTools) {
+                    Text("Market overview").tag(false)
+                    Text("Analysis tools").tag(true)
+                }
+                .pickerStyle(.segmented)
+            }
+            if !showingTools || !account.connected {
+                marketOverview
+            }
+            if account.connected && showingTools {
                 Section("Research tools") {
                     if !tools.isEmpty {
                         Picker("Tool category", selection: $selectedGroup) {
@@ -58,6 +59,20 @@ struct ResearchLab: View {
         .refreshable { await load() }
     }
 
+    @ViewBuilder private var marketOverview: some View {
+        if let edition {
+            MarketLabVisuals(edition: edition, ticker: initialTicker, retained: marketFailure)
+        } else if marketFailure {
+            ContentUnavailableView {
+                Label("Market research unavailable", systemImage: "antenna.radiowaves.left.and.right.slash")
+            } actions: {
+                Button("Try again") { Task { await load() } }
+            }
+        } else {
+            ProgressView("Opening the latest market edition")
+        }
+    }
+
     @MainActor private func load() async {
         guard !loading else { return }
         loading = true
@@ -73,6 +88,7 @@ struct ResearchLab: View {
             let data = try await CentralIntelligenceAPI.read("v1/lab")
             let fresh = try CentralIntelligenceAPI.decode(MarketLabEdition.self, from: data)
             try Task.checkCancellation()
+            guard edition.map({ fresh.checkedAt >= $0.checkedAt }) ?? true else { marketFailure = true; return }
             edition = fresh
             marketFailure = false
             MarketLabEdition.save(data)

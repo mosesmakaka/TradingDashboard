@@ -133,7 +133,7 @@ final class IssuerIntelligence: ObservableObject {
             edition = try? CentralIntelligenceAPI.decode(Edition.self, from: data)
         }
         do {
-            let bytes = try await CentralIntelligenceAPI.read("v1/edition")
+            let bytes = try await CentralIntelligenceAPI.read("v1/edition", query: [.init(name: "view", value: "iphone")])
             let fresh = try CentralIntelligenceAPI.decode(Edition.self, from: bytes)
             if edition.map({ fresh.checkedAt >= $0.checkedAt }) ?? true {
                 edition = fresh

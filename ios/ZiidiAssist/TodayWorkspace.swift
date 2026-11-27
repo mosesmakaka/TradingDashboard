@@ -48,39 +48,30 @@ struct TodayWorkspace: View {
         ScrollView {
             VStack(alignment: .leading, spacing: AtlasDesign.spacing) {
                 masthead
-                if layout == "market" {
-                    sessionCard(reported)
-                    watchlist(watched)
-                    coverage
-                    hero
-                } else {
-                    hero
-                    if layout != "compact" { LivingPortfolioCard(data: data) }
-                    sessionCard(reported)
-                    watchlist(watched)
-                    if layout != "compact" { coverage }
-                }
                 if let status = account.refreshStatus {
                     Text(status).font(.footnote).foregroundStyle(.secondary)
                 }
-                PortfolioInsightRows(data: data, context: .today)
-                    .padding(16).ziidiSurface(radius: 20)
-                InlineMarketResearch(preferred: Set(data.rows.map(\.ticker)), revision: researchRevision)
+                if layout == "market" {
+                    sessionCard(reported)
+                    watchlist(watched)
+                    research
+                    coverage
+                    hero
+                    portfolioInsights
+                } else {
+                    hero
+                    if layout != "compact" { LivingPortfolioCard(data: data) }
+                    portfolioInsights
+                    sessionCard(reported)
+                    watchlist(watched)
+                    research
+                    if layout != "compact" { coverage }
+                }
                 TodayCompiledCard(account: account)
-                VStack(spacing: 10) {
-                    if account.connected {
-                        NavigationLink {
-                            TradingMonitor(account: account)
-                        } label: {
-                            actionLabel("Alerts & broker orders", icon: "bell.badge",
-                                        subtitle: "Review your rules and broker activity")
-                        }
-                    }
-                    NavigationLink {
-                        ResearchLab(account: account)
-                    } label: {
-                        actionLabel("Research lab", icon: "chart.xyaxis.line",
-                                    subtitle: "Explore market breadth, rates and disclosures")
+                if account.connected {
+                    NavigationLink { TradingMonitor(account: account) } label: {
+                        actionLabel("Alerts & broker orders", icon: "bell.badge",
+                                    subtitle: "Review your rules and broker activity")
                     }
                 }
             }
@@ -110,6 +101,21 @@ struct TodayWorkspace: View {
             async let news: Void = headlines()
             async let research: Void = IssuerIntelligence.shared.refresh()
             _ = await (news, research)
+        }
+    }
+
+    private var portfolioInsights: some View {
+        PortfolioInsightRows(data: data, context: .today)
+            .padding(16).ziidiSurface(radius: 20)
+    }
+
+    private var research: some View {
+        VStack(spacing: 10) {
+            InlineMarketResearch(preferred: Set(data.rows.map(\.ticker)), revision: researchRevision)
+            NavigationLink { ResearchLab(account: account) } label: {
+                actionLabel("Research Lab", icon: "chart.xyaxis.line",
+                            subtitle: "Explore market breadth, rates and disclosures")
+            }
         }
     }
 

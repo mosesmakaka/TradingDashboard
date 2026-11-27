@@ -127,7 +127,14 @@ function evidencePanel(edition) {
 }
 
 export function marketLab(edition) {
-  return { checkedAt: edition.checkedAt, prices: pricePanel(edition.market, edition.checkedAt), research: evidencePanel(edition),
+  const research = evidencePanel(edition);
+  const links = new Set(research.highlights.map(row => row.url));
+  const followUps = (edition.desk?.followUps ?? []).flatMap(item => {
+    if (item.status === "awaiting update" || !item.nextCheck) return [];
+    const urls = (item.evidence ?? []).map(row => row.url).filter(url => links.has(url));
+    return urls.length ? [{ id: item.id, ticker: item.ticker, title: item.headline, nextCheck: item.nextCheck, urls }] : [];
+  }).slice(0, 3);
+  return { checkedAt: edition.checkedAt, prices: pricePanel(edition.market, edition.checkedAt), research, followUps,
     indicators: edition.indicators ?? { source: "Central Bank of Kenya", url: "https://www.centralbank.go.ke/new-rates/",
       status: "unavailable", checkedAt: null, readings: [] } };
 }

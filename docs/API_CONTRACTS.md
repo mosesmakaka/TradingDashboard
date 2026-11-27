@@ -54,3 +54,7 @@ Answer citations optionally carry `observedAt`, `dateBasis`, `evidenceType`, `so
 ## Visual market research lab
 
 GET /v1/lab exposes prices, seven Nairobi calendar days of attributed research, sectors, topics, source health and CBK indicators. GET /v1/status includes collector timing, outstanding issues and catch-up state.
+
+## Mobile research delivery and layout
+
+GET /v1/edition?view=iphone returns the fields consumed by the native issuer edition, including compact ticker-to-logo entries. The default view remains available. Optional followUps in /v1/lab carry a ticker, headline, next check and source URLs that are present in that edition.

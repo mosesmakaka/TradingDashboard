@@ -4,6 +4,12 @@ import SwiftUI
 struct MarketLabEdition: Decodable {
     let checkedAt: Date
     let prices: Prices
+    let followUps: [FollowUp]?
+
+    struct FollowUp: Decodable, Identifiable {
+        let id, ticker, title, nextCheck: String
+        let urls: [URL]
+    }
     let research: Research
     let indicators: KenyaRatesCard.Indicators?
 
@@ -114,9 +120,31 @@ struct MarketLabVisuals: View {
         } footer: {
             VStack(alignment: .leading, spacing: 3) {
                 Text((retained ? "Saved edition · " : "Edition checked ") + edition.checkedAt.formatted(date: .abbreviated, time: .shortened))
-                if retained { Text("Refresh failed. Swipe down to try again.") }
+                if retained {
+                    Text("Refresh failed. Swipe down to try again.")
+                } else if Date.now.timeIntervalSince(edition.checkedAt) >= 1800 {
+                    Label("Latest collection is overdue", systemImage: "clock.badge.exclamationmark")
+                }
                 Text("Issuer and official documents use first-indexed dates. Reporting uses publication dates.")
                 Text("\(research.indexedSourceCount) indexed · \(research.retainedSourceCount) retained · \(research.unavailableSourceCount) unavailable sources")
+            }
+        }
+        if let items = edition.followUps, !items.isEmpty {
+            let scoped = items.filter { ticker == nil || $0.ticker == CentralIntelligenceAPI.canonicalTicker(ticker ?? "") }
+            if !scoped.isEmpty {
+                Section("What to watch") {
+                    ForEach(scoped) { item in
+                        NavigationLink {
+                            LabSourceList(title: item.ticker, rows: research.highlights.filter { item.urls.contains($0.url) })
+                        } label: {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(item.ticker).font(.caption.bold()).foregroundStyle(ZiidiStyle.tint)
+                                Text(item.title).font(.headline)
+                                Label(item.nextCheck, systemImage: "scope").font(.subheadline).foregroundStyle(.secondary)
+                            }.padding(.vertical, 4)
+                        }
+                    }
+                }
             }
         }
         if let ticker {
@@ -233,7 +261,7 @@ struct MarketLabVisuals: View {
         let entries = grouping == .topic ? research.topics.map { ($0.topic, $0.count) }
                                          : research.sectors.map { ($0.sector, $0.count) }
         let most = max(1, entries.map(\.1).max() ?? 0)
-        return Section("Where coverage clusters") {
+        return Section {
             Picker("Group sources by", selection: $grouping) {
                 ForEach(Grouping.allCases) { option in Text(option.rawValue).tag(option) }
             }.pickerStyle(.segmented)
@@ -253,14 +281,14 @@ struct MarketLabVisuals: View {
                     }.padding(.vertical, 3)
                 }.accessibilityLabel("\(name), \(count) source links")
             }
-        } footer: {
+        } header: { Text("Where coverage clusters") } footer: {
             Text(grouping == .topic ? "Links collected over the seven-day window." : "Links mentioning companies in each sector. One link can cover multiple sectors.")
         }
     }
 
     @ViewBuilder private var priceSection: some View {
         let prices = edition.prices
-        Section("NSE price breadth") {
+        Section {
             if prices.status == "available", prices.comparableCount > 0 {
                 VStack(alignment: .leading, spacing: 12) {
                     if let median = prices.medianMovePct {
@@ -286,7 +314,7 @@ struct MarketLabVisuals: View {
                      "Two comparable observations are needed for a listing.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
-        } footer: {
+        } header: { Text("NSE price breadth") } footer: {
             if let from = prices.previousDate, let to = prices.quoteDate {
                 Text("\(from) → \(to) · \(prices.comparableCount) of \(prices.rosterCount) listed counters")
                 if prices.providerStatus == "retained" { Text("Showing the last successful quote collection.") }

@@ -90,3 +90,7 @@ On 2026-11-26, `node --test test/central-*.test.mjs` passed 26 of 26 tests, and 
 ## Visual market research lab
 
 On 27 November 2026 all 153 repository tests passed. Wrangler packaged the standalone Worker. The deployed /v1/lab returned seven Nairobi dates, 94 linked records and provider-unconfigured equity coverage on its 09:00 UTC edition.
+
+## Mobile research delivery and layout
+
+All 154 tests passed before the final two contract cases were added. All six Lab tests then passed, including both new cases. The deployed 09:30 UTC full edition returned 184,636 bytes and the phone edition returned 76,597 bytes. Both had the same timestamp.

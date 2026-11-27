@@ -33,3 +33,7 @@ The app surfaces price-coverage, concentration and record summaries where users 
 ## Visual market research lab
 
 Traders can open public market research before connecting an account and move from a visual signal to dated evidence. Account tools stay available to connected traders.
+
+## Mobile research delivery and layout
+
+A trader can scan a developing story, see the next piece of evidence to look for, and open the underlying documents directly from the market overview.
