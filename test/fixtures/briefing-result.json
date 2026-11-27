@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "notice": "Synthetic shared test fixture. No trade advice, no predictions, no urgency cues; read-only and evidence-cited.",
+  "id": "fixture-briefing-sample-today",
+  "scope": "today",
+  "asOf": "2026-11-27",
+  "status": "sample",
+  "freshness": "sample",
+  "generatedAt": "2026-11-27T00:00:00Z",
+  "version": 1,
+  "items": [
+    {
+      "id": "fixture-briefing-item-1",
+      "kind": "document",
+      "headline": "Sample synthetic annual result is available for contract testing",
+      "detail": "Synthetic fixture document with matching unit, denominator, period and citation. Not a filing.",
+      "documentIds": ["fixture-doc-sample-annual-2025"],
+      "publishedAt": "2026-03-31",
+      "freshness": "sample"
+    }
+  ],
+  "documentIds": ["fixture-doc-sample-annual-2025"],
+  "evidenceIds": ["fixture-doc-sample-annual-2025"],
+  "thesis": "A synthetic sample document exists for contract testing; no conclusion about any issuer is supported.",
+  "transmission": null,
+  "counterpoint": null,
+  "nextCheck": "Verify against a real sourced document before any operational use.",
+  "points": [
+    {
+      "text": "A synthetic sample document exists for contract testing; no conclusion about any issuer is supported.",
+      "sourceIds": [1],
+      "citations": [
+        {
+          "title": "SAMPLE · Synthetic annual result · year ended 2025-12-31",
+          "source": "Sample fixture source",
+          "url": "https://example.invalid/sample-filing",
+          "documentId": "fixture-doc-sample-annual-2025",
+          "evidenceId": "fixture-doc-sample-annual-2025",
+          "observedAt": "2026-03-31",
+          "dateBasis": "synthetic fixture period; not a publication verification",
+          "evidenceType": "sample-document",
+          "sourceStatus": "sample"
+        }
+      ]
+    }
+  ]
+}

@@ -1,184 +1,227 @@
 import SwiftUI
 import Charts
 
-public struct LivingPortfolioCard: View {
+struct LivingPortfolioCard: View {
+    let data: Dashboard
+
+    @State private var timeframe: Timeframe = .m3
+    @State private var selectedDate: Date?
+    @Environment(\.privacyMode) private var privacyMode
+
     init(data: Dashboard) {
         self.data = data
     }
 
-    let data: Dashboard
-    @State private var timeframe: Timeframe = .m3
-    @State private var selected: Dashboard.Point?
-    @State private var selectedDate: String?
-    @Environment(\.privacyMode) private var privacyMode
-
-    public enum Timeframe: CaseIterable, Identifiable {
+    enum Timeframe: CaseIterable, Identifiable {
         case m1, m3, m6, y1, all
 
-        public var id: Self { self }
+        var id: Self { self }
 
-        public var title: String {
+        var title: String {
             switch self {
-                case .m1: return "1M"
-                case .m3: return "3M"
-                case .m6: return "6M"
-                case .y1: return "1Y"
-                case .all: return "All"
+            case .m1: return "1M"
+            case .m3: return "3M"
+            case .m6: return "6M"
+            case .y1: return "1Y"
+            case .all: return "All"
             }
         }
 
-        public var window: Int? {
+        var calendarMonths: Int? {
             switch self {
-                case .m1: return 22
-                case .m3: return 66
-                case .m6: return 132
-                case .y1: return 264
-                case .all: return nil
+            case .m1: return 1
+            case .m3: return 3
+            case .m6: return 6
+            case .y1: return 12
+            case .all: return nil
             }
         }
     }
 
-    var base: [Dashboard.Point] { data.daily.filter { $0.value != nil } }
-    var series: [Dashboard.Point] {
-        if let window = timeframe.window {
-            return Array(base.suffix(window))
+    private struct ChartPoint: Identifiable {
+        let id: String
+        let date: Date
+        let dateString: String
+        let value: Double
+    }
+
+    private static let nairobiTimeZone = TimeZone(identifier: "Africa/Nairobi")!
+
+    private static let dayFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = nairobiTimeZone
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
+
+    private var allPoints: [ChartPoint] {
+        data.daily.compactMap { point in
+            guard let value = point.value,
+                  let date = Self.dayFormatter.date(from: point.date) else { return nil }
+            return ChartPoint(id: point.date, date: date, dateString: point.date, value: value)
         }
-        return base
     }
 
-    var latest: Dashboard.Point? {
-        series.last(where: { $0.value != nil })
-    }
-
-    var previous: Dashboard.Point? {
-        guard series.count > 1 else { return nil }
-        return series.dropLast().last(where: { $0.value != nil })
-    }
-
-    var change: Double? {
-        if let latestVal = latest?.value, let prevVal = previous?.value {
-            return latestVal - prevVal
+    private var series: [ChartPoint] {
+        guard let months = timeframe.calendarMonths, let latestDate = allPoints.last?.date else {
+            return allPoints
         }
-        return nil
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = Self.nairobiTimeZone
+        guard let cutoff = calendar.date(byAdding: .month, value: -months, to: latestDate) else {
+            return allPoints
+        }
+        return allPoints.filter { $0.date >= cutoff }
     }
 
-    public var body: some View {
-        VStack(spacing: 14) {
-            // Header
-            HStack {
-                Text("Portfolio")
-                    .font(.headline)
+    private var scrubbedPoint: ChartPoint? {
+        guard let selectedDate else { return nil }
+        return series.min(by: {
+            abs($0.date.timeIntervalSince(selectedDate)) < abs($1.date.timeIntervalSince(selectedDate))
+        })
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center) {
+                Text("Share holdings")
+                    .font(.system(.title3, design: .serif, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Picker("", selection: $timeframe) {
-                    ForEach(Timeframe.allCases) { tf in
-                        Text(tf.title).tag(tf)
-                    }
+                if let active = scrubbedPoint {
+                    Text(active.date, format: .dateTime.month(.abbreviated).day().year())
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
+                } else if let date = data.date {
+                    Text(date)
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 160)
             }
 
-            // Value area
-            VStack(spacing: 2) {
-                if let latestValue = latest?.value {
-                    Text(kes(latestValue))
-                        .financialPrivacyMasked(true)
-                        .monospacedDigit()
-                        .font(.title2.weight(.semibold))
-                        .minimumScaleFactor(0.5)
-                        .lineLimit(1)
-                        .contentTransition(.numericText())
-                        .accessibilityLabel(Text("Current portfolio value"))
-                } else {
-                    Text(kes(0))
-                        .financialPrivacyMasked(true)
-                        .monospacedDigit()
-                        .font(.title2.weight(.semibold))
-                        .minimumScaleFactor(0.5)
-                        .lineLimit(1)
-                        .contentTransition(.numericText())
-                }
+            VStack(alignment: .leading, spacing: 6) {
+                let displayedValue = scrubbedPoint?.value ?? data.summary.holdings
+                Text(kes(displayedValue))
+                    .financialPrivacyMasked(true)
+                    .monospacedDigit()
+                    .font(.title2.weight(.semibold))
+                    .minimumScaleFactor(0.6)
+                    .lineLimit(1)
+                    .contentTransition(.numericText())
+                    .accessibilityLabel(scrubbedPoint == nil ? "Current holdings value" : "Holdings value on selected date")
 
-                // Change label
-                Group {
-                    if let change = change {
-                        HStack(spacing: 4) {
-                            if change > 0 {
-                                Image(systemName: "arrow.up")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundColor(.green)
-                                Text("+KSh \(Int(change))")
-                            } else if change < 0 {
-                                Image(systemName: "arrow.down")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundColor(.red)
-                                Text("−KSh \(Int(-change))")
-                            } else {
-                                Image(systemName: "minus")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundColor(.secondary)
-                                Text("KSh 0")
+                if scrubbedPoint == nil {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 14) {
+                            if data.dayChange.count > 0 {
+                                changeBadge(label: "Today", amount: data.dayChange.value, percentFraction: data.dayChange.pct / 100)
+                            }
+                            if data.summary.cost > 0 {
+                                changeBadge(label: "Unrealized", amount: data.summary.pl, percentFraction: data.summary.plPct / 100)
                             }
                         }
-                        .financialPrivacyMasked(true)
-                        .monospacedDigit()
+                        VStack(alignment: .leading, spacing: 4) {
+                            if data.dayChange.count > 0 {
+                                changeBadge(label: "Today", amount: data.dayChange.value, percentFraction: data.dayChange.pct / 100)
+                            }
+                            if data.summary.cost > 0 {
+                                changeBadge(label: "Unrealized", amount: data.summary.pl, percentFraction: data.summary.plPct / 100)
+                            }
+                        }
+                    }
+                } else {
+                    Text("Market value on selected date")
                         .font(.caption)
-                        .minimumScaleFactor(0.5)
-                        .lineLimit(1)
-                        .accessibilityLabel(Text("Change in portfolio value"))
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            if series.isEmpty {
+                Text("No saved valuation history in this calendar window.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 90, alignment: .center)
+            } else {
+                let minVal = series.map(\.value).min() ?? 0
+                Chart {
+                    ForEach(series) { point in
+                        AreaMark(
+                            x: .value("Date", point.date, unit: .day),
+                            yStart: .value("Baseline", minVal),
+                            yEnd: .value("Value", point.value)
+                        )
+                        .foregroundStyle(
+                            LinearGradient(
+                                colors: [ZiidiStyle.tint.opacity(0.24), ZiidiStyle.tint.opacity(0.01)],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+
+                        LineMark(
+                            x: .value("Date", point.date, unit: .day),
+                            y: .value("Value", point.value)
+                        )
+                        .foregroundStyle(ZiidiStyle.tint)
+                        .lineStyle(StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+
+                        if series.count <= 8 {
+                            PointMark(
+                                x: .value("Date", point.date, unit: .day),
+                                y: .value("Value", point.value)
+                            )
+                            .foregroundStyle(ZiidiStyle.tint)
+                            .symbolSize(24)
+                        }
+                    }
+
+                    if let active = scrubbedPoint {
+                        RuleMark(x: .value("Selected", active.date, unit: .day))
+                            .foregroundStyle(.secondary.opacity(0.5))
+                            .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                        PointMark(
+                            x: .value("Date", active.date, unit: .day),
+                            y: .value("Value", active.value)
+                        )
+                        .foregroundStyle(ZiidiStyle.tint)
+                        .symbolSize(48)
                     }
                 }
+                .chartXAxis(.hidden)
+                .chartYAxis(.hidden)
+                .chartYScale(domain: .automatic(includesZero: false))
+                .chartXSelection(value: $selectedDate)
+                .frame(height: 120)
+                .opacity(privacyMode ? 0.15 : 1)
+                .accessibilityLabel("Portfolio share value history")
             }
 
-            portfolioChart
-
-            if let selected = selected,
-               let val = selected.value {
-                VStack(spacing: 1) {
-                    Text(selected.date)
-                    Text(kes(val))
+            Picker("Timeframe", selection: $timeframe) {
+                ForEach(Timeframe.allCases) { tf in
+                    Text(tf.title).tag(tf)
                 }
-                .financialPrivacyMasked(true)
-                .font(.caption2.monospacedDigit())
+            }
+            .pickerStyle(.segmented)
+        }
+        .padding(18)
+        .ziidiSurface(radius: 22)
+    }
+
+    private func changeBadge(label: String, amount: Double, percentFraction: Double) -> some View {
+        let color: Color = amount > 0 ? ZiidiStyle.tint : amount < 0 ? ZiidiStyle.loss : .secondary
+        return HStack(spacing: 4) {
+            Text(label)
                 .foregroundStyle(.secondary)
-                .accessibilityElement(children: .combine)
-            }
+            Image(systemName: amount > 0 ? "arrow.up.right" : amount < 0 ? "arrow.down.right" : "minus")
+                .foregroundStyle(color)
+            Text(signedKes(amount) + " (" + signedPercent(percentFraction) + ")")
+                .financialPrivacyMasked(true)
+                .foregroundStyle(color)
         }
-        .padding(16)
-        .background(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [Color.teal.opacity(0.15), Color.teal.opacity(0.05)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.13), lineWidth: 1)
-                )
-        )
+        .monospacedDigit()
+        .font(.caption.weight(.semibold))
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
     }
-
-    private var portfolioChart: some View {
-        Chart {
-            ForEach(series) { point in
-                if let value = point.value {
-                    PointMark(x: .value("Date", point.date), y: .value("Value", value))
-                }
-            }
-        }
-        .chartXAxis(.hidden)
-        .chartYAxis(.hidden)
-        .chartXSelection(value: $selectedDate)
-        .onChange(of: selectedDate) { _, date in
-            selected = series.first { $0.date == date }
-        }
-        .frame(height: 120)
-        .accessibilityLabel("Portfolio value")
-    }
-
 }

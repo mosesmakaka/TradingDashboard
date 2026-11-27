@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "notice": "Synthetic shared test fixture. Evidence ids are bound to document ids; no real issuer, account or private content. Conservative, read-only, no trade advice or predictions.",
+  "status": "sample",
+  "query": "sample annual result",
+  "generatedAt": "2026-11-27T00:00:00Z",
+  "documentId": "fixture-doc-sample-annual-2025",
+  "documentIds": ["fixture-doc-sample-annual-2025"],
+  "sourceIds": [1],
+  "source": {
+    "key": "fixture-source",
+    "name": "Sample fixture source",
+    "url": "https://example.invalid/sample-source",
+    "authority": "unverified",
+    "licenseStatus": "verify-before-production",
+    "status": "sample"
+  },
+  "evidence": [
+    {
+      "id": 1,
+      "evidenceId": "fixture-doc-sample-annual-2025",
+      "documentId": "fixture-doc-sample-annual-2025",
+      "headline": "SAMPLE · Synthetic annual result · year ended 2025-12-31",
+      "source": "Sample fixture source",
+      "sourceUrl": "https://example.invalid/sample-filing",
+      "url": "https://example.invalid/sample-filing",
+      "tickers": ["SAMP"],
+      "observedAt": "2026-03-31",
+      "dateBasis": "synthetic fixture period; not a publication verification",
+      "evidenceType": "sample-document",
+      "sourceStatus": "sample",
+      "excerpt": "Synthetic fixture text only; no real issuer figures.",
+      "citation": "Sample shared fixture · synthetic table 1"
+    }
+  ],
+  "citations": [
+    {
+      "title": "SAMPLE · Synthetic annual result · year ended 2025-12-31",
+      "source": "Sample fixture source",
+      "url": "https://example.invalid/sample-filing",
+      "documentId": "fixture-doc-sample-annual-2025",
+      "evidenceId": "fixture-doc-sample-annual-2025",
+      "observedAt": "2026-03-31",
+      "dateBasis": "synthetic fixture period; not a publication verification",
+      "evidenceType": "sample-document",
+      "sourceStatus": "sample"
+    }
+  ]
+}

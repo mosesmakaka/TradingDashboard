@@ -21,6 +21,8 @@ const marketData = require("./scripts/market-data");
 const { createNodeMarketCache } = require("./scripts/node-market-cache");
 const mpesaImport = require("./scripts/mpesa-import");
 const documentDesk = require("./scripts/document-desk.js");
+const researchShell = require("./scripts/research-shell.js");
+const documentStorage = require("./scripts/document-storage");
 
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
@@ -28,6 +30,7 @@ const INVITE_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_PASSKEYS = 2;
 const MAX_BODY_SIZE = 200 * 1024;
 const MAX_STATEMENT_BODY_SIZE = 256 * 1024;
+const MAX_PRIVATE_DOCUMENT_BYTES = 2 * 1024 * 1024;
 const OWNER_ID = "legacy-owner";
 
 function loadEnv() {
@@ -53,6 +56,51 @@ const PUBLIC_PWA_ASSETS = new Set([
   "/manifest.webmanifest", "/offline.html", "/css/offline.css", "/css/design-tokens.css", "/css/product-shell.css", "/css/auth-redesign.css", "/icons/ziidi-mark.svg",
   "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png"
 ]);
+
+function createPrivateDocumentDb() {
+  const documents = new Map();
+  function statement(sql, values) {
+    const normalized = String(sql || "").replace(/\s+/g, " ").trim();
+    const compute = async () => {
+      if (normalized.startsWith("INSERT INTO documents")) {
+        const row = { id: String(values[0] || ""), user_id: String(values[1] || ""), source_type: String(values[2] || ""),
+          title: String(values[3] || ""), status: String(values[4] || "uploaded"), encryption_key_id: String(values[5] || ""),
+          uploaded_at: String(values[6] || ""), source_url: String(values[7] || ""), size_bytes: Number(values[8] || 0) };
+        documents.set(row.user_id + "\u0000" + row.id, row);
+        return { results: [] };
+      }
+      if (normalized.startsWith("DELETE FROM documents")) {
+        documents.delete(String(values[0] || "") + "\u0000" + String(values[1] || ""));
+        return { results: [] };
+      }
+      if (normalized.startsWith("DELETE FROM private_document_facts")) { return { results: [] }; }
+      if (normalized.startsWith("SELECT") && normalized.includes("FROM documents")) {
+        if (normalized.includes("ORDER BY")) {
+          const userId = String(values[0] || "");
+          const rows = [];
+          documents.forEach((row, key) => {
+            const separator = key.indexOf("\u0000");
+            const rowUserId = separator >= 0 ? String(row.user_id || "") : "";
+            const rowId = separator >= 0 ? String(row.id || "") : key;
+            if (rowUserId === userId) { rows.push(Object.assign({}, row, { id: rowId })); }
+          });
+          rows.sort((a, b) => String(b.uploaded_at || "").localeCompare(String(a.uploaded_at || "")));
+          return { results: rows };
+        }
+        const row = documents.get(String(values[0] || "") + "\u0000" + String(values[1] || "")) || null;
+        return { results: row ? [row] : [] };
+      }
+      return { results: [] };
+    };
+    const result = compute();
+    const all = async () => result;
+    const first = async () => (await result).results[0] || null;
+    const run = async () => ({ ok: true, meta: { changes: 1 } });
+    return { all, first, run };
+  }
+  const db = (sql, ...values) => statement(sql, values);
+  return db;
+}
 
 function createServer(options) {
   const opts = options || {};
@@ -848,6 +896,9 @@ function createServer(options) {
     return sendJson(res, 404, { error: "Unknown authentication endpoint." });
   }
 
+  const privateDocumentStorage = documentStorage.createDocumentStorage({ backend: "memory" });
+  const privateDocumentDb = createPrivateDocumentDb();
+
   const server = http.createServer(async (req, res) => {
     try {
       setSecurityHeaders(req, res);
@@ -877,6 +928,23 @@ function createServer(options) {
             ai: false, assistance: "on-device",
             refresh: marketStatus.available, marketData: marketStatus
           });
+        }
+        if (url.pathname === documentStorage.privateBasePath() || url.pathname.startsWith(documentStorage.privateBasePath() + "/")) {
+          const result = await documentStorage.handlePrivateDocuments({
+            method: req.method,
+            url,
+            body: req.method === "POST" ? await readJson(req, MAX_PRIVATE_DOCUMENT_BYTES) : null,
+            session: current,
+            db: privateDocumentDb,
+            storage: privateDocumentStorage
+          });
+          return sendJson(res, result.status, result.body);
+        }
+        const shellAlpha = req.method === "GET" && url.pathname.startsWith(researchShell.researchPrefix + "/")
+          && url.pathname !== researchShell.researchLibraryPath && url.pathname.slice(researchShell.researchPrefix.length + 1).length > 0;
+        if (url.pathname === researchShell.researchEditionPath || url.pathname === researchShell.researchLibraryPath || url.pathname === researchShell.documentSearchPath || shellAlpha) {
+          const result = await researchShell.handle({ path: url.pathname, method: req.method, url, userId: current.userId, publicOnly: true, trusted: trusted(req), vectorAdapter: opts.vectorAdapter, researchHandler: research.handle, researchOptions: { load: () => { const directory = initializeTenantData(current.userId); const prices = JSON.parse(fs.readFileSync(path.join(directory, "prices.json"), "utf8")); return { portfolio: readTenantPortfolio(current.userId), prices }; } } });
+          if (result) { return sendJson(res, result.status, result.body, result.headers); }
         }
         if (url.pathname === documentDesk.prefix || url.pathname.startsWith(documentDesk.prefix + "/")
           || url.pathname === documentDesk.briefingPrefix || url.pathname.startsWith(documentDesk.briefingPrefix + "/")

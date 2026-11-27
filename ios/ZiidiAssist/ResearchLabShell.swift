@@ -1,0 +1,140 @@
+import Foundation
+import SwiftUI
+
+private enum ResearchShellRoutes {
+    static let researchEditionPath = "/api/v1/research-edition"
+    static let researchLibraryPath = "/api/v1/research/library"
+    static let documentSearchPath = "/api/v1/search/documents"
+}
+
+/// Additive App Store-style Research Lab shell. Existing ResearchLab remains intact
+/// and is included as one library node; DocumentDeskStore output is consumed read-only.
+struct ResearchLabShell: View {
+    @ObservedObject var account: AccountConnection
+    @StateObject private var documentDeskStore = DocumentDeskStore()
+    @State private var edition: ResearchEdition?
+    @State private var featured: [FeaturedCard] = []
+    @State private var tools: [ResearchTool] = []
+    @State private var searchResults: [SearchResult] = []
+    @State private var query = ""
+    @State private var statusFilter = "All"
+    @State private var typeFilter = "All"
+    @State private var sourceFilter = ""
+    @State private var fromDate = ""
+    @State private var toDate = ""
+    @State private var loading = false
+    @State private var failure: String?
+    @Environment(\.privacyMode) private var privacyMode
+
+    private let localResearchLab = ResearchTool(id: "research-lab", title: "Research Lab", subtitle: "Open the existing Alpha research and market-overview experience.", icon: "books.vertical", status: "Available · existing view", kind: "library", route: "ResearchLab", readOnly: true, noTradeAdvice: true, noPredictions: true, noUrgencyCues: true, noCelebrations: true)
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                if let edition { ResearchEditionCard(edition: edition).padding(.horizontal, 16) }
+                else { ContentUnavailableView("Research edition unavailable", systemImage: "doc.text.magnifyingglass", description: Text("No dated source-cited edition is available.")).padding(.horizontal, 16) }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Featured").font(.title2.weight(.semibold)).padding(.horizontal, 16)
+                    if featured.isEmpty { Text("No featured evidence is available.").font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, 16) }
+                    else { FeaturedCarousel(cards: featured) }
+                }
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Library").font(.title2.weight(.semibold)).padding(.horizontal, 16)
+                    ResearchLibraryGrid(tools: libraryTools) { ResearchLab(account: account, initialTicker: nil) }
+                }
+
+                searchAndFilters
+                results
+
+                if let failure { Text(failure).font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 16).accessibilityLabel(failure) }
+                Text("Read-only research. Evidence and freshness are shown; no trade advice, predictions, urgency, or celebration.").font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 16)
+            }.padding(.vertical, 16)
+        }.background(ZiidiStyle.canvas.ignoresSafeArea()).navigationTitle("Research Lab").searchable(text: $query, prompt: "Search documents, issuers, summaries").task(id: account.generation) { await load() }.refreshable { await load() }.task(id: query) { await loadSearch() }
+    }
+
+    private var libraryTools: [ResearchTool] { tools.contains(where: { $0.id == "research-lab" }) ? tools : tools + [localResearchLab] }
+
+    private var searchAndFilters: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Filters").font(.headline).padding(.horizontal, 16)
+            Picker("Status", selection: $statusFilter) { ForEach(["All", "sample", "missing", "estimated", "stale", "curated"], id: \.self) { Text($0.capitalized).tag($0) } }.pickerStyle(.menu).padding(.horizontal, 16)
+            Picker("Type", selection: $typeFilter) { ForEach(typeOptions, id: \.self) { Text($0).tag($0) } }.pickerStyle(.menu).padding(.horizontal, 16)
+            TextField("Source", text: $sourceFilter).textFieldStyle(.roundedBorder).padding(.horizontal, 16).accessibilityLabel("Filter by source")
+            HStack { TextField("From date", text: $fromDate).textFieldStyle(.roundedBorder).accessibilityLabel("From date"); TextField("To date", text: $toDate).textFieldStyle(.roundedBorder).accessibilityLabel("To date") }.padding(.horizontal, 16)
+            if !sourceOptions.isEmpty { Text("Sources: " + sourceOptions.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary).padding(.horizontal, 16) }
+        }
+    }
+
+    private var results: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Search results").font(.headline).padding(.horizontal, 16)
+            if filteredResults.isEmpty { Text("No dated evidence matches these filters.").foregroundStyle(.secondary).padding(.horizontal, 16) }
+            ForEach(filteredResults) { result in ResearchDocumentResultRow(result: result).padding(.horizontal, 16) }
+        }
+    }
+
+    private var typeOptions: [String] { ["All"] + Set(allResults.map { $0.metadata.sourceType }.filter { !$0.isEmpty }).sorted() }
+    private var sourceOptions: [String] { Set(allResults.compactMap { $0.metadata.sourceKey ?? $0.metadata.sourceUrl }.filter { !$0.isEmpty }).sorted() }
+    private var allResults: [SearchResult] { searchResults + documentDeskResults }
+    private var filteredResults: [SearchResult] {
+        allResults.filter { result in
+            let metadata = result.metadata; let source = [metadata.sourceKey, metadata.sourceType, metadata.sourceUrl, metadata.title].compactMap { $0 }.joined(separator: " "); let date = metadata.publishedAt ?? metadata.periodTo ?? metadata.periodFrom ?? ""
+            if !query.isEmpty { let q = query.lowercased(); if !(metadata.title.lowercased().contains(q) || result.snippet.lowercased().contains(q) || source.lowercased().contains(q)) { return false } }
+            if statusFilter != "All" && metadata.status.lowercased() != statusFilter.lowercased() { return false }; if typeFilter != "All" && metadata.sourceType.lowercased() != typeFilter.lowercased() { return false }; if !sourceFilter.isEmpty && !source.lowercased().contains(sourceFilter.lowercased()) { return false }; if !fromDate.isEmpty && (date.isEmpty || date < fromDate) { return false }; if !toDate.isEmpty && (date.isEmpty || date > toDate) { return false }; return true
+        }
+    }
+
+    private var documentDeskResults: [SearchResult] { documentDeskStore.snapshot.documents.map(searchResult(from:)) }
+
+    @MainActor private func load() async {
+        guard !loading else { return }; loading = true; defer { loading = false }
+        await documentDeskStore.load(account: account, force: true)
+        guard account.connected else { failure = nil; return }
+        do {
+            async let editionData = account.request(ResearchShellRoutes.researchEditionPath)
+            async let libraryData = account.request(ResearchShellRoutes.researchLibraryPath)
+            let editionResponse = try JSONDecoder().decode(ResearchEditionResponse.self, from: await editionData)
+            let libraryResponse = try JSONDecoder().decode(ResearchLibraryResponse.self, from: await libraryData)
+            edition = editionResponse.hero; featured = editionResponse.featured; tools = libraryResponse.tools; failure = nil; await loadSearch()
+        } catch { if !Task.isCancelled { failure = "Research shell could not refresh; showing available local evidence." } }
+    }
+
+    @MainActor private func loadSearch() async {
+        guard account.connected, !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { searchResults = []; return }
+        var components = URLComponents(); components.scheme = "http"; components.host = "localhost"; components.path = ResearchShellRoutes.documentSearchPath; components.queryItems = [URLQueryItem(name: "q", value: query), URLQueryItem(name: "status", value: statusFilter == "All" ? nil : statusFilter), URLQueryItem(name: "type", value: typeFilter == "All" ? nil : typeFilter), URLQueryItem(name: "source", value: sourceFilter.isEmpty ? nil : sourceFilter), URLQueryItem(name: "from", value: fromDate.isEmpty ? nil : fromDate), URLQueryItem(name: "to", value: toDate.isEmpty ? nil : toDate), URLQueryItem(name: "limit", value: "50")]
+        guard let query = components.percentEncodedQuery else { searchResults = []; return }
+        do { let data = try await account.request(ResearchShellRoutes.documentSearchPath + "?" + query); searchResults = try JSONDecoder().decode([SearchResult].self, from: data) } catch { if !Task.isCancelled { searchResults = [] } }
+    }
+
+    private func searchResult(from document: DocumentDeskSnapshot.Document) -> SearchResult {
+        let metadata = ResearchDocumentMetadata(documentId: document.id, userId: nil, sourceType: document.type, title: document.title, publishedAt: document.publishedAt.isEmpty ? nil : document.publishedAt, periodFrom: document.periodFrom.isEmpty ? nil : document.periodFrom, periodTo: document.periodTo.isEmpty ? nil : document.periodTo, currency: document.currency.isEmpty ? nil : document.currency, unit: document.unit.isEmpty ? nil : document.unit, denominator: document.denominator.isEmpty ? nil : document.denominator, status: document.status.isEmpty || document.status == "unavailable" ? "missing" : document.status, sourceUrl: document.sourceUrl.isEmpty ? nil : document.sourceUrl, authority: nil, licenseStatus: nil, chunkId: "document", page: nil, sectionTitle: nil, anchor: nil, citation: document.citation, sourceKey: document.sourceKey, ingestedAt: nil, contentHash: nil, snippet: document.summary, embeddingModel: nil, extractionStatus: nil, needsOcr: false, metadataLink: ResearchMetadataLink(documentId: document.id, metadataTable: "investor_documents", factsTable: "document_facts"))
+        let provenance = SearchProvenance(sourceUrl: metadata.sourceUrl, publishedAt: metadata.publishedAt, periodFrom: metadata.periodFrom, periodTo: metadata.periodTo, authority: nil, licenseStatus: metadata.licenseStatus ?? "unknown", sourceType: metadata.sourceType, status: metadata.status, currency: metadata.currency, unit: metadata.unit, denominator: metadata.denominator, chunkId: "document", page: nil, sectionTitle: nil, ingestedAt: nil, contentHash: nil)
+        return SearchResult(documentId: document.id, score: 0, snippet: document.summary, metadata: metadata, provenance: provenance, readOnly: true, noTradeAdvice: true)
+    }
+}
+
+struct ResearchDocumentResultRow: View {
+    let result: SearchResult
+    @Environment(\.privacyMode) private var privacyMode
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            Text(result.metadata.title).font(.headline).fixedSize(horizontal: false, vertical: true)
+            if !privacyMode && !result.snippet.isEmpty { Text(result.snippet).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).financialPrivacyMasked() }
+            else if privacyMode { Text("Evidence hidden in privacy mode").font(.subheadline).foregroundStyle(.secondary) }
+            HStack { Label(statusText(result.metadata.status), systemImage: statusSymbol(result.metadata.status)).font(.caption.weight(.semibold)); Spacer(); Text(result.metadata.sourceType).font(.caption).foregroundStyle(.secondary) }
+            if result.metadata.publishedAt != nil || result.metadata.periodFrom != nil || result.metadata.periodTo != nil { Text("Published " + (result.metadata.publishedAt ?? "unknown") + " · Period " + (result.metadata.periodFrom ?? "unknown") + " – " + (result.metadata.periodTo ?? "unknown")).font(.caption).foregroundStyle(.secondary).financialPrivacyMasked() }
+            let financial = [result.metadata.currency, result.metadata.unit, result.metadata.denominator].compactMap { $0 }.joined(separator: " · "); if !financial.isEmpty { Text(financial).font(.caption).foregroundStyle(.secondary).financialPrivacyMasked() }
+            Text("Source: " + (result.metadata.sourceUrl ?? result.metadata.sourceKey ?? "not recorded") + " · License: " + (result.metadata.licenseStatus ?? "unknown") + " · Authority: " + (result.metadata.authority ?? "not recorded")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if let citation = result.metadata.citation, !citation.isEmpty { Text(citation).font(.caption).foregroundStyle(.tertiary) }
+        }.padding(12).background(ZiidiStyle.paper).clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityElement(children: .combine).accessibilityLabel(accessibilityText)
+    }
+
+    private var accessibilityText: String {
+        var parts = [result.metadata.title, statusText(result.metadata.status), "Source \(result.metadata.sourceUrl ?? result.metadata.sourceKey ?? "not recorded")", "License \(result.metadata.licenseStatus ?? "unknown")"]
+        if !privacyMode { parts.append(result.snippet); if let publishedAt = result.metadata.publishedAt { parts.append("Published \(publishedAt)") }; if let unit = result.metadata.unit { parts.append("Unit \(unit)") }; if let denominator = result.metadata.denominator { parts.append("Denominator \(denominator)") }; if let currency = result.metadata.currency { parts.append("Currency \(currency)") } } else { parts.append("Evidence hidden in privacy mode") }
+        return parts.filter { !$0.isEmpty }.joined(separator: ". ")
+    }
+}

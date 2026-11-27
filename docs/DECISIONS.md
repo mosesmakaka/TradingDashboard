@@ -45,3 +45,14 @@ Keep the existing quarter-hour schedule. Eligible lightweight ticks recover over
 ## Mobile research delivery and layout
 
 Keep the original edition compatible with earlier clients and give the iPhone an explicitly selected lightweight response. Use native charts for dated financial observations.
+
+## Vector search and Research Lab shell
+
+| Date | Decision | Consequence |
+| --- | --- | --- |
+| 2026-11-27 | Use vendor-neutral `VectorAdapter`; free local deterministic embeddings + in-memory default, optional pgvector on Supabase/Neon or self-hosted Qdrant; no Cloudflare R2/Vectorize/paid Workers AI or billing. | Native apps and research routes do not depend on provider. Semantic providers are injected server-side; no keys in clients. |
+| 2026-11-27 | Public-only ingestion for NSE announcements, NSE financial results, CBK bulletins, macro context; private uploads never enter public indexing. | Conditional fetch, extraction, page/section chunks, SHA-256 dedup, scans need OCR/unavailable, ingestion runs, `documentId` metadata links. Private embedding only through separate explicit consent + client-side encryption + account scope + local precomputed vectors. |
+| 2026-11-27 | Exact account scope for private vectors (`user_id=?`, public `user_id IS NULL`). | No cross-account results, snippets, deletion, caches or inference. Public production callers derive scope from authenticated session, never trust query `userId`. |
+| 2026-11-27 | Read-only calm Research Lab shell with shared `SearchResult`. | Hero/featured/library/search/filters + existing `ResearchLab` node + `DocumentDeskStore`; provenance and missing/estimated/stale/sample/curated; no advice/trade/prediction/urgency/celebration. |
+
+| 2026-11-27 | Agent 5 curates shared interfaces + verification scaffolding additively. | `docs/INTERFACES.md` is canonical; no new protocols; no files overwritten; no feature domain; `documentId==evidenceId`; explicit statuses; financial values masked in UI + VoiceOver; client-side encryption + consent + account scope for private docs; zero Cloudflare billing; no R2/Vectorize/paid Workers AI; no provider preference; AI off; conservative read-only. `scripts/verify-interfaces.sh` gates milestone claims; unverified concurrent work is not counted. |

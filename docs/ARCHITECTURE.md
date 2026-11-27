@@ -67,3 +67,19 @@ The public Worker builds a visual research edition from dated quotes, issuer rec
 ## Mobile research delivery and layout
 
 The native app requests a compact shared edition for company screens. Research Lab and company analysis use separate public routes. Hourly indicator collection attempts the CBK rates table and can recover using the second dated table on the official monetary-policy page.
+
+## Vector search and Research Lab shell
+
+`scripts/vector-adapter.js` defines the vendor-neutral `VectorAdapter` boundary (`indexDocument`, `searchDocuments`, `deleteDocument`, additive private deletion). A free local deterministic embedding + in-memory adapter needs no credentials; `PgVectorAdapter` accepts any PostgreSQL `query` client for pgvector on Supabase/Neon and `QdrantVectorAdapter` targets self-hosted Qdrant. Provider selection is server-only. No Cloudflare R2, Vectorize, paid Workers AI, paid vector service, or Cloudflare billing is introduced. Native consumers see one `SearchResult` schema and no provider-specific changes.
+
+`scripts/document-indexer.js` implements public fetch → extract → chunk → embed → index → metadata-link. Only public NSE announcements, NSE financial results, CBK bulletins and macro context are accepted. Conditional GET, SHA-256 deduplication, page/section anchors, structurally available tables/links, scan/OCR-unavailable flags, and ingestion-run records are explicit. Private uploads are rejected by this public pipeline; the separate conservative private flow requires consent, client-side encryption, local precomputed vectors, account scope and explicit authorization. `documentId` links back to `investor_documents` / `document_facts`. `migrations/pgvector/0001_vector_search.sql` is additive Postgres schema; Cloudflare D1 remains untouched.
+
+`scripts/research-shell.js` adds read-only `GET /api/v1/research-edition`, `GET /api/v1/research/library`, `GET /api/v1/search/documents`, and routes the existing `/api/v1/research/{tool}` Alpha engine without replacing it. Search scope is public + exact authenticated account; production callers derive user scope from session, never trust query `userId`. Public vectors have `user_id IS NULL`. No private data enters public research editions or shared caches. Native `ResearchLabShell`, `ResearchEditionCard`, `FeaturedCarousel`, `ResearchLibraryGrid` are additive; `ResearchLab.swift` remains and is one library node; `DocumentDeskStore` output is consumed read-only.
+
+## Agent 5 interface curation & verification scaffolding (2026-11-27; additive)
+
+No architecture change and no feature domain. `docs/INTERFACES.md` is the shared contract; Agent 5 appended a verified "Agent 5 verification" section mapping Agent 1–4 areas to actual code and flagging prose-vs-code mismatches (e.g. `DocumentStorage` real in `ios/ZiidiAssist/DocumentStorage.swift` with conformer `FileManagerDocumentStorage`, not `ServerDocumentStorage`/`DocumentStorageFactory`; `scripts/document-storage.mjs` not wired to routes; `migrations/0006_private_documents.sql` not committed; `scripts/vector-adapter.js` + `scripts/research-shell.js` + `migrations/pgvector` untracked/unwired; no `AIAdapter`/`BriefingResult`/prompt-versioning; `env.AI` called directly with AI gated off).
+
+Private documents: client-side encryption + explicit user consent + account-scoped access; no paid infrastructure (no R2/Vectorize/paid Workers AI; `CENTRAL_AI_ENABLED="0"`; `workers_ai_free_plan` not enabled); provider-swap without rewriting logic. Financial values masked in UI + VoiceOver under privacy mode (`financialPrivacyMasked`); `documentId==evidenceId`.
+
+Additive scaffolding only: `test/fixtures/*`, `test/mocks/*`, `test/integration-smoke.test.js`, `scripts/verify-interfaces.sh`, `scripts/run-integration-smoke.sh`, `scripts/verify-fixtures.mjs`. Nothing overwritten; concurrent work preserved. Verification details in `docs/TEST_REPORT.md` + `docs/INTERFACES.md`.

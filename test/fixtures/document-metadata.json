@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "notice": "Synthetic shared test fixture. Not an issuer filing, not investor advice, no real account data. Statuses are explicit; nothing is promoted from missing to reported.",
+  "status": "sample",
+  "id": "fixture-doc-sample-annual-2025",
+  "documentId": "fixture-doc-sample-annual-2025",
+  "sourceKey": "fixture-source",
+  "ticker": "SAMP",
+  "issuer": "Sample Issuer Plc",
+  "title": "SAMPLE · Synthetic annual result · year ended 2025-12-31",
+  "type": "annual_result",
+  "publishedAt": "2026-03-31",
+  "periodFrom": "2025-01-01",
+  "periodTo": "2025-12-31",
+  "currency": "KES",
+  "unit": "millions",
+  "denominator": "per filing period",
+  "sourceUrl": "https://example.invalid/sample-filing",
+  "summary": "Synthetic fixture used to verify cross-agent contracts. It is not a filing and contains no real issuer figures.",
+  "citation": "Sample shared fixture · synthetic table 1",
+  "accountScope": null,
+  "source": {
+    "key": "fixture-source",
+    "name": "Sample fixture source",
+    "url": "https://example.invalid/sample-source",
+    "authority": "unverified",
+    "licenseStatus": "verify-before-production",
+    "status": "sample"
+  },
+  "facts": [
+    {
+      "metric": "revenue",
+      "value": 100,
+      "unit": "KES million",
+      "denominator": "per filing period",
+      "periodFrom": "2025-01-01",
+      "periodTo": "2025-12-31",
+      "status": "sample",
+      "citation": "Sample shared fixture · synthetic table 1"
+    },
+    {
+      "metric": "net_income",
+      "value": 10,
+      "unit": "KES million",
+      "denominator": "per filing period",
+      "periodFrom": "2025-01-01",
+      "periodTo": "2025-12-31",
+      "status": "sample",
+      "citation": "Sample shared fixture · synthetic table 1"
+    }
+  ]
+}

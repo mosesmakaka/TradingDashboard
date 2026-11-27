@@ -621,3 +621,12 @@ private struct RadarQuoteRow: View {
         }
     }
 }
+
+/// Additive Research Lab library-node contract. The existing view is unchanged.
+extension ResearchLab {
+    static let researchLibraryNodeTitle = "Research Lab"
+    static let researchLibraryNodeIcon = "books.vertical"
+
+    @ViewBuilder
+    func researchLibraryNode() -> some View { self }
+}

@@ -37,3 +37,11 @@ Traders can open public market research before connecting an account and move fr
 ## Mobile research delivery and layout
 
 A trader can scan a developing story, see the next piece of evidence to look for, and open the underlying documents directly from the market overview.
+
+## Vector search and Research Lab shell
+
+Research Lab presents a dated, source-cited edition, featured evidence, and a two-column library including the existing Research Lab, Opportunity Radar, Constrained Screener, Drawdown & Stress, Correlation Matrix, Dividend Calendar, and Issuer Result Comparator. Search covers public documents, issuers, summaries and, when separately authorized, account-scoped encrypted uploads; results always expose snippet, source, date/period, authority, license, status, unit, currency and denominator where known. Unknowns and missing/estimated/stale/sample evidence remain visible. The shell is read-only, calm, accessible, and gives no trade advice, predictions, urgency, or celebration.
+
+## Agent 5 (2026-11-27; additive)
+
+Shared contracts are curated in `docs/INTERFACES.md`; Agent 5 adds no feature domain. Private document uploads, if landed, require explicit user consent, client-side encryption, account-scoped access; nothing built by Agent 5 uploads. Read-only, evidence-cited, conservative tone; no trade advice, predictions, urgency, celebration; explicit sample/missing/estimated/stale; zero billing.

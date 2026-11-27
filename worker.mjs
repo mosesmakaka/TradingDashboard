@@ -14,6 +14,9 @@ import marketData from "./scripts/market-data.js";
 import mpesaImport from "./scripts/mpesa-import.js";
 import { collectIntelligence, readIntelligence } from "./scripts/issuer-intelligence.mjs";
 import documentDesk from "./scripts/document-desk.js";
+import researchShell from "./scripts/research-shell.js";
+import documentStorageModule from "./scripts/document-storage.js";
+const { createDocumentStorage, handlePrivateDocuments, DEFAULT_NAMESPACE } = documentStorageModule;
 
 const SESSION_TTL = 12 * 60 * 60 * 1000;
 const CHALLENGE_TTL = 5 * 60 * 1000;
@@ -21,12 +24,33 @@ const INVITE_TTL = 24 * 60 * 60 * 1000;
 const MAX_PASSKEYS = 2;
 const MAX_BODY_SIZE = 200 * 1024;
 const MAX_STATEMENT_BODY_SIZE = 256 * 1024;
+const MAX_PRIVATE_DOCUMENT_BYTES = 2 * 1024 * 1024;
 const OWNER_ID = "legacy-owner";
 const PUBLIC_PWA_ASSETS = new Set([
   "/manifest.webmanifest", "/offline.html", "/css/offline.css", "/css/design-tokens.css", "/css/product-shell.css", "/css/auth-redesign.css", "/icons/ziidi-mark.svg",
   "/icons/icon-192.png", "/icons/icon-512.png", "/icons/icon-maskable-512.png"
 ]);
 let bootstrapPromise;
+
+let documentStoragePromise;
+
+async function getDocumentStorage(env) {
+  if (!documentStoragePromise) {
+    documentStoragePromise = createDocumentStorage({
+      backend: env.DOCUMENT_STORAGE_BACKEND || (env.DOCUMENTS_KV ? "kv" : "memory"),
+      namespace: DEFAULT_NAMESPACE,
+      KV: env.DOCUMENTS_KV,
+      bucket: env.STORAGE_BUCKET,
+      accessKeyId: env.STORAGE_ACCESS_KEY_ID,
+      secretAccessKey: env.STORAGE_SECRET_ACCESS_KEY,
+      region: env.STORAGE_REGION
+    }).catch((error) => {
+      documentStoragePromise = undefined;
+      throw error;
+    });
+  }
+  return documentStoragePromise;
+}
 
 function json(status, body, headers = {}) {
   return new Response(JSON.stringify(body), {
@@ -124,6 +148,10 @@ function sameOrigin(request) {
 
 function db(env, sql, ...values) {
   return env.DB.prepare(sql).bind(...values);
+}
+
+function documentStoragePrivateBase() {
+  return "/api/v1/private/documents";
 }
 
 // Only enable this binding on a deployment whose Workers Free plan has been confirmed.
@@ -829,11 +857,29 @@ export default {
           });
           return withSecurityHeaders(request, json(200, report));
         }
+        const shellAlpha = request.method === "GET" && url.pathname.startsWith(researchShell.researchPrefix + "/")
+          && url.pathname !== researchShell.researchLibraryPath && url.pathname.slice(researchShell.researchPrefix.length + 1).length > 0;
+        if (url.pathname === researchShell.researchEditionPath || url.pathname === researchShell.researchLibraryPath || url.pathname === researchShell.documentSearchPath || shellAlpha) {
+          const result = await researchShell.handle({ path: url.pathname, method: request.method, url, userId: current.userId, publicOnly: true, trusted: sameOrigin(request), vectorAdapter: env.VECTOR_ADAPTER, researchHandler: research.handle, researchOptions: { load: async () => { await ensureUserData(env, request, current.userId); const [portfolio, prices] = await Promise.all([getData(env, current.userId, "portfolio"), getData(env, current.userId, "prices")]); return { portfolio, prices: await marketData.withMarketHistory(env, prices) }; } } });
+          if (result) { return withSecurityHeaders(request, json(result.status, result.body, result.headers)); }
+        }
         if (url.pathname === documentDesk.prefix || url.pathname.startsWith(documentDesk.prefix + "/")
           || url.pathname === documentDesk.briefingPrefix || url.pathname.startsWith(documentDesk.briefingPrefix + "/")
           || url.pathname === documentDesk.comparisonPrefix) {
           const data = await loadDocumentDesk(env, request);
           const result = documentDesk.handle({ path: url.pathname, method: request.method, data, url });
+          return withSecurityHeaders(request, json(result.status, result.body));
+        }
+        if (url.pathname === documentStoragePrivateBase() || url.pathname.startsWith(documentStoragePrivateBase() + "/")) {
+          const storage = await getDocumentStorage(env);
+          const result = await handlePrivateDocuments({
+            method: request.method,
+            url,
+            body: request.method === "POST" ? await bodyJson(request, MAX_PRIVATE_DOCUMENT_BYTES) : null,
+            session: current,
+            db: (sql, ...values) => db(env, sql, ...values),
+            storage
+          });
           return withSecurityHeaders(request, json(result.status, result.body));
         }
         await ensureUserData(env, request, current.userId);

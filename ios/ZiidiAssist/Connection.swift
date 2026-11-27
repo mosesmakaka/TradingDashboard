@@ -7,12 +7,18 @@ import Security
 @MainActor final class AccountConnection: ObservableObject {
     static let host = "nse-portfolio-dashboard.moseskax.workers.dev"
     static let origin = "https://" + host
+    // Redundant failsafe API host. When the primary dashboard API is unreachable,
+    // quote fetches automatically fall over to this mirror so users always receive
+    // the latest prices. Point this at the organisation's mirrored dashboard host.
+    static let fallbackHost = "nse-portfolio-dashboard-mirror.moseskax.workers.dev"
+    static let fallbackOrigin = "https://" + fallbackHost
     private var session = AccountConnection.newSession()
     @Published var dashboard: Dashboard?
     @Published var connected = false
     @Published var notice: String?
     @Published var busy = false
     @Published var generation = UUID()
+    @Published private(set) var isFetchingQuotes = false
 
     @Published private(set) var refreshStatus: String?
     private var refreshingDashboard = false
@@ -50,6 +56,7 @@ import Security
     }
 
     func reset() {
+        stopQuoteMonitoring()
         let previousActivities = Activity<OrderActivity>.activities
         Task { for activity in previousActivities { await activity.end(nil, dismissalPolicy:.immediate) } }
         SecItemDelete(Self.sessionKey as CFDictionary)
@@ -65,17 +72,35 @@ import Security
     }
 
     func request(_ path: String, body: [String: Any]? = nil) async throws -> Data {
+        try await request(path, host: Self.host, origin: Self.origin, body: body)
+    }
+
+    /// Fetches from the primary dashboard API, failing over to the redundant
+    /// fallback host when the primary is unreachable.
+    func requestWithFallback(_ path: String, body: [String: Any]? = nil) async throws -> Data {
+        let wasConnected = connected
+        do {
+            return try await request(path, host: Self.host, origin: Self.origin, body: body)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            if wasConnected && !connected { throw error }
+            return try await request(path, host: Self.fallbackHost, origin: Self.fallbackOrigin, body: body)
+        }
+    }
+
+    private func request(_ path: String, host: String, origin: String, body: [String: Any]? = nil) async throws -> Data {
         let stamp = generation
-        var request = URLRequest(url: URL(string: Self.origin + path)!)
+        var request = URLRequest(url: URL(string: origin + path)!)
         if let body {
             request.httpMethod = "POST"
-            request.setValue(Self.origin, forHTTPHeaderField: "Origin")
+            request.setValue(origin, forHTTPHeaderField: "Origin")
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
         }
         let (data, response) = try await session.data(for: request)
         guard stamp == generation else { throw CancellationError() }
-        guard let http = response as? HTTPURLResponse, http.url?.host == Self.host else { throw AppFailure("Unexpected server response.") }
+        guard let http = response as? HTTPURLResponse, http.url?.host == host else { throw AppFailure("Unexpected server response.") }
         if connected && (http.statusCode == 401 || http.url?.path == "/login") {
             reset()
             notice = "Your session expired. Sign in again."
@@ -89,18 +114,78 @@ import Security
     }
 
     private var reloadID = UUID()
+    nonisolated(unsafe) private var quotePollTask: Task<Void, Never>?
+    private var quotePollGeneration = 0
+    private static let quotePollInterval: TimeInterval = 30
 
     func reload() async throws {
         let id = UUID()
         reloadID = id
         let stamp = generation
-        async let portfolio = request("/data/portfolio.json")
-        async let prices = request("/data/prices.json")
+        async let portfolio = requestWithFallback("/data/portfolio.json")
+        async let prices = requestWithFallback("/data/prices.json")
         let pair = try await (portfolio, prices)
         let model = try await Task.detached { try Dashboard.load(pair.0, pair.1) }.value
         guard stamp == generation else { throw CancellationError() }
         guard reloadID == id else { return }
         dashboard = model
+    }
+
+    /// Force-fetch the latest market quotes from the dashboard API (primary with
+    /// redundant failsafe host), then rebuild the dashboard so every screen shows
+    /// the fresh values immediately.
+    func fetchLatestQuotes(ignoreRefreshFailure: Bool = false) async throws {
+        isFetchingQuotes = true
+        defer { isFetchingQuotes = false }
+        do {
+            _ = try await requestWithFallback("/api/refresh", body: [:])
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            if !ignoreRefreshFailure {
+                // Still reload any updated portfolio/prices on the server before surfacing the error.
+                try? await reload()
+                throw error
+            }
+        }
+        try await reload()
+    }
+
+    /// Begins polling the dashboard for fresh quotes on the primary host (with
+    /// redundant failsafe) every quotePollInterval seconds while the app is visible
+    /// and connected. Polls never overlap an in-flight fetch.
+    func startQuoteMonitoring(immediate: Bool = false) {
+        stopQuoteMonitoring()
+        quotePollGeneration += 1
+        let pollGeneration = quotePollGeneration
+        quotePollTask = Task {
+            if immediate {
+                if !Task.isCancelled, quotePollGeneration == pollGeneration, connected, !isFetchingQuotes, !busy {
+                    do { try await fetchLatestQuotes(ignoreRefreshFailure: true) }
+                    catch { /* Transient failure; the next poll retries. */ }
+                }
+            }
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: UInt64(Self.quotePollInterval * 1_000_000_000))
+                guard !Task.isCancelled,
+                      quotePollGeneration == pollGeneration,
+                      connected,
+                      !isFetchingQuotes,
+                      !busy else { continue }
+                do { try await fetchLatestQuotes(ignoreRefreshFailure: true) }
+                catch { /* Transient failure; the next poll retries. */ }
+            }
+        }
+    }
+
+    func stopQuoteMonitoring() {
+        quotePollTask?.cancel()
+        quotePollTask = nil
+        quotePollGeneration += 1
+    }
+
+    deinit {
+        quotePollTask?.cancel()
     }
 
     private static let sessionKey: [String: Any] = [

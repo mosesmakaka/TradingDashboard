@@ -1,0 +1,218 @@
+"use strict";
+/**
+ * Agent 5 integration smoke test (additive; no feature domain).
+ *
+ * Exercises the cross-agent chain on synthetic sample data only:
+ *   upload -> encrypt -> store -> search -> summarize -> display
+ * and asserts no private data leakage. Uses only shared mocks + fixtures;
+ * no network, no keys on disk, no paid infrastructure, no provider SDKs.
+ */
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+
+const root = path.resolve(__dirname, "..");
+const { createMockStorage, encryptForTest, decryptForTest, createTestKey } = require("./mocks/mock-storage.js");
+const { createMockVector } = require("./mocks/mock-vector.js");
+const { createMockAI } = require("./mocks/mock-ai.js");
+
+const docFixture = JSON.parse(fs.readFileSync(path.join(root, "test/fixtures/document-metadata.json"), "utf8"));
+const evidenceFixture = JSON.parse(fs.readFileSync(path.join(root, "test/fixtures/evidence-bundle.json"), "utf8"));
+const briefingFixture = JSON.parse(fs.readFileSync(path.join(root, "test/fixtures/briefing-result.json"), "utf8"));
+
+// Markers that must never appear in stored/returned/logged artifacts.
+const PRIVATE_MARKERS = [
+  "PRIVATE-PLAINTEXT-MARKER",
+  "sk-", "Bearer ", "password", "PRIVATE KEY", "api_key", "apikey",
+  "+2547", "2547", "@gmail.", "@nse.co.ke"
+];
+
+function assertNoLeak(value, label) {
+  const text = typeof value === "string" ? value : JSON.stringify(value);
+  for (const marker of PRIVATE_MARKERS) {
+    assert.ok(!text.includes(marker), label + " leaked marker: " + marker);
+  }
+}
+
+test("shared fixtures are synthetic, consistent, and contain no private data", () => {
+  assert.equal(docFixture.status, "sample");
+  assert.equal(docFixture.documentId, docFixture.id);
+  assert.ok(docFixture.facts.every((fact) => fact.unit && fact.denominator && fact.periodFrom && fact.periodTo && fact.status && fact.citation));
+  assert.equal(evidenceFixture.documentId, docFixture.id);
+  assert.ok(evidenceFixture.evidence.every((item) => item.documentId === docFixture.id && item.evidenceId === item.documentId));
+  assert.ok(evidenceFixture.documentIds.includes(docFixture.id));
+  assert.ok(briefingFixture.documentIds.includes(docFixture.id));
+  assert.ok(briefingFixture.items.every((item) => item.documentIds.includes(docFixture.id)));
+  assert.ok(briefingFixture.evidenceIds.every((id) => id === docFixture.id));
+  assertNoLeak([docFixture, evidenceFixture, briefingFixture], "fixture");
+});
+
+test("upload -> encrypt -> store -> search -> summarize -> display without private data leakage", async () => {
+  const storage = createMockStorage();
+  const vector = createMockVector();
+  const ai = createMockAI();
+
+  // --- upload (synthetic; no real upload UI is built here) ---
+  const uploaded = { ...docFixture };
+
+  // --- encrypt (client-side; key generated in-memory, never persisted/logged) ---
+  const key = createTestKey();
+  const plaintextBody = "PRIVATE-PLAINTEXT-MARKER synthetic body for contract testing";
+  const encrypted = encryptForTest(plaintextBody, key);
+  assert.notEqual(encrypted.ciphertext, plaintextBody);
+  assert.ok(!encrypted.ciphertext.includes("PRIVATE-PLAINTEXT-MARKER"));
+  assertNoLeak(encrypted, "encrypted payload");
+
+  // --- store ---
+  // public sample evidence
+  storage.putDocument(uploaded, { visibility: "public" });
+  // private document requires explicit consent + account scope + pre-encrypted ciphertext
+  const privateId = "fixture-doc-private-encrypted";
+  storage.putDocument({
+    id: privateId,
+    title: "Private encrypted sample",
+    type: "note",
+    status: "sample",
+    encrypted: true,
+    encryptionScheme: encrypted.scheme,
+    ciphertext: encrypted.ciphertext,
+    facts: []
+  }, { visibility: "private", consent: true, accountId: "account-fixture-1" });
+
+  const storedPublic = storage.getDocument(uploaded.id, {});
+  const storedPrivate = storage.getDocument(privateId, { accountId: "account-fixture-1" });
+  assertNoLeak(storedPublic, "stored public");
+  assertNoLeak(storedPrivate, "stored private");
+  assert.ok(!JSON.stringify(storedPrivate).includes("PRIVATE-PLAINTEXT-MARKER"));
+  assert.ok(!JSON.stringify(storedPrivate).includes(key.toString("base64")));
+  assert.ok(!JSON.stringify(storedPrivate).includes(key.toString("hex")));
+  // account scoping: another account cannot see the private record
+  assert.equal(storage.getDocument(privateId, { accountId: "account-fixture-2" }), null);
+  assert.equal(storage.getDocument(privateId, {}), null);
+  assert.ok(!storage.listDocuments({ accountId: "account-fixture-2" }).some((d) => d.id === privateId));
+
+  // ciphertext is recoverable only with the caller-held key; key never entered storage
+  assert.equal(decryptForTest({ scheme: encrypted.scheme, iv: encrypted.iv, tag: encrypted.tag, ciphertext: storedPrivate.ciphertext }, key), plaintextBody);
+
+  // key material is refused at the storage boundary
+  assert.throws(() => storage.putDocument({ id: "x", key: key.toString("hex") }, {}), /key material/);
+  assert.throws(() => storage.putDocument({ id: "x2", encryptionKey: "k" }, { visibility: "private", consent: true, accountId: "a", encrypted: true, ciphertext: "c" }), /key material/);
+
+  // consent + encryption are mandatory for private uploads
+  assert.throws(() => storage.putDocument({ id: "x3", encrypted: true, ciphertext: "c" }, { visibility: "private", accountId: "a" }), /consent/);
+  assert.throws(() => storage.putDocument({ id: "x4" }, { visibility: "private", consent: true, accountId: "a" }), /encrypted/);
+  assert.throws(() => storage.putDocument({ id: "x5", encrypted: true, ciphertext: "c" }, { visibility: "private", consent: true }), /accountId/);
+
+  // --- search (account-scoped; no cross-account leakage; no embeddings returned) ---
+  await vector.indexDocument(uploaded.id, uploaded.summary + " " + uploaded.title, {
+    userId: null, status: "sample", sourceType: "sample-document",
+    sourceUrl: uploaded.sourceUrl, publishedAt: uploaded.publishedAt,
+    periodFrom: uploaded.periodFrom, periodTo: uploaded.periodTo,
+    currency: uploaded.currency, unit: uploaded.unit, denominator: uploaded.denominator,
+    snippet: uploaded.title, licenseStatus: uploaded.source.licenseStatus,
+    authority: uploaded.source.authority
+  });
+  await vector.indexDocument(privateId, plaintextBody, { userId: "account-fixture-1", status: "sample", snippet: "Private encrypted sample" });
+
+  const publicResults = await vector.searchDocuments("sample annual result", null, 10);
+  assert.ok(publicResults.length >= 1);
+  assert.ok(publicResults.every((r) => !("embedding" in r) && !("_embedding" in r)));
+  assertNoLeak(publicResults, "public search results");
+
+  const ownPrivate = await vector.searchDocuments("private", "account-fixture-1", 10);
+  assert.ok(ownPrivate.some((r) => r.documentId === privateId));
+  const otherAccount = await vector.searchDocuments("private", "account-fixture-2", 10);
+  assert.ok(!otherAccount.some((r) => r.documentId === privateId));
+  assertNoLeak(otherAccount, "cross-account search results");
+  assert.ok(!JSON.stringify(otherAccount).includes("PRIVATE-PLAINTEXT-MARKER"));
+  assert.ok(!JSON.stringify(ownPrivate).includes(key.toString("base64")));
+
+  // --- summarize (evidence-only; no fabricated facts; no trade advice/predictions) ---
+  const evidenceForAi = publicResults.map((r, index) => ({
+    id: index + 1,
+    documentId: r.documentId,
+    evidenceId: r.documentId,
+    headline: r.metadata.snippet || r.snippet || r.documentId,
+    source: r.provenance.sourceType,
+    sourceUrl: r.provenance.sourceUrl,
+    observedAt: r.provenance.publishedAt,
+    dateBasis: "synthetic fixture",
+    evidenceType: r.provenance.sourceType,
+    sourceStatus: r.provenance.status
+  }));
+  const summary = await ai.summarize(evidenceForAi, { generatedAt: "2026-11-27T00:00:00Z" });
+  assert.ok(["evidence-only", "unavailable"].includes(summary.status));
+  assert.ok(summary.points.every((point) => point.sourceIds.every((id) => Number.isInteger(id))));
+  assertNoLeak(summary, "summary output");
+  assert.ok(!/\b(buy|sell|hold|target price|will rise|will fall|guaranteed|urgent)\b/i.test(JSON.stringify(summary)));
+  // no invented numbers or claims: point text is exactly the supplied evidence headline (bounded), citations resolve
+  for (const point of summary.points) {
+    const source = evidenceForAi.find((item) => item.id === point.sourceIds[0]);
+    assert.ok(source, "sourceId must resolve to supplied evidence");
+    assert.equal(point.text, source.headline.trim().slice(0, 350));
+    assert.equal(point.citations[0].documentId, source.documentId);
+    assert.equal(point.citations[0].id, source.id);
+  }
+
+  // shared briefing fixture stays conservative
+  assert.equal(briefingFixture.status, "sample");
+  assert.ok(!/\b(buy|sell|hold|target price|will rise|will fall|guaranteed|urgent)\b/i.test(JSON.stringify(briefingFixture)));
+
+  // --- display (financial privacy masking contract; VoiceOver masked; no key/plaintext) ---
+  const display = {
+    documentId: uploaded.id,
+    title: uploaded.title,
+    statusLabel: "Sample",
+    financialPrivacyMasked: true,
+    accessibilityLabelWhenMasked: "Hidden in privacy mode",
+    facts: uploaded.facts.map((fact) => ({ ...fact, displayValue: null }))
+  };
+  assertNoLeak(display, "display output");
+  assert.ok(!JSON.stringify(display).includes(key.toString("base64")));
+
+  // --- cleanup (no persistence) ---
+  assert.ok(vector.deletePrivateDocument !== undefined);
+  await vector.deletePrivateDocument(privateId, "account-fixture-2"); // wrong account: no-op
+  assert.ok((await vector.searchDocuments("private", "account-fixture-1", 10)).some((r) => r.documentId === privateId));
+  await vector.deletePrivateDocument(privateId, "account-fixture-1");
+  assert.ok(!(await vector.searchDocuments("private", "account-fixture-1", 10)).some((r) => r.documentId === privateId));
+  assert.ok(storage.deleteDocument(privateId, { accountId: "account-fixture-2" }) === false);
+  assert.ok(storage.deleteDocument(privateId, { accountId: "account-fixture-1" }) === true);
+});
+
+test("real iPhone privacy contract is present in committed source (static check; VoiceOver run NOT RUN here)", () => {
+  const design = fs.readFileSync(path.join(root, "ios/ZiidiAssist/DesignSystem.swift"), "utf8");
+  assert.ok(design.includes("func financialPrivacyMasked("));
+  assert.ok(design.includes(".redacted(reason: .placeholder)"));
+  assert.ok(design.includes('.accessibilityLabel("Hidden in privacy mode")'));
+  assert.ok(design.includes("privacyMode"));
+
+  const documentDesk = fs.readFileSync(path.join(root, "ios/ZiidiAssist/DocumentDesk.swift"), "utf8");
+  assert.ok(documentDesk.includes("financialPrivacyMasked"));
+
+  const keychain = fs.readFileSync(path.join(root, "ios/ZiidiAssist/Security/KeychainStore.swift"), "utf8");
+  assert.ok(keychain.includes("kSecAttrAccessibleWhenUnlockedThisDeviceOnly"));
+});
+
+test("consent and zero-billing invariants are present in committed source (static check)", () => {
+  // explicit consent on the M-Pesa import route (existing private-data path)
+  const server = fs.readFileSync(path.join(root, "server.js"), "utf8");
+  const worker = fs.readFileSync(path.join(root, "worker.mjs"), "utf8");
+  assert.ok(server.includes("body.consent !== true"));
+  assert.ok(worker.includes("body.consent !== true"));
+
+  // no private document upload route is built by Agent 5; no paid infrastructure enabled
+  const rootWrangler = fs.readFileSync(path.join(root, "wrangler.toml"), "utf8");
+  const ciWrangler = fs.readFileSync(path.join(root, "central-intelligence/wrangler.toml"), "utf8");
+  for (const toml of [rootWrangler, ciWrangler]) {
+    assert.ok(!toml.includes("r2_buckets"), "R2 must not be enabled");
+    assert.ok(!toml.toLowerCase().includes("vectorize"), "Vectorize must not be enabled");
+    assert.ok(!/CENTRAL_AI_ENABLED\s*=\s*"1"/.test(toml), "CENTRAL_AI_ENABLED must not be 1");
+  }
+  assert.ok(ciWrangler.includes('CENTRAL_AI_ENABLED = "0"'));
+
+  // Workers AI on the account worker stays gated off by default
+  assert.ok(worker.includes('"workers_ai_free_plan"'));
+  assert.ok(worker.includes("Only enable this binding on a deployment whose Workers Free plan has been confirmed."));
+});

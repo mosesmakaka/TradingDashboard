@@ -109,12 +109,15 @@ function plan(tool, p, days, v) {
   return {targetPct:v.targetPct, currentPct:100*(holding?.val || 0)/equity, valueGap:money(delta),
     wholeShareGap:Math.trunc(delta/quote.price), price:quote.price};
 }
-async function handle({path,method,trusted,readBody,load}) {
+async function handle({path,method,trusted,readBody,load,readOnlyGet=false}) {
   if (path === prefix && method === "GET") return {version:1, tools:catalog.filter(tool => !["radar","screener"].includes(tool.tool)), alpha: {tools:catalog.filter(tool => ["radar","screener"].includes(tool.tool)), capabilities:alphaCapabilities}};
   const tool = path.slice(prefix.length+1);
   if (!Object.hasOwn(features, tool)) fail("Unknown research tool.",404);
-  if (method !== "POST") fail("Use POST for a research calculation.",405);
-  if (!trusted) fail("Request origin not allowed.",403);
+  if (method !== "POST" && !(method === "GET" && readOnlyGet)) fail("Use POST for a research calculation.",405);
+  // GET is an additive read-only alias. Query parameters are validated exactly
+  // like JSON fields; existing POST clients remain unchanged. No tenant read
+  // occurs before validation. GET has no request body and needs no write origin.
+  if (!trusted && method === "POST") fail("Request origin not allowed.",403);
   const input = await readBody();
   validate(tool,input);
   const {portfolio,prices} = await load();

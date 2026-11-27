@@ -93,3 +93,11 @@ Research Lab shows price breadth, evidence activity and selectable CBK readings 
 ## Mobile research delivery and layout
 
 Today groups share movements, the watchlist and their research in Market first. Portfolio first keeps account insights beside valuation. Connected traders can switch directly between the Research Lab overview and analysis tools. Recent follow-ups open their underlying source records.
+
+## Research Lab shell and document evidence
+
+`ResearchLabShell` uses native `ScrollView`, `LazyHStack`, `LazyVGrid`, `.searchable`, dynamic system text, semantic `ZiidiStyle` colors, and no custom motion. Hero uses serif title + NairobiBlueHour artwork + champagne accent + ink/teal; artwork is hidden from VoiceOver. `ResearchEditionCard`, `FeaturedCarousel`, and `ResearchLibraryGrid` are additive. Library uses two columns; status is text + SF Symbol, never color alone; chevrons and icons are decorative. Existing `ResearchLab` is retained as one node. `DocumentDeskStore` evidence is not replaced. Search exposes source, snippet, published/period, authority, license, status, unit/currency/denominator. Financial privacy mode hides content and accessibility values. VoiceOver labels repeat explicit missing/sample/estimated/stale/curated state; no urgency, trade, celebration, pulsing, or invented data. Reduce Motion, Reduce Transparency, Dynamic Type, VoiceOver, and dark/light need on-device review.
+
+## Agent 5 privacy/scaffolding note (2026-11-27; additive)
+
+`financialPrivacyMasked` masks visible value AND VoiceOver under `privacyMode` (`.redacted(reason:.placeholder)` + `.accessibilityLabel("Hidden in privacy mode")`, `ios/ZiidiAssist/DesignSystem.swift`); applied to Document Desk numeric facts/totals/comparisons; status never colour-only; sample/missing/estimated/stale explicit. Physical VoiceOver acceptance remains open. Agent 5 shared test scaffolding is additive under `test/fixtures`, `test/mocks`, `scripts/verify-*`; no new UI.

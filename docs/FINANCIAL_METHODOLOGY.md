@@ -45,3 +45,11 @@ Price breadth counts eligible listed counters with two matched KES sessions. Sec
 ## Mobile research delivery and layout
 
 The fallback CBK table uses the same reference-period and unit validation as the primary table. Active follow-ups require evidence in the displayed seven-day window.
+
+## Vector evidence and Research Lab shell
+
+Vector retrieval does not create or alter a financial fact. Every `SearchResult` retains source URL, published date, `periodFrom`/`periodTo`, authority, license status, explicit `sample|missing|estimated|stale|curated`, `currency`, `unit`, `denominator`, and chunk provenance; unknown values remain null/missing. No period, unit, currency, denominator, source, or value is inferred from semantic similarity. No private account totals are embedded. Comparisons require matching period, currency, unit, denominator, and evidence state; estimated/missing evidence is not promoted to reported. `score` is retrieval relevance only, never investment confidence or a prediction. Page/section anchors and `documentId` link to original evidence. Scanned/image-only documents are `needs_ocr_unavailable`/`missing`, not silently parsed. Sample public fixtures remain labeled sample.
+
+## Agent 5 (2026-11-27; additive)
+
+Cross-agent scaffolding enforces what this record already requires: verify date, unit, denominator, provenance of every metric; explicit sample/missing/estimated/stale; no invented values/periods; document comparisons require matching period, currency, unit, denominator, evidence state; `documentId==evidenceId`; conservative read-only tone; no trade advice/predictions. Synthetic fixtures only; no private account data in fixtures/logs.

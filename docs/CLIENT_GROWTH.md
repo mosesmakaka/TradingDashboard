@@ -1,0 +1,17 @@
+# Client growth milestone
+
+## Five product changes
+
+| # | Feature | Current behavior | Evidence and limit |
+| --- | --- | --- | --- |
+| 1 | **Nairobi Market Edition welcome** *(design feature)* | Replaces the image-led splash with an editorial, accessible first screen and three clear starting points, avoiding dependence on a decorative asset for first-run rendering. | Apple Product Page Optimization supports randomized icon, screenshot and preview variants and estimates conversion lift. That experiment is a later App Store milestone; this welcome redesign has not itself been A/B tested. [Apple](https://developer.apple.com/help/app-store-connect/create-product-page-optimization-tests/overview-of-product-page-optimization/) |
+| 2 | **Goal-based start** | Saves a small on-device preference: portfolio tracking, company discovery or learning. The primary action and destination follow the selected goal. | A Google Play Console onboarding case study reported about 30% higher registration funnel conversion after reducing onboarding steps. Results are company-specific and do not predict Ziidi's lift. [Google Play Console](https://play.google.com/intl/en-GB/console/about/eyecon-casestudy/) |
+| 3 | **Explore before account setup** | Company discovery and learning open the existing, explicitly synthetic sample directly into Market or Today; neither asks for an account first. The portfolio route still creates an on-device ledger. | This reduces the product's own unnecessary setup step. The Google Play result above supports testing a shorter path, not a guarantee for this app. Sample figures remain visibly identified as synthetic. |
+| 4 | **Private account invitations** | A connected account can invite one person by email using the existing authenticated `/auth/invites/email` endpoint. Errors, expiry context and successful send state are shown. Invitees create their own accounts; no portfolio access is granted. | A three-year study of about 10,000 customers at a German bank found referred customers had at least 16% higher average value than matched non-referred customers. It does not establish the effect of this invite flow in Kenya or in Ziidi. [Journal of Marketing](https://doi.org/10.1509/jm.75.1.46) |
+| 5 | **Shareable Market Pulse** | Market creates a concise dated and source-labelled note with quote coverage, sample labeling, freshness caveat and a product link. It deliberately excludes holdings, balances, pins, trades and account identifiers. | This is a referral-loop hypothesis grounded in word-of-mouth/referral research; the app currently has no install attribution or share-to-sign-up measurement. Track referrals and signup completion before claiming growth. |
+
+## Measurement gate
+
+These are evidence-based growth mechanisms, not a claim that Ziidi Assist has already acquired more clients. Before broad release, record funnel denominators for product-page views, first open, selected starting goal, sample completion, account creation and attributed invitations. Run Apple Product Page Optimization for the design variants when the app is Ready for Distribution. Compare activation and retained use by acquisition cohort; do not optimize invite volume at the expense of consent, privacy or account quality.
+
+The app does not add third-party analytics, contact-book access, financial-data sharing, rewards or a new backend. Invite delivery still depends on the configured email service. Shares use the system share sheet and user initiation.

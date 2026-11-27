@@ -58,3 +58,28 @@ GET /v1/lab exposes prices, seven Nairobi calendar days of attributed research, 
 ## Mobile research delivery and layout
 
 GET /v1/edition?view=iphone returns the fields consumed by the native issuer edition, including compact ticker-to-logo entries. The default view remains available. Optional followUps in /v1/lab carry a ticker, headline, next check and source URLs that are present in that edition.
+
+## Vector search and Research Lab shell
+
+Shared schemas and provider-swap rules are in [INTERFACES.md](INTERFACES.md). Additive read-only endpoints:
+
+| Endpoint | Result |
+| --- | --- |
+| GET /api/v1/research-edition | `{ hero: ResearchEdition, featured: [FeaturedCard], asOf, status }`; no invented source/period/unit/currency/denominator; `missing` explicit |
+| GET /api/v1/research/library | `{ tools: [ResearchTool], asOf, status }`; includes existing Research Lab as `research-lab`; no-store |
+| GET /api/v1/research/{tool} | existing Alpha research route (currently POST calculations remain unchanged; shell link does not replace `/api/v1/research`); no-store shell wrapper does not alter account scope |
+| GET /api/v1/search/documents?q=... | `[SearchResult]`; `status`, `type`, `source`, `from`, `to`, `limit`; no-store |
+
+`SearchResult` is `{ documentId, score, snippet, metadata, provenance }`. `DocumentMetadata` carries `documentId`, nullable `userId`, `sourceType`, `title`, `publishedAt`, `periodFrom`, `periodTo`, `currency`, `unit`, `denominator`, `status`, `sourceUrl`, `authority`, `licenseStatus`, chunk/page/section anchors, `contentHash`, `ingestedAt`, `extractionStatus`, `needsOcr`, `metadataLink`. `provenance` repeats source URL, publication/period, authority, license, type, status, unit/currency/denominator, chunk/page/section, ingestion time and hash. `status` is `sample|missing|estimated|stale|curated`; unknown becomes `missing`, not a claim. `licenseStatus` unknown is not clearance. Public `userId=null`; private results require exact authenticated own scope. Public indexing excludes private uploads. Production wrappers derive user scope from session and must not trust query `userId`. No private data in public caches. `GET` read-only; no trade advice. `no-store` applies to shell/search responses.
+
+## Agent 5 shared interface curation (2026-11-27; additive)
+
+Canonical cross-agent contract is `docs/INTERFACES.md`. Agent 5 adds no new protocol and no endpoint. Consistency rules verified by shared fixtures + `scripts/verify-fixtures.mjs`:
+
+- Identity: `documentId == evidenceId == investor_documents.id == documents.id == SearchResult.documentId`. Briefings reference documents via `documentIds`; Central briefs via `sourceIds` -> integer re-id `id = index + 1` -> `citations`. Fixture proof: `test/fixtures/{document-metadata,evidence-bundle,briefing-result}.json`.
+- Document evidence carries verified date, `periodFrom`/`periodTo`, `currency`, `unit`, `denominator`, `status`, `citation`, `sourceUrl`, provenance; comparisons require matching period + currency + unit + denominator + evidence state; nothing invented; missing/estimated/stale explicit.
+- Private document endpoints (when landed; not enabled here): session-auth, `consent === true`, client-side AES-256-GCM, per-account scope, no key material, no plaintext; `financialPrivacyMasked` for financial values in UI + VoiceOver under privacy mode. `GET /api/v1/documents*` etc. in this file are public issuer evidence behind session auth; not per-account partitioned (see `docs/INTERFACES.md` finding).
+- Zero Cloudflare billing; no R2, no Vectorize, no paid Workers AI; AI flags off; vendor-agnostic provider swap; no provider SDKs in shared scaffolding.
+- Conservative read-only tone: no trade advice, no predictions, no urgency, no celebration.
+
+Verification: `bash scripts/verify-interfaces.sh`; smoke `bash scripts/run-integration-smoke.sh`. Full Node suite baseline 156/156; with concurrent untracked tests 191/194 (3 concurrent failures, not Agent 5). Not every claim in `docs/INTERFACES.md` prose is backed by committed code; see its Agent-5 findings.
