@@ -80,6 +80,8 @@ extension CentralIntelligenceAPI {
         struct Citation: Decodable, Identifiable {
             let title, source: String
             let url: URL
+            let observedAt: Date?
+            let dateBasis, evidenceType, sourceStatus, excerpt: String?
             var id: URL { url }
         }
 
@@ -104,5 +106,68 @@ extension CentralIntelligenceAPI {
         guard let http = response as? HTTPURLResponse, http.statusCode == 200, http.url == url,
               http.mimeType == "application/json", data.count <= 32_000 else { throw Failure.unavailable }
         return try decode(Answer.self, from: data)
+    }
+}
+
+extension CentralIntelligenceAPI {
+    struct Momentum: Decodable {
+        let activeEvents, developingCatalysts, distinctSources, primaryDocuments, recentActivity, recentNews: Int
+        let dominantTheme: String?
+    }
+
+    struct MarketAnalysis: Decodable {
+        struct ActiveStock: Decodable, Identifiable {
+            let ticker, issuer, corroboration, summary: String
+            let sector: String?
+            let momentum: Momentum
+            var id: String { ticker }
+        }
+
+        struct SectorPulse: Decodable, Identifiable {
+            let sector, macroNote: String
+            let activeStocks: [String]
+            let eventCount, documentCount, newsCount: Int
+            var id: String { sector }
+        }
+
+        struct MacroTheme: Decodable, Identifiable {
+            let source, scope, status, latestTitle: String
+            let url: URL
+            let observedAt: Date?
+            var id: URL { url }
+        }
+
+        let checkedAt: Date
+        let narrative, quoteStatus: String
+        let activeStocks: [ActiveStock]
+        let sectorPulse: [SectorPulse]
+        let macroThemes: [MacroTheme]
+    }
+
+    struct CompanyAnalysis: Decodable {
+        struct SectorInfo: Decodable {
+            let name, macroNote: String
+        }
+
+        struct Driver: Decodable, Identifiable {
+            let pillar, headline, detail: String
+            let date: Date?
+            var id: String { pillar + "|" + headline }
+        }
+
+        struct KeyFact: Decodable, Identifiable {
+            let fact, context, source, dateBasis: String
+            let url: URL
+            let date: Date?
+            var id: String { fact + "|" + context }
+        }
+
+        let checkedAt: Date
+        let ticker, issuer, corroboration, summary: String
+        let sector: SectorInfo?
+        let momentum: Momentum
+        let drivers: [Driver]
+        let keyFacts: [KeyFact]
+        let watchNext: [String]
     }
 }

@@ -82,3 +82,11 @@ The signed app and widget build passed and was installed and launched on the iPh
 ## Embedded feed and server-only assistant
 
 All 137 repository tests passed. The Workers AI tests used simulated responses for the three model roles, source validation and interactive answering. A live Swift contract check decoded 12 general cards and five KCB cards. The production answer endpoint returned three HTTPS citations for a KCB question and kept a portfolio question outside the public research scope. Production inference remained off. The automated 07:30 UTC news run advanced the edition. The operator full run then indexed nine additional official links. The final signed iPhone build passed, installed, launched and was found running.
+
+## Expanded sources, smarter Q&A and new research APIs
+
+On 2026-11-26, `node --test test/central-*.test.mjs` passed 26 of 26 tests, and the full repository suite `node --test` (with localhost test servers permitted) passed 144 of 144 tests with zero failures or skipped tests. Added coverage in `test/central-questions.test.mjs` and `test/central-apis.test.mjs` exercises Atom feed parsing, `regulatory`/`macro`/`corporate action` classification, sector-group and synonym Q&A, analytical stock-thesis Q&A, expanded publisher and official source registries, `/v1/macro`, `/v1/compare`, `/v1/topics`, `/v1/analysis`, `/v1/analysis/{ticker}`, enriched `/v1/companies/{ticker}`, `/v1/status` (`marketSourceCoverage`), and `/v1/search?type=macro`. Production Worker deployment and live upstream reachability of the newly added feeds were not run in this check.
+
+## Visual market research lab
+
+On 27 November 2026 all 153 repository tests passed. Wrangler packaged the standalone Worker. The deployed /v1/lab returned seven Nairobi dates, 94 linked records and provider-unconfigured equity coverage on its 09:00 UTC edition.

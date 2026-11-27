@@ -4,21 +4,35 @@ export const publishers = [
   { name: "Business Daily", feed: "https://www.businessdailyafrica.com/service/rss/bd/1939132/feed.rss",
     domains: ["businessdailyafrica.com"], imageDomains: ["businessdailyafrica.com", "nation.africa"] },
   { name: "The Standard", feed: "https://www.standardmedia.co.ke/rss/business.php",
-    domains: ["standardmedia.co.ke"], imageDomains: ["standardmedia.co.ke"] }
+    domains: ["standardmedia.co.ke"], imageDomains: ["standardmedia.co.ke"] },
+  { name: "Nation Africa", feed: "https://nation.africa/service/rss/kenya/1056/feed.rss",
+    domains: ["nation.africa"], imageDomains: ["nation.africa"] },
+  { name: "Capital FM Business", feed: "https://www.capitalfm.co.ke/business/feed/",
+    domains: ["capitalfm.co.ke"], imageDomains: ["capitalfm.co.ke"] },
+  { name: "The EastAfrican", feed: "https://www.theeastafrican.co.ke/service/rss/tea/1250204/feed.rss",
+    domains: ["theeastafrican.co.ke"], imageDomains: ["theeastafrican.co.ke", "nation.africa"] }
 ];
 
 const issuerAliases = {
   SCOM: ["Safaricom"], KCB: ["KCB Group", "KCB Bank", "KCB"], EQTY: ["Equity Group", "Equity Bank"],
   ABSA: ["Absa Bank", "Absa Kenya", "Absa"], KPLC: ["Kenya Power", "KPLC"], KEGN: ["KenGen"],
-  COOP: ["Co-operative Bank"], EABL: ["East African Breweries", "EABL"], NCBA: ["NCBA"],
-  SBIC: ["Stanbic Holdings", "Stanbic Bank"], BAMB: ["Bamburi Cement"], BAT: ["BAT Kenya"],
+  COOP: ["Co-operative Bank", "Co-op Bank"], EABL: ["East African Breweries", "EABL"], NCBA: ["NCBA"],
+  SBIC: ["Stanbic Holdings", "Stanbic Bank"], BAMB: ["Bamburi Cement"], BAT: ["BAT Kenya", "British American Tobacco"],
   KQ: ["Kenya Airways"], NSE: ["Nairobi Securities Exchange"],
   AMAC: ["Africa Mega Agricorp", "Kenya Orchards", "AMAC PLC"],
-  CABL: ["EA Cables", "E.A. Cables", "East Africa Cables"], CGEN: ["Car and General"],
-  HFCK: ["Housing Finance Group", "HF Group"], KPC: ["Kenya Pipeline", "KPC"],
-  IMH: ["I&M Bank", "I and M Group"], QMRT: ["QuickMart", "Quick Mart"],
-  SCBK: ["Standard Chartered Kenya", "StanChart Kenya"], SCAN: ["Scangroup"],
-  SLAM: ["Sanlam Kenya", "Sanlam Allianz Kenya"], TCL: ["Trans-Century"]
+  BKG: ["BK Group", "Bank of Kigali"], BOC: ["BOC Kenya"], BRIT: ["Britam"],
+  CABL: ["EA Cables", "E.A. Cables", "East Africa Cables"], CARB: ["Carbacid"],
+  CGEN: ["Car and General"], CIC: ["CIC Insurance", "CIC Group"], CRWN: ["Crown Paints"],
+  CTUM: ["Centum", "Centum Investment"], DTK: ["Diamond Trust Bank", "DTB Kenya", "DTB"],
+  EGAD: ["Eaagads"], HFCK: ["Housing Finance Group", "HF Group"],
+  IMH: ["I&M Bank", "I and M Group"], JUB: ["Jubilee Holdings", "Jubilee Insurance"],
+  KNRE: ["Kenya Re", "Kenya Reinsurance"], KPC: ["Kenya Pipeline", "KPC"],
+  KUKZ: ["Kakuzi"], LBTY: ["Liberty Kenya"], NBV: ["Nairobi Business Ventures"],
+  NMG: ["Nation Media Group", "Nation Media"], QMRT: ["QuickMart", "Quick Mart"],
+  SASN: ["Sasini"], SCBK: ["Standard Chartered Kenya", "StanChart Kenya"], SCAN: ["Scangroup"],
+  SLAM: ["Sanlam Kenya", "Sanlam Allianz Kenya"], SMER: ["Sameer Africa"],
+  TCL: ["Trans-Century"], TOTL: ["TotalEnergies Kenya", "Total Kenya"],
+  TPSE: ["TPS Eastern Africa", "Serena Hotels"], UNGA: ["Unga Group"], WTK: ["Williamson Tea"], KAPC: ["Kapchorua Tea"]
 };
 
 function normalizedName(value) {
@@ -67,7 +81,7 @@ export function approvedURL(candidate, domains) {
   }
 }
 
-async function boundedText(response, limit) {
+export async function boundedText(response, limit) {
   if (!response.body) throw new Error("Empty source");
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -97,9 +111,10 @@ function xmlText(value) {
 
 export function classify(title) {
   if (/\b(?:acquisitions?|acquires?|acquired|mergers?|takeovers?|buyouts?|stake sale|stake purchase|tender offer|divestitures?)\b/i.test(title)) return "deal";
-  if (/\b(?:dividends?|buybacks?|rights issue|stock split|bonus issue)\b/i.test(title)) return "corporate action";
-  if (/\b(?:financial results|earnings|profit|revenue|annual report|quarterly results)\b/i.test(title)) return "results";
-  if (/\b(?:interest rates?|inflation|central bank|monetary policy|exchange rates?)\b/i.test(title)) return "macro";
+  if (/\b(?:dividends?|dps|buybacks?|rights issue|stock split|bonus issue|book closure|agm|shareholder meeting)\b/i.test(title)) return "corporate action";
+  if (/\b(?:financial results|earnings|profit|revenue|annual report|quarterly results|half.year|full.year|profit warning|trading update|q[1-4]\s+results)\b/i.test(title)) return "results";
+  if (/\b(?:cma|capital markets authority|trading suspension|listing notice|market circular|cbk directive|regulatory|gazette notice)\b/i.test(title)) return "regulatory";
+  if (/\b(?:interest rates?|inflation|central bank|monetary policy|exchange rates?|treasury bills?|treasury bonds?|t-bills?|gdp|kenya shilling|fiscal|budget)\b/i.test(title)) return "macro";
   return "market news";
 }
 
@@ -119,19 +134,25 @@ function declaredVideo(item, publisher) {
 
 export function parseFeed(xml, publisher) {
   const stories = [];
-  for (const match of xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item\s*>/gi)) {
-    const item = match[1];
+  const entries = [
+    ...[...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item\s*>/gi)].map(match => ({ body: match[1], atom: false })),
+    ...[...xml.matchAll(/<entry\b[^>]*>([\s\S]*?)<\/entry\s*>/gi)].map(match => ({ body: match[1], atom: true }))
+  ];
+  for (const { body: item, atom } of entries) {
     const field = name => xmlText(item.match(new RegExp("<" + name + "\\b[^>]*>([\\s\\S]*?)<\\/" + name + "\\s*>", "i"))?.[1] ?? "");
     const title = field("title").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").slice(0, 220);
-    const url = approvedURL(field("link"), publisher.domains);
+    const atomLink = atom ? item.match(/<link\b[^>]*\bhref\s*=\s*["']([^"']+)["'][^>]*>/i)?.[1] : null;
+    const url = approvedURL(atomLink ? xmlText(atomLink) : field("link"), publisher.domains);
     if (!title || !url) continue;
-    const stamp = Date.parse(field("pubDate"));
+    const stamp = Date.parse(atom ? (field("published") || field("updated")) : field("pubDate"));
     const photoItem = item.replace(/<(?:media:content|enclosure)\b[^>]*type\s*=\s*["']video\/[^>]+>/gi, "");
     const mediaTag = photoItem.match(/<(?:media:content|media:thumbnail|enclosure)\b[^>]*\burl\s*=\s*["']([^"']+)["']/i)?.[1];
-    const descriptionImage = field("description").match(/<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/i)?.[1];
+    const description = field("description") || field("summary") || field("content:encoded") || field("content");
+    const excerpt = description.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 280);
+    const descriptionImage = description.match(/<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/i)?.[1];
     const imageURL = approvedURL(xmlText(mediaTag ?? descriptionImage ?? ""), publisher.imageDomains);
     const tickers = identifyIssuers(title);
-    stories.push({ title, url, publisher: publisher.name, imageURL, videoURL: declaredVideo(item, publisher), tickers, category: classify(title),
+    stories.push({ title, url, publisher: publisher.name, excerpt: excerpt || null, imageURL, videoURL: declaredVideo(item, publisher), tickers, category: classify(title),
       publishedAt: Number.isFinite(stamp) ? new Date(stamp).toISOString() : null });
     if (stories.length >= 18) break;
   }

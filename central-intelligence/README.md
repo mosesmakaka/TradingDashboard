@@ -11,16 +11,20 @@ service without sending portfolio credentials, account identifiers or holdings.
 | /v1/status | Edition freshness, issuer and publisher coverage, quote and AI readiness |
 | /v1/edition | Research edition consumed by the iPhone |
 | /v1/news | Attributed publisher headlines, image links and feed coverage |
-| /v1/companies and /v1/companies/KCB | Indexed issuers and a dossier with disclosures, media, news, signals and market observation when available |
+| /v1/analysis and /v1/analysis/KCB | Multi-pillar market and stock synthesis combining documents, briefings, macro context, news trends, catalysts and price action |
+| /v1/companies and /v1/companies/KCB | Indexed issuers and a dossier with disclosures, media, news, signals, analysis summary and market observation when available |
+| /v1/compare?tickers=KCB,EQTY | Side-by-side comparison of 2–5 roster companies with disclosures, news, events, logos and market observations |
 | /v1/deals | Attributed deal mentions with the underlying source link |
 | /v1/events?ticker=KCB | Groups related issuer disclosures and publisher headlines by company, with source-level evidence |
+| /v1/macro | Official macro and regulatory sources (CBK, KNBS, CMA, National Treasury, NSE notices) plus macro/regulatory reporting |
+| /v1/topics | Evidence grouped by topic (`deal`, `corporate action`, `results`, `macro`, `regulatory`, `market news`) with active tickers |
 | /v1/logos | NSE company artwork directory with source attribution |
 | /v1/search?ticker=KCB&type=news&limit=10 | Search by text, ticker, evidence type, UTC date, offset and page size |
 | /v1/market | Dated quote coverage and matched price comparisons |
 | /v1/screen?q=unusual%20moves | Supported Radar screen over comparable market quotes |
 | /v1/brief | Sourced briefing with optional AI synthesis |
 
-Search type accepts disclosure, news and deal. Dates in results include an
+Search type accepts `disclosure`, `news`, `deal`, `macro`, `regulatory` and `official`. Dates in results include an
 explicit basis. A first-indexed date records discovery. Publisher dates come
 from RSS metadata. A deal mention conveys the source's reporting without
 establishing a completed transaction. News images use publisher URLs.
@@ -103,6 +107,20 @@ data from a source during feed failures. A D1 lease serializes the scheduled
 and operator collection paths. Apply the additive `research_days` table in
 `schema.sql` before releasing the Worker.
 
+A news tick also runs the full collection when the last completed full pass is
+at least 60 minutes old and the last full attempt is at least 30 minutes old.
+If quote history or issuer indexing fails, the edition can still publish new
+headlines, reuse dated observations and identify which stage needs a retry.
+A failed edition write preserves the previously published edition and archive.
+
+`GET /v1/status` includes a `collection` object. `lastNewsCheckAt` and
+`lastFullCheckAt` record attempts in the published edition. `lastCompleteFullAt`
+advances when the full collection stages finish. Individual source availability
+remains visible in the coverage fields. `overdue` flags news after 30 minutes
+and full collection after 90 minutes. `issues` identifies a failed stage or
+an entire source group with no currently indexed data. A fresh scheduled check
+can still report partial coverage.
+
 - `GET /v1/desk` serves the market pulse, source freshness, catalyst follow-ups
   and conditional scenarios. Supply `tickers=KCB,SCOM` to scope the follow-ups
   and scenarios to up to 20 roster companies. Coverage counts remain market-wide.
@@ -139,10 +157,13 @@ ordering local. Only explicit watchlist scope or the public listing being
 viewed is sent to the public API.
 
 `GET /v1/sources` reports the monitored issuer, regulator and publisher
-indexes. The hourly collector also checks the NSE announcements page, CBK
-monetary policy and KNBS for supported headline links. The source registry
-distinguishes current data, retained evidence and unavailable sources. It
-does not imply that a market data license is configured.
+indexes. The hourly collector checks NSE listed-company announcements and
+notices, CBK monetary policy and treasury bills/bonds, CMA statistical
+bulletins, KNBS and the National Treasury for supported headline links, while
+publisher collection parses RSS and Atom feeds from Business Daily, The
+Standard, Nation Africa, Capital FM Business and The EastAfrican. The source
+registry distinguishes current data, retained evidence and unavailable sources.
+It does not imply that a market data license is configured.
 
 `POST /v1/answer` accepts only the question and an optional public ticker
 from the native assistant. The request has an 8 KiB body cap, a 1,200

@@ -35,3 +35,9 @@ Keep news cadence independent of the heavier issuer and quote collection. Persis
 Keep analysis and media curation on the Worker, surface cards in existing workflows and remove the dedicated research UI. Give three segregated editorial jobs to the optional model panel. Keep validated source IDs and the daily usage reservation.
 
 Remove the Foundation Models dependency and the iPhone inference tools. Send market questions to the central research service and retain a sourced answer path when inference is disabled. Use no billable services and leave Workers AI disabled unless a hard free allowance is established for the account.
+
+Separate feed presentation limits from research retrieval. Prefer primary records and retain explicit scope when comparing multiple companies. Keep private insights deterministic and local under the current free-only constraint. Recognized account questions remain in Portfolio and Records. Remove the stand-alone assistant navigation and use a contextual evidence sheet.
+
+## Visual market research lab
+
+Keep the existing quarter-hour schedule. Eligible lightweight ticks recover overdue full collections. Retain original observation periods on source failures. Display missing equity quotes explicitly and collect independent official macro readings.

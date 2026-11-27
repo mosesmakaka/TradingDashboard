@@ -46,3 +46,11 @@ The native Events section reads `/v1/events` and sends the selected company and 
 `GET /v1/feed` returns `version`, `asOf`, `quoteStatus` and up to 12 ordered `cards`. Intent selects market, following or company. Following requires 1–20 symbols. Company requires exactly one. Cards include evidence type, source, link, date basis and optional logo, image, video and scenario fields. `GET /v1/sources` returns monitoring status for market, issuer and publisher inputs.
 
 `POST /v1/answer` accepts JSON with `question` and optional `ticker`. The question is limited to 1,200 UTF-16 code units and the request to 8 KiB. The response contains `status`, `asOf`, `text` and `citations`. Each citation includes the title, source and HTTPS URL. HTTP responses are private to the request and use `no-store`. Model calls, when enabled, require matching public evidence.
+
+Answer citations optionally carry `observedAt`, `dateBasis`, `evidenceType`, `sourceStatus` and a bounded publisher-provided `excerpt`. Historical questions can use archived public catalyst summaries. Explicit ISO dates limit eligible time-stamped records. Market quotes in answers are recorded observations and retain their session dates.
+
+`GET /v1/macro` returns `summary`, `sources` (official CBK, KNBS, CMA, National Treasury and NSE notice indexes) and `reporting` (macro and regulatory news). `GET /v1/compare?tickers=KCB,EQTY` compares 2–5 roster companies with disclosures, news, events, logos and available market observations, returning `400` on invalid scope. `GET /v1/topics` aggregates current evidence by topic (`deal`, `corporate action`, `results`, `macro`, `regulatory`, `market news`). `GET /v1/analysis` and `GET /v1/analysis/{ticker}` synthesize multi-pillar market and single-stock briefs across documents, investor briefings, macro context, news trends, catalysts and recorded price observations (also summarized on `/v1/companies/{ticker}`). `/v1/search` also accepts `macro`, `regulatory` and `official` types, and `/v1/status` includes `marketSourceCoverage`.
+
+## Visual market research lab
+
+GET /v1/lab exposes prices, seven Nairobi calendar days of attributed research, sectors, topics, source health and CBK indicators. GET /v1/status includes collector timing, outstanding issues and catch-up state.

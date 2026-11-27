@@ -35,3 +35,9 @@ The native public screener displays the saved quote session returned by Central 
 A catalyst carries evidence forward for up to 30 days, within the desk's 40-item storage cap. The state becomes awaiting update after 48 hours without newer evidence. An alert requires new evidence from the last six hours and either a current issuer index entry or distinct current publisher names and headlines. Publisher diversity is a signal of coverage and can include syndication. Conditional scenarios identify what would support or weaken an assessment. Price targets, probabilities and return forecasts require separately validated quote and outcome data.
 
 The feed prioritizes tracked developments and primary documents before related news. Inference notes are eligible only when fresh and linked to matching evidence. The feed can expose an unavailable public quote status without substituting a prediction.
+
+Today describes the existing saved-price movement calculation, the sum of open shares multiplied by their available price changes. It displays excluded holding coverage and the saved quote session. Concentration divides the largest positive holding value by total share value, excluding cash, and labels estimated inputs. Records counts trades by stored date. Archived edition dates, first-indexed dates and publication dates are distinct evidence fields.
+
+## Visual market research lab
+
+Price breadth counts eligible listed counters with two matched KES sessions. Sector moves are unweighted medians. Research counts track distinct source links. One link can cover several sectors. CBK rate differences are basis points and currency differences are shillings per foreign unit, measured from the previous distinct saved source period.

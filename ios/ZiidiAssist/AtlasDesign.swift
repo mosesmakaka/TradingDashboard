@@ -120,15 +120,6 @@ struct CompanyDossier<PinAction: View>: View {
                 .padding(AtlasDesign.inset)
                 .ziidiSurface(radius: 20)
 
-                NavigationLink {
-                    AssistantScreen(ticker: stock.ticker,
-                        initialQuestion: "What recent developments should I watch for \(stock.ticker)?")
-                } label: {
-                    LensBanner(title: "Ask about the company", subtitle: "Research \(stock.ticker) with source evidence", arrow: true)
-                }
-                .buttonStyle(.plain)
-                .disabled(privacyMode)
-
                 if account.connected {
                     NavigationLink {
                         ResearchLab(account: account, initialTicker: stock.ticker)

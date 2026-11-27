@@ -465,6 +465,10 @@ private struct PortfolioOverview: View {
                 }
             }
 
+            Section("Portfolio insights") {
+                PortfolioInsightRows(data: data, context: .portfolio)
+            }
+
             Section("Analysis") {
                 NavigationLink {
                     WaterfallScreen(data: data)

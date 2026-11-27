@@ -85,12 +85,12 @@ struct MarketScreen: View {
                     } label: {
                         Label("Market brief", systemImage: "newspaper")
                     }
+                    NavigationLink {
+                        ResearchLab(account: account)
+                    } label: {
+                        Label("Research lab", systemImage: "chart.xyaxis.line")
+                    }
                     if account.connected {
-                        NavigationLink {
-                            ResearchLab(account: account)
-                        } label: {
-                            Label("Research lab", systemImage: "chart.xyaxis.line")
-                        }
                         NavigationLink {
                             TradingMonitor(account: account)
                         } label: {
@@ -299,13 +299,9 @@ struct RecordsScreen: View {
             } label: {
                 LensBanner(title: "Document Desk", subtitle: "Dated issuer and macro evidence, including comparisons")
             }
-            NavigationLink {
-                AssistantScreen()
-            } label: {
-                LensBanner(title: "AI Assistance", subtitle: "Ask about the evidence behind your records")
+            Section("Record insights") {
+                PortfolioInsightRows(data: data, context: .records)
             }
-            .listRowInsets(EdgeInsets())
-            .listRowBackground(Color.clear)
             if account.connected {
                 Section {
                     NavigationLink("Portfolio performance") { PerformanceReportScreen(account: account) }
@@ -396,70 +392,6 @@ struct RecordsScreen: View {
         } catch { account.notice = error.localizedDescription }
     }
 
-}
-
-struct AssistantScreen: View {
-    let ticker: String?
-    @State private var question: String
-    @State private var reply: CentralIntelligenceAPI.Answer?
-    @State private var busy = false
-    @State private var unavailable = false
-    @AppStorage("privacyMode") private var privacyMode = false
-
-    init(ticker: String? = nil, initialQuestion: String = "") {
-        self.ticker = ticker
-        _question = State(initialValue: initialQuestion)
-    }
-
-    private var query: String { question.trimmingCharacters(in: .whitespacesAndNewlines) }
-
-    var body: some View {
-        Form {
-            Section("Ask about the market") {
-                if let ticker { LabeledContent("Company", value: ticker) }
-                if !privacyMode {
-                    TextField("Ask about a company, deal or result", text: $question, axis: .vertical)
-                    Text("Use public market details. Your question is sent to the research service.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                Button("Ask") { Task { await ask() } }
-                    .disabled(privacyMode || busy || query.isEmpty || query.utf16.count > 1200)
-            }
-            if privacyMode {
-                Label("Research is paused in privacy mode.", systemImage: "eye.slash")
-            } else if busy {
-                ProgressView("Reviewing sources")
-            } else if unavailable {
-                Label("Market research is temporarily unavailable.", systemImage: "wifi.slash")
-            } else if let reply {
-                Section(reply.status == "ai-assisted" ? "AI-assisted research" : "Sourced research") {
-                    Text("Edition " + reply.asOf.formatted(date: .abbreviated, time: .shortened))
-                        .font(.caption).foregroundStyle(.secondary)
-                    Text(reply.text).textSelection(.enabled)
-                    ForEach(reply.citations) { citation in
-                        if citation.url.scheme == "https" {
-                            Link(citation.source + " · " + citation.title, destination: citation.url)
-                        }
-                    }
-                }
-            }
-        }
-        .scrollContentBackground(.hidden)
-        .background(ZiidiStyle.canvas.ignoresSafeArea())
-        .navigationTitle("Market research")
-    }
-
-    private func ask() async {
-        guard !busy, !privacyMode else { return }
-        busy = true
-        unavailable = false
-        defer { busy = false }
-        do {
-            reply = try await CentralIntelligenceAPI.answer(question: query, ticker: ticker)
-        } catch {
-            if !Task.isCancelled { unavailable = true }
-        }
-    }
 }
 
 private struct StatementScreen: View {
@@ -690,11 +622,11 @@ struct MarketBrief: View {
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             }
-            if account.connected {
-                Section("Track the market") {
-                    NavigationLink { ResearchLab(account: account) } label: {
-                        Label("Research lab", systemImage: "chart.line.uptrend.xyaxis")
-                    }
+            Section("Track the market") {
+                NavigationLink { ResearchLab(account: account) } label: {
+                    Label("Research lab", systemImage: "chart.xyaxis.line")
+                }
+                if account.connected {
                     NavigationLink { TradingMonitor(account: account) } label: {
                         Label("Alerts and broker orders", systemImage: "bell.badge")
                     }

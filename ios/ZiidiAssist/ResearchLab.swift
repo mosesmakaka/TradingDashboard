@@ -7,61 +7,91 @@ struct ResearchLab: View {
     @ObservedObject var account: AccountConnection
     var initialTicker: String? = nil
     @State private var tools: [Tool] = []
+    @State private var edition: MarketLabEdition?
+    @State private var marketFailure = false
+    @State private var selectedGroup: Tool.Group = .market
     @State private var failure: String?
     @State private var loading = false
 
     var body: some View {
         List {
-            if loading && tools.isEmpty { ProgressView("Loading research tools") }
-            if let failure {
+            if let edition {
+                MarketLabVisuals(edition: edition, ticker: initialTicker, retained: marketFailure)
+            } else if marketFailure {
                 ContentUnavailableView {
-                    Label("Research unavailable", systemImage: "chart.xyaxis.line")
-                } description: {
-                    Text(failure)
+                    Label("Market research unavailable", systemImage: "antenna.radiowaves.left.and.right.slash")
                 } actions: {
-                    Button("Retry") { Task { await load() } }
+                    Button("Try again") { Task { await load() } }
                 }
+            } else {
+                ProgressView("Opening the latest market edition")
             }
-            ForEach(Tool.Group.allCases) { group in
-                let members = tools.filter { tool in
-                    tool.group == group && (initialTicker == nil || tool.fields.contains("ticker") || tool.fields.contains("ticker?"))
-                }
-                if !members.isEmpty {
-                    Section(group.rawValue) {
-                        ForEach(members) { tool in
+            if account.connected {
+                Section("Research tools") {
+                    if !tools.isEmpty {
+                        Picker("Tool category", selection: $selectedGroup) {
+                            ForEach(Tool.Group.allCases) { group in Text(group.shortTitle).tag(group) }
+                        }
+                        .pickerStyle(.menu)
+                        ForEach(tools.filter { tool in
+                            tool.group == selectedGroup && (initialTicker == nil || tool.fields.contains("ticker") || tool.fields.contains("ticker?"))
+                        }) { tool in
                             NavigationLink {
                                 ResearchCalculation(account: account, tool: tool, initialTicker: initialTicker)
                             } label: {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Label(tool.title, systemImage: group.icon).font(.headline)
-                                    if let summary = tool.summary {
-                                        Text(summary).font(.subheadline).foregroundStyle(.secondary)
-                                    }
-                                }
-                                .padding(.vertical, 3)
+                                Label(tool.title, systemImage: tool.group.icon)
                             }
                         }
+                    }
+                    if loading && tools.isEmpty { ProgressView("Loading research tools") }
+                    if let failure {
+                        Text(failure).font(.footnote).foregroundStyle(.secondary)
+                        Button("Retry tools") { Task { await load() } }
                     }
                 }
             }
         }
-        .navigationTitle("Research lab")
-        .task { await load() }
+        .scrollContentBackground(.hidden)
+        .background(ZiidiStyle.canvas.ignoresSafeArea())
+        .navigationTitle("Research Lab")
+        .task(id: account.generation) { await load() }
         .refreshable { await load() }
     }
 
     @MainActor private func load() async {
         guard !loading else { return }
         loading = true
-        failure = nil
         defer { loading = false }
+        if edition == nil { edition = MarketLabEdition.saved() }
+        async let market: Void = refreshMarket()
+        await refreshTools()
+        await market
+    }
+
+    @MainActor private func refreshMarket() async {
+        do {
+            let data = try await CentralIntelligenceAPI.read("v1/lab")
+            let fresh = try CentralIntelligenceAPI.decode(MarketLabEdition.self, from: data)
+            try Task.checkCancellation()
+            edition = fresh
+            marketFailure = false
+            MarketLabEdition.save(data)
+        } catch {
+            if !Task.isCancelled { marketFailure = true }
+        }
+    }
+
+    @MainActor private func refreshTools() async {
+        guard account.connected else { tools = []; failure = nil; return }
         do {
             struct Catalog: Decodable { let tools: [Tool] }
             let data = try await account.request("/api/v1/research")
-            tools = try JSONDecoder().decode(Catalog.self, from: data).tools
-            if tools.isEmpty { failure = "No tools are available for this account." }
+            let fetched = try JSONDecoder().decode(Catalog.self, from: data).tools
+            try Task.checkCancellation()
+            tools = fetched
+            failure = tools.isEmpty ? "No tools are available for this account." : nil
         } catch {
-            if !Task.isCancelled { failure = error.localizedDescription }
+            if !Task.isCancelled { failure = "Account tools couldn’t refresh." }
         }
     }
 
@@ -71,6 +101,13 @@ struct ResearchLab: View {
             case portfolio = "Portfolio analysis"
             case planning = "Trade planning"
             var id: Self { self }
+            var shortTitle: String {
+                switch self {
+                case .market: "Market signals"
+                case .portfolio: "Portfolio"
+                case .planning: "Trade planning"
+                }
+            }
             var icon: String {
                 switch self {
                 case .market: "waveform.path"
@@ -117,7 +154,8 @@ struct ResearchLab: View {
 }
 
 private struct ResearchCalculation: View {
-    let account: AccountConnection
+    @ObservedObject var account: AccountConnection
+    @Environment(\.privacyMode) private var privacyMode
     let tool: ResearchLab.Tool
     @Environment(\.locale) private var locale
     @State private var values: [String: String]
@@ -132,6 +170,20 @@ private struct ResearchCalculation: View {
     @State private var running = false
 
     var body: some View {
+        Group {
+            if privacyMode {
+                ContentUnavailableView("Calculation hidden", systemImage: "eye.slash", description: Text("Turn off privacy mode to view inputs and results."))
+            } else if account.connected {
+                calculation
+            } else {
+                ContentUnavailableView("Account disconnected", systemImage: "person.crop.circle")
+            }
+        }
+        .navigationTitle(tool.title)
+        .onChange(of: account.generation) { values = [:]; report = nil; failure = nil }
+    }
+
+    private var calculation: some View {
         Form {
             Section {
                 if let summary = tool.summary { Text(summary).foregroundStyle(.secondary) }
@@ -147,8 +199,17 @@ private struct ResearchCalculation: View {
 
             if let report, let result = report["result"] as? [String: Any] {
                 let currency = report["currency"] as? String ?? "KES"
-                if tool.id == "breadth" || tool.id == "movers" {
-                    chart(result)
+                chart(result)
+                if let plot = ResultPlot(tool: tool.id, result: result, currency: currency) {
+                    Section(plot.title) {
+                        Chart(plot.rows) { row in
+                            BarMark(x: .value(plot.unit, row.value), y: .value("Measure", row.name))
+                                .foregroundStyle(row.value < 0 ? ZiidiStyle.loss : ZiidiStyle.tint)
+                        }
+                        .chartXAxisLabel(plot.unit)
+                        .frame(height: CGFloat(plot.rows.count * 37 + 48))
+                        .accessibilityLabel(plot.title + ", " + plot.unit)
+                    }
                 }
                 Section("Results") {
                     if let status = result["status"] as? String, status != "ok" {
@@ -169,7 +230,58 @@ private struct ResearchCalculation: View {
                 }
             }
         }
-        .navigationTitle(tool.title)
+    }
+
+    private struct ResultPlot {
+        struct Row: Identifiable {
+            let name: String
+            let value: Double
+            var id: String { name }
+        }
+
+        let title, unit: String
+        let rows: [Row]
+
+        init?(tool: String, result: [String: Any], currency: String) {
+            let fields: [(String, String)]
+            switch tool {
+            case "relative-strength":
+                (title, unit, fields) = ("Return comparison", "%", [("Instrument", "changePct"), ("Benchmark", "benchmarkPct")])
+            case "drawdown":
+                (title, unit, fields) = ("Decline from peak", "%", [("Largest", "maxDrawdownPct"), ("Current", "currentDrawdownPct")])
+            case "momentum":
+                (title, unit, fields) = ("Observed prices", currency, [("First", "startPrice"), ("Last", "endPrice")])
+            case "breakout":
+                (title, unit, fields) = ("Price and previous range", currency, [("Prior high", "priorHigh"), ("Latest", "price"), ("Prior low", "priorLow")])
+            case "stress":
+                (title, unit, fields) = ("Account equity", currency, [("Current", "equity"), ("After shock", "stressedEquity")])
+            case "allocation-drift":
+                (title, unit, fields) = ("Share of account equity", "%", [("Current", "currentPct"), ("Target", "targetPct")])
+            case "position-size":
+                (title, unit, fields) = ("Share limits", "Shares", [("Cash limit", "byCash"), ("Risk limit", "byRisk"), ("Position", "shares")])
+            case "reward-risk":
+                (title, unit, fields) = ("Modeled amount per share", currency, [("Risk", "riskPerShare"), ("Reward", "rewardPerShare")])
+            case "book-fill":
+                (title, unit, fields) = ("Modeled order fill", "Shares", [("Filled", "filled"), ("Remaining", "remaining")])
+            case "concentration":
+                guard let holdings = result["rows"] as? [[String: Any]] else { return nil }
+                title = "Largest equity weights"
+                unit = "%"
+                rows = Array(holdings.compactMap { holding -> Row? in
+                    guard let ticker = holding["ticker"] as? String, let weight = holding["weightOfEquityPct"] as? Double,
+                          weight.isFinite else { return nil }
+                    return Row(name: ticker, value: weight)
+                }.sorted { abs($0.value) > abs($1.value) }.prefix(6))
+                if rows.isEmpty { return nil }
+                return
+            default: return nil
+            }
+            rows = fields.compactMap { name, key in
+                guard let value = result[key] as? Double, value.isFinite else { return nil }
+                return Row(name: name, value: value)
+            }
+            guard rows.count == fields.count else { return nil }
+        }
     }
 
     @ViewBuilder private func chart(_ result: [String: Any]) -> some View {
@@ -226,7 +338,8 @@ private struct ResearchCalculation: View {
     }
 
     @MainActor private func run() async {
-        guard !running else { return }
+        guard !running, !privacyMode, account.connected else { return }
+        let generation = account.generation
         let submitted = values
         running = true
         report = nil
@@ -253,9 +366,9 @@ private struct ResearchCalculation: View {
             let response = try await account.request("/api/v1/research/" + tool.id, body: body)
             let result = try JSONSerialization.jsonObject(with: response) as? [String: Any]
             guard let result, result["result"] is [String: Any] else { throw AppFailure("Unexpected research response.") }
-            if submitted == values { report = result }
+            if submitted == values && account.generation == generation { report = result }
         } catch {
-            if submitted == values && !Task.isCancelled { failure = error.localizedDescription }
+            if submitted == values && account.generation == generation && !Task.isCancelled { failure = error.localizedDescription }
         }
     }
 

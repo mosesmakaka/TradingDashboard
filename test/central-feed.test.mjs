@@ -75,11 +75,12 @@ test("one analyst panel per UTC day uses three roles and discards uncited model 
   const timestamp = "2026-11-26T10:00:00Z";
   const brief = await dailyBrief(env, evidence, timestamp);
   assert.equal(new Set(seen.map(item => item.id)).size, 3);
-  assert.equal(new Set(seen.map(item => item.role)).size, 3);
+  assert.equal(new Set(seen.map(item => item.role)).size, 4);
   assert.equal(brief.models.length, 2);
   assert.equal(brief.points[0].citations[0].url, evidence[0].url);
+  assert.equal(typeof brief.thesis, "string");
   assert.deepEqual(await dailyBrief(env, evidence, timestamp), brief);
-  assert.equal(seen.length, 3);
+  assert.equal(seen.length, 4);
 });
 
 test("remote assistant streams only a bounded question and returns cited server evidence", async () => {

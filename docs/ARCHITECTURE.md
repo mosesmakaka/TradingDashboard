@@ -55,3 +55,11 @@ The public Worker runs hourly issuer and quote collection with publisher-only ed
 The research service is backend-only. The app requests a versioned feed from normal Today, Market and company views. The public request contains a market context and optional NSE symbols. Portfolio-based ordering is performed locally. Market source adapters retain their last successful index. Model synthesis is separate from the deterministic collector.
 
 The iPhone market assistant calls the public answer endpoint through an ephemeral HTTPS session with no cookies or redirects. It sends the typed question and optional public ticker. Local account reporting remains deterministic. Model inference is a Worker responsibility and has separate per-day limits for background synthesis and interactive answers.
+
+## Contextual evidence and private insights
+
+The public question route searches the whole saved research edition instead of the curated screen feed. It can draw on issuer filings, newly indexed activity, regulator links, catalyst evidence, publisher excerpts, dated public observations and up to 14 archived editions for timeline questions, with sector-group expansion, domain synonyms and multi-company comparison summaries. Portfolio insights are computed from the active dashboard in the client. The free-only path makes no model calls. Central Intelligence monitors five RSS/Atom publisher feeds and seven official NSE/CBK/CMA/KNBS/Treasury pages, and exposes `/v1/macro`, `/v1/compare`, `/v1/topics`, `/v1/analysis` and `/v1/analysis/{ticker}` alongside existing endpoints. `analysis.mjs` synthesizes company documents, investor briefings, macro/regulatory context, news trends, catalysts and price action into coherent stock and market briefs, pre-computed on every edition (`edition.analysis`) and fed to the 3-model team pipeline in `team.mjs` (`GPT-OSS 20B`, `Llama 4 Scout`, `Gemma 4 26B`) as well as the dynamic iOS intelligence panels in `CentralResearchPanels.swift`.
+
+## Visual market research lab
+
+The public Worker builds a visual research edition from dated quotes, issuer records, official releases and news. Full runs also read the CBK rates table. The iPhone caches the last decoded public Lab edition.

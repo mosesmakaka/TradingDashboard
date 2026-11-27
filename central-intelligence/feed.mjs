@@ -4,8 +4,12 @@ import roster from "./logos/roster.json" with { type: "json" };
 
 export const marketSources = [
   { id: "nse", name: "Nairobi Securities Exchange", url: "https://www.nse.co.ke/listed-company-announcements/", scope: "Listed company announcements" },
+  { id: "nse-notices", name: "Nairobi Securities Exchange Notices", url: "https://www.nse.co.ke/news-publications/", scope: "Exchange notices and market circulars" },
   { id: "cbk", name: "Central Bank of Kenya", url: "https://www.centralbank.go.ke/monetary-policy/", scope: "Monetary policy" },
-  { id: "knbs", name: "Kenya National Bureau of Statistics", url: "https://www.knbs.or.ke/", scope: "Inflation and economic releases" }
+  { id: "cbk-treasury", name: "Central Bank of Kenya Securities", url: "https://www.centralbank.go.ke/bills-and-bonds/", scope: "Treasury bills, bonds and yields" },
+  { id: "cma-bulletins", name: "Capital Markets Authority Bulletins", url: "https://www.cma.or.ke/cma-statistical-bulletin/", scope: "Capital markets statistics and bulletins" },
+  { id: "knbs", name: "Kenya National Bureau of Statistics", url: "https://www.knbs.or.ke/", scope: "Inflation and economic releases" },
+  { id: "treasury", name: "National Treasury of Kenya", url: "https://www.treasury.go.ke/", scope: "Fiscal policy and budget releases" }
 ];
 
 const intents = new Set(["market", "following", "company"]);
@@ -46,6 +50,18 @@ export function buildFeed(edition, origin, params) {
   }
   const publishers = new Map((edition.news?.feeds ?? []).map(feed => [feed.publisher, feed.status]));
   const brief = edition.brief;
+  if (brief?.thesis && brief.points?.length) {
+    const leadCitation = brief.points[0]?.citations?.[0];
+    if (leadCitation && matches(identifyIssuers(leadCitation.headline ?? ""))) {
+      add({ kind: "thesis", title: brief.thesis,
+        detail: [brief.transmission, brief.counterpoint].filter(Boolean).join(" · ") || "Team synthesis",
+        ticker: leadCitation.ticker ?? identifyIssuers(leadCitation.headline ?? "").find(ticker => symbols.includes(ticker)),
+        source: brief.status === "ai-assisted" ? "Central Intelligence Team" : (leadCitation.publisher ?? "Central Intelligence"),
+        url: leadCitation.url, date: brief.generatedAt ?? edition.checkedAt,
+        dateBasis: brief.status === "ai-assisted" ? "ai synthesis" : (leadCitation.dateBasis ?? "first indexed"),
+        sourceStatus: brief.status === "ai-assisted" ? "cited" : "indexed" });
+    }
+  }
   if (brief?.status === "ai-assisted" && Date.parse(edition.checkedAt) - Date.parse(brief.generatedAt) < 24 * 3_600_000) {
     for (const point of brief.points.slice(0, 2)) {
       const citation = point.citations.find(item => matches(identifyIssuers(item.headline)));
@@ -90,38 +106,4 @@ export async function collectMarketSources(scan, previous, fetcher, checkedAt) {
         lastSuccessAt: prior?.lastSuccessAt ?? null, documents: prior?.documents ?? [] };
     }
   }));
-}
-
-export function answerMarketQuestion(edition, origin, question, suppliedTicker) {
-  if (typeof question !== "string" || !question.trim() || question.length > 1200) return null;
-  const ticker = suppliedTicker ?? identifyIssuers(question)[0];
-  if (ticker != null && (typeof ticker !== "string" || !Object.hasOwn(roster.companies, roster.aliases[ticker] ?? ticker))) return null;
-  const personal = /\bmy\s+(?:portfolio|holdings|cash|returns?|trades?|cost basis|account|positions?)\b/i.test(question);
-  const params = new URLSearchParams(ticker ? { intent: "company", tickers: ticker } : { intent: "market" });
-  const words = new Set((question.toLowerCase().match(/[a-z]{4,}/g) ?? [])
-    .filter(word => !["what", "where", "when", "would", "about", "please", "which", "does", "tell", "this", "that"].includes(word)));
-  const candidates = buildFeed(edition, origin, params).cards.map(card => {
-    const text = (card.title + " " + (card.detail ?? "") + " " + card.kind).toLowerCase();
-    return { card, relevance: [...words].filter(word => text.includes(word)).length };
-  });
-  const selected = candidates.filter(item => item.relevance > 0 || ticker)
-    .sort((a, b) => b.relevance - a.relevance).slice(0, 3).map(item => item.card);
-  if (personal) return {
-    status: "sourced", asOf: edition.checkedAt,
-    text: "I can research public market evidence. This request did not include your portfolio records. Open Records for your account’s trades, valuations or returns.",
-    citations: []
-  };
-  if (!selected.length) return {
-    status: "insufficient-evidence", asOf: edition.checkedAt,
-    text: "There is not enough indexed evidence to answer that question. Try naming an NSE company or a specific earnings release, deal or corporate action.",
-    citations: []
-  };
-  const modelNote = selected.find(item => item.kind === "analysis");
-  const research = modelNote ? [modelNote.title] : selected.map(item =>
-    item.title + (item.detail ? "\nNext check: " + item.detail : ""));
-  return {
-    status: modelNote ? "ai-assisted" : "sourced", asOf: edition.checkedAt,
-    text: research.join("\n\n"),
-    citations: selected.map(item => ({ title: item.title, source: item.source, url: item.url }))
-  };
 }

@@ -63,23 +63,24 @@ struct TodayWorkspace: View {
                 if let status = account.refreshStatus {
                     Text(status).font(.footnote).foregroundStyle(.secondary)
                 }
-                lens
+                PortfolioInsightRows(data: data, context: .today)
+                    .padding(16).ziidiSurface(radius: 20)
                 InlineMarketResearch(preferred: Set(data.rows.map(\.ticker)), revision: researchRevision)
                 TodayCompiledCard(account: account)
-                if account.connected {
-                    VStack(spacing: 10) {
+                VStack(spacing: 10) {
+                    if account.connected {
                         NavigationLink {
                             TradingMonitor(account: account)
                         } label: {
                             actionLabel("Alerts & broker orders", icon: "bell.badge",
                                         subtitle: "Review your rules and broker activity")
                         }
-                        NavigationLink {
-                            ResearchLab(account: account)
-                        } label: {
-                            actionLabel("Research lab", icon: "chart.line.uptrend.xyaxis",
-                                        subtitle: "Explore price moves and test scenarios")
-                        }
+                    }
+                    NavigationLink {
+                        ResearchLab(account: account)
+                    } label: {
+                        actionLabel("Research lab", icon: "chart.xyaxis.line",
+                                    subtitle: "Explore market breadth, rates and disclosures")
                     }
                 }
             }
@@ -130,16 +131,6 @@ struct TodayWorkspace: View {
                 .accessibilityAddTraits(.isHeader)
         }
         .padding(.top, 8)
-    }
-
-    private var lens: some View {
-        NavigationLink {
-            AssistantScreen(initialQuestion: "What earnings or corporate actions should I follow on the NSE?")
-        } label: {
-            LensBanner(title: "Ask about the market", subtitle: "Research NSE developments and source evidence", arrow: true)
-        }
-        .buttonStyle(.plain)
-        .disabled(atlasPrivacy)
     }
 
     private var hero: some View {

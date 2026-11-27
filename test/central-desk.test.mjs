@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildDesk, archiveEntry, deskView } from "../central-intelligence/desk.mjs";
 import worker from "../central-intelligence/worker.mjs";
+import { publishers } from "../central-intelligence/sources.mjs";
 
 function edition(checkedAt, evidence = []) {
   const feeds = evidence.map(({ publisher, title, url, status = "indexed" }) => ({
@@ -139,5 +140,5 @@ test("scheduled news edition retains unavailable upstream data and advances the 
   assert.equal(result.market.status, previous.market.status);
   assert.equal(database.prepare("SELECT checked_at FROM research_days").get().checked_at, checkedAt);
   assert.equal(database.prepare("SELECT value FROM app_meta WHERE key=?").get("central-collector-lease"), undefined);
-  assert.equal(failedFeeds.mock.callCount(), 2);
+  assert.equal(failedFeeds.mock.callCount(), publishers.length);
 });

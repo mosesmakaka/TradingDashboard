@@ -29,6 +29,8 @@
 		00000000000000000000008B /* WidgetWatchlist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000008A /* WidgetWatchlist.swift */; };
 		00000000000000000000008C /* WidgetWatchlist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000008A /* WidgetWatchlist.swift */; };
 		00000000000000000000008E /* ResearchLab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000008D /* ResearchLab.swift */; };
+		A471C0000000000000000002 /* KenyaRatesCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A471C0000000000000000001 /* KenyaRatesCard.swift */; };
+		A61000000000000000000002 /* MarketLabVisuals.swift in Sources */ = {isa = PBXBuildFile; fileRef = A61000000000000000000001 /* MarketLabVisuals.swift */; };
 		A20000000000000000000002 /* PortfolioEvidence.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000001 /* PortfolioEvidence.swift */; };
 		A30000000000000000000002 /* AtlasDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = A30000000000000000000001 /* AtlasDesign.swift */; };
 		A50000000000000000000002 /* CentralIntelligenceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A50000000000000000000001 /* CentralIntelligenceView.swift */; };
@@ -90,6 +92,8 @@
 		000000000000000000000088 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		00000000000000000000008A /* WidgetWatchlist.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetWatchlist.swift; sourceTree = "<group>"; };
 		00000000000000000000008D /* ResearchLab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResearchLab.swift; sourceTree = "<group>"; };
+		A471C0000000000000000001 /* KenyaRatesCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KenyaRatesCard.swift; sourceTree = "<group>"; };
+		A61000000000000000000001 /* MarketLabVisuals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketLabVisuals.swift; sourceTree = "<group>"; };
 		A20000000000000000000001 /* PortfolioEvidence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioEvidence.swift; sourceTree = "<group>"; };
 		A30000000000000000000001 /* AtlasDesign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AtlasDesign.swift; sourceTree = "<group>"; };
 		A50000000000000000000001 /* CentralIntelligenceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CentralIntelligenceView.swift; sourceTree = "<group>"; };
@@ -130,6 +134,8 @@
 				000000000000000000000093 /* TodayWorkspace.swift */,
 				00000000000000000000008F /* PerformanceJournal.swift */,
 				00000000000000000000008D /* ResearchLab.swift */,
+				A471C0000000000000000001 /* KenyaRatesCard.swift */,
+				A61000000000000000000001 /* MarketLabVisuals.swift */,
 				A20000000000000000000001 /* PortfolioEvidence.swift */,
 				A30000000000000000000001 /* AtlasDesign.swift */,
 				A50000000000000000000001 /* CentralIntelligenceView.swift */,
@@ -258,6 +264,8 @@
 				000000000000000000000094 /* TodayWorkspace.swift in Sources */,
 				000000000000000000000090 /* PerformanceJournal.swift in Sources */,
 				00000000000000000000008E /* ResearchLab.swift in Sources */,
+				A471C0000000000000000002 /* KenyaRatesCard.swift in Sources */,
+				A61000000000000000000002 /* MarketLabVisuals.swift in Sources */,
 				A20000000000000000000002 /* PortfolioEvidence.swift in Sources */,
 				A30000000000000000000002 /* AtlasDesign.swift in Sources */,
 				A50000000000000000000002 /* CentralIntelligenceView.swift in Sources */,

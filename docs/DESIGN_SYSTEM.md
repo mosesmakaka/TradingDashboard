@@ -83,3 +83,9 @@ The Events section opens the research desk with a watchlist toggle and expandabl
 Today and Market show a What to watch section. Company pages show Company developments. Feed card kinds, evidence quality and available artwork control the layout. The dedicated research screen and decorative Metal scenes were removed. Source dates remain visible.
 
 The market assistant labels AI-assisted answers and sourced answers separately. It shows the edition timestamp and links to the evidence. Company pages set the company scope, and privacy mode pauses research requests.
+
+Today, Portfolio and Records render private insights alongside existing data. The views omit those contents in privacy mode. The research sheet shows a single evidence result, source type, source date basis and retention status. It keeps no conversation history and offers a direct link to each citation. `InlineMarketResearch` dynamically pairs `/v1/feed` with `/v1/analysis` (market narrative, interactive sector pulse chips, active stock corroboration rows) and `/v1/analysis/{ticker}` (corroboration badge, thesis summary, extracted fact chips, and `TraderAnalysisSheet` with drivers, key facts, and watch-next checks).
+
+## Visual market research lab
+
+Research Lab shows price breadth, evidence activity and selectable CBK readings with source periods. Evidence links and chart labels support inspection. Native Swift Charts supplies the financial graphics.

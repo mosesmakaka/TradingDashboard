@@ -90,3 +90,17 @@ The app surfaces relevant research in Today, Market and issuer views. The dedica
 The native assistant now uses the research Worker for market questions. It contains no Foundation Models integration. Today and company pages seed public research questions. Portfolio analysis continues through the existing account screens. The user specified free services only. The server uses sourced answers in production because the connector cannot confirm a hard free AI allowance.
 
 The embedded feed and server answer routes are live. A scheduled production news collection was observed at 07:30 UTC on 2026-11-26. A full collection indexed three NSE announcement links, four CBK links and two KNBS links. The latest native build launched on the iPhone 15 Pro.
+
+## Contextual investigations and account insights
+
+Today, Portfolio and Records surface account insights from the active dashboard. Market and company cards offer one-off evidence investigations. The public answer service searches the current retained corpus and dated archives. It distinguishes primary, publisher and archive evidence. No paid inference was enabled.
+
+## Team intelligence, internal sense-making and dynamic iOS analysis UI
+
+Central Intelligence pre-computes `edition.analysis` during `refreshEdition` and delegates daily brief synthesis (`team.mjs`) across GPT-OSS 20B (transmission), Llama 4 Scout (risk/counterpoint), and Gemma 4 26B (verification + Stage 2 team thesis synthesis), with `answerWithTeam` pairing GPT-OSS 20B and Llama 4 Scout for interactive Q&A when `CENTRAL_AI_ENABLED` is enabled. With `CENTRAL_AI_ENABLED` kept at `"0"` under the free-only constraint, the deterministic team fallback populates the same structured `thesis`, `transmission`, `counterpoint`, and `nextCheck` fields and `buildFeed` surfaces `thesis` cards. On iOS, `CentralResearchAPI.swift` and `CentralResearchPanels.swift` decode `/v1/analysis` and `/v1/analysis/{ticker}` to render dynamic sector pulse filters, corroboration badges, extracted fact chips, active stock summaries, and `TraderAnalysisSheet`.
+
+Central Intelligence now parses both RSS and Atom feeds across five Kenyan/East African publishers (Business Daily, The Standard, Nation Africa, Capital FM Business, The EastAfrican) and seven official market/regulator pages (NSE announcements and notices, CBK monetary policy and treasury securities, CMA statistical bulletins, KNBS, National Treasury). Issuer aliases and `classify()` cover broader NSE counters plus `regulatory` and `macro` categories. `analysis.mjs` and `/v1/analysis` + `/v1/analysis/{ticker}` synthesize company documents, investor briefings, macro/sector context, news trends, catalysts and price/anomaly observations into coherent trader briefs (also surfaced on `/v1/companies/{ticker}` and analytical `answerQuestion` queries). `answerQuestion` adds sector-group scoping, domain synonyms, newly indexed `activity` evidence and multi-company comparison summaries. New read-only endpoints `/v1/macro`, `/v1/compare`, `/v1/topics`, `/v1/analysis` and `/v1/analysis/{ticker}` are in the Worker alongside expanded `/v1/search` and `/v1/status` coverage. Local Node unit/API tests passed; production Worker deployment and live upstream feed reachability checks remain pending.
+
+## Visual market research lab
+
+Implemented the visual Research Lab, public entry points, broader evidence retrieval, verified sector mappings, CBK indicator collection and missed-run recovery.

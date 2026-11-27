@@ -27,3 +27,9 @@ The research desk follows developments across editions and identifies the next p
 Traders encounter relevant research within their normal workflow. There is no separate Central Intelligence destination. Media appears when it belongs to an attributed story or issuer.
 
 The market assistant answers public research questions from the server and exposes original sources. Portfolio records and calculations continue to be accessed through native portfolio screens.
+
+The app surfaces price-coverage, concentration and record summaries where users review those figures. Market research opens inside the relevant evidence card as a one-off investigation, with space for a custom public question. The answer identifies what the indexed evidence supports and what is missing.
+
+## Visual market research lab
+
+Traders can open public market research before connecting an account and move from a visual signal to dated evidence. Account tools stay available to connected traders.
