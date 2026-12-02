@@ -18,6 +18,12 @@ TradingDashboard is an NSE portfolio and market-research product. Its strategic 
 - Use `npm test` for the Node suite, `npm run build` for the web/standalone build, and `npm run test:browser` for Playwright. Follow the relevant Xcode scheme in `ios/README.md` for native builds. Confirm the current toolchain before claiming a check ran.
 - A parse, build, test, physical launch and verified user workflow are separate evidence. Report exact commands and limitations.
 
+## Git workflow
+
+- Fetch the remote at the start of repository work and before publishing a checkpoint. Compare the task branch with its upstream and `origin/main`. Use a task branch for routine Codex commits and pushes.
+- Commit each coherent, reviewed checkpoint as work completes or at handoff. Stage only owned changes for that checkpoint, preserve other contributors' edits, and check the staged diff for whitespace and private data. Use a descriptive subject and keep applicable engineering records current.
+- Push completed checkpoints with a normal fast-forward push. If remote work diverges or ownership is unclear, record the conflict and preserve both sides. A push to protected `main` requires explicit authorization.
+
 ## Records and handoff
 
 - Update `docs/IMPLEMENTATION_STATUS.md` and the relevant product, design, architecture, API, methodology or decision record for significant work. Keep `docs/agent/CURRENT_STATE.md`, `IMPLEMENTATION_LOG.md` and `NEXT_MISSION.md` current across missions.
