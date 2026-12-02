@@ -1,0 +1,36 @@
+# Evidence Reconciliation
+
+## Purpose
+
+P02 found recorded checks that differ from checks available in the investigation shell. This note preserves both results with their environment and evidence class; neither result silently replaces the other.
+
+## Node verification
+
+| Evidence | Environment / revision context | Result | What it establishes |
+|---|---|---|---|
+| P01 local baseline, rerun during the P02 checkpoint | Bundled Node v24.22.3; no shell `npm` or checkout `node_modules`; source checkout `dc58a8582c053c630cd1f79a3b29b7f8d640e71c` | 192 tests discovered; 189 passed; 3 test-file/module-load failures because `@simplewebauthn/server` was unavailable | Runnable test files did not report assertion failures. This environment could not load two Node test files and the Worker PWA test route. It is an incomplete suite result, not a clean pass or a demonstrated source regression. |
+| P02 resumed full suite | Bundled Node v24.22.3; partial dependency tree after install was interrupted; source checkout unchanged | 210 tests discovered; 205 passed; 5 failed with `listen EPERM: operation not permitted 127.0.0.1` in Node local-server integration cases | Dependencies were sufficient to load the full suite. The five failures are sandbox socket denials before assertions, not source assertion failures. This is still not a clean full-suite pass. |
+| Repository verification record dated 2026-12-02 | Node v26.13.1 with `npm ci`; documented latest repository checkpoint, exact checkout SHA not attached to the record | 210/210 Node tests; interface verifier, build, 5/5 browser tests, audit and Wrangler dry-run documented as passing | The recorded environment completed broader checks. P02 did not reproduce them; treat as documented evidence until its exact revision and raw outputs are captured. Wrangler was a dry-run, not a deployment. |
+
+The count and outcomes differ because the checks used different Node environments, dependency availability, and network permissions. The repository record does not attach an exact source SHA, so P02 cannot assert these were byte-for-byte identical checkouts. The current investigation retains the initial 192/3 load result and the resumed 210/205/5 socket-denied result alongside the documented 210/210 run.
+
+## Native build evidence
+
+- The current P01 attempt used Xcode 26.5 (17F42), the `ZiidiAssist` scheme and a generic iOS destination. It failed during asset-catalog compilation after CoreSimulator services became unavailable; no complete app build was established.
+- Earlier `docs/TEST_REPORT.md` entries record successful Xcode 26.5 builds/signing and, in one historical entry, an iPhone 15 Pro installation/launch. Those are historical results tied to earlier work/checkouts; they do not prove this investigated revision builds or runs.
+- The latest 2026-12-02 repository record says Xcode/device/VoiceOver were not run because no active Apple developer directory was selected and device enumeration was unavailable. The P01 attempt demonstrates Xcode was available in that separate local shell context, but still did not yield a successful current app build. No current device acceptance was performed in P02.
+- `swiftc -module-cache-path /private/tmp/td-p02-module-cache -typecheck ios/ZiidiAssist/DocumentEncryption.swift` passed as a single-file macOS typecheck with two warnings. It does not substitute for compiling the iOS app target or testing encryption at runtime.
+
+## Release and provider boundaries
+
+- `npx wrangler deploy --dry-run` is documented as packaging success. No production deployment or deployed revision was inspected.
+- RapidAPI NSE selection and the stated $0 plan/redistribution rights are recorded as founder-confirmed. P02 did not inspect the secret or issue a live provider request; current key validity, plan terms, coverage and display rights remain unverified.
+- The dependency audit is documented as clean after the 2026-12-02 lockfile follow-up. An earlier local npm 12 install reported zero advisories at install time. The checkout later contained a partial dependency tree. No fresh standalone audit was recorded.
+
+## Source and account-data baseline
+
+The source commit is recorded as `dc58a8582c053c630cd1f79a3b29b7f8d640e71c`. The owner initialization path reads bundled populated portfolio/reference fixtures and uses insert-if-absent semantics in Worker D1. Non-owner initialization creates a zero-cash, empty-trade portfolio and adds shared reference prices with an empty account snapshot. See [Financial and Market-Data Audit](FINANCIAL_AND_MARKET_AUDIT.md) and [Feature Reality Matrix](FEATURE_REALITY_MATRIX.md). Deployed account contents were not inspected.
+
+## Reconciliation decision
+
+P02 labels each result by date, toolchain and execution state. No historical check is used as proof of the current production deployment; no local environment failure is attributed to source without a source-level defect; and no missing dependency or sandbox socket denial is described as an assertion failure. The temporary npm 12 install completed but skipped three lifecycle scripts under its install-script policy; the subsequent npm 11 install was interrupted before completion. Neither package manifest changed.

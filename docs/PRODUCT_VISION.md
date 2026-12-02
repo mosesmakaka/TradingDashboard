@@ -1,5 +1,15 @@
 # Product vision
 
+## Strategic identity
+
+TradingDashboard is intended to grow into a Financial Intelligence Operating System (FIOS). Its guiding principle is **Understand the market. Understand your risk. Understand yourself.** It should help people investigate markets and supporting evidence, understand risk, analyze strategies and learn from recorded decisions. It must not promise profitability or certainty. This is the long-term direction, not a claim that every capability described below exists today.
+
+## Current capability boundary
+
+Repository records and source identify an NSE portfolio product with a SwiftUI iPhone app and WidgetKit extension, a JavaScript web application, Node and Cloudflare Worker entry points, D1 migrations, passkey account flows, on-device ledger features, market and issuer research, and automated Node and browser checks. These are repository-level observations. The live state, production configuration and user acceptance of each feature require separate verification. See `docs/IMPLEMENTATION_STATUS.md`, `docs/ARCHITECTURE.md` and `docs/agent/CURRENT_STATE.md` for evidence and limits.
+
+The broader FIOS capabilities are proposals until they are explicitly implemented, integrated and verified. The master development programme in `docs/MASTER_ROADMAP.md` tracks that distinction by mission.
+
 Ziidi Assist helps an NSE investor answer three questions on iPhone. What do I own? What changed since the last recorded market session? What evidence helps explain that change?
 
 Today should surface dated valuation, observed market breadth and relevant coverage. Portfolio should explain holdings, cash, risk and historical performance. Market should connect watchlists, company research and attributed reporting. Records should preserve transactions, reconciliation and the evidence behind returns.

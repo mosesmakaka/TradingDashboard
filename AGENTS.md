@@ -1,7 +1,26 @@
-# Trading Dashboard engineering instructions
+# TradingDashboard engineering instructions
 
-Start each session by reading the ten project records listed in docs/IMPLEMENTATION_STATUS.md, checking the branch, staged and unstaged diffs, and locating the relevant code and tests. Preserve other contributors' work, including partially staged files. A source change, successful build, physical launch and verified user workflow are four different observations.
+TradingDashboard is an NSE portfolio and market-research product. Its strategic direction is a Financial Intelligence Operating System. Treat that identity as a product vision, not a claim that proposed capabilities are implemented.
 
-After each major milestone update the applicable architecture, product, design, API, methodology and decision records. Always update implementation status and record the exact verification performed. Before a handoff record unresolved failures and the next executable step. Commit related code and records together. Exclude signing identities, account data, device identifiers, build output and credentials from documentation and commits.
+## Before changing code
 
-The iPhone is the primary target. Preserve compatibility with existing account data and clients. Use explicit sample, missing, estimated and stale states. Verify the date, unit, denominator and provenance of every financial metric. Keep private data scoped to its account. Use the system accessibility settings and test financial privacy through VoiceOver as well as visually. Obtain approval before paid infrastructure or destructive production operations.
+- Read this file, `docs/engineering/CONSTITUTION.md`, `docs/agent/CURRENT_STATE.md`, and the applicable domain records. Check branch, commit, staged and unstaged changes first. Preserve existing contributor work.
+- Trace the relevant entry points, callers, contracts, data assumptions and failure paths before editing. Prefer incremental changes that fit the current architecture.
+- Use verified values and explicit sample, missing, estimated and stale states. Keep units, currency, dates, denominators and source provenance clear. Do not invent financial data or imply guaranteed outcomes.
+- Keep private data scoped to its account. Do not expose credentials, account data, signing identities or device identifiers in source, logs, screenshots or documentation.
+- Do not deploy, publish, spend money, change production data or credentials, execute trades, force-push, or merge into protected branches without the founder's explicit authorization.
+
+## Repository map and verification
+
+- `ios/` contains the SwiftUI iPhone app and WidgetKit extension.
+- `public/`, `src/`, `scripts/`, `server.js`, `worker.mjs` and `central-intelligence/` contain the web, shared JavaScript, Node and Cloudflare Worker code.
+- `migrations/` contains D1 migrations. `docs/` records product, design, architecture, API, financial methodology, release and coordination knowledge.
+- Use `npm test` for the Node suite, `npm run build` for the web/standalone build, and `npm run test:browser` for Playwright. Follow the relevant Xcode scheme in `ios/README.md` for native builds. Confirm the current toolchain before claiming a check ran.
+- A parse, build, test, physical launch and verified user workflow are separate evidence. Report exact commands and limitations.
+
+## Records and handoff
+
+- Update `docs/IMPLEMENTATION_STATUS.md` and the relevant product, design, architecture, API, methodology or decision record for significant work. Keep `docs/agent/CURRENT_STATE.md`, `IMPLEMENTATION_LOG.md` and `NEXT_MISSION.md` current across missions.
+- Do not create duplicate sources of truth. Mark proposals, experiments, integrated features and verified/production capabilities distinctly.
+- Before handoff, record unresolved failures, environmental blockers and the next executable step.
+- Full enduring principles live in `docs/engineering/CONSTITUTION.md`.

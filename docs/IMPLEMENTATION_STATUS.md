@@ -186,3 +186,9 @@ Updated the semver-compatible Wrangler dependency graph and pinned transitive `w
 ## 2026-12-02 provider and privacy selections
 
 The user selected RapidAPI NSE and confirmed the $0 plan and redistribution rights. The existing `scripts/market-data.js` adapter is already used by the Central Intelligence Worker and has provider-normalization and selection tests; a name-only check found no `RAPIDAPI_NSE_KEY` in the current local process environment. The key must be configured through runtime secrets before live quote refresh can be verified; no credential value was read. The user chose to keep private-document uploads disabled. Xcode/iPhone acceptance remains pending until the developer tools and device are made available.
+
+## 2026-12-02 TD-P01 engineering foundation
+
+Added a concise root instruction file and a versioned engineering constitution. Existing product, architecture, design, API, methodology, test, device and decision records remain in their current locations. Extended the existing product vision with the FIOS strategic identity and a verified-versus-proposed boundary. Added the proposed 60-mission roadmap and agent continuity records for current state, implementation history, prompt registry and the P02 handoff. No new product feature or production change was made.
+
+**Baseline verification:** Xcode 26.5 (17F42) was available. The unsigned generic iOS build failed during asset-catalog compilation after CoreSimulator services became unavailable. `/Applications/ChatGPT.app/Contents/Resources/node --test` ran 192 tests, with 189 passing and 3 failing because the declared `@simplewebauthn/server` dependency was absent from the checkout. `git diff --check` passed. No dependencies were installed. P01 is **IMPLEMENTED — VERIFICATION INCOMPLETE**; see `docs/agent/CURRENT_STATE.md` and `docs/agent/IMPLEMENTATION_LOG.md`.

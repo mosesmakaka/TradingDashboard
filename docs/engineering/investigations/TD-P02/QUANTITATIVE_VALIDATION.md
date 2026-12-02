@@ -1,0 +1,38 @@
+# Quantitative Methodology Audit — Initial Pass
+
+## Audited calculations
+
+| Tool | Source method | Data sufficiency and bias controls | P02 assessment |
+|---|---|---|---|
+| Breadth / movers | Simple percentage change between the latest two observed sessions, paired by symbol | Includes only symbols present in both sessions; output carries paired/observed counts and prior date | Descriptive snapshot statistic. No breadth universe or exchange-calendar completeness check was established in this path. |
+| Momentum | Cumulative simple price return from the first to last of `periods + 1` observed sessions | Periods limited to integer 1–89; missing quote returns explicit `missing_quotes`; insufficient session count returns `insufficient_history` | Price-only return, not dividend/split adjusted. It uses observed sessions, not calendar days or a named benchmark. |
+| Drawdown | Maximum peak-to-later-trough decline over the selected observed-price window | Uses only available ordered window values; gaps return explicit `missing_quotes`; dates of peak/trough are reported | Price-only maximum drawdown; corporate-action adjustment and total-return semantics are not present in this calculation. |
+| Breakout | Compares latest price with max/min of prior observations in the requested window | Current/latest observation is excluded from the prior high/low range | This avoids using the current point to set its own threshold. No volume/liquidity confirmation is included. |
+| Relative strength | Difference, in percentage points, between symbol and benchmark cumulative simple price returns over the same window | Requires complete symbol and benchmark quotes for the window | A fixed-window relative return, not a standardized factor model or risk-adjusted measure. |
+| Correlation | Pearson correlation of simple interval returns using only complete paired intervals | Requires at least five complete paired returns; reports actual pair count and handles constant series | Five pairs is a minimal computational floor, not evidence of statistical stability. No p-value, confidence interval, or outlier treatment is provided. |
+| Issuer radar anomaly | Robust standardized latest move against same-source historical moves; median/MAD; requires at least ten baseline moves; cutoff `|score| >= 3.5` | Latest and immediately prior sessions are excluded from baseline; symbol must be paired and source-consistent | Directional anomaly flag, not forecast. If MAD is zero or history is short, score is null rather than forcing an anomaly. Full universe completeness/freshness depends on collected source data. |
+| CBK indicators | Strict table/label/unit parsing, official dated observations, bounded response size and timeout; retains prior observations on source failure | Rejects future/invalid dates and malformed numeric values; tries a second official page before declaring unavailable | Source-status handling is explicit. No statistical forecasting is performed in this module. |
+
+## Hand-check of existing research fixture
+
+`test/research.test.js` supplies prices `[10, 12, 9, 10, 11, 13]` over six observed dates for `AAA`, with `BBB` exactly twice each price. Independently:
+
+- Cumulative price return is `(13 / 10 - 1) × 100 = 30%`.
+- The maximum peak-to-trough drop is `(12 - 9) / 12 × 100 = 25%`.
+- The latest value 13 is above the prior-window high 12, so the breakout result is `above`.
+- Both symbols have identical interval returns, so Pearson correlation is 1, with five paired intervals.
+- The latest two sessions both advanced, so the paired breadth fixture has two advances.
+
+These are narrow arithmetic checks of a synthetic fixture and align with the existing assertions. They do not validate methodology against real exchange sessions or independently establish signal usefulness.
+
+## Important limitations
+
+- The NSE price history in the main app is a collection of dated observations and may contain mixed sources, stale symbols, manual app screenshots and synthetic examples. The `observedSessions` helper rejects invalid/non-positive quotes and applies date/source rules, but a session calendar and survivorship-complete universe are not established by this module alone.
+- The inspected indicators are mostly price changes rather than total returns. Dividends, splits, suspensions, corporate-action adjustments, transaction costs and liquidity are not consistently modeled in these market signals.
+- No look-ahead issue was found in the prior-high breakout threshold or issuer-radar baseline construction. That is a scoped static conclusion, not a repository-wide backtest audit.
+- No backtest performance, walk-forward validation, multiple-testing correction, benchmark adequacy assessment, or real-data statistical reproducibility study was conducted.
+- Order sizing and reward/risk outputs are deterministic scenario calculations with explicit fee inputs; they do not model execution probability, slippage except in order-book fill, or a recommendation policy.
+
+## Conclusion
+
+The reviewed algorithms expose useful coverage states and handle missing/constant inputs explicitly. They should be presented as descriptive research tools, not forecasts or validated trading signals. P02 has not completed an independent quantitative validation of all research modules or all corporate-action/market-data edge cases.

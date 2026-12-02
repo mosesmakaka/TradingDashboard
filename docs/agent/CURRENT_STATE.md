@@ -1,0 +1,34 @@
+# Agent current state
+
+**Last checked:** 2026-12-02 · **Mission handoff:** TD-P01 implemented, verification incomplete · **Active:** TD-P02 investigation
+
+## Verified repository snapshot
+
+- Repository checkout: `/Users/moses/Documents/Codex/2026-12-02/t/TradingDashboard`
+- Branch and base commit: `main`, `dc58a8582c053c630cd1f79a3b29b7f8d640e71c` (`Harden reliability and dependency checks`)
+- The checkout was clean at session start. Changes made for the earlier native-allocation UI pass were removed when P01 became the active mission. P01 documentation changes remain uncommitted.
+- The repository includes SwiftUI iPhone and WidgetKit targets, a JavaScript web application, Node and Cloudflare Worker entry points, D1 migrations, and test and browser-test directories. Package scripts are defined in `package.json`; the iPhone scheme is documented in `ios/README.md`.
+- `AGENTS.md` and the existing architecture, product, design, API, financial methodology, test, device and decision records predate P01. P01 adds a concise constitution and agent continuity records, and retains existing canonical records rather than duplicating them.
+
+## Implemented capability claims
+
+Repository records describe native Today, Portfolio, Market and Records surfaces; sample and personal portfolios; authenticated account flows; local ledger and widget support; issuer research; document desk views; Node tests; and browser checks. These are source/documentation-level observations. The live deployment, current external configuration, physical device behavior and full feature acceptance were not independently checked during P01.
+
+## Toolchain observations
+
+`git` 2.50.1 and Xcode 26.5 (17F42) are present. The active developer directory is `/Applications/Xcode.app/Contents/Developer`; the iOS 26.5 SDK is present. A Node v24.22.3 binary is bundled at `/Applications/ChatGPT.app/Contents/Resources/node`. `node`, `npm` and repository `node_modules` were not on the shell PATH or checkout at inspection time.
+
+## Known issues and open decisions
+
+- `docs/IMPLEMENTATION_STATUS.md` records three historical intelligence-growth assertions open before a later reliability follow-up, which reports they fixed. P02 should reconcile chronology and verify the current suite.
+- Prior device records cover dated releases. They do not prove the current `main` build or current screen-level accessibility.
+
+## TD-P02 investigation checkpoint (2026-12-02)
+
+TD-P02 is active and partially complete at `dc58a8582c053c630cd1f79a3b29b7f8d640e71c`. See `docs/engineering/investigations/TD-P02/README.md` for the source-reconstructed architecture, evidence ledger, current findings, verification status and unresolved work. A current Node v24.22.3 full suite run reproduced 192 total / 189 pass / 3 module-load failures because `@simplewebauthn/server` is absent from the environment. No functional assertion failed in that run. A single-file macOS typecheck of the native encryption helper passed using a writable module cache; the full iOS build and device/VoiceOver acceptance remain unverified. P02 has not met its acceptance criteria.
+- This checkout has no contributor changes other than the current P01 work.
+- Current production services, secrets, billing, licensing and account-level configuration were not inspected.
+
+## Current status
+
+P01 governance files are in place and the final documentation diff was reviewed. Baseline checks were attempted. The native build failed during asset-catalog compilation after CoreSimulator services became unavailable. The Node suite ran 192 tests, with 189 passing and three test files failing because `@simplewebauthn/server` is not installed. No dependency installation was performed. No production service or paid infrastructure was changed.

@@ -1,0 +1,60 @@
+# API, Data and Trust-Boundary Inventory — Initial Pass
+
+This is a route-family map from source dispatch and module boundaries, not a fully validated API contract. Methods, schemas, response codes and every consumer still need a detailed audit. Authentication generally occurs before the `/api/` dispatch in both app servers; listed public exceptions are identified separately.
+
+## Main app API families
+
+| Route family | Owner / consumer | Access and state (static source) |
+|---|---|---|
+| `/healthz`, `/api/health` | `worker.mjs`, `server.js`; web status UI | Health endpoint exposes provider readiness and AI mode; `/api/health` is behind session in Worker dispatcher |
+| `/auth/*` | Worker and Node auth routers; `public/auth.js`; native `Connection.swift` / `scripts/mobile-auth.mjs` | Signup, email verification, invite, recovery, claim, WebAuthn registration/login, logout and credential management in both runtimes. Native mobile PKCE handoff is mounted by the Worker only; no equivalent Node route was found. |
+| `/data/portfolio.json`, `/data/prices.json` | Main Worker and Node server; browser/native adapter | Authenticated account-scoped reads; prices may be augmented with market history |
+| `/api/v1/ledger/*` | `scripts/performance-ledger.js`; records/performance UI | Authenticated reads, origin-checked event writes; portfolio JSON persistence |
+| `/api/v1/monitor/*` | `scripts/order-monitor.js`; monitor UI/device notifications | Worker-only dispatch. Authenticated per-user order/rule/event/device state; delivery triggered on selected writes |
+| `/api/v1/research/*` | `scripts/research/index.js`; web and iOS research clients | Authenticated research and account-backed tools; exact endpoint set requires module-level enumeration |
+| `/api/v1/research-edition`, `/api/v1/research/library`, `/api/v1/search/documents` | `scripts/research-shell.js`; iOS Research Lab | Authenticated but public-only indexing is passed explicitly; portfolio load callback is separately scoped |
+| `/api/v1/documents/*` | `scripts/document-desk.js`; web/iOS Document Desk | Curated public issuer/document data stored in the main app D1/fixture; distinct from private uploads |
+| `/api/v1/private/documents/*` | `scripts/document-storage.js`; upload/consent UI | Authenticated and tenant-scoped; storage configuration is fail-closed in Worker, current deployment unverified |
+| `/api/refresh` | `scripts/market-data.js`; dashboard refresh | Authenticated, request-origin checked; invokes configured external provider only when a server-side key exists |
+| `/api/mpesa/{preview,import,reconcile,delete}` | `scripts/mpesa-import.js`; records UI | Authenticated, size bounded, origin checked; import/reconcile/delete require explicit confirmation where applicable |
+| `/api/insights` | `scripts/portfolio-assistant.mjs`; `public/js/ai.js` / assistance UI | Authenticated, origin checked, question capped at 1,200 chars; gated Workers AI call with selected portfolio context |
+| `/api/v1/issuer-intelligence` | `scripts/issuer-intelligence.mjs`; native/web research | Public GET before the authenticated API router; unavailable until an indexed snapshot exists |
+
+### Research calculation catalogue
+
+`GET /api/v1/research` returns the catalogue. The calculation family is `POST /api/v1/research/<tool>` (Node dispatches read-only GET aliases through the shell. The Worker’s earlier research branch intercepts those paths and the library route, as recorded in F-11):
+
+`radar`, `screener`, `breadth`, `movers`, `momentum`, `drawdown`, `breakout`, `relative-strength`, `correlation`, `concentration`, `stress`, `exit-targets`, `allocation-drift`, `position-size`, `reward-risk`, `book-fill`, and `order-preview`.
+
+The engine validates fields/ranges before loading tenant portfolio or quote data. The analysis/plan calculations do not place broker orders. Order-monitor imports user-supplied order reports and reconciles reports to saved trades; it has no observed broker execution endpoint. `book-fill` and `order-preview` are modeled calculations.
+
+### Order monitor subroutes
+
+`GET /api/v1/monitor` returns account rules/events/imported order reports; `GET /reconciliation?id=...` and `/revisions?id=...` return per-user views. Same-origin POST subroutes are `/rules`, `/rules/remove`, `/orders/import`, `/research-alerts`, and `/device`. Import accepts bounded report batches and stores revisions; source shows push delivery code gated by provider configuration. This is report monitoring, not order placement.
+
+### Curated document desk status
+
+`GET /api/v1/documents`, `/api/v1/documents/<id>`, `/api/v1/documents/<id>/facts`, `/api/v1/comparisons?base=...&compare=...`, and `/api/v1/briefings?scope=...` are read-only source contracts. The checked seed asset `public/data/document-desk.json` explicitly labels its records as synthetic sample fixtures and says they were not fetched from NSE, CBK or a broker. The service persists that fixture and returns its notice/status. This is not a live filings connector. iOS status surfaces sample labels in its document rows/briefing; runtime rendering was not exercised.
+
+## Central Intelligence API
+
+Separate `central-intelligence/worker.mjs` exposes `GET /healthz`, logo routes `/v1/logos[/<ticker>.png]`, private/internal `/internal/index`, `POST /v1/answer`, plus allow-listed `GET /v1/{edition,news,market,macro,compare,topics,lab,analysis,brief,deals,events,desk,inbox,archive,feed,sources,status,search,screen,companies}` and ticker-qualified dossier/analysis routes. The model-team invocation is conditional; checked config sets `CENTRAL_AI_ENABLED=0`. Data is read from its distinct edition D1. No live endpoint was queried.
+
+## Identity and data ownership observations
+
+- Main app D1 schemas add `user_id` to credentials, sessions, challenges, invites, email tokens, portfolio rows, monitor state and related tables. `worker.mjs` lookup/query paths commonly include current `userId`; broad tenant-isolation audit is pending.
+- Node server uses per-tenant local data directories and process-memory sessions/challenges; this persistence model differs from Cloudflare D1.
+- Authentication contracts also differ: the Worker mounts `/auth/mobile/*` for native one-time code exchange; the Node server does not import this module or expose those routes. The native client targets the hosted Worker origin, so this is not evidence that the checked mobile app should connect to Node.
+- Public market quotes are intentionally shared/cacheable, while portfolio/trade content is tenant-specific. `scripts/market-data.js` separates shared quote cache from each account's saved price history.
+- Central Intelligence dataset is public/research-oriented and runs in a separate worker/database configuration from private portfolio records.
+- Native upload files exist in the repository but are not listed in the Xcode target's explicit source phase. Their current call sites name missing `DocumentEncryptionKey` and `FileManagerDocumentStorage` helpers, while the target includes different encryption and storage abstractions. Combined with the founder's disabled-upload choice and fail-closed backend, treat private upload as a prototype fragment, not an available feature (F-08).
+- The app's research calculations and order-monitor reports are read-only tools; no live trade-execution API was identified in the traced main app route families.
+- Do not infer production database state, private data isolation, or active route access from source alone.
+
+## Native quote-alert integration trace
+
+The repository contains `Services/QuoteService.swift` and `Services/PriceAlertEngine.swift`, but neither file is referenced by the Xcode project; all 12 Swift files under `Services/` are outside the app and widget targets. In that uncompiled source subsystem, `PriceAlertEngine` schedules a one-minute timer that evaluates `QuoteService.shared.quotes`. The service has a refresh method that POSTs `/api/quotes/batch`, but repository search found no caller of its refresh methods and no matching endpoint in either `worker.mjs` or `server.js`; the documented connected-account quote path is `/api/refresh`. No compiled app view or application entry point references `PriceAlertEngine.shared`. No active notification behavior or production impact is established.
+
+## Preliminary security controls observed
+
+Static source includes `HttpOnly`, `SameSite=Strict`, conditional `Secure` session cookies; hashed session/token storage; WebAuthn challenge/origin/RP checks; same-origin checks for writes; request-body limits; rate limits for email actions; CSP, frame denial, no-referrer and no-store headers. This is a control inventory, not a complete security assessment. Cookie proxy behavior, recovery state transitions, session revocation, per-route authorization, logging, object storage policy and cross-tenant access require deeper tests.

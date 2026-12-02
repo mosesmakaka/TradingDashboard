@@ -1,0 +1,282 @@
+[
+  {
+    "finding_id": "F-01",
+    "title": "Current checkout verification is incomplete in the available environment",
+    "subsystem": "Build and verification",
+    "severity": "S2",
+    "confidence": "high",
+    "evidence_classification": "VERIFIED-RUNTIME; DOCUMENTED",
+    "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
+    "source_references": ["docs/agent/CURRENT_STATE.md", "package.json", ".github/workflows/node.js.yml"],
+    "observed_behavior": "The initial Node 24.22.3 run reported 189 pass and 3 dependency-load failures. After local dependency installation attempts, all 210 cases loaded: 205 passed and five Node HTTP cases failed before assertions at loopback bind with EPERM. The unsigned iOS build failed during asset-catalog compilation after CoreSimulator errors. Historical Node 26 checks reported 210 passes and a Wrangler dry-run without an exact revision in that record.",
+    "expected_behavior": "The checked revision should be reproducibly buildable and testable from its declared lockfile and supported toolchains.",
+    "impact": {"financial": "Unverified paths may conceal calculation defects.", "security": null, "operational": "Current local release verification cannot be claimed.", "user": "No direct user impact established."},
+    "verification_status": "partially verified; baseline failure is environmental, not attributed to source defect",
+    "recommended_mission": "P02 continuation / release verification",
+    "limitations": ["Local dependency installation was attempted and remained incomplete for release verification. A successful current iOS build remains unverified.", "Historical CI results were not independently reproduced."]
+  },
+  {
+    "finding_id": "F-02",
+    "title": "Private document fact relationship is not constrained by tenant identity in the schema",
+    "subsystem": "Database integrity and private documents",
+    "severity": "S3",
+    "confidence": "high",
+    "evidence_classification": "VERIFIED-STATIC; deployment UNVERIFIED",
+    "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
+    "source_references": ["migrations/0006_private_documents.sql", "scripts/document-storage.js", "worker.mjs"],
+    "observed_behavior": "Migration 0006 defines private_document_facts(user_id, document_id, ...) but its FK references only documents(id); documents.id is globally unique, while owner identity is represented by user_id and UNIQUE(user_id,id). The schema therefore does not make the user_id/document owner match a database invariant. No fact insertion path was found in the inspected private storage handler; it only lists/removes fact rows.",
+    "expected_behavior": "A private fact should be relationally constrained to a document owned by the same user, or the database should otherwise enforce equivalent tenant integrity.",
+    "impact": {"financial": null, "security": "Latent tenant-integrity weakness if fact writes are added without strict checks; no cross-tenant read exposure demonstrated.", "operational": "Inconsistent tenant metadata could be persisted by a future write path.", "user": "No active impact established."},
+    "verification_status": "static schema observation; no write path found in inspected handler; migration deployment unknown",
+    "recommended_mission": "P03 architecture review, then scoped data-integrity mission if confirmed relevant",
+    "limitations": ["Private uploads are documented as disabled/fail-closed.", "No production D1 queried.", "No exploitable path confirmed."]
+  },
+  {
+    "finding_id": "F-03",
+    "title": "Portfolio assistant can transmit selected portfolio evidence to Workers AI when enabled",
+    "subsystem": "AI, privacy, and cost boundary",
+    "severity": "S2",
+    "confidence": "high",
+    "evidence_classification": "VERIFIED-STATIC; runtime UNVERIFIED",
+    "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
+    "source_references": ["worker.mjs:162-168", "worker.mjs:961-970", "scripts/portfolio-assistant.mjs:6-52", "central-intelligence/wrangler.toml:7-10"],
+    "observed_behavior": "The main Worker assistant route requires a Workers AI binding and an app_meta workers_ai_free_plan marker set to enabled, assembles holdings, balances, fees, quote dates and selected unresolved receipts, and passes the question plus evidence to @cf/openai/gpt-oss-20b. Central Intelligence model-team code separately checks CENTRAL_AI_ENABLED; its checked config sets it to 0.",
+    "expected_behavior": "Before activation, the founder should have a verified privacy/data-flow decision and a confirmed billing/allowance boundary; prompts and outputs should remain appropriately bounded and grounded.",
+    "impact": {"financial": "AI response could misstate supplied calculations; no such failure tested.", "security": "Sensitive account-derived facts leave the portfolio Worker boundary when the gated feature runs.", "operational": "Inference capacity/allowance can fail.", "user": "User expectations about external processing must match actual enablement."},
+    "verification_status": "source trace complete; no inference call, live marker, binding, or billing state checked",
+    "recommended_mission": "P03 architecture/privacy boundary review before activation",
+    "limitations": ["No live invocation performed.", "No assertion that current production has the gate enabled.", "Central Intelligence setting does not establish main Worker setting."]
+  },
+  {
+    "finding_id": "F-04",
+    "title": "Overlapping Node and Worker orchestration creates a duplicated runtime contract surface",
+    "subsystem": "Backend architecture",
+    "severity": "S3",
+    "confidence": "high",
+    "evidence_classification": "VERIFIED-STATIC",
+    "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
+    "source_references": ["server.js:906-1055", "worker.mjs:789-974", "scripts/performance-ledger.js", "scripts/market-data.js"],
+    "observed_behavior": "Both server.js and worker.mjs expose overlapping auth/data/research/ledger/M-Pesa/insights route families while delegating to shared domain modules and separate storage/runtime adapters.",
+    "expected_behavior": "Behavioral contracts should remain consistent across supported runtimes, with regression tests covering material parity points.",
+    "impact": {"financial": "Potential calculation or persistence divergence if orchestration differs.", "security": "Different auth and persistence adapters expand review surface.", "operational": "Two backends require duplicated deployment/runtime verification.", "user": "Potentially inconsistent behavior by deployment target."},
+    "verification_status": "architecture observation; parity audit incomplete",
+    "recommended_mission": "P03 architecture analysis",
+    "limitations": ["No confirmed current usage/deployment of local Node server.", "No route-by-route differential execution performed."]
+  },
+  {
+    "finding_id": "F-05",
+    "title": "Native fallback host cannot authenticate the app's primary-host session",
+    "subsystem": "Native networking and availability",
+    "severity": "S3",
+    "confidence": "high",
+    "evidence_classification": "VERIFIED-STATIC; fallback deployment UNVERIFIED",
+    "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
+    "source_references": ["ios/ZiidiAssist/Connection.swift:11-14", "ios/ZiidiAssist/Connection.swift:80-88", "ios/ZiidiAssist/Connection.swift:125-142", "worker.mjs:95-103", "worker.mjs:268-284", "worker.mjs:789-790", "worker.mjs:974-982"],
+    "observed_behavior": "`requestWithFallback` retries authenticated `/data/portfolio.json`, `/data/prices.json`, and `/api/refresh` against a second hard-coded host. The saved `__Host-admin_session` cookie is created for the primary host and is host-only by the __Host cookie convention; the native client also constructs its restored cookie for the primary host. The Worker requires a session before serving the account data and API routes. The fallback request therefore has no primary-host session cookie and cannot serve this account data under the observed source contract.",
+    "expected_behavior": "A configured availability fallback should either serve the same authenticated account safely through a deliberate identity/session design, or the client should report fallback unavailable rather than promise redundant authenticated refresh.",
+    "impact": {"financial": "May leave saved portfolio/quote refresh unavailable during primary-host outage.", "security": "No evidence of account-cookie forwarding to the mirror; do not broaden cookie scope as a quick fix.", "operational": "The documented redundant failover path is not functionally complete for authenticated routes.", "user": "Users may see a refresh failure despite a reachable mirror endpoint."},
+    "verification_status": "static call-path finding; no HTTP request or fallback deployment test performed",
+    "recommended_mission": "P03 architecture/networking review",
+    "limitations": ["Fallback host deployment and independent session service are unknown.", "Current source does not establish whether the fallback domain is live."]
+  },
+  {
+    "finding_id": "F-06",
+    "title": "Worker passkey challenge creation has no visible per-client rate bound",
+    "subsystem": "Authentication and availability",
+    "severity": "S2",
+    "confidence": "medium",
+    "evidence_classification": "VERIFIED-STATIC; external edge controls UNVERIFIED",
+    "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
+    "source_references": ["worker.mjs:297-315", "worker.mjs:620-650", "server.js:293-307", "server.js:723-740", "worker.mjs:345-355"],
+    "observed_behavior": "Worker login-options generates and persists a D1 challenge for each allowed request. `makeChallenge` deletes expired rows but has no in-code count or per-IP/account quota; email quotas do not cover login challenge endpoints. The Node implementation has a 100-pending challenge cap. No Cloudflare rate-limiting rule or deployment-level anti-automation policy was checked.",
+    "expected_behavior": "Unauthenticated challenge endpoints should have an explicit, reviewed abuse boundary appropriate to the deployed provider quotas and service availability requirements.",
+    "impact": {"financial": "Potential D1/Worker quota consumption; actual charge exposure depends on account plan and external limits.", "security": "No credential bypass demonstrated.", "operational": "Challenge-table write volume could exhaust capacity or impair sign-in under abusive traffic.", "user": "Potential sign-in degradation during a request flood."},
+    "verification_status": "static missing-control observation only; no load or abuse test performed",
+    "recommended_mission": "P03 security/operations analysis; verify existing edge controls before prioritizing remediation",
+    "limitations": ["Cloudflare edge protections, WAF rules and account plan were inaccessible.", "No attack traffic or load test was run."]
+  },
+  {
+    "finding_id": "F-07",
+    "title": "Private-document encryption uses unsafe Swift pointer cleanup and leaks nonce buffers",
+    "subsystem": "Native cryptography and memory management",
+    "severity": "S3",
+    "confidence": "high",
+    "evidence_classification": "VERIFIED-STATIC; EXTERNALLY VERIFIED API contract",
+    "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
+    "source_references": ["ios/ZiidiAssist/DocumentEncryption.swift:36-47", "ios/ZiidiAssist/DocumentEncryption.swift:59-65", "https://developer.apple.com/documentation/swift/unsafemutablepointer"],
+    "observed_behavior": "The file allocates `UnsafeMutablePointer<UInt8>` with Swift `allocate(capacity:)` and releases it with C `free()` in key-generation success/error paths. Its nonce helper allocates another Swift pointer and copies bytes into Data but does not deallocate it on the success path (and calls `free()` on error). Apple documents `UnsafeMutablePointer.deallocate()` as the lifecycle operation for memory previously allocated at that pointer. This helper is in the Xcode app target, but no call site was found in the repository; the unintegrated upload view uses different, unresolved helper names.",
+    "expected_behavior": "Release each Swift-allocated pointer using its Swift deallocation API on every success and failure path, or use safe value types that avoid manual allocation.",
+    "impact": {"financial": null, "security": "This is an unsafe crypto-adjacent memory-management pattern; no key disclosure or cryptographic break was demonstrated.", "operational": "Allocator mismatch can cause undefined behavior; nonce buffers leak on repeated encryption.", "user": "Potential crash or resource leak if this currently unreferenced helper is called."},
+    "verification_status": "static source/API contract reviewed; no call site or runtime execution established; feature documented disabled",
+    "recommended_mission": "P03 review and a narrowly scoped native document-encryption fix before enabling uploads",
+    "limitations": ["No iOS runtime encryption test was run.", "Private uploads are documented disabled.", "The Apple API contract was checked, but allocator failure was not reproduced."]
+  },
+  {
+    "finding_id": "F-08",
+    "title": "Private upload UI source is not part of the iOS app target and references missing helpers",
+    "subsystem": "Native feature integration",
+    "severity": "S3",
+    "confidence": "high",
+    "evidence_classification": "VERIFIED-STATIC",
+    "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
+    "source_references": ["ios/ZiidiAssist.xcodeproj/project.pbxproj:110-122", "ios/ZiidiAssist.xcodeproj/project.pbxproj:296-315", "ios/ZiidiAssist/DocumentUploadView.swift:211-245", "ios/ZiidiAssist/DocumentConsentView.swift:1-6"],
+    "observed_behavior": "The explicit Xcode project has no PBX file references or Sources build-file entries for DocumentUploadView.swift or DocumentConsentView.swift, and does not use a synchronized source group. Repository search finds `DocumentEncryptionKey.key(for:)` and `FileManagerDocumentStorage.shared` only at the upload call site, with no definitions. The project includes a different `DocumentEncryption` utility and `ServerDocumentStorage` adapter. Current project records say private uploads remain disabled.",
+    "expected_behavior": "A feature represented as native upload UI should be target-integrated and compile against implemented encryption/storage adapters before being described as available.",
+    "impact": {"financial": null, "security": "No active upload path established; avoid enabling it until encryption/storage wiring is verified.", "operational": "The checked-in upload view cannot currently be reached through the Xcode target; its missing types would require resolution before integration.", "user": "No active user impact while uploads remain disabled; capability claims should remain prototype/disabled."},
+    "verification_status": "static project-membership and symbol-search observation",
+    "recommended_mission": "P03 architecture review; later private-document integration mission only if the founder reopens the feature",
+    "limitations": ["No Xcode build completed; project-membership evidence is static.", "Private uploads are intentionally disabled by current user choice."]
+  },
+  {
+    "finding_id": "F-09",
+    "title": "Native quote-alert subsystem is disconnected from quote refresh and application entry points",
+    "subsystem": "Native feature integration and market data",
+    "severity": "S3",
+    "confidence": "high",
+    "evidence_classification": "VERIFIED-STATIC",
+    "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
+    "source_references": ["ios/ZiidiAssist/Services/PriceAlertEngine.swift:55-58", "ios/ZiidiAssist/Services/PriceAlertEngine.swift:158-166", "ios/ZiidiAssist/Services/QuoteService.swift:76-82", "ios/ZiidiAssist/Connection.swift:222-239", "worker.mjs:890-895", "server.js:985-994"],
+    "observed_behavior": "The repository contains `PriceAlertEngine`, `QuoteService` and `NetworkService` source files, but none is referenced by the Xcode project source phases. In this uncompiled source subsystem, a periodic alert engine evaluates `QuoteService.shared.quotes` once per minute; `QuoteService.refresh(tickers:)` calls `/api/quotes/batch`. No app-target call site invokes the refresh or alert service, and neither main backend implements that route. The connected dashboard instead refreshes through `/api/refresh`.",
+    "expected_behavior": "A user-facing price-alert feature should have an application entry point, a populated quote source and a supported refresh contract before it is represented as operational.",
+    "impact": {"financial": "No active financial computation impact established.", "security": null, "operational": "The source subsystem cannot establish a current quote feed through its own unmatched route; if invoked, the refresh request is not handled by the checked backends.", "user": "No active user impact established because no UI or app call site was found."},
+    "verification_status": "static call-graph and route-table inspection; no runtime alert or notification path tested",
+    "recommended_mission": "P03 architecture review; later native alert integration mission if the feature remains in product scope",
+    "limitations": ["Static project and repository searches cannot rule out dynamic invocation from code outside the checkout.", "The subsystem is not compiled by the checked Xcode project; no current app build or device run.", "No production endpoint queried."]
+  },
+  {
+    "finding_id": "F-10",
+    "title": "Connected iOS quote polling is defined but never started",
+    "subsystem": "Native market data and lifecycle integration",
+    "severity": "S3",
+    "confidence": "high",
+    "evidence_classification": "VERIFIED-STATIC",
+    "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
+    "source_references": ["ios/ZiidiAssist/Connection.swift:157-184", "ios/ZiidiAssist/Connection.swift:222-243", "ios/ZiidiAssist/DashboardHome.swift:77-80", "ios/ZiidiAssist/DashboardHome.swift:194-200", "ios/ZiidiAssist/DashboardHome.swift:234-239"],
+    "observed_behavior": "The compiled AccountConnection defines a 30-second quote polling task through `startQuoteMonitoring()`, but repository search found no caller outside its definition. DashboardHome reloads saved data on foreground return, while user refresh actions invoke `refreshDashboard()` to request `/api/refresh`. Automatic quote refresh from this app target is therefore not established; stored prices can remain until a user refresh or a server-side update is available.",
+    "expected_behavior": "If connected iOS users are promised automatic quote refresh, the app should start and stop its polling task with account and scene lifecycle, or the UI should clearly describe refresh as user initiated.",
+    "impact": {"financial": "No calculation error demonstrated; quote recency may lag until a refresh occurs.", "security": null, "operational": "A polling implementation and its lifecycle currently add unused code without changing runtime data freshness.", "user": "Users may continue seeing saved quotes after returning to the app until they refresh or a server-side snapshot has updated."},
+    "verification_status": "static call-site and lifecycle inspection; no device freshness behavior tested",
+    "recommended_mission": "P03 native product-integration review; decide whether connected iOS refresh is periodic or explicitly user initiated",
+    "limitations": ["Cloudflare scheduled quote updates and current deployment state were not inspected.", "No physical device or simulator run.", "No assertion that the app currently promises a particular iOS refresh cadence."]
+  },
+  {
+    "finding_id": "F-11",
+    "title": "Worker research dispatch intercepts research shell library and GET calculations",
+    "subsystem": "API contract and cross-runtime consistency",
+    "severity": "S3",
+    "confidence": "high",
+    "evidence_classification": "VERIFIED-STATIC",
+    "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
+    "source_references": [
+      "worker.mjs:850-867",
+      "server.js:946-975",
+      "scripts/research/index.js",
+      "scripts/research-shell.js",
+      "ios/ZiidiAssist/ResearchLabShell.swift"
+    ],
+    "observed_behavior": "The Worker dispatches all /api/v1/research subpaths into research.handle before checking the research shell. The library path reaches an unknown tool check (404). Known calculation GETs reach the method check (405) because the Worker does not set readOnlyGet. Node evaluates the shell branch first for these GET paths.",
+    "expected_behavior": "Supported research shell GET routes should resolve consistently across runtimes, or their runtime-specific availability should be documented.",
+    "impact": {
+      "financial": null,
+      "security": null,
+      "operational": "Worker library and GET calculation contracts diverge from Node.",
+      "user": "No user-facing break established. Current native navigation instantiates ResearchLab and no ResearchLabShell initializer call was found."
+    },
+    "verification_status": "Dispatcher order and handler return paths inspected. No endpoint requests made.",
+    "recommended_mission": "P03 route ownership review, followed by scoped parity verification if these GET contracts are retained",
+    "limitations": [
+      "Deployment revision and additional consumers were not established.",
+      "The general research catalogue and POST calculations use a separate path from the affected GET aliases."
+    ]
+  },
+  {
+    "finding_id": "F-12",
+    "title": "Web and iOS report different coverage for percentage-only quote changes",
+    "subsystem": "Financial presentation and cross-platform consistency",
+    "severity": "S3",
+    "confidence": "high",
+    "evidence_classification": "VERIFIED-STATIC + VERIFIED-RUNTIME (Node synthetic inputs)",
+    "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
+    "source_references": [
+      "public/js/app.js:197-202",
+      "public/js/calc.js:58-101",
+      "ios/ZiidiAssist/DashboardAdapter.js:9-25",
+      "scripts/market-data.js:103-132",
+      "docs/engineering/investigations/TD-P02/FINANCIAL_AND_MARKET_AUDIT.md"
+    ],
+    "observed_behavior": "With 15 held shares marked at KES 22 and a quote reporting only 10% change, the iOS JavaScript adapter derives KES 2 per share and reports KES 30 on the position. The web calculation passes through the raw quote and has zero contributing positions. Mansa normalization can emit this shape.",
+    "expected_behavior": "Both clients should apply an explicit, consistent rule for deriving absolute changes from percentage-only quotes, with the same coverage and provenance labels.",
+    "impact": {
+      "financial": "Reported market-move totals and coverage may differ with the same saved input. Cost basis and account value matched in the synthetic case.",
+      "security": null,
+      "operational": null,
+      "user": "One client may show a daily market move while another has no contributing quote."
+    },
+    "verification_status": "Synthetic input exercised using the same functions as the web calculation and iOS JavaScript adapter. Browser and device rendering remain unverified.",
+    "recommended_mission": "P03 shared quote normalization and financial presentation review",
+    "limitations": [
+      "This scenario covers a single holding and one quote shape.",
+      "No live provider or production user data was used."
+    ]
+  },
+  {
+    "finding_id": "F-13",
+    "title": "Reachable iOS detail screens display financial amounts while Hide values is active",
+    "subsystem": "Native financial privacy and accessibility",
+    "severity": "S2",
+    "confidence": "high",
+    "evidence_classification": "VERIFIED-STATIC",
+    "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
+    "source_references": [
+      "ios/ZiidiAssist/DashboardHome.swift:91-102",
+      "ios/ZiidiAssist/DashboardHome.swift:441-447",
+      "ios/ZiidiAssist/DashboardHome.swift:750-801",
+      "ios/ZiidiAssist/DesignSystem.swift:13-32",
+      "ios/ZiidiAssist/MarketRecords.swift:305-309",
+      "ios/ZiidiAssist/MarketRecords.swift:730-758",
+      "ios/ZiidiAssist/PerformanceJournal.swift:52-63"
+    ],
+    "observed_behavior": "The root provides an environment masking preference. Saved session history, the connected performance report, and historical journal display financial values without reading the preference or applying financialPrivacyMasked.",
+    "expected_behavior": "Reachable financial views should honor the active Hide values preference and preserve useful labels without announcing hidden values.",
+    "impact": {
+      "financial": null,
+      "security": "Local on-screen disclosure of financial values during intended concealment.",
+      "operational": null,
+      "user": "A user who enables Hide values may still expose saved amounts when opening financial details."
+    },
+    "verification_status": "Source navigation and render paths checked. Device display and spoken output remain unverified.",
+    "recommended_mission": "Scoped native privacy and accessibility follow-up",
+    "limitations": [
+      "Account access and data storage were outside this finding.",
+      "No physical device or VoiceOver test was performed."
+    ]
+  },
+  {
+    "finding_id": "F-14",
+    "title": "Central research answers omit sources used only by the counterpoint",
+    "subsystem": "AI output attribution",
+    "severity": "S3",
+    "confidence": "high",
+    "evidence_classification": "VERIFIED-STATIC + VERIFIED-RUNTIME (mock inference)",
+    "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
+    "source_references": [
+      "central-intelligence/team.mjs:158-178",
+      "ios/ZiidiAssist/CentralResearchPanels.swift:398-405",
+      "central-intelligence/wrangler.toml:7-8"
+    ],
+    "observed_behavior": "A mock primary answer cited source A and a mock counterpoint cited source B. Both validated, but the enhanced answer included both texts and only source A in the returned citation list.",
+    "expected_behavior": "Each displayed point should retain its accepted source citations through the API response and presentation.",
+    "impact": {
+      "financial": "A user may be unable to trace a research counterpoint to its stated evidence.",
+      "security": null,
+      "operational": null,
+      "user": "The displayed evidence list can omit a source used by the text."
+    },
+    "verification_status": "Reproduced with mock model and budget reservation. Checked configuration disables Central inference.",
+    "recommended_mission": "P03 output attribution review before activating model-enhanced research answers",
+    "limitations": [
+      "No live model or deployment was accessed.",
+      "The deterministic fallback was outside the reproduced condition."
+    ]
+  }
+]

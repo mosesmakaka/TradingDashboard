@@ -1,0 +1,29 @@
+{
+  "mission": "TD-P02",
+  "status": "partially_complete_investigation_in_progress",
+  "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
+  "date": "2026-12-02",
+  "count_method": "git ls-files at the investigated revision. Count includes tracked build output and excludes untracked investigation artifacts.",
+  "tracked_file_count": 314,
+  "areas": [
+    {"path_group":"central-intelligence/","tracked_paths":85,"coverage":"representative source/config traced; logo assets counted but not image-audited","depth":"partial"},
+    {"path_group":"ios/","tracked_paths":78,"coverage":"project targets, app architecture, key adapter and view/service inventory sampled; no full Swift audit","depth":"partial"},
+    {"path_group":"test/","tracked_paths":36,"coverage":"test inventory and recorded executions reviewed; tests not all individually analyzed or rerun","depth":"partial"},
+    {"path_group":"public/","tracked_paths":32,"coverage":"app source, calc/history, chart escaping, service-worker cache policy, fixture data and generated bundle role sampled","depth":"partial"},
+    {"path_group":"scripts/","tracked_paths":31,"coverage":"key market, financial, auth-adjacent, AI, document and ledger modules sampled; no complete module audit","depth":"partial"},
+    {"path_group":"docs/","tracked_paths":31,"coverage":"P01 records, selected architecture/status/test/financial/API records reviewed; historical records not reconciled exhaustively","depth":"partial"},
+    {"path_group":"migrations/","tracked_paths":7,"coverage":"schema definitions and tenant ownership sampled; application state unknown","depth":"partial"},
+    {"path_group":"root files, .github/, dist/, e2e/, src/","tracked_paths":14,"coverage":"package, lock/workflow/worker/server/config and project entry points sampled","depth":"partial"}
+  ],
+  "deeply_inspected_paths": [
+    "worker.mjs", "server.js", "scripts/portfolio-assistant.mjs", "scripts/performance-ledger.js", "scripts/money.js", "scripts/market-data.js", "scripts/document-storage.js", "scripts/research/market.js", "scripts/research/index.js", "scripts/ai-adapter.js (call-site search)", "public/js/app.js (sampled rendering sinks)", "public/js/charts.js", "public/js/calc.js", "public/js/market-history.js", "public/sw.js", "ios/ZiidiAssist/Dashboard.swift", "ios/ZiidiAssist/Connection.swift", "ios/ZiidiAssist/DashboardHome.swift", "ios/ZiidiAssist/DashboardAdapter.js", "ios/ZiidiAssist/WidgetWatchlist.swift", "ios/ZiidiAssist/Security/BiometricAuth.swift", "ios/ZiidiAssist/Security/KeychainStore.swift", "ios/ZiidiAssist.xcodeproj/project.pbxproj", "central-intelligence/worker.mjs", "central-intelligence/team.mjs", "central-intelligence/indicators.mjs", "migrations/0001_initial.sql", "migrations/0002_multi_user.sql", "migrations/0003_order_monitor.sql", "migrations/0004_investor_documents.sql", "migrations/0005_research_alerts.sql", "migrations/0006_private_documents.sql", "package.json", ".github/workflows/node.js.yml", "wrangler.toml", "central-intelligence/wrangler.toml", "docs/engineering/CONSTITUTION.md", "docs/agent/CURRENT_STATE.md", "docs/agent/IMPLEMENTATION_LOG.md", "docs/agent/NEXT_MISSION.md"
+  ],
+  "not_yet_exhaustively_reviewed": [
+    "All Swift files and Swift concurrency/lifecycle behavior", "every public frontend module and DOM sink", "case-by-case review of all 30 test source files and six support files", "all API request/response contracts and error paths", "all external fetch sites and provider licensing", "complete dependency tree, SBOM, notices and transitive licenses", "all quantitative/research statistical assumptions", "full cross-runtime route parity", "all possible feature placeholders/dead code", "all repo history and contributor changes"
+  ],
+  "excluded_or_inaccessible": [
+    "Production deployment metadata and logs", "Cloudflare account/D1 migration state/billing", "live market-data provider credentials or requests", "private user records", "physical iPhone and VoiceOver", "Git LFS inventory (git-lfs unavailable)", "external email/provider account behavior"
+  ],
+  "coverage_percent": null,
+  "coverage_percent_explanation": "No percentage reported: tracked paths are counted, but review depth is qualitative and many assets/generated files do not warrant the same inspection unit."
+}

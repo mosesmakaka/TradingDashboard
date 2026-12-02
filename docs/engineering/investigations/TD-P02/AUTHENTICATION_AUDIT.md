@@ -1,0 +1,55 @@
+# Authentication and Passkey Audit — Static Source Review
+
+**Status:** Preliminary static audit. No live account or external identity service was accessed. The Node and Cloudflare Worker implementations have separate state/persistence paths.
+
+## Cloudflare Worker flow
+
+1. `/auth/login/options` accepts a same-origin POST (the outer auth dispatcher checks origin), optionally resolves a supplied email to an active user, or enables discoverable credentials. It asks `@simplewebauthn/server` for authentication options, then stores challenge ID, challenge, kind, expiry, origin, RP ID, purpose and user association in D1.
+2. `/auth/login/verify` consumes the single-use challenge, checks the credential against that account or discovers active account credential, verifies WebAuthn origin/RP/challenge/user-presence and user-verification, validates the user handle for discoverable login, updates the authenticator counter conditionally, then creates a hashed session token.
+3. Session lookup hashes the cookie and verifies session, credential and active user are linked by the same `user_id`; expiry deletes stale rows. Cookie is `__Host-admin_session` over HTTPS with `Path=/`, `HttpOnly`, `SameSite=Strict`, `Secure`, and 12-hour TTL.
+4. Signup, email verification, invite, recovery and email-claim tokens are generated randomly, stored as hashes, bounded by expiry and subject/IP hourly email quotas. Recovery registration uses D1 batch authorization/cleanup and removes previous credentials and sessions according to the recovery path.
+5. Mobile auth uses the system browser and a one-minute one-time exchange code bound to app-supplied challenge/state plus verifier. iOS stores the primary-host session token in device-only Keychain storage; the source defines a 30-day mobile session lifetime.
+
+## Node server flow and divergence
+
+The Node server uses the same WebAuthn library but stores credentials/users in a file under its configured data directory, sessions/challenges in process-memory maps, and email throttling in a process-memory map. It caps pending challenges at 100; its login challenge path does not use a durable shared quota. Worker sessions/challenges/quotas instead use D1. A Node process restart therefore invalidates its active sessions/challenges and resets in-memory email counters; whether that is acceptable depends on the supported deployment model. Latest project records say production private-document routes are disabled because process-local metadata is not durable.
+
+## Runtime contract comparison
+
+| Flow | Worker | Node | Evidence / qualification |
+|---|---|---|---|
+| Browser passkey signup, login, recovery, invitation and email claim | Implemented over D1 | Implemented over file-backed user state plus in-memory session/challenge/quota maps | Static route comparison; server integration tests could not bind a local socket in the P02 sandbox |
+| Pending challenges | D1 rows with expiry; single-use deletion through `DELETE ... RETURNING`; no source-level per-client count cap found (F-06) | Process memory; expired entries cleaned and total pending challenges capped at 100 | Deployment edge limits unknown |
+| Email quotas | Durable D1 hourly subject/IP counters | Process-memory hourly subject/IP counters | Node process restart resets limits; Worker state is cross-isolate durable if its D1 binding is active |
+| Native mobile PKCE handoff | `/auth/mobile/*` mounted through `scripts/mobile-auth.mjs` | No mobile-auth import or `/auth/mobile/*` route found | The native `AccountConnection` is hard-coded to the Worker hostname; this is a runtime contract difference, not evidence that local Node is intended to serve the iOS app |
+| Sessions | D1 hashed token rows and credential/user status linkage | Process-memory session map | Restart behavior differs; native sessions are created only via Worker mobile handoff in checked source |
+
+The main ceremony shape is similar: WebAuthn requires user verification, challenges retain expected origin/RP ID, and challenge consumption is single-use. The implementations are not interchangeable without preserving their storage, quota and mobile route differences. No race or bypass was established from this comparison.
+
+## Positive controls observed (not a certification)
+
+- 256-bit random tokens, SHA-256 token/session storage, challenge expiry and single consumption.
+- Expected origin and RP ID are saved at challenge creation and passed to WebAuthn verification.
+- Required user verification; discoverable credentials are checked against the returned user handle.
+- Credential/session queries are account-scoped; account status is checked.
+- Registration enforces a maximum credential count and invitation/recovery grants.
+- Mutating browser routes check same-origin requests; session cookies are HTTP-only and strict same-site.
+- Request bodies are bounded; email routes have subject and IP quotas.
+
+## Risks and open questions
+
+- **F-06:** Worker passkey challenge endpoints show no explicit per-client rate bound in source, while Node has a 100-challenge cap. Confirm Cloudflare edge controls, plan quotas and intended auth traffic before assigning operational severity. No abuse test was performed.
+- Verify concurrent challenge consumption and registration grant semantics against D1 transaction behavior; verify counter semantics for authenticators that return zero or synced counters.
+- Review email response timing/account enumeration, recovery-link/referrer handling, mail link host trust, proxy trust, and cleanup of expired rows.
+- Compare Worker/Node recovery and invite state machines line by line; existing tests are not a complete state-machine proof.
+- Audit session invalidation on user disable, credential revocation and mobile sign-out across all clients.
+- Verify passkey/public-key database schema evolution and authenticator compatibility from the locked library version.
+- Current installed dependency and live authentication paths were not available in this environment, so several auth integration tests could not load.
+
+## Native session fallback note
+
+The iOS client retries selected authenticated reads and quote refresh against a second hard-coded host. Its saved session cookie is specifically tied to the primary hostname, and the `__Host-` cookie has no `Domain` attribute. The fallback therefore cannot reuse the primary session as written. See F-05; do not broaden cookie scope without an explicit cross-host identity design.
+
+## Verification state
+
+Source checks plus the resumed existing Node suite. The suite loaded 210 tests: 205 passed and five Node server integration cases failed before assertions because the sandbox denied `listen(127.0.0.1)` with `EPERM`. The Node passkey/recovery integration flow therefore remains unverified in this environment. The direct mobile handoff unit test passed in the full run, but it does not exercise a live Worker/D1 or a native iPhone ceremony. Historical records report clean-environment full runs, which were not independently reproduced on their exact recorded source revision. No real passkey ceremony, physical iPhone login, email send or production DB query was performed.

@@ -1,0 +1,79 @@
+# Investigation Progress and Verification Ledger
+
+## Current status
+
+**PARTIALLY COMPLETE.** The repository identity, P01 status, major execution environments, representative high-risk source paths, initial findings and P03 questions are recorded. The P02 acceptance criteria require substantially more coverage; this checkpoint is not a completion claim.
+
+## Commands and observations recorded
+
+| Check | Result | Evidence class / limitation |
+|---|---|---|
+| `git status --short`, `git rev-parse`, branch/remote inspection | Main at `dc58a858`; existing P01 documentation changes retained | Runtime |
+| `git ls-files | wc -l` and directory/extension summaries | 314 tracked paths; counts in coverage manifest | Runtime |
+| `git submodule status` | No submodule entries | Runtime |
+| `git lfs ls-files` | Could not run; git-lfs not installed | Not accessible |
+| P02 full Node `node --test` with bundled Node v24.22.3 | 192 total; 189 pass, 3 fail: two Node test files and one Worker PWA test could not load because `@simplewebauthn/server` was not installed | Runtime; all three failures are module-load failures, not failing assertions |
+| P01 focused Node tests | 66/66 pass across calculation, ledger, market, assistant, research and UX selected tests | Prior runtime, documented in P01; selected subset only |
+| P01 `scripts/verify-fixtures.mjs` | Passed 3 JSON fixtures and zero-billing/private-data checks | Prior runtime, documented in P01 |
+| P01 `plutil -lint ios/ZiidiAssist.xcodeproj/project.pbxproj` | Passed | Prior runtime, documented in P01 |
+| P01 unsigned generic iOS `xcodebuild` | Failed during asset catalog phase after CoreSimulator errors; no successful app build | Prior runtime, incomplete |
+| `swiftc -typecheck ios/ZiidiAssist/DocumentEncryption.swift` | Initial attempt failed because the default Swift module cache path was outside writable locations. Re-run with `-module-cache-path /private/tmp/td-p02-module-cache` passed with two `var`-never-mutated warnings. | Runtime; macOS single-file typecheck only, not an iOS target build or runtime crypto test |
+| Current `git diff --check` | Passed after P02 documentation edits | Runtime |
+| Historical project `scripts/verify-interfaces.sh` and build/browser/audit/Wrangler checks | Latest records report success, including 210/210 Node tests and 5/5 browser tests | Documented only; environment and command results not reproduced in P02 |
+| Lockfile inventory | npm lockfile v3; 165 package entries; root package metadata declares 3 runtime and 4 development packages | Runtime inspection; no installed dependency tree |
+| iOS source membership | Corrected inventory: 47 Swift files in `ios/ZiidiAssist`; 31 app target source entries; 16 files (all 12 Services, 2 Security helpers, and 2 upload views) absent from the Xcode project | Static name-by-name comparison; see `NATIVE_SOURCE_MEMBERSHIP_AND_WIRING.md` and F-08 |
+| Tenant bootstrap paths | Worker `ensureUserData` and Node `initializeTenantData` inspected. Owner account receives bundled populated fixtures; other accounts receive an empty ledger and an empty account quote snapshot plus shared price reference metadata. | Runtime source trace; production database/account state unknown |
+| FX/display provenance | Web conversion uses fixture KES-per-unit rates and displays the fixture as-of date with an “indicative” label; data fixture FX date is 2026-10-09, overall prices update is 2026-11-02. | Static source/fixture inspection; actual refreshed account state unknown |
+| Ledger sell input boundary | Calculation assumes valid ledger; traced M-Pesa reconciliation rejects historical oversells before writes, including later sale balance. No general edit route found in route-family trace. | Static source trace; no separate valid/invalid portfolio API write test run |
+| Documentation versus current verification | Reconciled current Node 24.22.3 missing-dependency run (192/189/3) with the documented Node 26.13.1 run (210/210), plus historical/current Xcode records; exact SHA is absent from the latter record. | Evidence reconciliation documented; historical run is not independently reproduced |
+| Resumed full Node suite after partial locked install | Node v24.22.3 discovered 210 tests: 205 passed, 5 failed because sandbox policy denied `listen(127.0.0.1)` for local Node server integration cases. No assertion failure observed. The install was interrupted before clean `npm ci` completion; package manifests remain unchanged. | Runtime from partially installed dependency tree; suite loaded all tests, but environment blocks five server tests |
+| Native quote-alert call graph | Target contains a periodic alert engine and quote cache service, but no app/UI reference or service-refresh caller was found; service refresh URL `/api/quotes/batch` is absent from both app server route tables. | Static source trace; no runtime behavior or notification permission flow exercised |
+| Web rendering, security and offline source pass | Inspected shared chart escaping, major data-driven template sites, preference storage, CSP/security headers and `SAFE_ASSETS` service-worker behavior. No confirmed injection issue established in the sampled paths. | Static targeted review; exhaustive sink/source, hostile-string browser checks and real offline acceptance remain open |
+| FIOS capability mapping | Compared strategic vision with portfolio, risk, performance, research, behavioral, AI, native and offline source capabilities; marked maturity and deployment gaps. | Synthesis from documented/source evidence; full feature traceability still incomplete |
+| Quantitative signal methodology | Traced breadth, momentum, drawdown, breakout, relative-return, Pearson correlation, robust-move radar and CBK indicator collection; hand-checked fixture arithmetic and noted price-only/coverage limits. | Targeted source and test-fixture review; no real-market validation, full backtest or statistical inference study |
+| Native application architecture and persistence | Traced startup/account paths, PKCE handoff/session Keychain, protected local ledger, JavaScriptCore calculation reuse, widget opt-in snapshot and dormant service call sites. | Static targeted source audit; no device build/runtime, VoiceOver, app-group signing or complete Swift concurrency review |
+| Authentication runtime parity | Compared Worker D1 and Node state paths for challenges, quotas, session invalidation and native PKCE routes; corrected the API map to mark mobile handoff Worker-only. | Static comparison; five Node HTTP integration cases hit sandbox `EPERM`; no live/passkey ceremony |
+| Database ownership and tenant isolation | Reviewed migrations 0001–0006, core user-scoped keys, session integrity query, monitor ownership predicates, private document relationships, and existing isolation tests. | Static schema/query review; no live D1 or migration state; local Node HTTP test denied by sandbox |
+| Route contract and test coverage pass | Mapped declared methods, input boundaries, test files and remaining coverage gaps for the principal app APIs; recorded Worker-only native handoff and research tool inventory. | Static handler/test-source inspection; no generated coverage report or live endpoint; Node HTTP integration is blocked by loopback `EPERM` |
+| Test suite quality audit | Reviewed the 36-path tracked test tree, package/CI scripts, representative integration smoke, source-string UI assertions and Playwright's mocked responsive flows; documented evidence strength and blind spots. | Static test/config inspection and previously recorded run outcomes; no tests were added or run in this pass |
+| Web HTML sink inventory | Searched authored browser sources for HTML insertion APIs, checked dashboard template helpers, chart SVG label encoding, markdown rendering, and ticker validation paths; documented a raw ticker interpolation hardening gap without claiming exploitability. | Static source trace only; no hostile-string browser test, exhaustive error-field trace or deployed header check |
+| Dependency, license and release reconciliation | Parsed all lock entries, resolved hosts, integrity/license metadata and install-script flags; checked generated asset notices, root license files, CI and Worker release configuration, and reconciled with previous partial-install/runtime evidence. | Static metadata plus prior observed install/audit/test outputs; current npm unavailable, installed tree incomplete, no current advisory result or deployment inspection |
+| Native source membership and navigation wiring | Re-counted all Swift files, compared both Xcode source phases against app-tree files, enumerated root tabs and reachable navigation, and reclassified all `Services/` files as outside the built app target. | Static project/call-site search; no successful app build, simulator/device navigation or UI acceptance |
+| Native async lifecycle and quote freshness | Reviewed account-generation/session cancellation, concurrent reload ordering, polling lifecycle, view-owned async work, shared data actors and request bounds; added F-10 for an unstarted compiled quote polling routine. | Static call-site/source review; no strict-concurrency build, device lifecycle, offline, refresh-race or push-token exercise |
+| Scheduled operations and health | Mapped both Workers' configured cron jobs, central D1 lease/catch-up/retention logic, checked-in failure-recovery tests, and compared health endpoints with persisted job-freshness visibility. | Static configuration/source plus existing test inspection; no tests run in this pass and no live cron, account, provider, D1 or Cloudflare state observed |
+
+## Evidence conventions used
+
+- `VERIFIED-STATIC`: source/configuration behavior directly traced.
+- `VERIFIED-RUNTIME` / `VERIFIED-TEST`: command output or test result observed in this checkout/environment.
+- `DOCUMENTED`: existing project history or founder selection, not independently reproduced.
+- `INFERRED`: conclusion derived from static evidence with its inference disclosed.
+- `UNVERIFIED` / `NOT ACCESSIBLE`: production/account/device state could not be observed.
+
+No live provider, paid AI, production database or deployment path was invoked. The existing full Node test command was run; no new test or product behavior was added.
+
+## Work still required for P02 completion
+
+1. Complete static and runtime trace of authentication, account ownership, API contracts and all endpoint consumers. The main route families and research catalogue are inventoried; exact per-route schemas, all client consumers, and runtime behavior remain open.
+2. Audit financial calculations and cross-platform consistency with additional hand-checked cases, units, dates and edge cases.
+3. Finish market data, FX, provider rights, freshness and quantitative methodology audits.
+4. Review the full iOS Swift/concurrency/persistence/platform integration surface; run a usable local build and device/VoiceOver acceptance when tooling is available. Additional static findings cover the authenticated fallback host, private-document pointer lifecycle, and upload sources missing from the target. A bounded typecheck of the encryption file passed after moving its module cache under `/private/tmp`; the app build remains unverified.
+5. Review web DOM/security/accessibility paths, service worker/offline behavior, and run browser tests if dependencies are available.
+6. Inventory the installed dependency tree, transitive license notices, current audit evidence and release/deployment state. Static package/CI/notice inventory is documented; installed-tree and current audit evidence remain unavailable.
+7. Assess observability, cost, data lifecycle, product accessibility, placeholders and feature traceability against source.
+8. Reconcile material documentation claims with the source commit and execution environment; independently challenge finding severity/confidence. Historical success claims differ by recorded revision/toolchain from the current local baseline and are documented separately.
+9. Update permanent current-state and next-mission records only after final P02 synthesis.
+
+## Latest continuation checkpoint
+
+Traced active, gated and optional assistant paths and checked the tracked source for behavioural analytics. Seven focused existing tests passed. A separate mock check reproduced missing counterpoint citations (F-14). [AI and behavioural audit](AI_AND_BEHAVIOURAL_AUDIT.md)
+
+Reviewed responsive browser coverage, focus controls, the web privacy shield and native masking. Recorded F-13 for reachable iOS financial detail screens that bypass the masking preference. Attempted all five Playwright cases. Chromium and WebKit exited at launch before the dashboard assertions. [Accessibility review and verification command](ACCESSIBILITY_AND_PRIVACY_REVIEW.md)
+
+Measured five JavaScript calculation paths on two synthetic workloads and recorded tracked artifact sizes in [Performance Baseline](PERFORMANCE_BASELINE.md). Independent arithmetic checks matched average cost and Modified Dietz results and confirmed the stale-quote gap. The web and iOS JavaScript paths disagreed on coverage for percentage-only quotes (F-12).
+
+The [acceptance checklist](ACCEPTANCE_CHECKLIST.md) maps all 46 directive criteria to the available evidence. The findings review corrected the resumed test history and recorded Worker research GET dispatch divergence as F-11. The route map now identifies Worker-only monitor dispatch.
+
+Reviewed owner and new-tenant initialization in both Node and Worker paths, bundled portfolio/price fixtures, web FX conversion and rate labels, the M-Pesa trade reconciliation validation boundary, major web rendering/offline/security paths, FIOS strategy-to-source capability boundaries, core quantitative signal methodology, native application startup/data/authentication paths, and database ownership constraints. Added distinctions to the feature, financial, web, quantitative, native, database and strategic capability records; verification differences remain in `EVIDENCE_RECONCILIATION.md`.
+
+P02 remains **PARTIALLY COMPLETE**. The route map includes a principal-handler/test matrix, but all payload/error contracts, consumers and Node/Worker parity are not exhaustively traced. The native source map corrected the inventory to 47 app-tree Swift files, 31 app-target sources and 16 files outside the Xcode project; all native service-folder files are currently uncompiled. The compiled quote polling routine has no caller (F-10), although manual refresh paths exist. The scheduled-operations pass found stronger freshness/retention visibility in Central Intelligence than in the main Worker's scheduled jobs; actual schedules and monitoring remain unknown. `TEST_QUALITY_AUDIT.md` records stronger deterministic/Worker-handler evidence than Node route, production-provider and native-runtime evidence. The web sink inventory records a ticker encoding hardening gap with no demonstrated attacker-controlled path. The supply-chain pass found complete lockfile integrity/license identifiers but no root MIT license text, full third-party notice bundle or SBOM; the current installed tree remains incomplete. Other open areas include full Swift and web accessibility review, broader quantitative and financial cross-checks, and current browser/app acceptance. Production deployment, live provider, billing, device and accessibility data remain inaccessible or unverified.

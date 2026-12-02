@@ -1,0 +1,55 @@
+# Financial and Market-Data Audit — Initial Pass
+
+## Financial algorithms found
+
+| Algorithm | Location | Method / unit notes | Investigation state |
+|---|---|---|---|
+| Portfolio position and average cost | `public/js/calc.js` | Buys add `trade.total` to cost; sells remove proportional average cost and realize proceeds less cost-out; money values are KES numeric amounts | Source traced; test suite includes average-cost sale checks; exhaustive edge cases pending |
+| Portfolio account summary | `public/js/calc.js` | Holdings value + cash; estimated last-trade mark when quote missing; exit fee assumption defaults to 1.6%; net liquidation/PL shown separately | Source traced; assumption/provenance/UI audit pending |
+| Daily change and concentration | `public/js/calc.js` | Uses current quote change for priced holdings and excludes missing changes; concentration HHI uses portfolio holding weights | Source traced; methodology/audience communication audit pending |
+| Performance return ledger | `scripts/performance-ledger.js` | Stores amounts in minor units; end-of-day events; external deposit/withdrawal weighting; `modified_dietz_end_of_day_flows`; requires opening statement and priced endpoints; explicitly flags statement mismatch, missing quote, invalid inventory/cash and unsupported fractional split | Source and existing tests inspected; manual sample below; independent scenario matrix incomplete |
+| Decimal rounding | `scripts/money.js` | Parses decimal spelling, uses `BigInt` for scaled rounding; negative exact ties round away from zero; rejects unsafe integer results | Source traced; focused tests previously passed; wider range analysis pending |
+| Market breadth/technical indicators | `central-intelligence/indicators.mjs`, `scripts/research/market.js`, other research modules | Date/session/provenance-aware market analysis and technical summaries | Module inventory only; methodology and statistical leakage audit pending |
+
+## Manual arithmetic spot-check
+
+The existing ledger test fixture starts with KES 100 cash and 10 shares at KES 10 (KES 200 total equity). It records a KES 100 deposit halfway through a 10-day window, KES 5 dividend, KES 1 tax, KES 1 fee, KES 20 withdrawal at period end, a 2:1 split, and sells 2 shares for KES 11. Ending cash is KES 194; ending 18 shares marked at KES 6 are KES 108, so ending equity is KES 302. Net external flow is KES 80, therefore gain is KES 302 − KES 200 − KES 80 = KES 22. Under this code's end-of-day weighting, the mid-period deposit contributes KES 50 weighted capital and period-end withdrawal contributes zero; denominator KES 250 gives 8.8%. This matches the asserted test result. It is a bounded arithmetic spot-check, not an independent audit of every accounting convention.
+
+## Independent synthetic checks
+
+- **Average cost and partial sale.** Buy 10 shares for KES 102 total, buy another 10 for KES 142, then sell 5 for KES 79 net. Average cost before sale is KES 12.20. The sale removes KES 61 of cost and realizes KES 18, leaving 15 shares at KES 183 cost. Marked at KES 22, holdings are KES 330. With KES 50 saved cash the account value is KES 380. The shared calculation returned those values.
+- **Daily move across clients.** The same KES 22 quote reports a 10% change with no absolute change field. The implied prior mark is KES 20, so 15 shares moved KES 30. The iOS JavaScript adapter returned KES 30 and 10%. The web calculation path passed the raw quote into the shared function, which excluded the holding and returned zero contributing positions. This difference is recorded as F-12. The comparison executed both JavaScript paths in Node.
+- **Withdrawal, income and stale endpoint mark.** Starting equity is KES 200 with KES 100 cash and 10 shares at KES 10. Withdraw KES 40 on day 2 of a 10-day window and receive KES 2 in dividends on day 8. The end mark of KES 11 gives ending equity of KES 172. Net external flow is −KES 40, so gain is KES 12. Weighted capital is KES 168 (200 − 40 × 8/10), giving 7.142857%. The ledger returned 1,200 minor units and that return. Moving the end quote’s observation date one day earlier produced `missing_endpoint_quotes` with no numeric gain or return.
+
+## Market-data path
+
+`scripts/market-data.js` declares MansaAPI and RapidAPI NSE adapters, chooses RapidAPI when `RAPIDAPI_NSE_KEY` is configured, normalizes/validates timestamps and symbols, uses a 30-minute cache and 10-second request timeout, shares public quote cache, and records provider/source/as-of/cached-at provenance. Source tests cover adapter normalization, provider preference, stale/failed upstream behavior and per-account market history. Provider availability does not establish a licensed, fresh, or complete feed in production.
+
+**Recorded founder selection:** RapidAPI NSE, $0 plan and redistribution rights were selected/confirmed in project notes. **Not independently verified:** current provider terms, key presence/value, actual runtime success, coverage, quotas, price redistribution scope, or production freshness. No secret value was read.
+
+## Initial account data and FX display
+
+- The Worker `ensureData()` path seeds the designated `OWNER_ID` rows from bundled `public/data/portfolio.json` and `public/data/prices.json`, using `INSERT OR IGNORE` so a deploy does not replace existing rows. The Node owner path serves the corresponding shared `public/data` files.
+- A non-owner account is initialized with zero cash, no trades, and no account-specific snapshot quotes. Its prices record is copied from the shared reference fixture, then `watch` is emptied and an explicitly empty “No account prices yet” snapshot is added. Node and Worker implement the same initial shape. Thus “new account starts empty” is established for these code paths; the bundled owner fixture is a distinct, populated starting state.
+- The checked price fixture says its data was last updated 2026-11-02, with USD/KES and EUR/KES rates dated 2026-10-09. As of the P02 investigation date, 2026-12-02, these values are dated reference data unless the user account has refreshed them. Web UI can convert displayed KES values to USD/EUR by dividing by the stored KES-per-unit rate and labels the rates “indicative” with the as-of date. This is display conversion, not multi-currency ledger accounting. Native views receive the same rates/date as evidence, but no end-to-end equivalence test was performed.
+- `public/js/calc.js` treats missing quote prices as estimated last-trade marks and marks them in its output; page text also describes the estimate. The current source therefore has an explicit estimate path, but no claim is made that every chart/export preserves quote age and FX provenance.
+
+## Calculation input invariants
+
+`buildPositions()` in `public/js/calc.js` is a pure calculation routine and assumes a valid trade ledger. For a sell it caps cost-out at the remaining position but subtracts the full requested quantity; malformed oversells can therefore create a negative internal position and are omitted from displayed rows. The traced write path in `scripts/mpesa-import.js` checks historical share balances before accepting a sale, including later sales for backdated entries. No general portfolio-edit API was found in the traced route families. This is an input invariant to preserve and test at every future ingestion path, not evidence that the checked active import currently accepts an oversell.
+
+## Material unanswered financial questions
+
+- Are ledger opening/checkpoint semantics and trade fees/taxes consistent with the separate average-cost dashboard ledger?
+- Does quote carry-forward preserve stale/fresh state everywhere; which views display estimated marks and source dates?
+- Are split fractional entitlements, dividend eligibility, withholding assumptions, FX conversions and non-KES portfolios supported correctly?
+- Does Modified Dietz include accrued dividends and all fees as investment return consistently with stated user expectations?
+- What exact source supports the hardcoded/default exit fee and withholding tax assumptions, and are they configurable/dated?
+- Do scenarios, technical indicators and backtests avoid look-ahead bias and clearly label synthetic/demo data?
+- Does the owner’s bundled populated fixture remain appropriate for the deployed owner account, and is its dated FX/reference content refreshed before presenting converted amounts?
+
+No financial advice, future return, live quote, or methodology correctness claim is certified by this partial audit.
+
+## Execution boundary
+
+The traced research tools `book-fill` and `order-preview` calculate modeled fills/cash/share effects. The monitor imports order reports and stores revisions/reconciliation state. No live broker order-placement route was found in the inspected route families. This is a static scope finding, not proof that no external deployment component exists.
