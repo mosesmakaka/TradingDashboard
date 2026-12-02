@@ -165,7 +165,7 @@
     "subsystem": "API contract and cross-runtime consistency",
     "severity": "S3",
     "confidence": "high",
-    "evidence_classification": "VERIFIED-STATIC",
+    "evidence_classification": "VERIFIED-STATIC + VERIFIED-RUNTIME (Worker Request with synthetic session)",
     "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
     "source_references": [
       "worker.mjs:850-867",
@@ -182,7 +182,7 @@
       "operational": "Worker library and GET calculation contracts diverge from Node.",
       "user": "No user-facing break established. Current native navigation instantiates ResearchLab and no ResearchLabShell initializer call was found."
     },
-    "verification_status": "Dispatcher order and handler return paths inspected. No endpoint requests made.",
+    "verification_status": "A synthetic authenticated Worker request returned 404 for library and 405 for a known calculation GET. The direct shell library handler returned 200. No live endpoint was used.",
     "recommended_mission": "P03 route ownership review, followed by scoped parity verification if these GET contracts are retained",
     "limitations": [
       "Deployment revision and additional consumers were not established.",
@@ -306,6 +306,36 @@
     "limitations": [
       "Requires deletion and reimport of a previously classified receipt ID.",
       "No production data or endpoint was used."
+    ]
+  },
+  {
+    "finding_id": "F-16",
+    "title": "Connected iPhone Document Desk drops the Portfolio briefing after refresh",
+    "subsystem": "Native research presentation and API contract",
+    "severity": "S3",
+    "confidence": "high",
+    "evidence_classification": "VERIFIED-STATIC + VERIFIED-RUNTIME (document handler fixture)",
+    "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
+    "source_references": [
+      "ios/ZiidiAssist/DocumentDesk.swift:201-220",
+      "ios/ZiidiAssist/DocumentDesk.swift:307-314",
+      "ios/ZiidiAssist/MarketRecords.swift:297-300",
+      "scripts/document-desk.js:248-266",
+      "public/data/document-desk.json"
+    ],
+    "observed_behavior": "Connected refresh requests the Today briefing only and replaces the briefing list with the returned object. The Desk section selects only a Portfolio briefing. The checked fixture handler returns one Today item and two Portfolio items as separate scopes.",
+    "expected_behavior": "The connected desk should load its intended Portfolio scope or explicitly present the scope it loaded.",
+    "impact": {
+      "financial": null,
+      "security": null,
+      "operational": null,
+      "user": "The connected desk can show an empty briefing message after a successful refresh even when curated Portfolio material exists."
+    },
+    "verification_status": "Traced reachable Swift source and executed the fixture handler for both scopes. Device rendering was not tested.",
+    "recommended_mission": "Scoped iPhone Document Desk contract correction",
+    "limitations": [
+      "The bundled fixture is synthetic.",
+      "Production briefing contents and device runtime were not verified."
     ]
   }
 ]

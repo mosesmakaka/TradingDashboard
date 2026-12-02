@@ -44,7 +44,7 @@ The browser can answer locally through deterministic rules. The gated portfolio 
 
 ## 11. Verification
 
-The full Node suite loaded 210 cases. Of those, 205 passed and five stopped at loopback bind before assertions. Seven subsequent focused tests passed. The unsigned iOS build failed and a separate single-file Swift typecheck passed. All five existing Playwright cases stopped at browser launch. Synthetic calculation timings and tracked bundle sizes were measured locally. Historical checks reported stronger results and are preserved with their revision and environment limits. [Verification ledger](INVESTIGATION_PROGRESS.md) · [Evidence reconciliation](EVIDENCE_RECONCILIATION.md) · [Performance baseline](PERFORMANCE_BASELINE.md)
+The full Node suite loaded 210 cases. Of those, 205 passed and five stopped at loopback bind before assertions. Seven assistant tests and 32 research and document tests passed in subsequent focused runs. The unsigned iOS build failed and a separate single-file Swift typecheck passed. All five existing Playwright cases stopped at browser launch. Synthetic calculation timings and tracked bundle sizes were measured locally. Historical checks reported stronger results and are preserved with their revision and environment limits. [Verification ledger](INVESTIGATION_PROGRESS.md) · [Evidence reconciliation](EVIDENCE_RECONCILIATION.md) · [Performance baseline](PERFORMANCE_BASELINE.md)
 
 ## 12. Prioritised findings and evidence challenge
 
@@ -66,6 +66,7 @@ The register separates severity from confidence. The review below checks scope, 
 | F-11 | S3 | Dispatcher precedence establishes route divergence. A user-facing caller failure was not established. |
 | F-12 | S3 | Matching synthetic inputs reproduced a difference in market-move coverage. The test did not show a cost-basis mismatch. |
 | F-14 | S3 | Two mocked citations reproduced the dropped source. Checked config disables the enhanced answer path. |
+| F-16 | S3 | The server fixture returns Portfolio and Today separately. The reachable connected Document Desk loads only Today, then searches the resulting snapshot for Portfolio. iPhone rendering remains unverified. |
 | F-04 | S4 | Reclassified as architecture context. Overlapping orchestration alone is not a defect. F-11 separately records a concrete divergence. |
 
 Full source references and proposed missions are in the [findings register](TECHNICAL_FINDINGS.json).

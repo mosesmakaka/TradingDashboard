@@ -28,6 +28,20 @@ This pass maps the main application’s principal handlers to their declared met
 - `scripts/performance-ledger.js` uses integer minor units for saved cash events and decimal conversion for trade totals and price valuation. Its endpoint accepts only read methods for performance and read/write methods for entries.
 - The central research Worker is a separate service and database. Its route suite has direct tests for central APIs, desk, logos, events, feed/answer, lab, indicators and collection. Those tests are not evidence of main-app user-session isolation or live data-source availability.
 
+## Reachable research consumers
+
+| Consumer | Calls and current reachability |
+|---|---|
+| iPhone Research Lab | Today, Market and company views open `ResearchLab`. It reads `GET /api/v1/research` and sends `POST /api/v1/research/<tool>` for connected calculations. It separately reads Central Intelligence’s public `GET /v1/lab`. |
+| iPhone Research Lab Shell | The target includes `ResearchLabShell`, which reads the edition, library and document-search routes. No initializer call was found. The checked web dashboard did not reference those routes. |
+| iPhone Document Desk | Records and the Today document card open the desk. Connected refresh asks for up to 50 documents and requests their details serially, then loads a Today briefing. The list handler already includes facts, so the current sequence can issue up to 52 requests per load. The Today card uses a separate store instance. This is a source-derived upper bound, with impact on actual latency unmeasured. |
+| iPhone document comparison | Selecting two documents opens a SwiftUI comparison from the material already loaded. A remote comparison helper exists in the store, but the checked comparison view uses the local calculation and has no call to that helper. |
+| iPhone Central Intelligence | Today and Market can load the public edition and news. Inline panels load the public feed and market/company analysis. The research question sheet sends `POST /v1/answer` to Central Intelligence separately from the account API. |
+
+The connected Document Desk puts only the Today briefing into its refreshed snapshot. The desk’s “Compiled briefing” section then searches that collection for a Portfolio briefing. That lookup is empty by construction after a successful refresh. The checked fixture includes a separate Portfolio briefing with two items. The Today card’s lookup matches the fetched scope. This is F-16.
+
+In a local Worker Request check with a synthetic authenticated session, the library GET returned 404 and the known calculation GET returned 405. A direct call to the shared research shell library handler returned 200. This corroborates F-11 without a live account or Node HTTP listener. The existing document desk, vector search and research suites passed 32 of 32 cases via `node --test test/document-desk.test.mjs test/vector-search.test.js test/research.test.js`. The focused checks did not launch the iPhone app.
+
 ## Coverage interpretation
 
 The checked-in tests are substantial for pure calculations and selected Request-based Worker handlers. Route-level test names exist for auth, tenant isolation, M-Pesa, private documents and research, but route breadth is uneven. The current environment’s five Node HTTP integration failures are caused by denied `listen(127.0.0.1)`; they prevent those route assertions from being treated as current runtime evidence. Historical records of broader passing suites remain documented, not reproduced for the exact source SHA.

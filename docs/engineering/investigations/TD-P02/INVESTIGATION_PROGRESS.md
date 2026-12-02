@@ -66,6 +66,8 @@ No live provider, paid AI, production database or deployment path was invoked. T
 
 ## Latest continuation checkpoint
 
+Traced iPhone research and Document Desk callers. The Worker library and calculation GET responses corroborate F-11, and the connected Document Desk scope mismatch is recorded as F-16. The existing Document Desk, vector search and research suites passed 32 of 32 checks. [Route contract audit](ROUTE_CONTRACT_COVERAGE.md)
+
 Drafted the 19-section founder report. Reviewed the evidence and severity of all 15 findings and reclassified F-04 as architecture context while retaining the concrete route divergence in F-11. [Engineering report](ENGINEERING_REPORT.md)
 
 Counted configured invocations across both Workers, traced the quote cache and archive boundaries, and estimated usage for five hypothetical tiers using public pricing. [Resource and cost baseline](RESOURCE_AND_COST_BASELINE.md)
