@@ -67,6 +67,7 @@ The register separates severity from confidence. The review below checks scope, 
 | F-12 | S3 | Matching synthetic inputs reproduced a difference in market-move coverage. The test did not show a cost-basis mismatch. |
 | F-14 | S3 | Two mocked citations reproduced the dropped source. Checked config disables the enhanced answer path. |
 | F-16 | S3 | The server fixture returns Portfolio and Today separately. The reachable connected Document Desk loads only Today, then searches the resulting snapshot for Portfolio. iPhone rendering remains unverified. |
+| F-17 | S3 | A local mock reproduced one thrown APNs transport error ending the delivery batch before the next item. Subsequent scheduler behaviour and production impact remain unverified. |
 | F-04 | S4 | Reclassified as architecture context. Overlapping orchestration alone is not a defect. F-11 separately records a concrete divergence. |
 
 Full source references and proposed missions are in the [findings register](TECHNICAL_FINDINGS.json).

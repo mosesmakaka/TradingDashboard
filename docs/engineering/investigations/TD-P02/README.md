@@ -32,6 +32,7 @@ This is the evidence-led technical baseline for TD-P02. It separates source obse
 - [Security, privacy, supply chain and operations](QUALITY_AND_OPERATIONS_AUDIT.md)
 - [Local performance baseline](PERFORMANCE_BASELINE.md)
 - [Resource and cost baseline](RESOURCE_AND_COST_BASELINE.md)
+- [Outbound integrations](OUTBOUND_INTEGRATIONS.md)
 - [Scheduled operations](SCHEDULED_OPERATIONS_AUDIT.md)
 - [Test suite quality](TEST_QUALITY_AUDIT.md)
 - [Findings register](TECHNICAL_FINDINGS.json)
@@ -42,7 +43,7 @@ This is the evidence-led technical baseline for TD-P02. It separates source obse
 
 These consolidated records cover the initial P02 pass. They do not imply that every tracked file or acceptance criterion has been investigated. Path groups and explicit gaps are recorded in the manifest and progress log. Do not treat this partial baseline as a release or security certification.
 
-The findings register contains 16 findings. The acceptance checklist links the current evidence and identifies open criteria for the final report.
+The findings register contains 17 findings. The acceptance checklist links the current evidence and identifies open criteria for the final report.
 
 ## Scope decisions
 
