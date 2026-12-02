@@ -44,7 +44,22 @@ The main ceremony shape is similar: WebAuthn requires user verification, challen
 - Compare Worker/Node recovery and invite state machines line by line; existing tests are not a complete state-machine proof.
 - Audit session invalidation on user disable, credential revocation and mobile sign-out across all clients.
 - Verify passkey/public-key database schema evolution and authenticator compatibility from the locked library version.
-- Current installed dependency and live authentication paths were not available in this environment, so several auth integration tests could not load.
+- The initial suite could not load several tests because the WebAuthn dependency was absent. The resumed suite loaded all tests, while local socket permissions still blocked the Node HTTP auth checks.
+
+## Lifecycle transitions and recovery
+
+| Flow | Worker state changes | Node comparison |
+|---|---|---|
+| Email sign-up verification | Consumes the verification token, activates the pending account and then inserts a 15-minute enrollment grant using separate D1 calls. | Applies the equivalent changes to a single file state and replaces the file. |
+| New-account email invite | Verifies the invite and checks recipient availability. Creates the account, inserts an enrollment grant and then removes the original invite in separate calls. | Builds one replacement state with the account, grant and consumed invite. Worker interruption handling for this sequence remains unverified. |
+| Passkey recovery | Consumes the email recovery link and separately creates a recovery enrollment grant. Successful passkey registration batches the replacement credential, removal of old credentials and sessions, cleanup of recovery grants, and creation of a new session. | Applies credential and grant changes to one file state and invalidates the recovered user’s old in-memory sessions. Existing socket-based tests assert old-session rejection after recovery. |
+| Credential revocation and logout | Revocation rechecks for another passkey in the delete query and then removes associated session rows. Session lookup requires a surviving credential. Logout deletes its session and associated device registrations and queued notifications in a batch. | Last-passkey protection and targeted in-memory revocation are implemented. Node does not mount the mobile or monitor paths. |
+
+### F-18. Interrupted email verification can consume the link before enrollment is saved
+
+An in-process Worker request used an in-memory D1 stand-in and a synthetic verification link. The stand-in completed token consumption and account activation, then injected failure at the enrollment grant write. The first request returned 500 and the retry returned 400. The simulated account was already active and no grant was returned. The signup path rejects a new signup for an email already attached to an active account. The separate recovery flow is a possible way forward if mail delivery and D1 are healthy. That recovery was not exercised in this check.
+
+This is a failure recovery gap constrained to a partial write in the Worker sequence. No live account, email, or D1 service was used. The existing `node --test test/mobile-auth.test.mjs` check passed. It covers the separate one-time mobile handoff. [Findings register](TECHNICAL_FINDINGS.json)
 
 ## Native session fallback note
 

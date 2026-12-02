@@ -56,6 +56,7 @@ The register separates severity from confidence. The review below checks scope, 
 | F-01 | S2 | Missing dependencies and local permission errors explain the incomplete verification. Historical successes concern separately recorded environments. Retain the release verification gap without attributing failures to product code. |
 | F-03 | S2 | The data transfer is an intentional gated source path. Check enablement, privacy and allowed use before activation. |
 | F-06 | S2 | Reviewed route lacks an application quota. External edge limits were unavailable. Do not infer successful abuse. |
+| F-18 | S2 | Interrupted Worker signup verification consumed the original link and activated the account before an injected grant write failure. The separate recovery route and live D1 were not exercised. |
 | F-13 | S2 | Reachable financial detail views omit masking in source. Device and spoken behaviour remain unverified. This is a local privacy control gap. |
 | F-02 | S3 | The missing composite relationship is visible in the schema. No active fact insert or cross-account exposure was established. |
 | F-05 | S3 | Primary-host cookie scope explains the fallback limitation under the checked client contract. Mirror deployment behaviour was not observed. |

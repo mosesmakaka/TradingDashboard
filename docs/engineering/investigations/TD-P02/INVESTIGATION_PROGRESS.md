@@ -83,6 +83,8 @@ No live provider, paid AI, production database or deployment path was invoked. T
 
 ## Latest continuation checkpoint
 
+Traced account lifecycle transitions and recorded F-18. A synthetic Worker signup check reproduced an interrupted enrollment grant write and retry failure. The existing mobile handoff test passed. TD-P01 remains 15 of 15 criteria reviewed with verification incomplete. TD-P02 remains 37 reviewed, six partial and one pending. [Authentication audit](AUTHENTICATION_AUDIT.md) · [TD-P01 scorecard](../../../agent/TD-P01_PROGRESS.md)
+
 Added the [TD-P01 scorecard](../../../agent/TD-P01_PROGRESS.md) and reconciled the mission registry. Three new synthetic P02 cases matched independent hand calculations for risk sizing, fee rounding and sell inventory, and partial order book fill. P02 counts remain 37 reviewed, six partial and one pending. [Financial audit](FINANCIAL_AND_MARKET_AUDIT.md)
 
 Mapped principal outbound integrations and their data boundaries. A synthetic APNs transport failure reproduced a batch interruption (F-17). No APNs or other live service was called for the audit. [Outbound integrations](OUTBOUND_INTEGRATIONS.md)

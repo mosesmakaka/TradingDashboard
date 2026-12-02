@@ -365,5 +365,34 @@
       "Production APNs enablement and queue health were not verified.",
       "No notification was sent."
     ]
+  },
+  {
+    "finding_id": "F-18",
+    "title": "Interrupted Worker signup can activate an account before its enrollment grant is saved",
+    "subsystem": "Account enrollment reliability",
+    "severity": "S2",
+    "confidence": "high",
+    "evidence_classification": "VERIFIED-STATIC + VERIFIED-RUNTIME (Worker Request and simulated storage failure)",
+    "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
+    "source_references": [
+      "worker.mjs:390-392",
+      "worker.mjs:415-427",
+      "worker.mjs:446-480",
+      "server.js:494-511"
+    ],
+    "observed_behavior": "Separate Worker writes consume the link and activate the account before saving an enrollment grant. Injected failure at the grant insert returned 500, and retrying the same link returned 400.",
+    "expected_behavior": "After a transient storage failure the user should be able to resume verified enrollment, or the prior transition should roll back.",
+    "impact": {
+      "financial": null,
+      "security": null,
+      "operational": "An interrupted enrollment requires a separate recovery or support path.",
+      "user": "The original sign-up link cannot resume enrollment after this failure."
+    },
+    "verification_status": "Synthetic Request exercised the real Worker handler with a D1 stand-in. The mobile handoff test separately passed.",
+    "recommended_mission": "Scoped account lifecycle reliability correction and D1 failure-path verification",
+    "limitations": [
+      "The failure was injected locally. Production frequency is unknown.",
+      "The separate recovery route may restore access. Its end-to-end operation was not exercised."
+    ]
   }
 ]
