@@ -394,5 +394,36 @@
       "The failure was injected locally. Production frequency is unknown.",
       "The separate recovery route may restore access. Its end-to-end operation was not exercised."
     ]
+  },
+  {
+    "finding_id": "F-19",
+    "title": "Web value history can present a stale mark as complete snapshot coverage",
+    "subsystem": "Historical valuation and quote provenance",
+    "severity": "S2",
+    "confidence": "high",
+    "evidence_classification": "VERIFIED-STATIC + VERIFIED-RUNTIME (synthetic calculation and iPhone adapter VM)",
+    "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
+    "source_references": [
+      "public/js/calc.js:139-157",
+      "public/js/calc.js:160-187",
+      "public/js/app.js:321-347",
+      "src/overview.jsx:70",
+      "ios/ZiidiAssist/DashboardAdapter.js",
+      "scripts/performance-ledger.js:145-166"
+    ],
+    "observed_behavior": "With a January 2 provider snapshot whose holding quote was observed January 1, the web value series produced KES 120. Web daily comparisons and the native adapter returned a gap. The historical ledger withheld a return because endpoint quotes were missing.",
+    "expected_behavior": "History views should use a consistent session freshness policy or explicitly identify carried marks and explain why coverage differs.",
+    "impact": {
+      "financial": "Historical values may appear complete using an earlier quote and are not directly comparable with date-validated reports.",
+      "security": null,
+      "operational": null,
+      "user": "A session may show a numeric share value on one screen and missing coverage on another."
+    },
+    "verification_status": "Synthetic inputs exercised the real JavaScript functions, native JavaScript adapter and performance ledger.",
+    "recommended_mission": "Scoped financial data provenance and cross-platform history correction",
+    "limitations": [
+      "Browser chart and iPhone rendering were not exercised.",
+      "No live account or market provider was accessed."
+    ]
   }
 ]

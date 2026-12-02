@@ -28,6 +28,7 @@ This is the evidence-led technical baseline for TD-P02. It separates source obse
 - [Account data lifecycle](ACCOUNT_DATA_LIFECYCLE.md)
 - [Database and tenant audit](DATABASE_AND_TENANT_AUDIT.md)
 - [Supply chain, licensing and release audit](SUPPLY_CHAIN_AND_RELEASE_AUDIT.md)
+- [Cross-platform consistency](CROSS_PLATFORM_CONSISTENCY.md)
 - [Financial and market audit](FINANCIAL_AND_MARKET_AUDIT.md)
 - [Quantitative methodology audit](QUANTITATIVE_VALIDATION.md)
 - [Security, privacy, supply chain and operations](QUALITY_AND_OPERATIONS_AUDIT.md)
@@ -44,7 +45,7 @@ This is the evidence-led technical baseline for TD-P02. It separates source obse
 
 These consolidated records cover the initial P02 pass. They do not imply that every tracked file or acceptance criterion has been investigated. Path groups and explicit gaps are recorded in the manifest and progress log. Do not treat this partial baseline as a release or security certification.
 
-The findings register contains 18 findings. The acceptance checklist links the current evidence and identifies open criteria for the final report.
+The findings register contains 19 findings. The acceptance checklist links the current evidence and identifies open criteria for the final report.
 
 ## Scope decisions
 

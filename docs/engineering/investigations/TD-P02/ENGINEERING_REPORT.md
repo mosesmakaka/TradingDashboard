@@ -26,6 +26,8 @@ Core portfolio calculations have bounded runtime evidence. Connected iOS, trade 
 
 Synthetic checks matched average cost, realized gain and a Modified Dietz example with a weighted withdrawal. An old end quote correctly blocked a period return. The web and native JavaScript paths diverged on percentage-only market moves (F-12). Reimporting a previously classified receipt produced a simulated 40% return where the corrected external-deposit classification gave 0% (F-15). These checks cover selected inputs. Corporate actions, date conventions and broader cross-platform differences need additional cases. [Financial audit](FINANCIAL_AND_MARKET_AUDIT.md) · [Quantitative validation](QUANTITATIVE_VALIDATION.md) · [Account lifecycle](ACCOUNT_DATA_LIFECYCLE.md)
 
+The [cross-platform contract review](CROSS_PLATFORM_CONSISTENCY.md) compares the scopes and documents F-19, where a stale quote appears in the main web value history while the other report paths leave a gap.
+
 ## 7. Infrastructure and market data
 
 The checked configs define two Workers, separate D1 bindings and 385–386 scheduled invocations per day. Mansa and RapidAPI adapters preserve quote provenance and use shared cache within their own scope. The modelled usage tiers are hypothetical. Live data freshness, provider rights, billing and applied migrations remain unverified. [Market audit](FINANCIAL_AND_MARKET_AUDIT.md) · [Scheduled operations](SCHEDULED_OPERATIONS_AUDIT.md) · [Resource and cost baseline](RESOURCE_AND_COST_BASELINE.md)
@@ -56,6 +58,7 @@ The register separates severity from confidence. The review below checks scope, 
 | F-01 | S2 | Missing dependencies and local permission errors explain the incomplete verification. Historical successes concern separately recorded environments. Retain the release verification gap without attributing failures to product code. |
 | F-03 | S2 | The data transfer is an intentional gated source path. Check enablement, privacy and allowed use before activation. |
 | F-06 | S2 | Reviewed route lacks an application quota. External edge limits were unavailable. Do not infer successful abuse. |
+| F-19 | S2 | The web value chart accepts a stale dated mark while daily comparisons, iPhone replay and period reporting show a gap under the same synthetic input. |
 | F-18 | S2 | Interrupted Worker signup verification consumed the original link and activated the account before an injected grant write failure. The separate recovery route and live D1 were not exercised. |
 | F-13 | S2 | Reachable financial detail views omit masking in source. Device and spoken behaviour remain unverified. This is a local privacy control gap. |
 | F-02 | S3 | The missing composite relationship is visible in the schema. No active fact insert or cross-account exposure was established. |

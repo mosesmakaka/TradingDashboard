@@ -2,20 +2,20 @@
 
 ## 44-item progress report
 
-**37 reviewed · 6 partial · 1 pending.** This founder-facing view is separate from the directive's 46 detailed criteria. An item is reviewed when its requested assessment has evidence at the documented depth. This checkpoint moved component dependency mapping and engineering maturity from partial to reviewed.
+**38 reviewed · 5 partial · 1 pending.** This founder-facing view is separate from the directive's 46 detailed criteria. An item is reviewed when its requested assessment has evidence at the documented depth. The principal web and iPhone contracts are now reviewed. Platform runtime acceptance remains open.
 
 | Area | Reviewed | Partial | Pending |
 |---|---:|---:|---:|
 | Repository and environment | 4 | 1 | 0 |
-| Architecture and applications | 4 | 2 | 0 |
+| Architecture and applications | 5 | 1 | 0 |
 | Backend and data | 6 | 0 | 0 |
 | Financial and scientific integrity | 4 | 1 | 0 |
 | Security and privacy | 5 | 0 | 0 |
 | Verification and reliability | 6 | 2 | 0 |
 | Synthesis and handover | 8 | 0 | 1 |
-| **Total** | **37** | **6** | **1** |
+| **Total** | **38** | **5** | **1** |
 
-Partial items are deep high-risk source review, end-to-end feature traces, cross-platform consistency, independent checks of critical calculations, product experience and accessibility. Permanent project record reconciliation at P02 closeout is pending. [Acceptance checklist](ACCEPTANCE_CHECKLIST.md)
+Partial items are deep high-risk source review, end-to-end feature traces, independent checks of critical calculations, product experience and accessibility. Permanent project record reconciliation at P02 closeout is pending. [Acceptance checklist](ACCEPTANCE_CHECKLIST.md)
 
 ## Current status
 
@@ -82,6 +82,8 @@ No live provider, paid AI, production database or deployment path was invoked. T
 9. Update permanent current-state and next-mission records only after final P02 synthesis.
 
 ## Latest continuation checkpoint
+
+Completed the principal cross-platform contract assessment. F-19 reproduces a stale observation in the web history calculation that the comparison and performance paths reject. Twenty focused checks passed. TD-P01 remains 15 of 15 reviewed with baseline verification incomplete. TD-P02 is 38 reviewed, five partial and one pending. [Cross-platform audit](CROSS_PLATFORM_CONSISTENCY.md)
 
 Traced account lifecycle transitions and recorded F-18. A synthetic Worker signup check reproduced an interrupted enrollment grant write and retry failure. The existing mobile handoff test passed. TD-P01 remains 15 of 15 criteria reviewed with verification incomplete. TD-P02 remains 37 reviewed, six partial and one pending. [Authentication audit](AUTHENTICATION_AUDIT.md) · [TD-P01 scorecard](../../../agent/TD-P01_PROGRESS.md)
 
