@@ -9,6 +9,7 @@ This is the evidence-led technical baseline for TD-P02. It separates source obse
 ## Deliverables
 
 - [Environment and repository baseline](ENVIRONMENT_BASELINE.md)
+- [Engineering maturity assessment](ENGINEERING_MATURITY.md)
 - [Founder engineering report](ENGINEERING_REPORT.md)
 - [Acceptance checklist](ACCEPTANCE_CHECKLIST.md)
 - [Coverage manifest](COVERAGE_MANIFEST.json)

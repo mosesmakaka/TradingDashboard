@@ -1,5 +1,22 @@
 # Investigation Progress and Verification Ledger
 
+## 44-item progress report
+
+**37 reviewed · 6 partial · 1 pending.** This founder-facing view is separate from the directive's 46 detailed criteria. An item is reviewed when its requested assessment has evidence at the documented depth. This checkpoint moved component dependency mapping and engineering maturity from partial to reviewed.
+
+| Area | Reviewed | Partial | Pending |
+|---|---:|---:|---:|
+| Repository and environment | 4 | 1 | 0 |
+| Architecture and applications | 4 | 2 | 0 |
+| Backend and data | 6 | 0 | 0 |
+| Financial and scientific integrity | 4 | 1 | 0 |
+| Security and privacy | 5 | 0 | 0 |
+| Verification and reliability | 6 | 2 | 0 |
+| Synthesis and handover | 8 | 0 | 1 |
+| **Total** | **37** | **6** | **1** |
+
+Partial items are deep high-risk source review, end-to-end feature traces, cross-platform consistency, independent checks of critical calculations, product experience and accessibility. Permanent project record reconciliation at P02 closeout is pending. [Acceptance checklist](ACCEPTANCE_CHECKLIST.md)
+
 ## Current status
 
 **PARTIALLY COMPLETE.** The repository identity, P01 status, major execution environments, representative high-risk source paths, initial findings and P03 questions are recorded. The P02 acceptance criteria require substantially more coverage; this checkpoint is not a completion claim.

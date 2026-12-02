@@ -82,12 +82,25 @@ Authenticated `POST /api/insights` → app-meta free-plan enable marker plus Wor
 - React 19 is used for the overview island; the wider shell remains plain JS/CSS/HTML.
 - `scripts/ai-adapter.js` supplies hosted-provider adapters for `scripts/briefing-engine.js`; source search did not establish that it is connected to user-facing portfolio insights. That portfolio route uses Workers AI directly.
 
+### Component dependency map
+
+| Starting point | Source dependencies | Runtime boundary |
+|---|---|---|
+| Browser dashboard | `index.html` loads shared `calc.js` and `market-history.js`, the overview bundle and `app.js`. esbuild packages `src/overview.jsx` with React and React DOM. | Relative account endpoints target whichever app backend serves the page. The service worker retains the generic offline shell. |
+| iPhone app and widget | The Xcode app resources include `DashboardAdapter.js`, the same two shared calculation files and sample data. `Dashboard.swift` evaluates the JavaScript resources. The app embeds the widget and shares selected quotes through App Group storage. | `Connection.swift` targets the private app Worker. `CentralResearchAPI.swift` targets a separate public origin. |
+| Main Worker and Node | Both import `@simplewebauthn/server`, market-data, document desk, document storage, research shell, M-Pesa import and performance ledger modules. | Worker adapts D1 and static assets. Node adapts file persistence, in-memory sessions and its local market cache. The mobile handoff, order monitor and Workers AI account assistant are Worker paths. |
+| Portfolio and report logic | Research imports `calc.js`, `money.js` and the market session helpers. The performance ledger imports `money.js` and the market session helpers, and implements its own event and return model. | Shared code describes comparable positions. Performance ledger outputs are a distinct reporting contract. F-12 shows why shared code alone cannot establish client parity. |
+| Central Intelligence | Its Worker imports collection, indicators, publisher, analysis, feeds, questions, logos and model team modules. It reuses the repository’s market-data, market-history and issuer collector code. | An independent D1 binding stores its edition and history. Main Worker alert sync reads its public inbox. |
+| Optional research modules | The public document indexer imports the vector adapter. The hosted briefing engine imports the AI adapter. The insight growth modules assemble catalogue, accuracy and freshness components. | Adapter and fixture coverage exists. Searches found no direct app or Worker entry point for these standalone engines. |
+
+The map covers principal runtime and build dependencies. The [supply chain audit](SUPPLY_CHAIN_AND_RELEASE_AUDIT.md) records package metadata. The [outbound inventory](OUTBOUND_INTEGRATIONS.md) traces provider boundaries.
+
 ## Runtime classification
 
 | Component | Source evidence | Runtime/deployment evidence |
 |---|---|---|
 | iOS application + widget | Project/scheme/source files | Historical release docs; current build not established |
-| Browser PWA | public source, manifest, service worker, build config | Prior browser CI run documented; not rerun here |
+| Browser PWA | public source, manifest, service worker, build config | Historical CI pass documented. Five current browser cases stopped at launch. |
 | Node server | `server.js`, shared modules | Local server runtime not started in this investigation |
 | Main Worker + D1 | `worker.mjs`, `wrangler.toml`, migrations | Prior Wrangler dry-run documented; deployed resources/current bindings not checked |
 | Central Intelligence Worker + D1 | separate source/config | Prior production rollout described in history; current deployment revision not checked |

@@ -92,6 +92,8 @@ The current deployment, applied migrations, account billing, data entitlements, 
 
 Prioritise F-15 in a scoped financial correction mission. Verify the current iPhone privacy mode and release path, including the additional details in F-13. Complete the remaining API consumer, financial and deployment evidence before making release claims. Confirm privacy, attribution and cost controls before activating optional inference or private uploads. [Findings register](TECHNICAL_FINDINGS.json) · [Acceptance checklist](ACCEPTANCE_CHECKLIST.md)
 
+The [engineering maturity assessment](ENGINEERING_MATURITY.md) rates 21 dimensions using an evidence rubric. The [44-item progress report](INVESTIGATION_PROGRESS.md) tracks founder-facing review progress.
+
 ## 18. Mission status
 
 **PARTIALLY COMPLETE.** The current report and severity review establish a usable checkpoint. Material acceptance gaps and the final permanent engineering record updates remain open. [Acceptance checklist](ACCEPTANCE_CHECKLIST.md)

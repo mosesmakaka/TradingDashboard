@@ -26,6 +26,8 @@ TradingDashboard is an NSE portfolio and market-research product. Its strategic 
 
 ## Records and handoff
 
+- Give the founder a progress report at each checkpoint. For TD-P02, report reviewed, partial and pending items against the 44-item view. Include what changed, verification results or blockers, and the published checkpoint when available.
+
 - Update `docs/IMPLEMENTATION_STATUS.md` and the relevant product, design, architecture, API, methodology or decision record for significant work. Keep `docs/agent/CURRENT_STATE.md`, `IMPLEMENTATION_LOG.md` and `NEXT_MISSION.md` current across missions.
 - Do not create duplicate sources of truth. Mark proposals, experiments, integrated features and verified/production capabilities distinctly.
 - Before handoff, record unresolved failures, environmental blockers and the next executable step.

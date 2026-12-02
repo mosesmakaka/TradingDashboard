@@ -7,7 +7,7 @@ Source revision: `dc58a8582c053c630cd1f79a3b29b7f8d640e71c`. **Mission status: P
 | 1–3. Repository identity, P01 status, environment | Recorded | [Environment baseline](ENVIRONMENT_BASELINE.md) and [evidence reconciliation](EVIDENCE_RECONCILIATION.md). |
 | 4. Tracked paths | Recorded by group | [Coverage manifest](COVERAGE_MANIFEST.json). The 314 paths include tracked generated output. Individual inspection depth varies. |
 | 5. High risk components | Partial | Auth, money, storage and data paths were sampled. Complete route state transitions and deeper financial cases remain open. |
-| 6–8. Targets, architecture and dependencies | Recorded for main flows | [Architecture](SYSTEM_ARCHITECTURE.md) and [native target map](NATIVE_SOURCE_MEMBERSHIP_AND_WIRING.md). Full adapter/dependency reachability remains open. |
+| 6–8. Targets, architecture and dependencies | Recorded for main flows | [Architecture and component dependency map](SYSTEM_ARCHITECTURE.md) and [native target map](NATIVE_SOURCE_MEMBERSHIP_AND_WIRING.md). Optional deployment bindings remain unverified. |
 | 9–10. End-to-end traces and maturity ratings | Partial | [Feature reality matrix](FEATURE_REALITY_MATRIX.md) and [test audit](TEST_QUALITY_AUDIT.md). Several user flows have static evidence only. |
 | 11–12. Native and web architecture | Recorded for main flows | [Native audit](NATIVE_APPLICATION_AUDIT.md) and [web audit](WEB_APPLICATION_AUDIT.md). Runtime review remains under criteria 30 and 36. |
 | 13–14. Backend and Cloudflare | Recorded for source and configuration | [Architecture](SYSTEM_ARCHITECTURE.md) and [scheduled operations](SCHEDULED_OPERATIONS_AUDIT.md). Live deployment, applied migrations and billing are unverified. |
