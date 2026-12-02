@@ -38,7 +38,7 @@ Source shows account-scoped session and credential checks, hashed tokens and bou
 
 ## 9. Native and web applications
 
-The iPhone and widget targets are explicit. The app builds from 31 of 47 Swift files under its app directory. The web supplies navigation landmarks, keyboard controls and a privacy dialog. Several reachable native views bypass financial masking. Current Xcode installation and end-to-end VoiceOver evidence remain unavailable, and all five browser cases stopped at launch. [Native source map](NATIVE_SOURCE_MEMBERSHIP_AND_WIRING.md) · [Web audit](WEB_APPLICATION_AUDIT.md) · [Accessibility review](ACCESSIBILITY_AND_PRIVACY_REVIEW.md)
+The iPhone and widget targets are explicit. The app builds from 31 of 47 Swift files under its app directory. The web supplies navigation landmarks, keyboard controls and a privacy dialog. Several reachable native views bypass financial masking. F-20 records a welcome-screen recovery gap after account restoration fails. Current Xcode installation and end-to-end VoiceOver evidence remain unavailable, and all five browser cases stopped at launch. [Native source map](NATIVE_SOURCE_MEMBERSHIP_AND_WIRING.md) · [Web audit](WEB_APPLICATION_AUDIT.md) · [Accessibility review](ACCESSIBILITY_AND_PRIVACY_REVIEW.md)
 
 ## 10. AI and behavioural intelligence
 
@@ -59,6 +59,7 @@ The register separates severity from confidence. The review below checks scope, 
 | F-03 | S2 | The data transfer is an intentional gated source path. Check enablement, privacy and allowed use before activation. |
 | F-06 | S2 | Reviewed route lacks an application quota. External edge limits were unavailable. Do not infer successful abuse. |
 | F-19 | S2 | The web value chart accepts a stale dated mark while daily comparisons, iPhone replay and period reporting show a gap under the same synthetic input. |
+| F-20 | S3 | Source tracing shows that when connected-account restoration fails, the dashboard-free welcome screen's retry has no visible result and the Account reload control is unreachable. Device behavior was not exercised. |
 | F-18 | S2 | Interrupted Worker signup verification consumed the original link and activated the account before an injected grant write failure. The separate recovery route and live D1 were not exercised. |
 | F-13 | S2 | Reachable financial detail views omit masking in source. Device and spoken behaviour remain unverified. This is a local privacy control gap. |
 | F-02 | S3 | The missing composite relationship is visible in the schema. No active fact insert or cross-account exposure was established. |

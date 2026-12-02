@@ -84,7 +84,7 @@ No live provider, paid AI, production database or deployment path was invoked. T
 
 ## Latest continuation checkpoint
 
-Completed a source-level product-experience assessment of iPhone first launch, session restoration and failure recovery, empty states, refresh and sign-out. When account restoration fails, the dashboard-free welcome state has no visible refresh result or route to Account. TD-P01 remains 15 of 15 reviewed with baseline verification incomplete. TD-P02 is 39 reviewed, four partial and one pending. Accessibility and all device/runtime acceptance remain open. [Accessibility and product-experience review](ACCESSIBILITY_AND_PRIVACY_REVIEW.md)
+Completed a source-level product-experience assessment of iPhone first launch, session restoration and failure recovery, empty states, refresh and sign-out. F-20 records that failed account restoration leaves the dashboard-free welcome state without a visible retry result or route to Account. TD-P01 remains 15 of 15 reviewed with baseline verification incomplete. TD-P02 is 39 reviewed, four partial and one pending. Accessibility and all device/runtime acceptance remain open. [Accessibility and product-experience review](ACCESSIBILITY_AND_PRIVACY_REVIEW.md)
 
 Completed the principal cross-platform contract assessment. F-19 reproduces a stale observation in the web history calculation that the comparison and performance paths reject. Twenty focused checks passed. TD-P01 remains 15 of 15 reviewed with baseline verification incomplete. TD-P02 is 38 reviewed, five partial and one pending. [Cross-platform audit](CROSS_PLATFORM_CONSISTENCY.md)
 

@@ -425,5 +425,35 @@
       "Browser chart and iPhone rendering were not exercised.",
       "No live account or market provider was accessed."
     ]
+  },
+  {
+    "finding_id": "F-20",
+    "title": "Failed account restoration leaves the iPhone welcome screen without an effective retry path",
+    "subsystem": "Native account recovery experience",
+    "severity": "S3",
+    "confidence": "high",
+    "evidence_classification": "VERIFIED-STATIC",
+    "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
+    "source_references": [
+      "ios/ZiidiAssist/DashboardHome.swift:51-69",
+      "ios/ZiidiAssist/DashboardHome.swift:82-95",
+      "ios/ZiidiAssist/DashboardHome.swift:145-148",
+      "ios/ZiidiAssist/Connection.swift:198-220",
+      "ios/ZiidiAssist/Connection.swift:222-243"
+    ],
+    "observed_behavior": "If a saved account cookie is valid but the portfolio reload fails, the account remains connected while the dashboard is nil. The root then shows the welcome screen and an initial alert. Its Refresh my portfolio action calls refreshDashboard, which records refreshStatus, but the welcome view does not render that status. The Account sheet is reachable from dashboard toolbars, which are absent while the dashboard is nil. The welcome state therefore has no visible refresh result and no route to the separate Account reload control.",
+    "expected_behavior": "A user whose account cannot be restored should be able to retry and see the outcome, or clearly continue with an available account recovery path.",
+    "impact": {
+      "financial": null,
+      "security": null,
+      "operational": "A transient network outage can leave the connected account unavailable until the user finds another way to restart or recover it.",
+      "user": "The welcome screen's refresh action gives no visible result after the initial error alert, and the separate account reload control cannot be opened from this state."
+    },
+    "verification_status": "Confirmed by tracing the account restore, dashboard conditional rendering, welcome action and refresh-status presentation in source.",
+    "recommended_mission": "Scoped iPhone account recovery and offline-state usability correction",
+    "limitations": [
+      "No device or simulated-network interaction was performed.",
+      "The user can still continue to local or synthetic sample experiences; server-side account state is unchanged by this UI observation."
+    ]
   }
 ]
