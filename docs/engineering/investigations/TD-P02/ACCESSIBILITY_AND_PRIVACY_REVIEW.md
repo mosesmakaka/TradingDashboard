@@ -2,6 +2,22 @@
 
 This review covers the dashboard, account controls, and selected financial detail screens at the TD-P02 revision. The source observations below are distinct from the browser launch result.
 
+## Native product-state and recovery review
+
+The following user journeys were traced across `DashboardHome`, `AccountConnection`, and the destination screens. This is a source-level assessment of the primary path, not device usability acceptance.
+
+| State or journey | Source behavior | Product assessment and remaining evidence |
+|---|---|---|
+| First launch and returning local user | Startup attempts Keychain session restoration. If no valid account session is found, the app opens an existing on-device personal ledger when present; otherwise the welcome edition offers a private local portfolio, market edition, or synthetic sample. | Clear paths distinguish private local data from sample data. Confirm first-launch order and copy with VoiceOver and Dynamic Type on device. |
+| Restored connected account | A valid unexpired cookie is restored and portfolio plus prices are fetched before the dashboard tabs render. An expired server session resets account state and posts a sign-in notice. | State transitions and expiry recovery are explicit in source. No saved dashboard snapshot is loaded offline, so a failed restoration does not preserve the last connected dashboard. |
+| Keychain unavailable while device is locked | Restoration sets an unlock notice and returns without marking the account connected or loading a dashboard. The welcome choices then remain available. | The user can continue into local or sample paths. The source does not expose a dedicated retry after unlocking; relaunch behavior and the timing of the notice need device confirmation. |
+| Network failure during account restoration | The account remains marked connected, the dashboard stays absent, and the app posts “Could not reach your account. Try refreshing.” The welcome screen offers “Refresh my portfolio,” which calls `refreshDashboard`. That method stores a refresh status, but the welcome view does not display `refreshStatus`. The Account sheet has a separate reload control, but its toolbar opener is only present with the loaded dashboard. | The dashboard-free welcome state has no visible refresh result and no route to the Account sheet. This is a source-confirmed recovery-flow weakness, not a runtime observation. |
+| Quote refresh with a loaded dashboard | Today, Portfolio, Market and Records expose pull-to-refresh; Today also has “Refresh Today,” and Account has saved-portfolio and latest-quote actions. The account model reports the saved session date or “Quote refresh unavailable. Showing saved data.” | The loaded dashboard has repeatable refresh controls and dated status. The quote-refresh status does not distinguish an old saved quote from a current one in its text; actual provider freshness remains outside this UI review. |
+| Empty and filtered collections | Market offers “Browse instruments” when the watchlist is empty. Records, performance journal, replay, and research views provide specific empty or no-match messages. | Most inspected empty states explain the condition or a next action. Labels, focus order and spoken announcements still need device inspection. |
+| Sign out | The account screen requests logout and clears the local session/dashboard; on request failure it still clears local account state before surfacing the error. | The source provides a clear local exit path. Server-side revocation outcome under failure is covered separately in the authentication audit; UI confirmation and re-entry need device acceptance. |
+
+The source review is sufficient to assess the primary product flow and its recovery affordances. It does not establish visual polish, discoverability, animation quality, accessibility, network behavior, or user comprehension on a running build. The dashboard-free restoration-failure state has no user-visible refresh outcome or Account route, a concrete recovery gap to carry into product follow-up.
+
 | Area | Source observations | Verification still needed |
 |---|---|---|
 | Web navigation and focus | The dashboard has a skip link, named regions, keyboard shortcuts, and focus styles. The command dialog focuses its search field on open and moves focus to the selected control for explicit actions. The event handler updates the More button’s expanded state on close. | Keyboard traversal, dialog dismissal and focus return from each opener, mobile layout and screen-reader announcements. |

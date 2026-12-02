@@ -2,7 +2,7 @@
 
 ## 44-item progress report
 
-**38 reviewed · 5 partial · 1 pending.** This founder-facing view is separate from the directive's 46 detailed criteria. An item is reviewed when its requested assessment has evidence at the documented depth. The principal web and iPhone contracts are now reviewed. Platform runtime acceptance remains open.
+**39 reviewed · 4 partial · 1 pending.** This founder-facing view is separate from the directive's 46 detailed criteria. An item is reviewed when its requested assessment has evidence at the documented depth. The principal web and iPhone contracts are now reviewed. Platform runtime acceptance remains open.
 
 | Area | Reviewed | Partial | Pending |
 |---|---:|---:|---:|
@@ -11,11 +11,11 @@
 | Backend and data | 6 | 0 | 0 |
 | Financial and scientific integrity | 4 | 1 | 0 |
 | Security and privacy | 5 | 0 | 0 |
-| Verification and reliability | 6 | 2 | 0 |
+| Verification and reliability | 7 | 1 | 0 |
 | Synthesis and handover | 8 | 0 | 1 |
-| **Total** | **38** | **5** | **1** |
+| **Total** | **39** | **4** | **1** |
 
-Partial items are deep high-risk source review, end-to-end feature traces, independent checks of critical calculations, product experience and accessibility. Permanent project record reconciliation at P02 closeout is pending. [Acceptance checklist](ACCEPTANCE_CHECKLIST.md)
+Partial items are deep high-risk source review, end-to-end feature traces, independent checks of critical calculations, and accessibility. Permanent project record reconciliation at P02 closeout is pending. [Acceptance checklist](ACCEPTANCE_CHECKLIST.md)
 
 ## Current status
 
@@ -58,6 +58,7 @@ Partial items are deep high-risk source review, end-to-end feature traces, indep
 | Native source membership and navigation wiring | Re-counted all Swift files, compared both Xcode source phases against app-tree files, enumerated root tabs and reachable navigation, and reclassified all `Services/` files as outside the built app target. | Static project/call-site search; no successful app build, simulator/device navigation or UI acceptance |
 | Native async lifecycle and quote freshness | Reviewed account-generation/session cancellation, concurrent reload ordering, polling lifecycle, view-owned async work, shared data actors and request bounds; added F-10 for an unstarted compiled quote polling routine. | Static call-site/source review; no strict-concurrency build, device lifecycle, offline, refresh-race or push-token exercise |
 | Scheduled operations and health | Mapped both Workers' configured cron jobs, central D1 lease/catch-up/retention logic, checked-in failure-recovery tests, and compared health endpoints with persisted job-freshness visibility. | Static configuration/source plus existing test inspection; no tests run in this pass and no live cron, account, provider, D1 or Cloudflare state observed |
+| Native first-launch, account-recovery and empty-state experience | Traced first launch, local ledger fallback, connected-session restoration/expiry, Keychain lock, network failure, quote refresh, empty collections and sign-out across the root view and account model; identified that the dashboard-free welcome state has neither a visible refresh result nor a route to the Account sheet. | Static source trace; primary product flow assessed, while device usability, accessibility, network conditions and actual refresh behavior remain unverified |
 
 ## Evidence conventions used
 
@@ -82,6 +83,8 @@ No live provider, paid AI, production database or deployment path was invoked. T
 9. Update permanent current-state and next-mission records only after final P02 synthesis.
 
 ## Latest continuation checkpoint
+
+Completed a source-level product-experience assessment of iPhone first launch, session restoration and failure recovery, empty states, refresh and sign-out. When account restoration fails, the dashboard-free welcome state has no visible refresh result or route to Account. TD-P01 remains 15 of 15 reviewed with baseline verification incomplete. TD-P02 is 39 reviewed, four partial and one pending. Accessibility and all device/runtime acceptance remain open. [Accessibility and product-experience review](ACCESSIBILITY_AND_PRIVACY_REVIEW.md)
 
 Completed the principal cross-platform contract assessment. F-19 reproduces a stale observation in the web history calculation that the comparison and performance paths reject. Twenty focused checks passed. TD-P01 remains 15 of 15 reviewed with baseline verification incomplete. TD-P02 is 38 reviewed, five partial and one pending. [Cross-platform audit](CROSS_PLATFORM_CONSISTENCY.md)
 
