@@ -2,20 +2,20 @@
 
 ## 44-item progress report
 
-**40 reviewed · 3 partial · 1 pending.** This founder-facing view is separate from the directive's 46 detailed criteria. An item is reviewed when its requested assessment has evidence at the documented depth. The principal web and iPhone contracts are now reviewed. Platform runtime acceptance remains open.
+**41 reviewed · 2 partial · 1 pending.** This founder-facing view is separate from the directive's 46 detailed criteria. An item is reviewed when its requested assessment has evidence at the documented depth. The principal web and iPhone contracts are now reviewed. Platform runtime acceptance remains open.
 
 | Area | Reviewed | Partial | Pending |
 |---|---:|---:|---:|
 | Repository and environment | 4 | 1 | 0 |
 | Architecture and applications | 5 | 1 | 0 |
 | Backend and data | 6 | 0 | 0 |
-| Financial and scientific integrity | 4 | 1 | 0 |
+| Financial and scientific integrity | 5 | 0 | 0 |
 | Security and privacy | 5 | 0 | 0 |
 | Verification and reliability | 8 | 0 | 0 |
 | Synthesis and handover | 8 | 0 | 1 |
-| **Total** | **40** | **3** | **1** |
+| **Total** | **41** | **2** | **1** |
 
-Partial items are deep high-risk source review, end-to-end feature traces, and independent checks of critical calculations. Permanent project record reconciliation at P02 closeout is pending. Accessibility has a source-level assessment; device, browser and assistive-technology acceptance remain unverified. [Acceptance checklist](ACCEPTANCE_CHECKLIST.md)
+Partial items are deep high-risk source review and end-to-end feature traces. Permanent project record reconciliation at P02 closeout is pending. Critical calculation spot-checks and accessibility source assessment are recorded, while device, browser and assistive-technology acceptance remain unverified. [Acceptance checklist](ACCEPTANCE_CHECKLIST.md)
 
 ## Current status
 
@@ -59,7 +59,7 @@ Partial items are deep high-risk source review, end-to-end feature traces, and i
 | Native async lifecycle and quote freshness | Reviewed account-generation/session cancellation, concurrent reload ordering, polling lifecycle, view-owned async work, shared data actors and request bounds; added F-10 for an unstarted compiled quote polling routine. | Static call-site/source review; no strict-concurrency build, device lifecycle, offline, refresh-race or push-token exercise |
 | Scheduled operations and health | Mapped both Workers' configured cron jobs, central D1 lease/catch-up/retention logic, checked-in failure-recovery tests, and compared health endpoints with persisted job-freshness visibility. | Static configuration/source plus existing test inspection; no tests run in this pass and no live cron, account, provider, D1 or Cloudflare state observed |
 | Native first-launch, account-recovery and empty-state experience | Traced first launch, local ledger fallback, connected-session restoration/expiry, Keychain lock, network failure, quote refresh, empty collections and sign-out across the root view and account model; identified that the dashboard-free welcome state has neither a visible refresh result nor a route to the Account sheet. | Static source trace; primary product flow assessed, while device usability, accessibility, network conditions and actual refresh behavior remain unverified |
-| Ledger split and dividend spot-checks | Exercised explicit 3:2 split and midpoint dividend inputs against the performance ledger, then matched endpoint values and period returns to independent hand arithmetic. | One-off synthetic Node invocation; these cases do not establish dividend eligibility, fractional entitlements, history adjustment or deployed accounting behavior |
+| Ledger split, dividend and date-boundary spot-checks | Exercised a 3:2 split, midpoint dividend and external cash flows on the first and last reporting dates against the performance ledger, then matched endpoint values and period returns to independent hand arithmetic. | One-off synthetic Node invocation; these cases do not establish issuer eligibility, fractional entitlements, history adjustment or deployed accounting behavior |
 
 ## Evidence conventions used
 
@@ -88,6 +88,8 @@ No live provider, paid AI, production database or deployment path was invoked. T
 Completed a source-level product-experience assessment of iPhone first launch, session restoration and failure recovery, empty states, refresh and sign-out. F-20 records that failed account restoration leaves the dashboard-free welcome state without a visible retry result or route to Account. TD-P01 remains 15 of 15 reviewed with baseline verification incomplete. TD-P02 is 39 reviewed, four partial and one pending. Accessibility and all device/runtime acceptance remain open. [Accessibility and product-experience review](ACCESSIBILITY_AND_PRIVACY_REVIEW.md)
 
 Completed the source-level accessibility assessment across principal browser and iPhone interaction surfaces, including custom charts, privacy controls, forms and upload status. F-13 remains confirmed in source. Device, browser, VoiceOver and keyboard acceptance remain unverified. TD-P01 remains 15 of 15 reviewed. TD-P02 is 40 reviewed, three partial and one pending. [Accessibility review and verification result](ACCESSIBILITY_AND_PRIVACY_REVIEW.md)
+
+Completed the targeted independent-check assessment for core accessible calculations. Three additional boundary scenarios for split equity, dividend return and first-/last-date external flows matched hand arithmetic. Broader quantitative methodology, market-data assumptions and device acceptance remain outside that calculation check. TD-P01 remains 15 of 15 reviewed with verification incomplete. TD-P02 is 41 reviewed, two partial and one pending. [Financial and market audit](FINANCIAL_AND_MARKET_AUDIT.md)
 
 Added two independent synthetic spot-checks of the performance ledger's whole-share split and dividend treatment. The arithmetic matched, while issuer eligibility, fractional entitlements and corporate-action price history remain unverified. TD-P01 remains 15 of 15 reviewed with verification incomplete. TD-P02 remains 39 reviewed, four partial and one pending. [Financial and market audit](FINANCIAL_AND_MARKET_AUDIT.md)
 
