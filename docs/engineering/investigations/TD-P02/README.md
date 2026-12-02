@@ -30,6 +30,7 @@ This is the evidence-led technical baseline for TD-P02. It separates source obse
 - [Quantitative methodology audit](QUANTITATIVE_VALIDATION.md)
 - [Security, privacy, supply chain and operations](QUALITY_AND_OPERATIONS_AUDIT.md)
 - [Local performance baseline](PERFORMANCE_BASELINE.md)
+- [Resource and cost baseline](RESOURCE_AND_COST_BASELINE.md)
 - [Scheduled operations](SCHEDULED_OPERATIONS_AUDIT.md)
 - [Test suite quality](TEST_QUALITY_AUDIT.md)
 - [Findings register](TECHNICAL_FINDINGS.json)

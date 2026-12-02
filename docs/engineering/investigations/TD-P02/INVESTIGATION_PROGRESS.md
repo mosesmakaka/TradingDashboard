@@ -66,6 +66,8 @@ No live provider, paid AI, production database or deployment path was invoked. T
 
 ## Latest continuation checkpoint
 
+Counted configured invocations across both Workers, traced the quote cache and archive boundaries, and estimated usage for five hypothetical tiers using public pricing. [Resource and cost baseline](RESOURCE_AND_COST_BASELINE.md)
+
 Traced account data from storage through scoped export, cleanup and deletion. An in-memory reproduction showed that an M-Pesa receipt classification can survive deletion and be applied to a later import with the same ID (F-15). [Account lifecycle review](ACCOUNT_DATA_LIFECYCLE.md)
 
 Traced active, gated and optional assistant paths and checked the tracked source for behavioural analytics. Seven focused existing tests passed. A separate mock check reproduced missing counterpoint citations (F-14). [AI and behavioural audit](AI_AND_BEHAVIOURAL_AUDIT.md)
