@@ -14,6 +14,8 @@ Renaissance company charts plot positive, finite saved prices in KES per share o
 
 Document comparisons require matching period, currency, unit and denominator. Samples may be compared with samples; missing or estimated evidence is shown as unavailable rather than interpolated or promoted to reported.
 
+For Central Intelligence confidence, multiple pieces of evidence are required to reach high confidence; one authoritative reported source alone is medium, and weaker evidence states reduce confidence. Freshness is `live` only when evidence age is strictly less than half its source threshold, `fresh` from that boundary through the threshold, `stale` beyond the threshold, and `unknown` when its publication date is invalid or absent.
+
 ## Alpha calculations
 
 Ledger marks multiply the stored decimal price by whole shares, then round once to minor units using decimal half-away-from-zero. Trade totals use the same decimal rule. Order previews round gross to cents, apply the modeled fee to that rounded gross, then calculate cash in minor units. A numeric value whose source was already rounded cannot regain precision during conversion.

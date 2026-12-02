@@ -170,3 +170,19 @@ Release 67f135a is installed and running on the iPhone 15 Pro. The latest checke
 ## Main branch integration
 
 Integrated the remaining private-document, research, iOS service and test work into local main. Three intelligence-growth assertions remain open. The prior physical-device verification applies to release 67f135a.
+
+## 2026-12-02 reliability follow-up
+
+Fixed the three recorded intelligence-growth failures: reserved-advice detection now recognizes "urgently" without matching word fragments such as "holdings"; high confidence requires corroboration from multiple evidence items; and the exact half-threshold freshness boundary is `fresh`, not `live`. Private-document production routes now fail closed when durable storage is unavailable; the Node production route is disabled because its metadata store is process-local, and the Worker no longer silently selects memory storage.
+
+**Verification:** Node v26.13.1 `npm test` passed 210/210; `bash scripts/verify-interfaces.sh` passed, including fixtures, full Node suite, integration smoke 4/4, project lint and diff checks; focused storage/server tests passed 26/26. Physical iPhone/VoiceOver acceptance and an Xcode build were not run for this backend-only change. Public quote-provider coverage remains blocked on an authorized, licensed feed; no provider credentials or production changes were made. `npm ci` reported four dependency advisories (one moderate, three high), not investigated in this change.
+
+## 2026-12-02 dependency and release-gate follow-up
+
+Updated the semver-compatible Wrangler dependency graph and pinned transitive `ws` to patched 8.23.1 after `npm audit fix` left advisories through Miniflare's older pinned version. The lockfile now audits cleanly, and `.github/workflows/node.js.yml` fails CI on moderate-or-higher advisories. The existing production fail-closed behavior for private documents is unchanged.
+
+**Verification:** Node v26.13.1 `npm ci` completed; `npm audit --audit-level=moderate` reported 0 vulnerabilities; `bash scripts/verify-interfaces.sh` passed (210/210 Node tests, fixture/zero-billing checks, 4/4 integration smoke, project lint and diff checks); `npm run build` passed; `npm run test:browser` passed 5/5 after installing the missing local Playwright Chromium/WebKit binaries; `npx wrangler deploy --dry-run` packaged successfully with Wrangler 4.170.0. No deployment was performed. An initial browser run failed solely because those local browser binaries were absent. Xcode/device/VoiceOver verification remains blocked because no active Apple developer directory is selected; `xcrun devicectl list devices` could not run. The user has since selected RapidAPI NSE and confirmed its $0 plan and redistribution rights; live access remains unverified until the runtime secret is configured or confirmed. Private uploads remain intentionally disabled. No credentials were read or recorded.
+
+## 2026-12-02 provider and privacy selections
+
+The user selected RapidAPI NSE and confirmed the $0 plan and redistribution rights. The existing `scripts/market-data.js` adapter is already used by the Central Intelligence Worker and has provider-normalization and selection tests; a name-only check found no `RAPIDAPI_NSE_KEY` in the current local process environment. The key must be configured through runtime secrets before live quote refresh can be verified; no credential value was read. The user chose to keep private-document uploads disabled. Xcode/iPhone acceptance remains pending until the developer tools and device are made available.

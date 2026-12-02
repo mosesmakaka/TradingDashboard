@@ -251,6 +251,19 @@ test("Worker import routes use tenant-bound D1 portfolios", async () => {
   }
   const env = { DB, ASSETS: { fetch: async () => { throw new Error("No seed asset expected."); } } };
   const headers = { cookie: "__Host-admin_session=session-one", origin: "https://portfolio.example" };
+  const privateDocuments = await worker.fetch(new Request("https://portfolio.example/api/v1/private/documents", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ consent: true, sourceType: "broker_statement", encryptedBytes: Buffer.from("sealed").toString("base64") })
+  }), env);
+  assert.equal(privateDocuments.status, 503);
+  assert.match((await privateDocuments.json()).error, /storage is not configured/);
+  const ephemeralDocuments = await worker.fetch(new Request("https://portfolio.example/api/v1/private/documents", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({ consent: true, sourceType: "broker_statement", encryptedBytes: Buffer.from("sealed").toString("base64") })
+  }), { ...env, DOCUMENT_STORAGE_BACKEND: "memory" });
+  assert.equal(ephemeralDocuments.status, 503);
   const call = (endpoint, payload, userHeaders) => worker.fetch(new Request("https://portfolio.example/api/mpesa/" + endpoint, {
     method: "POST", headers: userHeaders || headers, body: JSON.stringify(payload)
   }), env);

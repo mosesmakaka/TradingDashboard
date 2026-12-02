@@ -17,6 +17,8 @@ AccountConnection expects a successful JSON response from the requested host and
 | GET /api/v1/briefings | DocumentDesk renders curated portfolio/watchlist/today feeds with freshness states. |
 | GET /api/v1/comparisons | DocumentDesk compares only facts with matching units, denominators and evidence state. |
 
+`/api/v1/private/documents` requires an authenticated session, explicit upload consent and client-encrypted bytes. Production writes return `503` until durable encrypted-byte and account-metadata storage are configured; process-local memory is not treated as successful persistence.
+
 Additional schemas and limits are in [historical accounting](performance-ledger.md), [research](trader-research-api.md) and [order monitoring](order-monitor.md). The checkout contains fallback-host logic. Mirror deployment, authorization boundaries and session behavior need verification before relying on it.
 
 The on-device assistant reuses authenticated GET /api/v1/ledger/entries, GET /api/v1/monitor and GET /api/v1/ledger/performance?from=YYYY-MM-DD&to=YYYY-MM-DD. The model can select a read operation, a ticker, a date range and a local filter. Host and paths are controlled by the app. Only the two dates are sent for a performance query. Search terms and question text remain on device in this mode.

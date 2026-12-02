@@ -47,9 +47,16 @@ function escapeRegExp(value) {
   return String(value).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+function advicePattern(word) {
+  const escaped = escapeRegExp(word);
+  return word === "urgent"
+    ? new RegExp("\\burgent(?:ly)?\\b")
+    : new RegExp("\\b" + escaped + "\\b");
+}
+
 function containsAdvice(text) {
   const lowered = String(text || "").toLowerCase();
-  return adviceVocabulary.some((word) => new RegExp("\\b" + escapeRegExp(word) + "\\b").test(lowered));
+  return adviceVocabulary.some((word) => advicePattern(word).test(lowered));
 }
 
 // Each insight type spec. `templateValues` documents the placeholder names the
@@ -277,7 +284,7 @@ function summaryFor(typeId, values) {
 
 function adviceVerbsIn(text) {
   const lowered = String(text || "").toLowerCase();
-  return adviceVocabulary.filter((word) => new RegExp("\\b" + escapeRegExp(word) + "\\b").test(lowered));
+  return adviceVocabulary.filter((word) => advicePattern(word).test(lowered));
 }
 
 module.exports = {

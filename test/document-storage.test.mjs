@@ -92,6 +92,16 @@ test("private document storage round trips encrypted bytes per user", async () =
   assert.equal(other, null);
 });
 
+test("configured storage backends reject missing persistence configuration", async () => {
+  assert.throws(
+    () => documentStorage.createKVDocumentStorage({ namespace: "ziidi:documents", KV: null }),
+    { status: 503 }
+  );
+  await assert.rejects(() => documentStorage.createS3DocumentStorage({
+    namespace: "ziidi:documents", bucket: "", accessKeyId: "", secretAccessKey: "", region: ""
+  }), { status: 503 });
+});
+
 test("private document provider swap changes backend without changing handlers", async () => {
   const memory = await documentStorage.createDocumentStorage({ backend: "memory" });
   await memory.store("user-a", "doc-1", Buffer.from("sealed-bytes"), { documentId: "doc-1", userId: "user-a" });

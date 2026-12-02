@@ -156,3 +156,19 @@ The complete suite on commit 67f135a passed all 156 tests with zero skips. The s
 ## Main branch integration
 
 The combined working tree ran 207 Node tests before integration. 204 passed and three failed in test/intelligence-growth.test.mjs. The failures concern the urgency vocabulary, the high-confidence threshold and the live/fresh boundary.
+
+## 2026-12-02 reliability follow-up
+
+- Node v26.13.1, `npm test`: **210 passed / 0 failed / 0 skipped**.
+- `bash scripts/verify-interfaces.sh`: **passed**; includes fixture and zero-billing checks, the full Node suite, integration smoke (**4/4**), `plutil -lint ios/ZiidiAssist.xcodeproj/project.pbxproj`, and staged/unstaged `git diff --check`.
+- Focused `node --test test/document-storage.test.mjs test/other.test.js test/mpesa-import.test.js`: **26 passed / 0 failed**. `node --check` passed for `scripts/document-storage.js`, `server.js`, and `worker.mjs`.
+- The full suite initially could not load `@simplewebauthn/server` because dependencies were absent; `npm ci` installed the locked dependencies. It reported four npm audit advisories (one moderate, three high); these were not assessed or changed.
+- No Xcode build, physical device, VoiceOver, production storage configuration, or market-data deployment was performed. Private-document production writes now return `503` until durable storage is configured; the public quote feed remains unconfigured.
+
+## 2026-12-02 dependency and release-gate follow-up
+
+- `npm ci` with Node v26.13.1 installed from the updated lockfile; `npm audit --audit-level=moderate`: **0 vulnerabilities**.
+- `bash scripts/verify-interfaces.sh`: **passed**, including 210/210 Node tests, three synthetic fixture/zero-billing checks, 4/4 integration smoke, project-file lint, and `git diff --check`.
+- `npm run build`: **passed**. `npm run test:browser`: **5/5 passed** across Chromium at 320/390/768/1440 px and WebKit at 390 px. The first attempt failed because the local Playwright browser binaries were absent; installing them and rerunning resolved it.
+- `npx wrangler deploy --dry-run` with Wrangler 4.170.0: **passed**; the Worker bundle was packaged, not deployed. `npm audit fix` plus a `ws` 8.23.1 override removed the remaining transitive findings without downgrading Wrangler to major version 3.
+- Xcode build, physical-device workflows, and VoiceOver were **not run**: the machine has no active Apple developer directory selected, and `xcrun devicectl list devices` could not enumerate devices. The user selected RapidAPI NSE and confirmed its $0 plan and redistribution rights; live quote access remains unverified because the runtime secret is not available in the local environment. Private uploads remain intentionally disabled. No production service was changed.

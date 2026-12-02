@@ -170,6 +170,24 @@ test("scoreConfidence returns high for aligned reported evidence", () => {
   assert.equal(result.level, "high");
 });
 
+test("one authoritative reported source does not qualify as high confidence", () => {
+  const result = accuracy.scoreConfidence({
+    evidenceCount: 1, evidenceMinimum: 1, allAligned: true,
+    states: ["reported"], periodAligned: true, unitAligned: true,
+    denominatorAligned: true, authority: "official-primary", sampleLabelled: false
+  });
+  assert.equal(result.level, "medium");
+});
+
+test("stale corroborating evidence limits confidence", () => {
+  const result = accuracy.scoreConfidence({
+    evidenceCount: 2, evidenceMinimum: 2, allAligned: true,
+    states: ["reported", "stale"], periodAligned: true, unitAligned: true,
+    denominatorAligned: true, authority: "official-primary", sampleLabelled: false
+  });
+  assert.notEqual(result.level, "high");
+});
+
 test("scoreConfidence returns unavailable when evidence is below minimum", () => {
   const result = accuracy.scoreConfidence({
     evidenceCount: 1, evidenceMinimum: 2, allAligned: true,
@@ -199,9 +217,18 @@ test("freshnessFor classifies live, fresh, stale and unknown", () => {
 
   const fresh = accuracy.freshnessFor({ publishedAt: "2026-11-20", sourceKey: "cbk_weekly_bulletin" }, now);
   assert.equal(fresh.state, "fresh");
+  assert.equal(fresh.ageDays, 7);
 
   const stale = accuracy.freshnessFor({ publishedAt: "2026-10-01", sourceKey: "cbk_weekly_bulletin" }, now);
   assert.equal(stale.state, "stale");
+  assert.equal(
+    accuracy.freshnessFor({ publishedAt: "2026-11-13", sourceKey: "cbk_weekly_bulletin" }, now).state,
+    "fresh"
+  );
+  assert.equal(
+    accuracy.freshnessFor({ publishedAt: "2026-11-12", sourceKey: "cbk_weekly_bulletin" }, now).state,
+    "stale"
+  );
 
   const unknown = accuracy.freshnessFor({ publishedAt: "", sourceKey: "cbk_weekly_bulletin" }, now);
   assert.equal(unknown.state, "unknown");

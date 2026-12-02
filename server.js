@@ -930,6 +930,9 @@ function createServer(options) {
           });
         }
         if (url.pathname === documentStorage.privateBasePath() || url.pathname.startsWith(documentStorage.privateBasePath() + "/")) {
+          if (env.NODE_ENV === "production") {
+            return sendJson(res, 503, { error: "Private document storage is unavailable on this Node deployment." });
+          }
           const result = await documentStorage.handlePrivateDocuments({
             method: req.method,
             url,

@@ -35,9 +35,13 @@ let bootstrapPromise;
 let documentStoragePromise;
 
 async function getDocumentStorage(env) {
+  const backend = env.DOCUMENT_STORAGE_BACKEND || (env.DOCUMENTS_KV ? "kv" : null);
+  if (!backend || backend === "memory") {
+    throw Object.assign(new Error("Durable private document storage is not configured."), { status: 503 });
+  }
   if (!documentStoragePromise) {
     documentStoragePromise = createDocumentStorage({
-      backend: env.DOCUMENT_STORAGE_BACKEND || (env.DOCUMENTS_KV ? "kv" : "memory"),
+      backend,
       namespace: DEFAULT_NAMESPACE,
       KV: env.DOCUMENTS_KV,
       bucket: env.STORAGE_BUCKET,

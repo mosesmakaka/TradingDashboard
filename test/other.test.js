@@ -632,6 +632,12 @@ test("server: production requires HTTPS and issues secure host-only session cook
     }), secureHeaders);
     assert.equal(result.status, 200);
     assert.match(result.headers["set-cookie"][0], /^__Host-admin_session=.*; Path=\/; HttpOnly; SameSite=Strict; Max-Age=\d+; Secure$/);
+    const cookie = result.headers["set-cookie"][0].split(";")[0];
+    const privateDocuments = await request(port, "POST", "/api/v1/private/documents", JSON.stringify({
+      consent: true, sourceType: "broker_statement", encryptedBytes: Buffer.from("sealed").toString("base64")
+    }), { ...secureHeaders, cookie });
+    assert.equal(privateDocuments.status, 503);
+    assert.match(JSON.parse(privateDocuments.body).error, /unavailable/);
   } finally { server.close(); }
 });
 

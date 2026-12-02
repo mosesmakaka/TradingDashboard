@@ -159,6 +159,8 @@ function scoreConfidence(inputs) {
   const bestState = states.reduce((max, s) => Math.max(max, evidenceStateWeight(s)), 0);
 
   score += bestState;
+  score -= 4 - worstState;
+  if (evidenceCount > 1) score += 1;
   if (allAligned) score += 1;
   if (authority === "official-primary") score += 1;
   if (sampleLabelled) score -= 1;
@@ -257,7 +259,7 @@ function freshnessFor(document, now) {
   } else {
     ageDays = Math.max(0, (now - ms) / (1000 * 60 * 60 * 24));
     if (ageDays <= thresholdDays) {
-      state = ageDays <= thresholdDays / 2 ? "live" : "fresh";
+      state = ageDays < thresholdDays / 2 ? "live" : "fresh";
     } else {
       state = "stale";
     }

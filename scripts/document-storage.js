@@ -28,24 +28,26 @@ function createMemoryDocumentStorage() {
 }
 
 function createKVDocumentStorage({ namespace, KV }) {
+  if (!KV || typeof KV.put !== "function" || typeof KV.get !== "function" || typeof KV.delete !== "function") {
+    const error = new Error("A configured key-value namespace is required for private document storage.");
+    error.status = 503;
+    throw error;
+  }
   return {
     backend: "kv",
     async store(userId, documentId, encryptedBytes, metadata) {
       const key = namespace + ":" + userId + "/" + documentId;
-      if (!KV) { return true; }
       await KV.put(key, JSON.stringify({ encryptedBytes: encryptedBytes.toString("base64"), metadata }));
       return true;
     },
     async retrieve(userId, documentId) {
       const key = namespace + ":" + userId + "/" + documentId;
-      if (!KV) { return null; }
       const raw = await KV.get(key);
       if (!raw) { return null; }
       const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
       return { encryptedBytes: Buffer.from(String(parsed.encryptedBytes || ""), "base64"), metadata: parsed.metadata || null };
     },
     async remove(userId, documentId) {
-      if (!KV) { return true; }
       await KV.delete(namespace + ":" + userId + "/" + documentId);
       return true;
     }
@@ -103,6 +105,11 @@ async function signS3Request({ method, bucket, key, accessKeyId, secretAccessKey
 }
 
 async function createS3DocumentStorage({ namespace, bucket, accessKeyId, secretAccessKey, region, fetchImpl }) {
+  if (![bucket, accessKeyId, secretAccessKey, region].every(value => typeof value === "string" && value.trim())) {
+    const error = new Error("Complete S3-compatible storage configuration is required for private documents.");
+    error.status = 503;
+    throw error;
+  }
   const doFetch = fetchImpl || (async (input, init) => fetch(input, init));
   async function signedFetch(method, userId, documentId, bodyBytes) {
     const key = namespace + "/" + userId + "/" + documentId;
