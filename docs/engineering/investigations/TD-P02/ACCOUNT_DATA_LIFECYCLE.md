@@ -1,0 +1,19 @@
+# Account Data Lifecycle
+
+Reviewed product source at `dc58a8582c053c630cd1f79a3b29b7f8d640e71c`. The table describes observed controls and their scope. Deployed backup, retention and deletion policies remain unverified.
+
+| Data | Creation and persistence | Export, expiry or deletion |
+|---|---|---|
+| Account, passkeys and grants | The Worker stores user profiles, credential public data, hashed session tokens and email grants in D1. The Node path keeps sessions and challenges in process memory and persists user state locally. | The ordinary session has a 12-hour TTL, challenges five minutes and invitations 24 hours. Worker cleanup is tied to specific actions, including lookup of an expired session and creation of a new challenge. Access expiry and removal from storage are separate events. Logout, passkey revocation and account recovery have distinct cleanup paths. |
+| Connected account balances and trades | The Worker writes per-user portfolio JSON. Node writes tenant files. The historical ledger and imported receipt mappings are stored with portfolio state. | The web exports trades as CSV. iOS exports a filtered trade selection. M-Pesa deletion reverses applied effects when dependent cash and share balances permit it. The historical journal keeps independent classification records, as demonstrated below. |
+| Personal iPhone portfolio | The local ledger is JSON in Application Support with atomic writes and complete file protection. | The account screen can export JSON to Files and restore it into an empty ledger. Sign-out clears session and in-memory state. The local ledger file is separate. Retention of exported copies and platform backups remains unverified. |
+| Monitor activity and devices | D1 stores rule events, device registrations, broker reports, revisions and a delivery queue. | Configured delivery removes expired queue items and completed deliveries. Logout removes device rows and queue items linked to that session. The monitor schema does not declare user foreign keys for several per-account tables. Whole-account erasure would need explicit coverage of those rows and any external delivery state. |
+| Private documents | The optional path writes ciphertext to a storage adapter and metadata to D1. Current product records keep uploads disabled. | The per-document delete path removes ciphertext before metadata. Those operations cross stores. Provider versions, backups and recovery from intermediate failure were not verified. |
+
+No whole-account deletion or complete account export flow was found in the checked app or API entry points. The existing iPhone release notes explicitly list an in-app account deletion path before submission if registration is offered. Individual trade export and statement removal cover narrower sets of records. [Repository release notes](../../../../ios/README.md)
+
+## F-15. Reimport can inherit a deleted receipt’s historical classification
+
+An in-memory reproduction used the real CSV, reconciliation and performance modules. It opened a cash-only ledger at KES 100, imported and classified a KES 40 receipt as dividend income, deleted the statement, then imported the same receipt ID on a different date. After reconciling the second receipt to cash, the report reused the old dividend classification by ID and returned KES 40 gain and 40% return. Appending a deposit classification returned 409 because the receipt ID already had an active label. Voiding the old label caused the report to require classification. Recording the new receipt as a deposit then returned KES 40 in external flows and zero investment gain.
+
+The issue requires a classified receipt, deletion, and reuse of its ID. It does not establish how often those conditions occur with provider data. Historical journal corrections should preserve audit history while ensuring newly imported records receive a valid classification for the current receipt. [Findings register](TECHNICAL_FINDINGS.json)

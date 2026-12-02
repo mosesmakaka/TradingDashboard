@@ -23,6 +23,7 @@ This is the evidence-led technical baseline for TD-P02. It separates source obse
 - [Native source membership](NATIVE_SOURCE_MEMBERSHIP_AND_WIRING.md)
 - [Native async lifecycle](NATIVE_ASYNC_LIFECYCLE_AUDIT.md)
 - [Authentication and passkey audit](AUTHENTICATION_AUDIT.md)
+- [Account data lifecycle](ACCOUNT_DATA_LIFECYCLE.md)
 - [Database and tenant audit](DATABASE_AND_TENANT_AUDIT.md)
 - [Supply chain, licensing and release audit](SUPPLY_CHAIN_AND_RELEASE_AUDIT.md)
 - [Financial and market audit](FINANCIAL_AND_MARKET_AUDIT.md)
@@ -39,7 +40,7 @@ This is the evidence-led technical baseline for TD-P02. It separates source obse
 
 These consolidated records cover the initial P02 pass. They do not imply that every tracked file or acceptance criterion has been investigated. Path groups and explicit gaps are recorded in the manifest and progress log. Do not treat this partial baseline as a release or security certification.
 
-The findings register contains 14 findings. The acceptance checklist links the current evidence and identifies open criteria for the final report.
+The findings register contains 15 findings. The acceptance checklist links the current evidence and identifies open criteria for the final report.
 
 ## Scope decisions
 

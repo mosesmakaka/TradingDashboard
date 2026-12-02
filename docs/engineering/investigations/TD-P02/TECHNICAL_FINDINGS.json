@@ -278,5 +278,34 @@
       "No live model or deployment was accessed.",
       "The deterministic fallback was outside the reproduced condition."
     ]
+  },
+  {
+    "finding_id": "F-15",
+    "title": "Deleting and reimporting a statement can reuse an obsolete cash-flow classification",
+    "subsystem": "Financial integrity and data lifecycle",
+    "severity": "S1",
+    "confidence": "high",
+    "evidence_classification": "VERIFIED-STATIC + VERIFIED-RUNTIME (synthetic domain calls)",
+    "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
+    "source_references": [
+      "scripts/mpesa-import.js:188-215",
+      "scripts/performance-ledger.js:63-68",
+      "scripts/performance-ledger.js:99-104",
+      "docs/engineering/investigations/TD-P02/ACCOUNT_DATA_LIFECYCLE.md"
+    ],
+    "observed_behavior": "Statement deletion leaves historical classifications. A later cash receipt with the same ID inherits the old category through the report lookup, even when its date changes. A replacement label is blocked until the old classification is voided.",
+    "expected_behavior": "The report should require a classification valid for the current receipt after deletion or reimport, while preserving historical journal corrections.",
+    "impact": {
+      "financial": "Synthetic example reported 40% investment return from a receipt later classified as an external deposit. Correct classification gave 0%.",
+      "security": null,
+      "operational": null,
+      "user": "A report can show performance using a stale receipt classification without an explicit missing-evidence state."
+    },
+    "verification_status": "Reproduced using the real import, reconciliation and report modules against synthetic cash-only inputs.",
+    "recommended_mission": "Scoped financial integrity correction and regression verification",
+    "limitations": [
+      "Requires deletion and reimport of a previously classified receipt ID.",
+      "No production data or endpoint was used."
+    ]
   }
 ]

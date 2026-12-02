@@ -30,6 +30,8 @@ See [System Architecture](SYSTEM_ARCHITECTURE.md), [Feature Reality Matrix](FEAT
 
 - **F-14, research answer citations.** The enhanced answer can append a counterpoint without its cited material. Include output attribution in A-06 alongside privacy and model activation boundaries. [AI and behavioural audit](AI_AND_BEHAVIOURAL_AUDIT.md)
 
+- **F-15, receipt lifecycle and performance.** The performance journal can reuse a classification after statement deletion and receipt reimport. Review receipt identity and historical correction semantics under A-02. [Account lifecycle review](ACCOUNT_DATA_LIFECYCLE.md)
+
 ## Question register
 
 | ID | Question | Evidence to gather | Potential consequence | Follow-up |
