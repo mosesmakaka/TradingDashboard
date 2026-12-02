@@ -83,6 +83,8 @@ No live provider, paid AI, production database or deployment path was invoked. T
 
 ## Latest continuation checkpoint
 
+Added the [TD-P01 scorecard](../../../agent/TD-P01_PROGRESS.md) and reconciled the mission registry. Three new synthetic P02 cases matched independent hand calculations for risk sizing, fee rounding and sell inventory, and partial order book fill. P02 counts remain 37 reviewed, six partial and one pending. [Financial audit](FINANCIAL_AND_MARKET_AUDIT.md)
+
 Mapped principal outbound integrations and their data boundaries. A synthetic APNs transport failure reproduced a batch interruption (F-17). No APNs or other live service was called for the audit. [Outbound integrations](OUTBOUND_INTEGRATIONS.md)
 
 Traced iPhone research and Document Desk callers. The Worker library and calculation GET responses corroborate F-11, and the connected Document Desk scope mismatch is recorded as F-16. The existing Document Desk, vector search and research suites passed 32 of 32 checks. [Route contract audit](ROUTE_CONTRACT_COVERAGE.md)

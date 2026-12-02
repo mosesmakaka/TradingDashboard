@@ -6,7 +6,7 @@
 
 - Repository checkout: `/Users/moses/Documents/Codex/2026-12-02/t/TradingDashboard`
 - Branch and base commit: `main`, `dc58a8582c053c630cd1f79a3b29b7f8d640e71c` (`Harden reliability and dependency checks`)
-- The checkout was clean at session start. Changes made for the earlier native-allocation UI pass were removed when P01 became the active mission. P01 documentation changes remain uncommitted.
+- The checkout was clean at session start. Changes made for the earlier native-allocation UI pass were removed when P01 became the active mission. The P01 foundation records were committed on main at `19e6b30`. [TD-P01 progress](TD-P01_PROGRESS.md)
 - The repository includes SwiftUI iPhone and WidgetKit targets, a JavaScript web application, Node and Cloudflare Worker entry points, D1 migrations, and test and browser-test directories. Package scripts are defined in `package.json`; the iPhone scheme is documented in `ios/README.md`.
 - `AGENTS.md` and the existing architecture, product, design, API, financial methodology, test, device and decision records predate P01. P01 adds a concise constitution and agent continuity records, and retains existing canonical records rather than duplicating them.
 
@@ -25,9 +25,7 @@ Repository records describe native Today, Portfolio, Market and Records surfaces
 
 ## TD-P02 investigation checkpoint (2026-12-02)
 
-TD-P02 is active and partially complete at `dc58a8582c053c630cd1f79a3b29b7f8d640e71c`. See `docs/engineering/investigations/TD-P02/README.md` for the source-reconstructed architecture, evidence ledger, current findings, verification status and unresolved work. A current Node v24.22.3 full suite run reproduced 192 total / 189 pass / 3 module-load failures because `@simplewebauthn/server` is absent from the environment. No functional assertion failed in that run. A single-file macOS typecheck of the native encryption helper passed using a writable module cache; the full iOS build and device/VoiceOver acceptance remain unverified. P02 has not met its acceptance criteria.
-- This checkout has no contributor changes other than the current P01 work.
-- Current production services, secrets, billing, licensing and account-level configuration were not inspected.
+TD-P02 is active and partially complete. Its product baseline remains `dc58a8582c053c630cd1f79a3b29b7f8d640e71c`. Consult the [P02 progress ledger](../engineering/investigations/TD-P02/INVESTIGATION_PROGRESS.md) for the latest reviewed counts and local verification, and the [findings register](../engineering/investigations/TD-P02/TECHNICAL_FINDINGS.json) for source and runtime evidence. Production deployment, device acceptance and account-level configuration remain outside the checked baseline.
 
 ## Current status
 

@@ -21,6 +21,18 @@ The existing ledger test fixture starts with KES 100 cash and 10 shares at KES 1
 - **Daily move across clients.** The same KES 22 quote reports a 10% change with no absolute change field. The implied prior mark is KES 20, so 15 shares moved KES 30. The iOS JavaScript adapter returned KES 30 and 10%. The web calculation path passed the raw quote into the shared function, which excluded the holding and returned zero contributing positions. This difference is recorded as F-12. The comparison executed both JavaScript paths in Node.
 - **Withdrawal, income and stale endpoint mark.** Starting equity is KES 200 with KES 100 cash and 10 shares at KES 10. Withdraw KES 40 on day 2 of a 10-day window and receive KES 2 in dividends on day 8. The end mark of KES 11 gives ending equity of KES 172. Net external flow is −KES 40, so gain is KES 12. Weighted capital is KES 168 (200 − 40 × 8/10), giving 7.142857%. The ledger returned 1,200 minor units and that return. Moving the end quote’s observation date one day earlier produced `missing_endpoint_quotes` with no numeric gain or return.
 
+## Trade planning and order book spot checks
+
+Three synthetic cases exercised the real research handler. Hand arithmetic and the outputs matched.
+
+| Case | Expected and observed result |
+|---|---|
+| Position size with entry KES 10, exit at a KES 8 stop, 2% fee each way, KES 12 risk budget and KES 40 cash | Entry cost KES 10.20 per share and net stop proceeds KES 7.84 give KES 2.36 risk per share. Risk permits 5 shares and cash permits 3, so the model selects 3 with KES 7.08 modeled stop loss. |
+| Preview a sale of 6 shares at KES 10.01 with a 1.5% fee, 5 shares held and KES 40 cash | Gross KES 60.06, rounded fee KES 0.90 and projected cash KES 99.16. The result flags unavailable inventory because the projection would leave −1 share. |
+| Model a sale of 5 shares against two bids for 2 at KES 10 and 2 at KES 9 | The web liquidity function and research handler fill 4 shares, leave 1 unfilled and yield KES 38 gross. Against a KES 11 reference, the web model reports KES 6 shortfall on the filled quantity. |
+
+These cases check sizing constraints, cent rounding, sell inventory flags and matching partial-depth arithmetic. Broader financial checks, including corporate actions and all cross-platform cases, remain partial.
+
 ## Market-data path
 
 `scripts/market-data.js` declares MansaAPI and RapidAPI NSE adapters, chooses RapidAPI when `RAPIDAPI_NSE_KEY` is configured, normalizes/validates timestamps and symbols, uses a 30-minute cache and 10-second request timeout, shares public quote cache, and records provider/source/as-of/cached-at provenance. Source tests cover adapter normalization, provider preference, stale/failed upstream behavior and per-account market history. Provider availability does not establish a licensed, fresh, or complete feed in production.
