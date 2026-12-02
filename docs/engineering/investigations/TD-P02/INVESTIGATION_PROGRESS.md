@@ -2,7 +2,7 @@
 
 ## 44-item progress report
 
-**39 reviewed · 4 partial · 1 pending.** This founder-facing view is separate from the directive's 46 detailed criteria. An item is reviewed when its requested assessment has evidence at the documented depth. The principal web and iPhone contracts are now reviewed. Platform runtime acceptance remains open.
+**40 reviewed · 3 partial · 1 pending.** This founder-facing view is separate from the directive's 46 detailed criteria. An item is reviewed when its requested assessment has evidence at the documented depth. The principal web and iPhone contracts are now reviewed. Platform runtime acceptance remains open.
 
 | Area | Reviewed | Partial | Pending |
 |---|---:|---:|---:|
@@ -11,11 +11,11 @@
 | Backend and data | 6 | 0 | 0 |
 | Financial and scientific integrity | 4 | 1 | 0 |
 | Security and privacy | 5 | 0 | 0 |
-| Verification and reliability | 7 | 1 | 0 |
+| Verification and reliability | 8 | 0 | 0 |
 | Synthesis and handover | 8 | 0 | 1 |
-| **Total** | **39** | **4** | **1** |
+| **Total** | **40** | **3** | **1** |
 
-Partial items are deep high-risk source review, end-to-end feature traces, independent checks of critical calculations, and accessibility. Permanent project record reconciliation at P02 closeout is pending. [Acceptance checklist](ACCEPTANCE_CHECKLIST.md)
+Partial items are deep high-risk source review, end-to-end feature traces, and independent checks of critical calculations. Permanent project record reconciliation at P02 closeout is pending. Accessibility has a source-level assessment; device, browser and assistive-technology acceptance remain unverified. [Acceptance checklist](ACCEPTANCE_CHECKLIST.md)
 
 ## Current status
 
@@ -86,6 +86,8 @@ No live provider, paid AI, production database or deployment path was invoked. T
 ## Latest continuation checkpoint
 
 Completed a source-level product-experience assessment of iPhone first launch, session restoration and failure recovery, empty states, refresh and sign-out. F-20 records that failed account restoration leaves the dashboard-free welcome state without a visible retry result or route to Account. TD-P01 remains 15 of 15 reviewed with baseline verification incomplete. TD-P02 is 39 reviewed, four partial and one pending. Accessibility and all device/runtime acceptance remain open. [Accessibility and product-experience review](ACCESSIBILITY_AND_PRIVACY_REVIEW.md)
+
+Completed the source-level accessibility assessment across principal browser and iPhone interaction surfaces, including custom charts, privacy controls, forms and upload status. F-13 remains confirmed in source. Device, browser, VoiceOver and keyboard acceptance remain unverified. TD-P01 remains 15 of 15 reviewed. TD-P02 is 40 reviewed, three partial and one pending. [Accessibility review and verification result](ACCESSIBILITY_AND_PRIVACY_REVIEW.md)
 
 Added two independent synthetic spot-checks of the performance ledger's whole-share split and dividend treatment. The arithmetic matched, while issuer eligibility, fractional entitlements and corporate-action price history remain unverified. TD-P01 remains 15 of 15 reviewed with verification incomplete. TD-P02 remains 39 reviewed, four partial and one pending. [Financial and market audit](FINANCIAL_AND_MARKET_AUDIT.md)
 

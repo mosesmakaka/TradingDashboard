@@ -38,7 +38,7 @@ Source shows account-scoped session and credential checks, hashed tokens and bou
 
 ## 9. Native and web applications
 
-The iPhone and widget targets are explicit. The app builds from 31 of 47 Swift files under its app directory. The web supplies navigation landmarks, keyboard controls and a privacy dialog. Several reachable native views bypass financial masking. F-20 records a welcome-screen recovery gap after account restoration fails. Current Xcode installation and end-to-end VoiceOver evidence remain unavailable, and all five browser cases stopped at launch. [Native source map](NATIVE_SOURCE_MEMBERSHIP_AND_WIRING.md) · [Web audit](WEB_APPLICATION_AUDIT.md) · [Accessibility review](ACCESSIBILITY_AND_PRIVACY_REVIEW.md)
+The iPhone and widget targets are explicit. The app builds from 31 of 47 Swift files under its app directory. The web supplies navigation landmarks, keyboard controls and a privacy dialog. The source-level accessibility assessment found reachable native views that bypass financial masking (F-13) and a welcome-screen recovery gap after account restoration fails (F-20). Current Xcode installation, device and end-to-end VoiceOver evidence remain unavailable, and all five browser cases stopped at launch. [Native source map](NATIVE_SOURCE_MEMBERSHIP_AND_WIRING.md) · [Web audit](WEB_APPLICATION_AUDIT.md) · [Accessibility review](ACCESSIBILITY_AND_PRIVACY_REVIEW.md)
 
 ## 10. AI and behavioural intelligence
 
