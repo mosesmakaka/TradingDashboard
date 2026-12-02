@@ -66,6 +66,8 @@ No live provider, paid AI, production database or deployment path was invoked. T
 
 ## Latest continuation checkpoint
 
+Drafted the 19-section founder report. Reviewed the evidence and severity of all 15 findings and reclassified F-04 as architecture context while retaining the concrete route divergence in F-11. [Engineering report](ENGINEERING_REPORT.md)
+
 Counted configured invocations across both Workers, traced the quote cache and archive boundaries, and estimated usage for five hypothetical tiers using public pricing. [Resource and cost baseline](RESOURCE_AND_COST_BASELINE.md)
 
 Traced account data from storage through scoped export, cleanup and deletion. An in-memory reproduction showed that an M-Pesa receipt classification can survive deletion and be applied to a later import with the same ID (F-15). [Account lifecycle review](ACCOUNT_DATA_LIFECYCLE.md)

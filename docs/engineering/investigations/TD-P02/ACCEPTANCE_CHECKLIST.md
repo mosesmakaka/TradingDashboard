@@ -25,7 +25,7 @@ Source revision: `dc58a8582c053c630cd1f79a3b29b7f8d640e71c`. **Mission status: P
 | 35. Operational reliability and visibility | Recorded for source | [Scheduled operations](SCHEDULED_OPERATIONS_AUDIT.md). Live jobs, alarms and recovery remain unverified. |
 | 36. Cross-platform consistency | Partial | [Architecture](SYSTEM_ARCHITECTURE.md), [native audit](NATIVE_APPLICATION_AUDIT.md) and [route audit](ROUTE_CONTRACT_COVERAGE.md). F-12 documents a reproduced difference between the web calculation path and the iOS JavaScript adapter. Full behavioural and numerical comparison remains open. |
 | 37. FIOS capability mapping | Recorded | [FIOS capability map](FIOS_CAPABILITY_MAP.md). |
-| 38–39. Traceable findings and maintained artifacts | Partial | [Findings register](TECHNICAL_FINDINGS.json), [artifact index](README.md) and this checklist. Final severity challenge and founder report remain pending. |
+| 38–39. Traceable findings and maintained artifacts | Partial | [Findings register](TECHNICAL_FINDINGS.json), [artifact index](README.md) and this checklist. The [founder report](ENGINEERING_REPORT.md) reviews the severity and evidence limits of all 15 findings. Remaining evidence checks precede final closeout. |
 | 40. Permanent engineering records | Open for closeout | The directive schedules the permanent record update at the conclusion of P02. |
 | 41–44. Production changes, spending, contributor changes and sensitive data | Recorded | The [scope record](README.md) documents local verification and preservation of the existing P01 edits. No production changes, paid services or protected data were used. |
 | 45. Blockers and exclusions | Recorded | [Unresolved questions](UNRESOLVED_QUESTIONS.md) and [verification ledger](INVESTIGATION_PROGRESS.md). |

@@ -51,7 +51,7 @@
     "finding_id": "F-04",
     "title": "Overlapping Node and Worker orchestration creates a duplicated runtime contract surface",
     "subsystem": "Backend architecture",
-    "severity": "S3",
+    "severity": "S4",
     "confidence": "high",
     "evidence_classification": "VERIFIED-STATIC",
     "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
