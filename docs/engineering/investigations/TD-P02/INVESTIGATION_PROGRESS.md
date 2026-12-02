@@ -59,6 +59,7 @@ Partial items are deep high-risk source review, end-to-end feature traces, indep
 | Native async lifecycle and quote freshness | Reviewed account-generation/session cancellation, concurrent reload ordering, polling lifecycle, view-owned async work, shared data actors and request bounds; added F-10 for an unstarted compiled quote polling routine. | Static call-site/source review; no strict-concurrency build, device lifecycle, offline, refresh-race or push-token exercise |
 | Scheduled operations and health | Mapped both Workers' configured cron jobs, central D1 lease/catch-up/retention logic, checked-in failure-recovery tests, and compared health endpoints with persisted job-freshness visibility. | Static configuration/source plus existing test inspection; no tests run in this pass and no live cron, account, provider, D1 or Cloudflare state observed |
 | Native first-launch, account-recovery and empty-state experience | Traced first launch, local ledger fallback, connected-session restoration/expiry, Keychain lock, network failure, quote refresh, empty collections and sign-out across the root view and account model; identified that the dashboard-free welcome state has neither a visible refresh result nor a route to the Account sheet. | Static source trace; primary product flow assessed, while device usability, accessibility, network conditions and actual refresh behavior remain unverified |
+| Ledger split and dividend spot-checks | Exercised explicit 3:2 split and midpoint dividend inputs against the performance ledger, then matched endpoint values and period returns to independent hand arithmetic. | One-off synthetic Node invocation; these cases do not establish dividend eligibility, fractional entitlements, history adjustment or deployed accounting behavior |
 
 ## Evidence conventions used
 
@@ -85,6 +86,8 @@ No live provider, paid AI, production database or deployment path was invoked. T
 ## Latest continuation checkpoint
 
 Completed a source-level product-experience assessment of iPhone first launch, session restoration and failure recovery, empty states, refresh and sign-out. F-20 records that failed account restoration leaves the dashboard-free welcome state without a visible retry result or route to Account. TD-P01 remains 15 of 15 reviewed with baseline verification incomplete. TD-P02 is 39 reviewed, four partial and one pending. Accessibility and all device/runtime acceptance remain open. [Accessibility and product-experience review](ACCESSIBILITY_AND_PRIVACY_REVIEW.md)
+
+Added two independent synthetic spot-checks of the performance ledger's whole-share split and dividend treatment. The arithmetic matched, while issuer eligibility, fractional entitlements and corporate-action price history remain unverified. TD-P01 remains 15 of 15 reviewed with verification incomplete. TD-P02 remains 39 reviewed, four partial and one pending. [Financial and market audit](FINANCIAL_AND_MARKET_AUDIT.md)
 
 Completed the principal cross-platform contract assessment. F-19 reproduces a stale observation in the web history calculation that the comparison and performance paths reject. Twenty focused checks passed. TD-P01 remains 15 of 15 reviewed with baseline verification incomplete. TD-P02 is 38 reviewed, five partial and one pending. [Cross-platform audit](CROSS_PLATFORM_CONSISTENCY.md)
 

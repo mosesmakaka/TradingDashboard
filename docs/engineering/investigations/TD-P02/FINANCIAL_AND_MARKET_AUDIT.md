@@ -31,7 +31,13 @@ Three synthetic cases exercised the real research handler. Hand arithmetic and t
 | Preview a sale of 6 shares at KES 10.01 with a 1.5% fee, 5 shares held and KES 40 cash | Gross KES 60.06, rounded fee KES 0.90 and projected cash KES 99.16. The result flags unavailable inventory because the projection would leave −1 share. |
 | Model a sale of 5 shares against two bids for 2 at KES 10 and 2 at KES 9 | The web liquidity function and research handler fill 4 shares, leave 1 unfilled and yield KES 38 gross. Against a KES 11 reference, the web model reports KES 6 shortfall on the filled quantity. |
 
-These cases check sizing constraints, cent rounding, sell inventory flags and matching partial-depth arithmetic. Broader financial checks, including corporate actions and all cross-platform cases, remain partial.
+These cases check sizing constraints, cent rounding, sell inventory flags and matching partial-depth arithmetic. Broader corporate-action coverage and cross-platform financial cases remain partial.
+
+## Additional split and dividend arithmetic check
+
+Two one-off synthetic cases exercised `scripts/performance-ledger.js` and were independently reconciled by hand. A 3-for-2 split of two shares, with the endpoint quote changing from KES 10 to KES 20/3, kept both endpoint equity values at KES 20 and returned zero gain. A KES 10 cash dividend on two unchanged shares moved endpoint equity from KES 20 to KES 30; the ledger reported KES 10 gain and 50% return. This confirms the tested ledger's whole-share event ordering and that recorded dividend cash is counted in return under the end-of-day method.
+
+These are narrow checks of explicit user-entered ledger events. They do not establish issuer event eligibility, historical quote adjustment, fractional entitlement handling, dividend withholding or production inputs. `ios/ZiidiAssist/Services/CorporateActionsService.swift` is outside the Xcode app target, as documented in the native source map; it is not evidence that the built app automatically adjusts market history for corporate actions.
 
 ## Market-data path
 
@@ -54,7 +60,7 @@ These cases check sizing constraints, cent rounding, sell inventory flags and ma
 
 - Are ledger opening/checkpoint semantics and trade fees/taxes consistent with the separate average-cost dashboard ledger?
 - Does quote carry-forward preserve stale/fresh state everywhere; which views display estimated marks and source dates?
-- Are split fractional entitlements, dividend eligibility, withholding assumptions, FX conversions and non-KES portfolios supported correctly?
+- Are split fractional entitlements, issuer dividend eligibility, withholding assumptions, FX conversions and non-KES portfolios supported correctly?
 - Does Modified Dietz include accrued dividends and all fees as investment return consistently with stated user expectations?
 - What exact source supports the hardcoded/default exit fee and withholding tax assumptions, and are they configurable/dated?
 - Do scenarios, technical indicators and backtests avoid look-ahead bias and clearly label synthetic/demo data?
