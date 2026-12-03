@@ -20,6 +20,26 @@ This pass maps the main application’s principal handlers to their declared met
 | `/api/health`, `/healthz` | Health endpoints report service/config readiness; Worker `/api/health` is session-gated while `/healthz` is an operational probe. | `other.test.js` checks authenticated health behavior; PWA tests check public asset access and authenticated redirects. | No external monitor or production health behavior observed. |
 | `/auth/*` and Worker-only `/auth/mobile/*` | Node and Worker expose overlapping passkey/signup/recovery/credential routes; native handoff endpoints are mounted only in Worker. Session and one-time challenge state differ by runtime implementation. | `mobile-auth.test.mjs` checks verifier/state/grant single-use; `other.test.js` includes Node passkey/account/tenant integration; `pwa.test.js` checks selected Worker access; auth route coverage is spread across files. | The five current Node HTTP test failures are loopback permission errors, not observed assertion failures. No live passkey ceremony or exhaustive route parity test was available. |
 
+### Private-document endpoint contract and caller trace
+
+The shared handler defines the following contract. Its SQL reads and writes take the authenticated session's `userId`; any `userId` supplied in a request body does not select the tenant.
+
+| Operation | Request and response | Tenant and error behavior |
+|---|---|---|
+| `POST /api/v1/private/documents` | Requires JSON fields `consent: true`, non-empty `sourceType`, and non-empty base64 `encryptedBytes`. Optional fields are `documentId`, `encryptionKeyId` (default `local-key`), `title`, and `sourceUrl`. Returns `201 {documentId, encryptionKeyId, status: "uploaded"}`. | Uses the session user; missing session identity is 401. Missing consent, source type, or ciphertext is 400. Storage is written before the metadata row, so a failed insert can leave an orphaned object. |
+| `GET /api/v1/private/documents` | Returns `200 {version: 1, status: "uploaded", documents, count}`. | List query is scoped to the session user. |
+| `GET /api/v1/private/documents/{id}` | Returns `200 {document, encryptedBytes}` with ciphertext base64-encoded. | Query is scoped to session user plus document ID; missing or foreign-tenant IDs return 404. |
+| `DELETE /api/v1/private/documents/{id}` | Removes the object, document row, and associated facts; returns `200 {ok: true}`. | Requires an existing row owned by the session user; missing or foreign-tenant IDs return 404. No separate confirmation field is required by this handler. |
+
+Unsupported methods return 405 and unknown private-document paths return 404. Node and Worker call this same dispatcher, so method, payload, response, and handler-level status behavior are shared. Errors with an assigned status are returned as `{error: message}`; unexpected errors become generic 500 responses. This shared logic does not make the deployment adapters equivalent:
+
+- **Node:** checks session and allowed host, caps POST JSON at 2 MiB, and has no explicit Origin check on this route. Production returns 503; non-production uses process-memory storage and an in-memory database.
+- **Worker:** checks the session for `/api/*`, applies the same 2 MiB POST cap, and uses D1 plus configured durable object storage. The private route does not explicitly call the available same-origin helper. Missing or memory-only storage returns 503.
+- **Native:** the project includes `DocumentStorageAdapter.swift` in the app target, but no call to `DocumentStorageFactory.make` was found. Its POST body omits required `consent: true`, so a manually wired upload would receive 400. `DocumentUploadView.swift` calls `FileManagerDocumentStorage.shared`, for which no definition was found; both upload and consent views are absent from Xcode target membership (F-08). The practical app-target upload caller count is therefore zero in this source snapshot.
+- **Size boundary:** the server/Worker JSON body cap is 2 MiB, while the unbuilt upload view accepts source files up to 25 MB before encryption and base64 expansion. This prototype UI limit is not compatible with the endpoint body limit.
+
+Evidence: [shared handler](../../../../scripts/document-storage.js), [Node route and cap](../../../../server.js), [Worker route and storage configuration](../../../../worker.mjs), [native adapter](../../../../ios/ZiidiAssist/DocumentStorageAdapter.swift), and [native target membership](NATIVE_SOURCE_MEMBERSHIP_AND_WIRING.md). Existing handler and Worker route tests exercise parts of the server surface; they do not prove a connected native upload flow or deployed storage behavior. This family-level trace narrows criterion 15, which remains partial until the remaining route schemas, dynamic consumers and cross-runtime cases are mapped.
+
 ## Cross-runtime and consumer observations
 
 ### Client-call inventory addendum

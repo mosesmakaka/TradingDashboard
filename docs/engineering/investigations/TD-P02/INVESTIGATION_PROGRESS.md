@@ -11,7 +11,7 @@
 | Criteria | Progress | Remaining work |
 |---|---|---|
 | 1–14, 16, 25–28, 31–37, 40–46 | Recorded at documented depth | Some records describe source review or attempted checks only; see linked acceptance checklist for evidence limits. Criteria 40 and 46 are checkpoint records; P02 closure remains pending criteria 38–39 and runtime gaps. |
-| 15 | Partial | Complete exact request/response and error schemas for remaining routes, dynamic consumers, private-upload call sites and route parity. |
+| 15 | Partial | Private-document contract and caller path are now traced; complete schemas for the remaining routes, dynamic consumers and route-by-route runtime parity. |
 | 17 | Partial | Verify provider/account terms and redistribution rights; establish deployed key/configuration, actual freshness and full external-media provenance. |
 | 18–20 | Partial | Independently check wider calculation edge cases, cross-platform behavior, corporate actions, FX, assumptions and statistical/backtest leakage. |
 | 21–23 | Partial | Finish auth state-machine and whole-account deletion checks; verify deployed retention and end-to-end account/privacy controls. |
@@ -134,6 +134,8 @@ Added two independent synthetic spot-checks of the performance ledger's whole-sh
 Completed the principal cross-platform contract assessment. F-19 reproduces a stale observation in the web history calculation that the comparison and performance paths reject. Twenty focused checks passed. TD-P01 remains 15 of 15 reviewed with baseline verification incomplete. TD-P02 is 38 reviewed, five partial and one pending. [Cross-platform audit](CROSS_PLATFORM_CONSISTENCY.md)
 
 Traced account lifecycle transitions and recorded F-18. A synthetic Worker signup check reproduced an interrupted enrollment grant write and retry failure. The existing mobile handoff test passed. TD-P01 remains 15 of 15 criteria reviewed with verification incomplete. TD-P02 remains 37 reviewed, six partial and one pending. [Authentication audit](AUTHENTICATION_AUDIT.md) · [TD-P01 scorecard](../../../agent/TD-P01_PROGRESS.md)
+
+Traced the private-document API contract, tenant predicates, Node/Worker dispatch and the native adapter call path. The shared handler has nominal contract parity, while Node production disables persistence; the native adapter omits required upload consent, and the consent/upload views are outside the app target. Criterion 15 remains partial while other API schemas and parity remain open. TD-P01 remains 15 of 15 reviewed with verification incomplete. The 44-item ledger remains 44 reviewed; the separate 46-criterion tally remains 33 recorded and 13 partial/open. No tests were run. [Route contract audit](ROUTE_CONTRACT_COVERAGE.md)
 
 Added the [TD-P01 scorecard](../../../agent/TD-P01_PROGRESS.md) and reconciled the mission registry. Three new synthetic P02 cases matched independent hand calculations for risk sizing, fee rounding and sell inventory, and partial order book fill. P02 counts remain 37 reviewed, six partial and one pending. [Financial audit](FINANCIAL_AND_MARKET_AUDIT.md)
 
