@@ -2,7 +2,7 @@
 
 ## TD-P02 — Complete Repository Investigation
 
-**Status:** Active — investigation in progress (2026-12-03). P01 implementation is recorded, with incomplete baseline verification. The 44-item progress view is reconciled. The separate 46-criterion P02 checklist is 32 recorded and 14 partial/open; endpoint completeness, provider rights, quantitative/security/AI review, deployed cost/accessibility and final synthesis remain. The founder's unified multi-provider direction is recorded for P03 planning; no provider resources have been deployed.
+**Status:** Active — investigation in progress (2026-12-03). P01 implementation is recorded, with incomplete baseline verification. The 44-item progress view is reconciled. The separate 46-criterion P02 checklist is 33 recorded and 13 partial/open; endpoint completeness, provider rights, quantitative/security/AI review, deployed cost/accessibility and final synthesis remain. The founder's unified multi-provider direction is recorded for P03 planning; no provider resources have been deployed.
 
 Map the actual repository and compare source behavior with the current product and engineering records. Do not start a redesign or broad refactor as part of the investigation.
 

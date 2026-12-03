@@ -6,16 +6,16 @@
 
 ## Separate 46-criterion acceptance progress
 
-**32 recorded · 14 partial/open · 0 unattempted.** Criteria 40 and 46 now have current-checkpoint records; this is not final P02 closeout. The partial criteria below retain specific work that evidence does not yet support.
+**33 recorded · 13 partial/open · 0 unattempted.** Criteria 40 and 46 have current-checkpoint records; criterion 25 is now recorded at source-assessment scope. This is not final P02 closeout. The partial criteria below retain specific work that evidence does not yet support.
 
 | Criteria | Progress | Remaining work |
 |---|---|---|
-| 1–14, 16, 26–28, 31–37, 40–46 | Recorded at documented depth | Some records describe source review or attempted checks only; see linked acceptance checklist for evidence limits. Criteria 40 and 46 are checkpoint records; P02 closure remains pending criteria 38–39 and runtime gaps. |
+| 1–14, 16, 25–28, 31–37, 40–46 | Recorded at documented depth | Some records describe source review or attempted checks only; see linked acceptance checklist for evidence limits. Criteria 40 and 46 are checkpoint records; P02 closure remains pending criteria 38–39 and runtime gaps. |
 | 15 | Partial | Complete exact request/response and error schemas for remaining routes, dynamic consumers, private-upload call sites and route parity. |
 | 17 | Partial | Verify provider/account terms and redistribution rights; establish deployed key/configuration, actual freshness and full external-media provenance. |
 | 18–20 | Partial | Independently check wider calculation edge cases, cross-platform behavior, corporate actions, FX, assumptions and statistical/backtest leakage. |
 | 21–23 | Partial | Finish auth state-machine and whole-account deletion checks; verify deployed retention and end-to-end account/privacy controls. |
-| 24–25 | Partial | Establish live model settings/terms/retention and more complete behavior-analytics coverage; no model invocation was made. |
+| 24 | Partial | Establish live model settings/terms/retention and output quality/privacy controls; no model invocation was made. |
 | 29 | Partial | Inspect actual deployed resource use, plan, billing and operational cost; current figures remain models based on public pricing. |
 | 30 | Partial | Complete real browser, keyboard, VoiceOver, Dynamic Type, reduce-motion and device acceptance. |
 | 38–39 | Partial | Finish the complete evidence-to-finding and permanent-report synthesis after remaining checks; do not close P02 until reconciled. |
@@ -109,7 +109,9 @@ Expanded the 46-criterion evidence map for endpoint consumers and external data/
 
 Extended the financial source catalogue through all exported `calc.js` calculation families, including average-cost accounting, daily-change denominator, holdings-only concentration, estimated/stale history differences, prior-year dividend projections, linear scenarios and sensitivity. Documented assumption boundaries rather than calling these methods validated. Criteria 18–20 remain partial because wider independent calculations, real-market assumptions, FX/corporate actions and backtest/statistical validation remain outstanding. The 46-criterion tally remains **32 recorded, 14 partial/open**; TD-P01 remains 15/15 reviewed with verification incomplete. No tests were run. [Financial and market audit](FINANCIAL_AND_MARKET_AUDIT.md)
 
-For criteria 21–23, traced account-level removal routes and found no whole-account erasure orchestrator in the inspected app source. Documented the distinction between logout, item-level deletion and account erasure, and added U-13 to track the missing product/retention decision. Criteria 21–23 remain partial pending scope, implementation/deployed-retention review and end-to-end auth/privacy verification. The 46-criterion tally remains **32 recorded, 14 partial/open**; P02 stays partially complete. No user/account data was accessed or deleted. [Security and privacy audit](QUALITY_AND_OPERATIONS_AUDIT.md)
+For criteria 21–23, traced account-level removal routes and found no whole-account erasure orchestrator in the inspected app source. Documented the distinction between logout, item-level deletion and account erasure, and added U-13 to track the missing product/retention decision. Criteria 21–23 remain partial pending scope, implementation/deployed-retention review and end-to-end auth/privacy verification. No user/account data was accessed or deleted. [Security and privacy audit](QUALITY_AND_OPERATIONS_AUDIT.md)
+
+Completed a source-scope classification of the deterministic `Behaviour` insight, adjacent ledger-derived metrics, and active/optional AI paths. Criterion 25 moves to recorded for that scope; it does not claim a validated behavior-analytics feature. Criterion 24 stays partial because live model settings, provider retention/terms and answer accuracy were not verified. The 46-criterion tally is now **33 recorded, 13 partial/open**; P02 remains partially complete. No model was invoked. [AI and behavioural audit](AI_AND_BEHAVIOURAL_AUDIT.md)
 
 Completed the targeted high-risk source review and cross-linked the principal auth, tenant-data, financial, private-storage, model-transfer, notification and local-privacy paths to findings and limits. TD-P01 remains 15 of 15 reviewed with verification incomplete. TD-P02 is now 44 reviewed, none partial and none pending in the 44-item progress ledger. Runtime, deployed acceptance and outstanding detailed criteria remain open. [High-risk source review](HIGH_RISK_SOURCE_REVIEW.md)
 

@@ -20,3 +20,7 @@ Reconciled the 44-item founder-facing progress view to 44 reviewed, 0 partial an
 ## TD-P02 — 46-criterion checklist continuation (2026-12-03)
 
 Expanded the endpoint-to-client inventory and static market/data/media provenance map. The separate 46-criterion checklist now reports 32 recorded and 14 partial/open; its own progress section lists the remaining work by criterion. Criteria 40 and 46 are recorded for the current checkpoint, while final evidence synthesis and P02 closeout remain open under 38–39. No tests, live providers, accounts, deployments or device workflows were used for this documentation/source-review checkpoint. `git diff --check` passed.
+
+## TD-P02 — AI and behavioral source review (2026-12-03)
+
+Classified the deterministic early/late buy-price insight and adjacent ledger metrics as limited descriptive analysis, not validated behavioral analytics. Mapped active and optional AI request data, gates, quotas, output validation and retention gaps. Criterion 25 is recorded for source-scope assessment; criterion 24 remains partial pending live settings, provider terms/retention and accuracy review. The separate checklist is now 33/46 recorded and 13 partial/open. No model invocation or tests were performed.
