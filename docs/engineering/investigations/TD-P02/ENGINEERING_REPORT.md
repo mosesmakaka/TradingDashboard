@@ -34,7 +34,7 @@ The checked configs define two Workers, separate D1 bindings and 385–386 sched
 
 ## 8. Authentication, security and privacy
 
-Source shows account-scoped session and credential checks, hashed tokens and bounded lifetimes. The Worker has no application-level per-client challenge quota in the inspected route. F-02 concerns a latent database constraint gap in private document facts. F-13 concerns local display of financial details with Hide values enabled. No unauthorized account access was demonstrated. Whole-account erasure, deployment controls and retention need separate verification. [Authentication audit](AUTHENTICATION_AUDIT.md) · [Tenant audit](DATABASE_AND_TENANT_AUDIT.md) · [Account lifecycle](ACCOUNT_DATA_LIFECYCLE.md)
+Source shows account-scoped session and credential checks, hashed tokens and bounded lifetimes. The Worker has no application-level per-client challenge quota in the inspected route. F-02 concerns a latent database constraint gap in private document facts. F-13 concerns local display of financial details with Hide values enabled. No unauthorized account access was demonstrated. Whole-account erasure, deployment controls and retention need separate verification. The [high-risk source review](HIGH_RISK_SOURCE_REVIEW.md) consolidates the checked boundaries and links their findings.
 
 ## 9. Native and web applications
 

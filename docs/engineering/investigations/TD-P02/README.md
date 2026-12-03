@@ -25,6 +25,7 @@ This is the evidence-led technical baseline for TD-P02. It separates source obse
 - [Native source membership](NATIVE_SOURCE_MEMBERSHIP_AND_WIRING.md)
 - [Native async lifecycle](NATIVE_ASYNC_LIFECYCLE_AUDIT.md)
 - [Authentication and passkey audit](AUTHENTICATION_AUDIT.md)
+- [High-risk source review](HIGH_RISK_SOURCE_REVIEW.md)
 - [Account data lifecycle](ACCOUNT_DATA_LIFECYCLE.md)
 - [M-Pesa statement-to-report flow trace](MPESA_USER_FLOW_TRACE.md)
 - [Quote-refresh flow trace](QUOTE_REFRESH_FLOW_TRACE.md)

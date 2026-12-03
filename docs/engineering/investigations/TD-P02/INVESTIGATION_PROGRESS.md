@@ -2,20 +2,20 @@
 
 ## 44-item progress report
 
-**41 reviewed · 2 partial · 1 pending.** This founder-facing view is separate from the directive's 46 detailed criteria. An item is reviewed when its requested assessment has evidence at the documented depth. The principal web and iPhone contracts are now reviewed. Platform runtime acceptance remains open.
+**43 reviewed · 0 partial · 1 pending.** This founder-facing view is separate from the directive's 46 detailed criteria. An item is reviewed when its requested assessment has evidence at the documented depth. The principal web and iPhone contracts and their source-level user flows are now reviewed. Platform runtime acceptance remains open.
 
 | Area | Reviewed | Partial | Pending |
 |---|---:|---:|---:|
-| Repository and environment | 4 | 1 | 0 |
-| Architecture and applications | 5 | 1 | 0 |
+| Repository and environment | 5 | 0 | 0 |
+| Architecture and applications | 6 | 0 | 0 |
 | Backend and data | 6 | 0 | 0 |
 | Financial and scientific integrity | 5 | 0 | 0 |
 | Security and privacy | 5 | 0 | 0 |
 | Verification and reliability | 8 | 0 | 0 |
 | Synthesis and handover | 8 | 0 | 1 |
-| **Total** | **41** | **2** | **1** |
+| **Total** | **43** | **0** | **1** |
 
-Partial items are deep high-risk source review and end-to-end feature traces. Permanent project record reconciliation at P02 closeout is pending. Critical calculation spot-checks and accessibility source assessment are recorded, while device, browser and assistive-technology acceptance remain unverified. [Acceptance checklist](ACCEPTANCE_CHECKLIST.md)
+Permanent project-record reconciliation at P02 closeout is pending. Core high-risk source and end-to-end flow assessments are recorded; device, browser, assistive-technology and deployed-environment acceptance remain unverified. [Acceptance checklist](ACCEPTANCE_CHECKLIST.md)
 
 ## Current status
 
@@ -62,6 +62,8 @@ Partial items are deep high-risk source review and end-to-end feature traces. Pe
 | Ledger split, dividend and date-boundary spot-checks | Exercised a 3:2 split, midpoint dividend and external cash flows on the first and last reporting dates against the performance ledger, then matched endpoint values and period returns to independent hand arithmetic. | One-off synthetic Node invocation; these cases do not establish issuer eligibility, fractional entitlements, history adjustment or deployed accounting behavior |
 | M-Pesa statement-to-report journey | Traced authenticated browser preview, explicit import consent, server-side reconciliation, tenant writes, portfolio calculations, performance-ledger classification and dependency-aware deletion across Node and Worker paths. | Source-level end-to-end trace plus existing focused tests; Node HTTP route assertions were blocked by loopback policy, with no live bank statement or deployed storage used |
 | Quote refresh and freshness lifecycle | Traced browser startup/manual/foreground refresh, provider and cache selection, separate Node/Worker persistence, quote provenance display and preserved saved-data failure behavior. | Source-level trace with existing market-data test evidence inspected; no real provider or deployed account/storage access |
+| Principal user-flow trace coverage | Reconciled the M-Pesa and quote-refresh traces with existing authentication, account-data, Document Desk, research and assistant flow reviews. | The principal source journeys are mapped; this closes the source-trace assessment only. Live sign-in, browser/device, real-data and full API-consumer acceptance remain unverified |
+| High-risk source consolidation | Cross-referenced deep reviews for authentication, tenant ownership, financial writes/calculations, optional private storage, AI data transfer, push delivery and financial display privacy. | Static source review linked to findings; production bindings, user data and supported-device behavior remain unverified |
 
 ## Evidence conventions used
 
@@ -87,6 +89,8 @@ No live provider, paid AI, production database or deployment path was invoked. T
 
 ## Latest continuation checkpoint
 
+Completed the targeted high-risk source review and cross-linked the principal auth, tenant-data, financial, private-storage, model-transfer, notification and local-privacy paths to findings and limits. TD-P01 remains 15 of 15 reviewed with verification incomplete. TD-P02 is 43 reviewed, none partial and one pending. This closes source-assessment items, not runtime or production acceptance. [High-risk source review](HIGH_RISK_SOURCE_REVIEW.md)
+
 Completed a source-level product-experience assessment of iPhone first launch, session restoration and failure recovery, empty states, refresh and sign-out. F-20 records that failed account restoration leaves the dashboard-free welcome state without a visible retry result or route to Account. TD-P01 remains 15 of 15 reviewed with baseline verification incomplete. TD-P02 is 39 reviewed, four partial and one pending. Accessibility and all device/runtime acceptance remain open. [Accessibility and product-experience review](ACCESSIBILITY_AND_PRIVACY_REVIEW.md)
 
 Completed the source-level accessibility assessment across principal browser and iPhone interaction surfaces, including custom charts, privacy controls, forms and upload status. F-13 remains confirmed in source. Device, browser, VoiceOver and keyboard acceptance remain unverified. TD-P01 remains 15 of 15 reviewed. TD-P02 is 40 reviewed, three partial and one pending. [Accessibility review and verification result](ACCESSIBILITY_AND_PRIVACY_REVIEW.md)
@@ -95,7 +99,7 @@ Completed the targeted independent-check assessment for core accessible calculat
 
 Mapped the full primary M-Pesa browser journey through preview, consent, reconciliation, portfolio updates, performance reporting and deletion. The trace links F-15's surviving classification to that lifecycle and records the Node/Worker verification limits. TD-P01 remains 15 of 15 reviewed; TD-P02 remains 41 reviewed, two partial and one pending. [M-Pesa end-to-end flow trace](MPESA_USER_FLOW_TRACE.md)
 
-Mapped the web quote-refresh journey from first load and refresh controls through provider selection, cache, separate Node/Worker data paths and user-visible quote provenance. Existing market-data tests were inspected; no real provider was called. TD-P01 remains 15 of 15 reviewed; TD-P02 remains 41 reviewed, two partial and one pending. [Quote-refresh flow trace](QUOTE_REFRESH_FLOW_TRACE.md)
+Mapped the web quote-refresh journey from first load and refresh controls through provider selection, cache, separate Node/Worker data paths and user-visible quote provenance. Existing market-data tests were inspected; no real provider was called. The combined principal-flow assessment is complete at source level, with live sign-in, browser/device and deployed-data checks still open. TD-P01 remains 15 of 15 reviewed; TD-P02 is 42 reviewed, one partial and one pending. [Quote-refresh flow trace](QUOTE_REFRESH_FLOW_TRACE.md)
 
 Added two independent synthetic spot-checks of the performance ledger's whole-share split and dividend treatment. The arithmetic matched, while issuer eligibility, fractional entitlements and corporate-action price history remain unverified. TD-P01 remains 15 of 15 reviewed with verification incomplete. TD-P02 remains 39 reviewed, four partial and one pending. [Financial and market audit](FINANCIAL_AND_MARKET_AUDIT.md)
 
