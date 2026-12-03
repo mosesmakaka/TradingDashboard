@@ -27,6 +27,7 @@ This is the evidence-led technical baseline for TD-P02. It separates source obse
 - [Authentication and passkey audit](AUTHENTICATION_AUDIT.md)
 - [Account data lifecycle](ACCOUNT_DATA_LIFECYCLE.md)
 - [M-Pesa statement-to-report flow trace](MPESA_USER_FLOW_TRACE.md)
+- [Quote-refresh flow trace](QUOTE_REFRESH_FLOW_TRACE.md)
 - [Database and tenant audit](DATABASE_AND_TENANT_AUDIT.md)
 - [Supply chain, licensing and release audit](SUPPLY_CHAIN_AND_RELEASE_AUDIT.md)
 - [Cross-platform consistency](CROSS_PLATFORM_CONSISTENCY.md)
