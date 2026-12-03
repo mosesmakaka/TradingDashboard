@@ -193,6 +193,8 @@ function compareDocuments(data, baseId, compareId) {
   const compare = findDocument(data, compareId);
   if (!base || !compare) fail("One or both documents are unavailable.", 404);
   if (base.id === compare.id) fail("Choose two different documents.");
+  const rows = [];
+  const reasons = [];
   if (base.currency !== compare.currency) {
     reasons.push("Currencies differ; comparison was not run.");
   }
@@ -201,8 +203,6 @@ function compareDocuments(data, baseId, compareId) {
     && Date.parse(document.periodFrom) <= Date.parse(document.periodTo));
   const periodsAligned = periodValues && Date.parse(compare.periodTo) < Date.parse(base.periodFrom);
   const byMetric = new Map(base.facts.map((fact) => [fact.metric, fact]));
-  const rows = [];
-  const reasons = [];
   for (const fact of periodsAligned ? compare.facts : []) {
     const previous = byMetric.get(fact.metric);
     if (!previous) continue;
