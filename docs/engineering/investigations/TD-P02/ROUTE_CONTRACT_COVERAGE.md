@@ -22,6 +22,8 @@ This pass maps the main application’s principal handlers to their declared met
 
 ## Cross-runtime and consumer observations
 
+The primary browser statement workflow is traced across preview, consent, reconciliation, tenant portfolio writes, valuation, performance reporting and deletion in the [M-Pesa end-to-end flow trace](MPESA_USER_FLOW_TRACE.md). It documents F-15's separate receipt-classification lifecycle and the limits of current Node HTTP and deployed-storage evidence.
+
 - Both `server.js` and `worker.mjs` dispatch overlapping research, ledger, document desk, private document, M-Pesa, refresh and insights families. Their runtime state adapters differ (local per-user files and process memory in Node; D1/KV/R2-style bindings in Worker), so shared modules alone do not establish full runtime parity.
 - The mobile PKCE exchange is an explicit exception: `worker.mjs` routes `/auth/mobile/*` to `scripts/mobile-auth.mjs`; the Node server does not import that handler. The native connection targets the hosted Worker origin.
 - `scripts/research/index.js` exposes 17 named tools: `radar`, `screener`, `breadth`, `movers`, `momentum`, `drawdown`, `breakout`, `relative-strength`, `correlation`, `concentration`, `stress`, `exit-targets`, `allocation-drift`, `position-size`, `reward-risk`, `book-fill`, and `order-preview`. These are calculations/previews; no broker order submission route was found in the traced dispatcher.
