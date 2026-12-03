@@ -166,6 +166,14 @@ The browser reads health at startup to decide whether to expose refresh, then re
 
 ## Cross-runtime and consumer observations
 
+### Browser offline shell and service worker
+
+Node and the Worker serve the public PWA asset allowlist for GET and HEAD before the dashboard session gate. The list includes the manifest, offline page, styles and icons. Node sends `public, max-age=3600` for this branch. `/sw.js` goes through the dashboard session gate and the browser registers it at scope `/` only in a secure context with service worker support and without inline dashboard data.
+
+The service worker installs eight explicitly listed generic assets. Its fetch handler ignores cross-origin and non-GET requests. Same-origin GET navigations try the network first and use the cached offline page only if the fetch rejects. If the offline page is missing, the handler returns plain-text 503 with `Cache-Control: no-store`. An HTTP error response by itself does not trigger the offline page. For non-navigation requests, only same-origin allowlisted paths without a query string use the shell cache. The service worker does not write portfolio JSON, API responses, or dashboard navigation responses to that cache.
+
+Evidence: [Node routing](../../../../server.js), [Worker routing](../../../../worker.mjs), [browser registration](../../../../public/js/app.js), [service worker](../../../../public/sw.js), and [PWA tests](../../../../test/pwa.test.js). Existing tests cover shell installation, representative request bypasses, offline navigation with the cached page, old cache removal, and Worker access to the script with and without a session. The harness does not exercise cache hits and misses for allowlisted subresources, the missing-page 503, or the update activation message. Browser install, update and offline behavior were not exercised in this pass.
+
 ### Client-call inventory addendum
 
 The checked clients call these API families directly:
