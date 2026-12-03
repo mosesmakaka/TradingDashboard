@@ -24,6 +24,13 @@ TradingDashboard is an NSE portfolio and market-research product. Its strategic 
 - Commit each coherent, reviewed checkpoint as work completes or at handoff. Stage only owned changes for that checkpoint, preserve other contributors' edits, and check the staged diff for whitespace and private data. Use a descriptive subject and keep applicable engineering records current.
 - Push completed checkpoints with a normal fast-forward push. If remote work diverges or ownership is unclear, record the conflict and preserve both sides. A push to protected `main` requires explicit authorization.
 
+## Agent collaboration and attribution
+
+- For every user task, consult at least one independent Codex agent. When the work has independent parts, run them in parallel. For a small or sequential task, ask an agent for a focused review, alternative, or verification question so the user still gets a second perspective.
+- Prefer Codex CLI subagents when working in a CLI session. In other Codex surfaces, use the available Codex subagent facility. If neither is available, say so and continue with the best available review path.
+- Keep shared-file edits coordinated. Assign agents bounded questions or files, synthesize their evidence, and review any proposed changes before integrating them.
+- Credit each consulted agent by its displayed name and the specific work it contributed. Distinguish the primary agent's implementation and final review from delegated research, review, or edits. Do not claim a consultation that did not happen.
+
 ## Records and handoff
 
 - Give the founder a progress report at each checkpoint. For TD-P01, report against the 15 directive criteria and state the baseline verification status. For TD-P02, report reviewed, partial and pending items against the 44-item view. Include what changed, verification results or blockers, and the published checkpoint when available.
