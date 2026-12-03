@@ -22,6 +22,19 @@ This pass maps the main application’s principal handlers to their declared met
 
 ## Cross-runtime and consumer observations
 
+### Client-call inventory addendum
+
+The checked clients call these API families directly:
+
+| Client | Route families found in source | Boundary notes |
+|---|---|---|
+| Browser dashboard | `/api/health`, `/api/refresh`, `/api/insights`, `/api/mpesa/{preview,import,reconcile,delete}`, `/data/{portfolio,prices}.json`, `/auth/logout` | M-Pesa and assistant writes send explicit payloads; health and refresh are same-origin. The assistant endpoint is a legacy path returning 410 from Node and Worker directs the browser to the on-device assistant path. |
+| Built iPhone app | `/auth/mobile/exchange`, `/auth/logout`, `/auth/invites/email`; `/api/refresh`, `/api/mpesa/*`, `/api/v1/{ledger,monitor,research,documents,briefings,comparisons}`, `/api/v1/ledger/performance`, `/api/v1/issuer-intelligence` | Native account traffic targets the hosted Worker. Monitor routes are Worker-only. The research-library GET calls exist in the app target but conflict with Worker dispatch precedence (F-11); connected Document Desk issues a serial detail request per returned document (F-16 records the related scope mismatch). |
+| Built iPhone public research | Central Intelligence `/v1/{edition,news,market,macro,compare,topics,lab,analysis,brief,deals,events,desk,inbox,archive,feed,sources,status,search,screen,companies}` plus ticker-qualified company/analysis and `/v1/answer`; public issuer/publisher image URLs | Uses a separate research session and origin/size checks for API responses. Image retrieval follows separate UI URL paths and still needs publisher-rights and full rendering provenance review. |
+| Tracked but unbuilt Swift services | `/api/quotes/batch` | `QuoteService.swift` names this path, but the service folder is outside Xcode target membership, refresh has no caller, and neither app backend implements the route (F-09/F-10). This is not a reachable product API in the checked target. |
+
+This client inventory makes the currently found API entry points and known orphan calls explicit. It does not close criterion 15: the exhaustive request/response and error schema matrix, every dynamic URL construction, all private-document upload callers, and route-by-route Node/Worker parity still need dedicated review.
+
 The primary browser statement workflow is traced across preview, consent, reconciliation, tenant portfolio writes, valuation, performance reporting and deletion in the [M-Pesa end-to-end flow trace](MPESA_USER_FLOW_TRACE.md). It documents F-15's separate receipt-classification lifecycle and the limits of current Node HTTP and deployed-storage evidence.
 
 The browser quote refresh is traced from startup/manual controls through provider selection, shared cache, per-account storage/archive and visible quote dates in the [market refresh flow trace](QUOTE_REFRESH_FLOW_TRACE.md). It records separate Node and Worker persistence semantics and the lack of live provider verification.

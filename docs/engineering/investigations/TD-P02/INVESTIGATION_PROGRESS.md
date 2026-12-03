@@ -4,6 +4,22 @@
 
 **44 reviewed · 0 partial · 0 pending.** This founder-facing view is separate from the directive's 46 detailed criteria. An item is reviewed when its requested assessment has evidence at the documented depth. The principal web and iPhone contracts, their source-level user flows, and permanent project-record reconciliation are reviewed. Platform runtime acceptance remains open.
 
+## Separate 46-criterion acceptance progress
+
+**32 recorded · 14 partial/open · 0 unattempted.** Criteria 40 and 46 now have current-checkpoint records; this is not final P02 closeout. The partial criteria below retain specific work that evidence does not yet support.
+
+| Criteria | Progress | Remaining work |
+|---|---|---|
+| 1–14, 16, 26–28, 31–37, 40–46 | Recorded at documented depth | Some records describe source review or attempted checks only; see linked acceptance checklist for evidence limits. Criteria 40 and 46 are checkpoint records; P02 closure remains pending criteria 38–39 and runtime gaps. |
+| 15 | Partial | Complete exact request/response and error schemas for remaining routes, dynamic consumers, private-upload call sites and route parity. |
+| 17 | Partial | Verify provider/account terms and redistribution rights; establish deployed key/configuration, actual freshness and full external-media provenance. |
+| 18–20 | Partial | Independently check wider calculation edge cases, cross-platform behavior, corporate actions, FX, assumptions and statistical/backtest leakage. |
+| 21–23 | Partial | Finish auth state-machine and whole-account deletion checks; verify deployed retention and end-to-end account/privacy controls. |
+| 24–25 | Partial | Establish live model settings/terms/retention and more complete behavior-analytics coverage; no model invocation was made. |
+| 29 | Partial | Inspect actual deployed resource use, plan, billing and operational cost; current figures remain models based on public pricing. |
+| 30 | Partial | Complete real browser, keyboard, VoiceOver, Dynamic Type, reduce-motion and device acceptance. |
+| 38–39 | Partial | Finish the complete evidence-to-finding and permanent-report synthesis after remaining checks; do not close P02 until reconciled. |
+
 | Area | Reviewed | Partial | Pending |
 |---|---:|---:|---:|
 | Repository and environment | 5 | 0 | 0 |
@@ -88,6 +104,8 @@ No live provider, paid AI, production database or deployment path was invoked. T
 9. Keep permanent current-state and next-mission records aligned as further source checks and P02 synthesis proceed; browser/device/deployed acceptance remain open.
 
 ## Latest continuation checkpoint
+
+Expanded the 46-criterion evidence map for endpoint consumers and external data/media provenance. The route audit now lists browser, built iPhone, Central Intelligence and unbuilt Swift-service calls; the outbound/financial audits distinguish quote feeds, official research, publisher media and logo sources, and record the standalone indexer's redirect/body-size limits. Criteria 15 and 17 remain partial because full schemas/parity, live provider terms, redistribution rights and deployed freshness are still unverified. TD-P01 remains 15/15 reviewed with baseline verification incomplete. TD-P02's separate checklist is **32/46 recorded and 14/46 partial**; P02 overall remains partially complete. No tests or live provider calls were made in this continuation. [Acceptance checklist](ACCEPTANCE_CHECKLIST.md)
 
 Completed the targeted high-risk source review and cross-linked the principal auth, tenant-data, financial, private-storage, model-transfer, notification and local-privacy paths to findings and limits. TD-P01 remains 15 of 15 reviewed with verification incomplete. TD-P02 is now 44 reviewed, none partial and none pending in the 44-item progress ledger. Runtime, deployed acceptance and outstanding detailed criteria remain open. [High-risk source review](HIGH_RISK_SOURCE_REVIEW.md)
 

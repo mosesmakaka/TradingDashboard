@@ -71,3 +71,11 @@ No financial advice, future return, live quote, or methodology correctness claim
 ## Execution boundary
 
 The traced research tools `book-fill` and `order-preview` calculate modeled fills/cash/share effects. The monitor imports order reports and stores revisions/reconciliation state. No live broker order-placement route was found in the inspected route families. This is a static scope finding, not proof that no external deployment component exists.
+
+## Provider and media provenance follow-up
+
+The provider inventory now distinguishes quote-price providers from the issuer/news research corpus and its media. `scripts/market-data.js` contains MansaAPI and RapidAPI NSE adapters and records provider/source/as-of/cache timestamps. The checked founder selection for RapidAPI's $0 plan is documentation, not evidence that a key is configured or that current plan terms permit the app's display and caching. No provider request was made.
+
+Central Intelligence source configuration names official Kenyan institutions (NSE, CBK, CMA, KNBS and National Treasury) for primary materials and separately names commercial publishers for RSS/news. `central-intelligence/logos/sources.json` labels some company art as issuer-site, issuer-filing or market-provider, but does not contain a per-asset license field; several market-provider logos resolve to TradingView-hosted assets. A source/page URL and a freshness timestamp do not by themselves establish reproduction rights. The compiled iPhone research API rejects redirects and constrains JSON responses; `MarketNews` filters article and image hosts. The repository also contains other `AsyncImage` call sites that need a complete caller-by-caller attribution and host review.
+
+Public-document indexing is a separate, currently unconnected utility. `scripts/document-indexer.js` follows redirects, reads a full body into memory, rejects private-upload metadata and defaults license status to `unknown`. Treat it as disabled until a caller, destination policy, response-size limit and rights review are established. This review broadens static data provenance coverage; deployed entitlement, freshness, provider key, redistribution rights and complete media presentation remain unresolved under criterion 17.
