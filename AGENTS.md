@@ -27,7 +27,7 @@ TradingDashboard is an NSE portfolio and market-research product. Its strategic 
 ## Agent collaboration and attribution
 
 - For every user task, consult at least one independent Codex agent. When the work has independent parts, run them in parallel. For a small or sequential task, ask an agent for a focused review, alternative, or verification question so the user still gets a second perspective.
-- Prefer Codex CLI subagents when working in a CLI session. In other Codex surfaces, use the available Codex subagent facility. If neither is available, say so and continue with the best available review path.
+- Prefer the Google Antigravity CLI (`agy`) for independent agent consultation when it is installed and authenticated. If it is unavailable or authentication is blocked, use the available Codex subagent facility and report that fallback. Do not claim a provider or CLI was used unless verified.
 - Keep shared-file edits coordinated. Assign agents bounded questions or files, synthesize their evidence, and review any proposed changes before integrating them.
 - Credit each consulted agent by its displayed name and the specific work it contributed. Distinguish the primary agent's implementation and final review from delegated research, review, or edits. Do not claim a consultation that did not happen.
 
