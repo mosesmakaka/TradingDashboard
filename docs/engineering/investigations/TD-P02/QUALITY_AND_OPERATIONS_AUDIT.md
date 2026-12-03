@@ -12,6 +12,12 @@ Source inspection found WebAuthn registration/authentication, bounded challenge 
 - Private document source is designed to store ciphertext plus metadata and use a client-held key reference. Current project notes state uploads remain disabled; runtime/deployment state was not checked.
 - In this investigation no real user data, account credentials, or provider secrets were opened. Retention, export, account deletion, deployed logging and contractual privacy terms were not verified.
 
+### Account erasure and retention source follow-up
+
+The inspected authenticated route dispatchers expose logout, credential revocation, per-user invite cleanup, M-Pesa import deletion and private-document deletion/removal. A repository search across `server.js`, `worker.mjs`, `scripts/` and the iOS app found no authenticated whole-account deletion/erasure route or orchestrator that removes a user's portfolio, ledger, monitor state, credentials, sessions, invites, email tokens and related rows as one lifecycle. Logout removes the current session and associated monitor registrations/queued notifications, but is not account erasure. Expired email tokens and notification queue items have cleanup paths; this is not a comprehensive user-data retention policy.
+
+This is a static inventory, not proof about an external administrative process or current deployed database. Before launch or collection of broader customer data, define an authenticated erasure request, dependency order, object/vector cleanup, backup/log retention limits, completion record and retry behavior; then verify the operation against isolated test data. No deletion was performed during this investigation. Recorded as unresolved question U-13 pending product/legal retention decisions and implementation scope.
+
 ## AI implementation reality
 
 - Portfolio assistant is a real source-level inference integration (`@cf/openai/gpt-oss-20b`) with evidence assembly and a prompt that requests dates/figures, missing-data caveats, scenario assumptions and non-directive language. Output is text-shape checked, but no model call or response-accuracy evaluation was performed.
