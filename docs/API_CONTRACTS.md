@@ -4,7 +4,7 @@ AccountConnection expects a successful JSON response from the requested host and
 
 | Interface | Native consumer and data requirements |
 | --- | --- |
-| GET /data/portfolio.json and /data/prices.json | AccountConnection reload combines both responses through Dashboard.load. Portfolio trades and dated quote snapshots feed valuation. |
+| GET /data/portfolio.json and /data/prices.json | Authenticated, no-store account reads; response bodies are the saved portfolio and price JSON, without an envelope. The Worker scopes D1 reads to the session user and augments prices with shared market history; Node reads per-user files directly. The browser loads both together; AccountConnection combines them through Dashboard.load and may try its fallback host, which cannot authenticate the primary host-only session (F-05). |
 | POST /api/refresh | Requests a provider refresh. A successful call alone does not establish quote freshness. |
 | GET and POST /api/v1/ledger/entries | PerformanceJournal reads and appends account entries. Stable entry IDs support retries. |
 | GET /api/v1/ledger/performance | Records supplies inclusive from and to Nairobi dates. Render missing-price and opening-statement issues alongside the result. |
