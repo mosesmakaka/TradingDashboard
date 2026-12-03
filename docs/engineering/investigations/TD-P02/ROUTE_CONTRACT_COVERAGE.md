@@ -121,6 +121,19 @@ The browser dashboard calls all four endpoints through its `/api/mpesa/` helper;
 
 Evidence: [CSV and lifecycle handlers](../../../../scripts/mpesa-import.js), [Node routes](../../../../server.js), [Worker routes](../../../../worker.mjs), [browser callers](../../../../public/js/app.js), [iPhone callers](../../../../ios/ZiidiAssist/MarketRecords.swift), [existing route tests](../../../../test/mpesa-import.test.js), [user-flow trace](MPESA_USER_FLOW_TRACE.md), and [F-15 lifecycle review](ACCOUNT_DATA_LIFECYCLE.md). Criterion 15 remains partial pending other route families and exhaustive cross-runtime parity.
 
+### Health and quote-refresh API contract and caller trace
+
+Both endpoints are behind the `/api/*` session gate. Node additionally rejects hosts outside its allowlist; Worker requires its authenticated session. `GET /api/health` does not require an Origin header. `POST /api/refresh` requires a trusted same-origin request (`trusted(req)` in Node, `sameOrigin(request)` in Worker). The refresh dispatcher does not read or validate a request body and therefore applies no explicit JSON body limit; the browser sends no body and iPhone sends `{}`. Methods other than the declared method fall through to a 404 unknown-endpoint response.
+
+| Route | Request and response | Behavior and errors |
+|---|---|---|
+| `GET /api/health` | Returns `200 {ai, assistance, refresh, marketData}`. `marketData` includes `available`, `provider`, `exchange`, `updateCadence`, `cacheTtlSeconds`, and a status message; it does not expose a credential. | Node fixes `ai:false` and `assistance:"on-device"`. Worker derives them from the `workers_ai_free_plan` setting and binding. Both derive refresh availability from whether the selected provider has a server-side key. |
+| `POST /api/refresh` | No required body. Returns `200 {prices, report}`. The report contains updated ticker symbols, provider `asOf`, cache timestamp, cache-hit flag and cache age; prices contain the account's stored snapshots merged with the refreshed snapshot/history. | Missing provider key returns 503; upstream transport/invalid response returns 502; provider quota returns 429; storage/cache failures may return 500 or 503. Errors are serialized as `{error: message}`; internal provider error codes are not included in the HTTP response. Existing price snapshots are preserved on provider failure. |
+
+Provider selection prefers RapidAPI when `RAPIDAPI_NSE_KEY` is configured and otherwise uses MansaAPI. Both cache public quotes for 30 minutes while storing account-specific price snapshots separately. Node uses its shared filesystem cache and per-user price files. Worker uses shared D1 cache/locking, updates the session user's price record, and archives snapshots in D1; after returning the refresh response it schedules a monitor tick via `waitUntil`. The `GET /api/health` response is not a detailed account-data or market-provider probe: `refresh:true` means a key is configured, not that the provider was successfully contacted or that the latest snapshot is fresh.
+
+The browser reads health at startup to decide whether to expose refresh, then refreshes at startup/visibility/online and every 30 minutes while visible. The compiled iPhone account model calls refresh on request and reloads saved prices afterward. Tests include health route behavior, configured and missing-key refresh routes, and shared-cache/tenant snapshot cases; no route or provider tests were run in this pass. No live provider or account was queried. Evidence: [market-data service](../../../../scripts/market-data.js), [Node dispatch](../../../../server.js), [Worker dispatch](../../../../worker.mjs), [browser caller](../../../../public/js/app.js), [iPhone caller](../../../../ios/ZiidiAssist/Connection.swift), and [market-data tests](../../../../test/market-data.test.js).
+
 ## Cross-runtime and consumer observations
 
 ### Client-call inventory addendum
