@@ -58,6 +58,34 @@ Shared handler logic does not guarantee identical report data. Node loads the te
 
 Evidence: [ledger handler and calculation statuses](../../../../scripts/performance-ledger.js), [Node dispatch](../../../../server.js), [Worker dispatch](../../../../worker.mjs), [native journal caller](../../../../ios/ZiidiAssist/PerformanceJournal.swift), [native report caller](../../../../ios/ZiidiAssist/MarketRecords.swift), and [ledger tests](../../../../test/performance-ledger.test.js). This adds one detailed API family to criterion 15; comprehensive route schemas, all dynamic consumers and runtime parity remain open.
 
+### Main research API contract and caller trace
+
+`GET /api/v1/research` requires an account session and returns `200 {version: 1, tools, alpha}`. `tools` contains 15 tool descriptors `{tool, fields}`; `alpha.tools` separately contains `radar` and `screener`, and `alpha.capabilities` lists six capability/status/note records. The compiled `ResearchLab` decodes only `tools`, so those two alpha tools are not listed in that screen. `ResearchLabShell` has separate library routes in source but no initializer call was found in the app target.
+
+`POST /api/v1/research/{tool}` accepts a JSON object up to 4 KiB and returns `200 {version, tool, inputs, currency, quoteDate, sources, cashAsOf, result}`. Unknown input keys are rejected; output `result` varies by tool and may carry an explicit data-coverage status rather than a failure HTTP status. The tool inputs are:
+
+| Tool | Required JSON fields |
+|---|---|
+| `radar`, `breadth`, `movers`, `concentration` | `{}` |
+| `screener` | `query` |
+| `momentum`, `drawdown`, `breakout` | `ticker`, `periods` |
+| `relative-strength`, `correlation` | `ticker`, `benchmark`, `periods` |
+| `stress` | `shockPct`; optional `ticker` |
+| `exit-targets` | `feePct`, `returnPct` |
+| `allocation-drift` | `ticker`, `targetPct` |
+| `position-size` | `entry`, `stop`, `riskBudget`, `feePct` |
+| `reward-risk` | `entry`, `stop`, `target`, `feePct` |
+| `book-fill` | `ticker`, `side`, `quantity` |
+| `order-preview` | `ticker`, `side`, `quantity`, `price`, `feePct` |
+
+Ticker and benchmark use the uppercase 1–20 character listing-symbol pattern; side is `buy` or `sell`. Numeric bounds are periods 1–89, fee 0–50%, return 0–1,000%, shock −100–1,000%, target weight 0–100%, entry/stop/target/price 0.0001–100,000,000, risk budget 0–10^12, and quantity 1–10^7; periods and quantity must be integers. Stop must be below entry and target above entry. The screener query is limited to 180 characters and four filters joined by `and`, using supported price/gain/loss/absolute-move thresholds, unusual-move, or sector expressions. POST bodies must contain only the declared fields. Validation occurs before tenant data is loaded.
+
+All named tools return a common response envelope; domain outcomes include statuses such as `insufficient_history`, `missing_quotes`, `missing_benchmark`, `insufficient_pairs`, `constant_series`, `missing_valuation`, `book_unavailable`, `no_position`, `missing_quote`, `empty_account`, and `amount_out_of_range`. The `result` shapes are tool-specific (coverage series/rows for market analyses, holdings weights for concentration, and modeled fields for sizing, risk, book fill and order preview); exhaustive per-result nested field contracts remain open. These routes calculate and preview; no execution or broker submission is performed.
+
+Route and runtime behavior: session failure is 401; unknown tool is 404; unsupported method for a known calculation is 405; invalid JSON/fields are 400; POST requires trusted same-origin and returns 403 otherwise. The Node dispatcher allows read-only GET aliases for named tools by routing through `research-shell`; Worker dispatch intercepts the entire research prefix first and rejects calculation GET aliases with 405. The same precedence causes `GET /api/v1/research/library` to return the shell library in Node but to be treated as an unknown research tool (404) in Worker (F-11). Both runtimes cap calculation POST bodies at 4 KiB and scope account data to the session user, but Node reads saved tenant prices directly while Worker augments them through `marketData.withMarketHistory`; results can therefore differ with archive availability.
+
+The compiled iPhone `ResearchLab` loads the catalog and posts selected tool inputs. No browser caller for this main research API was found. The existing tests include a Node catalog + position-size route case and Worker tenant-isolated position-size / anonymous-catalog cases, while `research.test.js` tests shared-handler calculations and validation. Full per-tool route parity and nested result-contract assertions are not established. Evidence: [research handler](../../../../scripts/research/index.js), [market calculations](../../../../scripts/research/market.js), [screen parser](../../../../public/js/market-history.js), [Node dispatch](../../../../server.js), [Worker dispatch](../../../../worker.mjs), [iPhone caller](../../../../ios/ZiidiAssist/ResearchLab.swift), and [route/calculation tests](../../../../test/research.test.js).
+
 ### M-Pesa statement endpoint contract and caller trace
 
 All four routes require an authenticated account session and a trusted same-origin request before reading the body. The route dispatchers scope portfolio access to the session user and use the same `scripts/mpesa-import.js` parsing and mutation helpers. Preview and import JSON bodies are capped at 256 KiB, but the embedded CSV is separately capped at 100 KiB and 500 transaction rows. Reconcile and delete use the default 200 KiB JSON body limit. Unauthenticated requests return 401; cross-origin writes return 403 (the error wording differs slightly between Node and Worker); malformed JSON returns 400; oversized bodies return 413. These endpoints are POST-only, but an unsupported method falls through to the generic unknown-endpoint 404 response in the current dispatchers.
