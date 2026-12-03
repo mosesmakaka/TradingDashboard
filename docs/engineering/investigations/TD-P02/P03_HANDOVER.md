@@ -1,6 +1,9 @@
 # TD-P03 Handover — Architectural Forensic Analysis
-
 **P02 status at handover checkpoint:** Partial; continue P02 before treating this as a final handoff. This record captures questions already visible from the first source pass and does not propose a replacement architecture.
+
+## Founder direction for multi-provider work
+
+The founder wants the project to present as one product while multiple cloud providers operate concurrently, each on workloads suited to its strengths and verified free/eligible capacity. Use the [unified multi-provider platform plan](AZURE_SECONDARY_CLOUD_PLAN.md) as a proposal input for TD-P03-A. Cloudflare remains the app-facing identity, authorization and canonical-state boundary. Begin with a bounded public-research pilot; treat Azure Student as a non-production research option until account terms and actual cost eligibility are checked. Do not equate provider fan-out with sending every request to every service: parallelize independent reads or jobs, and serialize/canonicalize account mutations.
 
 ## Current architecture references
 

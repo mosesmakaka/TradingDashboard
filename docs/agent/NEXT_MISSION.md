@@ -2,7 +2,7 @@
 
 ## TD-P02 — Complete Repository Investigation
 
-**Status:** Active — investigation in progress (2026-12-02). P01 implementation is recorded, with incomplete baseline verification. The P02 checkpoint and artifacts are in `docs/engineering/investigations/TD-P02/`; do not treat the investigation as complete until its acceptance gaps are resolved.
+**Status:** Active — investigation in progress (2026-12-03). P01 implementation is recorded, with incomplete baseline verification. The 44-item progress view is reconciled; the separate 46-criterion P02 checklist still has partial/open source, runtime and handoff work. The founder's unified multi-provider direction is recorded for P03 planning; no provider resources have been deployed.
 
 Map the actual repository and compare source behavior with the current product and engineering records. Do not start a redesign or broad refactor as part of the investigation.
 
@@ -20,3 +20,5 @@ Map the actual repository and compare source behavior with the current product a
 ### Expected output
 
 Produce a source-backed repository map, capability registry, architecture findings, verified test/build baseline, prioritized risk and debt findings, and a proposed sequence for P03–P05. Label assumptions and unverified production claims explicitly. Preserve user changes and do not perform production operations.
+
+For follow-on multi-provider architecture, use [the unified platform proposal](../engineering/investigations/TD-P02/AZURE_SECONDARY_CLOUD_PLAN.md). Keep Cloudflare as the app-facing canonical boundary; assess concurrent providers by concrete workload, terms, provenance, verified free eligibility, budgets and outage behavior. Azure Student is a constrained research option until account-specific terms and cost are verified.

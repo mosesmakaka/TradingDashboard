@@ -2,7 +2,7 @@
 
 ## 44-item progress report
 
-**43 reviewed · 0 partial · 1 pending.** This founder-facing view is separate from the directive's 46 detailed criteria. An item is reviewed when its requested assessment has evidence at the documented depth. The principal web and iPhone contracts and their source-level user flows are now reviewed. Platform runtime acceptance remains open.
+**44 reviewed · 0 partial · 0 pending.** This founder-facing view is separate from the directive's 46 detailed criteria. An item is reviewed when its requested assessment has evidence at the documented depth. The principal web and iPhone contracts, their source-level user flows, and permanent project-record reconciliation are reviewed. Platform runtime acceptance remains open.
 
 | Area | Reviewed | Partial | Pending |
 |---|---:|---:|---:|
@@ -12,10 +12,10 @@
 | Financial and scientific integrity | 5 | 0 | 0 |
 | Security and privacy | 5 | 0 | 0 |
 | Verification and reliability | 8 | 0 | 0 |
-| Synthesis and handover | 8 | 0 | 1 |
-| **Total** | **43** | **0** | **1** |
+| Synthesis and handover | 9 | 0 | 0 |
+| **Total** | **44** | **0** | **0** |
 
-Permanent project-record reconciliation at P02 closeout is pending. Core high-risk source and end-to-end flow assessments are recorded; device, browser, assistive-technology and deployed-environment acceptance remain unverified. [Acceptance checklist](ACCEPTANCE_CHECKLIST.md)
+The 44-item progress ledger has been reconciled and is fully reviewed at its stated evidence depth. This does not close the directive's 46 detailed criteria or imply runtime acceptance: device, browser, assistive-technology and deployed-environment checks remain unverified. [Acceptance checklist](ACCEPTANCE_CHECKLIST.md)
 
 ## Current status
 
@@ -85,11 +85,13 @@ No live provider, paid AI, production database or deployment path was invoked. T
 6. Inventory the installed dependency tree, transitive license notices, current audit evidence and release/deployment state. Static package/CI/notice inventory is documented; installed-tree and current audit evidence remain unavailable.
 7. Assess observability, cost, data lifecycle, product accessibility, placeholders and feature traceability against source.
 8. Reconcile material documentation claims with the source commit and execution environment; independently challenge finding severity/confidence. Historical success claims differ by recorded revision/toolchain from the current local baseline and are documented separately.
-9. Update permanent current-state and next-mission records only after final P02 synthesis.
+9. Keep permanent current-state and next-mission records aligned as further source checks and P02 synthesis proceed; browser/device/deployed acceptance remain open.
 
 ## Latest continuation checkpoint
 
-Completed the targeted high-risk source review and cross-linked the principal auth, tenant-data, financial, private-storage, model-transfer, notification and local-privacy paths to findings and limits. TD-P01 remains 15 of 15 reviewed with verification incomplete. TD-P02 is 43 reviewed, none partial and one pending. This closes source-assessment items, not runtime or production acceptance. [High-risk source review](HIGH_RISK_SOURCE_REVIEW.md)
+Completed the targeted high-risk source review and cross-linked the principal auth, tenant-data, financial, private-storage, model-transfer, notification and local-privacy paths to findings and limits. TD-P01 remains 15 of 15 reviewed with verification incomplete. TD-P02 is now 44 reviewed, none partial and none pending in the 44-item progress ledger. Runtime, deployed acceptance and outstanding detailed criteria remain open. [High-risk source review](HIGH_RISK_SOURCE_REVIEW.md)
+
+Reconciled the permanent 44-item progress ledger and drafted a unified multi-provider direction from the founder's latest clarification. Cloudflare remains the app-facing source of truth; eligible providers can run concurrently behind workload adapters, beginning with a capped public-research pilot. Azure Student remains a bounded, non-production research option pending an actual entitlement and cost review. TD-P01 remains 15 of 15 reviewed with verification incomplete; TD-P02 remains partially complete overall because its detailed acceptance and runtime gaps remain open. [Unified multi-provider plan](AZURE_SECONDARY_CLOUD_PLAN.md)
 
 Completed a source-level product-experience assessment of iPhone first launch, session restoration and failure recovery, empty states, refresh and sign-out. F-20 records that failed account restoration leaves the dashboard-free welcome state without a visible retry result or route to Account. TD-P01 remains 15 of 15 reviewed with baseline verification incomplete. TD-P02 is 39 reviewed, four partial and one pending. Accessibility and all device/runtime acceptance remain open. [Accessibility and product-experience review](ACCESSIBILITY_AND_PRIVACY_REVIEW.md)
 

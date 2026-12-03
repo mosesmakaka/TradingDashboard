@@ -1,6 +1,6 @@
 # Agent current state
 
-**Last checked:** 2026-12-02 · **Mission handoff:** TD-P01 implemented, verification incomplete · **Active:** TD-P02 investigation
+**Last checked:** 2026-12-03 · **Mission handoff:** TD-P01 implemented, verification incomplete · **Active:** TD-P02 investigation
 
 ## Verified repository snapshot
 
@@ -23,9 +23,9 @@ Repository records describe native Today, Portfolio, Market and Records surfaces
 - `docs/IMPLEMENTATION_STATUS.md` records three historical intelligence-growth assertions open before a later reliability follow-up, which reports they fixed. P02 should reconcile chronology and verify the current suite.
 - Prior device records cover dated releases. They do not prove the current `main` build or current screen-level accessibility.
 
-## TD-P02 investigation checkpoint (2026-12-02)
+## TD-P02 investigation checkpoint (2026-12-03)
 
-TD-P02 is active and partially complete. Its product baseline remains `dc58a8582c053c630cd1f79a3b29b7f8d640e71c`. Consult the [P02 progress ledger](../engineering/investigations/TD-P02/INVESTIGATION_PROGRESS.md) for the latest reviewed counts and local verification, and the [findings register](../engineering/investigations/TD-P02/TECHNICAL_FINDINGS.json) for source and runtime evidence. Production deployment, device acceptance and account-level configuration remain outside the checked baseline.
+TD-P02 is active and partially complete. Its product baseline remains `dc58a8582c053c630cd1f79a3b29b7f8d640e71c`; investigation branch `codex/td-p02-lifecycle` is being used for records. The 44-item progress view is 44 reviewed, 0 partial, 0 pending; the separate 46-criterion acceptance checklist still has partial/open runtime and synthesis work. The founder wants a unified product with eligible cloud providers working concurrently by workload. See the [provider plan](../engineering/investigations/TD-P02/AZURE_SECONDARY_CLOUD_PLAN.md), [P02 progress ledger](../engineering/investigations/TD-P02/INVESTIGATION_PROGRESS.md), and [findings register](../engineering/investigations/TD-P02/TECHNICAL_FINDINGS.json). Production deployment, device acceptance and account-level provider configuration remain outside the checked baseline.
 
 ## Current status
 
