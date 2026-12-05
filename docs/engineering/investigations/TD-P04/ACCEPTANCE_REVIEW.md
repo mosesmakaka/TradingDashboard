@@ -77,7 +77,7 @@ Expose the same curated links in all arms, including the spreadsheet and timelin
 
 ### Reusable evaluation task pack
 
-The [participant fixture](evaluation/decision-review-fixture.json) provides eight synthetic records, four links and three tasks for the same spreadsheet, timeline and graph comparison. The [assessor protocol](evaluation/DECISION_REVIEW_PROTOCOL.md) keeps the answer key separate, records serious errors separately from completion time and sets a control against learning the same answers across views. Local checks verified the unique IDs, link endpoints and decision/review timestamp relationships. Participant testing and independent scoring calibration are still open.
+The [participant fixture](evaluation/decision-review-fixture.json) provides eight synthetic records, four links and three tasks for the same spreadsheet, timeline and graph comparison. The [assessor protocol](evaluation/DECISION_REVIEW_PROTOCOL.md) keeps the answer key separate, records serious errors separately from completion time and sets a control against learning the same answers across views. Local checks verified the unique IDs, link endpoints and decision/review timestamp relationships. A fixture-only Copilot dry run matched the assessor key at 8/8 with zero serious false inclusions. The [scoring notes](evaluation/DECISION_REVIEW_PROTOCOL.md#scoring-dry-run) clarify unknown availability and historical revision labels. Participant testing and agreement between independent assessors remain open.
 
 ## Opening source register
 
@@ -156,7 +156,7 @@ All sources below are vendor documentation consulted on 2026-12-05. They establi
 | 40. | Differentiation strategy established | Pending | Evidence collection and review open. |
 | 41. | Strategic non-goals established | Partial | Initial decision-review scope and excluded capabilities documented; wider non-goals open. |
 | 42. | Integrated workflows proposed | Partial | Single decision, linked decision and correction workflows proposed. |
-| 43. | Product validation plan established | Partial | Synthetic task pack and scoring protocol prepared; participant validation and independent scorer calibration open. |
+| 43. | Product validation plan established | Partial | Task pack scored in one fixture-only dry run; participant validation and independent scorer agreement open. |
 | 44. | Competitive moat hypotheses assessed | Partial | Kenya evidence-traceability moat framed as hypothesis with validation dependencies. |
 | 45. | Adversarial review completed | Partial | Opening graph hypothesis challenged; broader independent review remains open. |
 | 46. | Source register completed | Partial | Twenty-two first-party sources recorded. |
