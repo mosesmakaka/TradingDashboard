@@ -26,6 +26,8 @@ TradingDashboard is an NSE portfolio and market-research product. Its strategic 
 
 ## Agent collaboration and attribution
 
+- Apply the [collective intelligence and engineering ambition directive](docs/engineering/CONSTITUTION.md#collective-intelligence-and-engineering-ambition) across all authorised missions. Use complementary agent roles and evidence that can disprove material claims.
+
 - For every user task, consult at least one independent Codex agent. When the work has independent parts, run them in parallel. For a small or sequential task, ask an agent for a focused review, alternative, or verification question so the user still gets a second perspective.
 - Prefer the Google Antigravity CLI (`agy`) for independent agent consultation when it is installed and authenticated. If it is unavailable or authentication is blocked, use the available Codex subagent facility and report that fallback. Do not claim a provider or CLI was used unless verified.
 - Keep shared-file edits coordinated. Assign agents bounded questions or files, synthesize their evidence, and review any proposed changes before integrating them.

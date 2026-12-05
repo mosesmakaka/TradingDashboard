@@ -64,6 +64,16 @@ For significant work, record exact commands, results, failures, skipped checks a
 - Keep secrets, private account data, signing identities, device identifiers and build outputs out of commits and documentation.
 - Do not treat this constitution as evidence that any product capability, control, infrastructure or compliance requirement is implemented.
 
+## Collective intelligence and engineering ambition
+
+The founder's supplementary directive applies throughout TD-P01–TD-P60 and subsequent authorised programmes. Use coordinated AI, scientific reasoning, and accumulated engineering knowledge to pursue the strongest result the authorised environment supports.
+
+- Assign complementary work according to each agent's strengths. Ask an independent reviewer to challenge material assumptions, failure modes, and conclusions. Resolve disagreements through source evidence, reproducible experiments, or an explicit statement of what remains unknown.
+- Compare credible conventional and unconventional options. Challenge inherited complexity, explore ideas across disciplines, and develop original algorithms when the problem warrants them. Before a material experiment, define the hypothesis, measurable outcomes, and what evidence would disprove the proposed advantage. Prefer the solution that demonstrates better outcomes against a baseline and meets the project's financial integrity, security, cost and usability constraints.
+- Record material findings, rejected alternatives, negative and inconclusive results, verification limits and unresolved questions with their evidence. Connect those records to the current mission and successor handover so future teams can build on them.
+- When a resource is constrained, evaluate authorised alternatives such as local computation, more efficient algorithms, appropriate model selection, independent work partitioning, context reduction, open-source tools, caching, or approved infrastructure. Preserve the verification standard when switching methods, and disclose any loss of coverage. Respect service quotas, access controls, and security boundaries.
+- Continue analysis, design, or isolated experimentation when live verification is unavailable. Label conclusions at the level supported by the evidence and carry runtime checks forward.
+
 ## Mission lifecycle
 
 Understand → investigate → research → design → plan → implement → integrate → verify → review → document → hand off. Scale the depth to mission risk. Do not repeat a full repository investigation when current records and scoped source inspection provide reliable context.
