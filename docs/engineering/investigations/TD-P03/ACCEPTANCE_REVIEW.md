@@ -159,28 +159,64 @@ Run `node --test docs/engineering/investigations/TD-P03/experiments/client-refre
 
 This model uses synthetic identities, deferred promises and fixed-clock test settings. It does not wire the controller into either client or exercise browser visibility, native lifecycle, session expiry, saved form state or production requests. Same-context overlap is prevented by coalescing. Context changes still allow two requests to overlap and discard obsolete results using selection identity rather than account/ticker strings alone.
 
+## Dependency topology and coupling
+
+| Boundary | Source dependencies | Runtime implications and open checks |
+| --- | --- | --- |
+| Browser to dashboard | The browser loads same-origin assets and calls account data and API routes. Main Worker configuration runs the Worker before its asset binding. Node can serve the same frontend with separate account files. | Static and account request handling share one Worker entry point. Runtime parity depends on dispatcher order and storage adapters even with shared handler modules. |
+| iPhone to dashboard and research | The native account transport uses the main origin. The public research client separately uses the Central Intelligence origin. The position calculator also ships with the iPhone app as source evaluated locally. | The two HTTP dependencies can fail independently. A change to quote or edition shape can require native and server coordination even if the endpoints remain reachable. |
+| Main Worker and Node to domain modules | The routers import ledger, research, market data, M-Pesa, Document Desk and private storage logic. Each passes runtime-specific request, identity and storage adapters. | Domain reuse reduces duplicated calculation logic. Route matching and the sequence of authorization, validation and storage calls remain runtime concerns. Research shell precedence differs in the audited paths (F-11). |
+| Central Intelligence to shared modules | The research Worker imports the market adapter, issuer collector, and browser-compatible market-history code, alongside its own collection, desk, feed and answer modules. | This is source coupling. The two Workers' configured D1 databases differ, so a shared import does not imply shared state or a runtime network call. |
+| Main Worker to Central Intelligence inbox | The five-minute monitor trigger invokes research alert sync. With push configured and subscriptions present, it fetches the public inbox, validates alerts, and fans out delivery rows locally using account and device relationships. | This is a runtime dependency in source, conditional on configuration and subscriptions. Inbox failure is caught at the scheduler, which continues to its delivery step. Private subscriber and device rows are selected locally and are not sent as inputs to the inbox request. Check deployed trigger outcomes before claiming delivery reliability. |
+
+The ledger has a relatively cohesive boundary: financial replay logic is reusable behind injected I/O. Market acquisition is shared at source level, but combining acquisition, cache, storage-specific leases and archive operations in one module makes changes to freshness rules span both runtimes. The main Worker entry point combines routing, authentication, deployment bindings and schedule orchestration. Changes to path precedence or scheduler ordering can affect separate product areas. These are source conclusions; import reachability and effective deployment bindings still require a fuller inventory.
+
+Evidence: [main Worker](../../../../worker.mjs), [Node router](../../../../server.js), [Central Intelligence Worker](../../../../central-intelligence/worker.mjs), [public inbox bridge](../../../../scripts/research-notifications.mjs), and [native research transport](../../../../ios/ZiidiAssist/CentralResearchAPI.swift).
+
 ## Acceptance ledger
 
-| Criteria | Status |
-| --- | --- |
-| 1. P01 and P02 evidence reviewed | Reviewed for opening baseline. |
-| 2. Repository changes reconciled | Partial. F-05 reconciled; full revision delta remains open. |
-| 3. Root causes established | Partial. F-05 traced; wider root-cause analysis remains open. |
-| 4–5. Dependency topology, coupling and cohesion | Pending |
-| 6–7. Domain boundaries and data ownership | Partial. Main connected, public research and native personal ownership mapped. |
-| 8–10. Financial computation placement, complexity and bottlenecks | Partial. Principal paths traced and historical calculation timed locally; browser and device measurements remain open. |
-| 11–12. Capacity and breakpoints | Partial. Market provider and D1 scenarios modelled; deployed quotas, usage, and breakpoints remain open. |
-| 13. Concurrency risks | Partial. Market cache and lease scopes traced and checked locally; cross-deployment measurements open. |
-| 14. Consistency requirements | Partial. Source-backed market, account and edition boundaries recorded. |
-| 15. Failure propagation | Partial. Market capture behavior traced in both Workers. |
-| 16–18. Security and privacy, storage and API | Pending |
-| 19–20. Native and web architecture | Partial. Context-aware refresh entry points and fallback rules mapped. |
-| 21. Cloud infrastructure | Pending |
-| 22–26. AI, behavioural readiness, sustainability and cost, debt, socio-technical requirements | Pending |
-| 27–30. Alternatives, constraints, decision matrix and sensitivity | Partial. Public market acquisition options compared; system-wide assessment remains open. |
-| 31–32. Quality scenarios and fitness functions | Partial. Eight isolated snapshot checks passed; operational thresholds and deployed validation remain open. |
-| 33. Target architecture | Pending |
-| 34–35. Migration plan and work packages | Partial. Public-snapshot pilot sequence, exit checks and rollback outlined. |
-| 36. Architectural risks | Pending |
-| 37. Experiments and limitations | Partial. Market refresh, public-snapshot and client lifecycle replays recorded with local limitations. |
-| 38–41. Independent decisions, engineering records, preservation, P04/P05 handovers | Pending |
+**1/41 reviewed · 25 partial · 15 pending.**
+
+| # | Criterion | Status | Evidence and remaining work |
+| ---: | --- | --- | --- |
+| 1. | P01 and P02 evidence reviewed | Reviewed | Opening baseline reconciled; predecessor verification limits retained. |
+| 2. | Repository changes reconciled | Partial | F-05 reconciled; verify full revision delta. |
+| 3. | Root causes established | Partial | F-05 traced; establish causes across remaining findings. |
+| 4. | Dependency topology reconstructed | Partial | Principal runtime and source edges mapped; inventory optional integrations and deployment bindings. |
+| 5. | Coupling and cohesion evaluated | Partial | Dispatcher, domain adapters and ingestion assessed; finish module-level review. |
+| 6. | Domain boundaries assessed | Partial | Connected, research and personal modes mapped; assess remaining domains. |
+| 7. | Data ownership mapped | Partial | Principal authorities mapped; verify optional storage and deployed ownership. |
+| 8. | Financial computation placement assessed | Partial | Dashboard and ledger traced; finish quantitative module inventory. |
+| 9. | Computational complexity analysed | Partial | History paths bounded; analyze additional hot paths. |
+| 10. | Performance bottlenecks investigated | Partial | Node history benchmark recorded; measure browser and device paths. |
+| 11. | Capacity scenarios established | Partial | Market acquisition and query model recorded; extend to other workloads. |
+| 12. | Scalability breakpoints identified | Partial | Candidate limits modelled; validate with deployed observations. |
+| 13. | Concurrency risks assessed | Partial | Market cache and lease replayed; review concurrent mutations and schedules. |
+| 14. | Consistency requirements established | Partial | Market, account and edition contracts mapped; check conflicting writes live or in controlled fixtures. |
+| 15. | Failure propagation investigated | Partial | Capture and client refresh traced; expand dependency fault coverage. |
+| 16. | Security and privacy boundaries assessed | Pending | Trace credentials, storage permissions and trust boundaries. |
+| 17. | Storage architecture evaluated | Pending | Compare authoritative, derived and optional stores. |
+| 18. | API architecture evaluated | Pending | Assess versioning, parity and contract enforcement. |
+| 19. | Native architecture assessed | Partial | Lifecycle and refresh model recorded; verify actual integration. |
+| 20. | Web architecture assessed | Partial | Refresh entry points mapped; verify actual browser behavior. |
+| 21. | Cloud infrastructure evaluated | Pending | Reconcile configurations, operational evidence and workload placement. |
+| 22. | AI architecture readiness assessed | Pending | Assess evidence grounding, activation, isolation and evaluation. |
+| 23. | Behavioural architecture readiness assessed | Pending | Assess event inputs, consent, attribution and maturity. |
+| 24. | Sustainability and costs assessed | Pending | Extend the capacity model to measured operating costs and eligibility. |
+| 25. | Architectural debt classified | Pending | Classify debt by consequence, evidence and reversibility. |
+| 26. | Socio-technical requirements evaluated | Pending | Assess ownership, review, operations and decision authority. |
+| 27. | Credible alternatives compared | Partial | Market acquisition alternatives compared; extend to system boundaries. |
+| 28. | Mandatory constraints established | Partial | Pilot constraints recorded; reconcile project-wide constraints. |
+| 29. | Decision matrix completed | Partial | Market acquisition matrix recorded; complete wider evaluation. |
+| 30. | Sensitivity analysis conducted | Partial | Acquisition overlap and quota assumptions considered; quantify with evidence. |
+| 31. | Quality attribute scenarios established | Partial | Market and client scenarios recorded; extend across system boundaries. |
+| 32. | Fitness functions proposed | Partial | Local replay checks passed; specify operating thresholds and automated gates. |
+| 33. | Target architecture documented | Pending | Describe target responsibilities, interfaces and ownership. |
+| 34. | Evolutionary migration plan developed | Partial | Pilot sequence outlined; reconcile system migration dependencies. |
+| 35. | Migration work packages established | Partial | Pilot work packages and exits recorded; expand system plan. |
+| 36. | Architectural risks documented | Pending | Create risk register with evidence and mitigations. |
+| 37. | Experiments and limitations documented | Partial | Market, history and client replays recorded; finish experiment inventory. |
+| 38. | Independent decisions disclosed | Pending | Consolidate assumptions, weighting and experiment choices. |
+| 39. | Permanent engineering records updated | Pending | Reconcile accepted conclusions into permanent records. |
+| 40. | Production and existing work preserved | Pending | Verify full mission delta and side effects at handover. |
+| 41. | P04 and P05 handovers prepared | Pending | Prepare distinct handovers with unresolved evidence and dependencies. |
