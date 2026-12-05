@@ -174,6 +174,14 @@ The service worker installs eight explicitly listed generic assets. Its fetch ha
 
 Evidence: [Node routing](../../../../server.js), [Worker routing](../../../../worker.mjs), [browser registration](../../../../public/js/app.js), [service worker](../../../../public/sw.js), and [PWA tests](../../../../test/pwa.test.js). Existing tests cover shell installation, representative request bypasses, offline navigation with the cached page, old cache removal, and Worker access to the script with and without a session. The harness does not exercise cache hits and misses for allowlisted subresources, the missing-page 503, or the update activation message. Browser install, update and offline behavior were not exercised in this pass.
 
+### Central Intelligence edition and status
+
+The separate Central Intelligence Worker serves public `GET /v1/edition` and `GET /v1/status` from the D1 edition stored under `central-edition-v1`. Edition success returns JSON with `Cache-Control: public, max-age=300`. The default edition omits the saved desk payload and adds the full logo directory. Exact `view=iphone` returns the service and collection timestamp, companies, market source, breadth, coverage, activity, market, brief and signals, plus aliases and ticker/URL logo entries. News, the Lab and analysis have separate routes. An absent edition returns 503 for the edition route. Status can return 200 without a stored edition and includes research status and collection health with `Cache-Control: no-store`. Storage or processing errors reach the generic 503 response. Non-GET requests to either path return 404.
+
+The iPhone requests the compact edition, decodes its local cache when starting without an in-memory edition, and replaces it only with an edition whose `checkedAt` is at least as recent. Fetch or decode failures retain the previous edition and mark the service unavailable unless the task was cancelled.
+
+Evidence: [Central Intelligence Worker](../../../../central-intelligence/worker.mjs), [iPhone edition loader](../../../../ios/ZiidiAssist/CentralIntelligenceView.swift), [edition projection test](../../../../test/central-lab.test.mjs) and [status test](../../../../test/central-apis.test.mjs). The projection test checks shared company data, compact logos and omitted fields using a D1 stand-in. This pass did not exercise the deployed Worker or the iPhone cache.
+
 ### Client-call inventory addendum
 
 The checked clients call these API families directly:
