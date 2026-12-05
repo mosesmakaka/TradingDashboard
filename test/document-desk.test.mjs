@@ -42,6 +42,21 @@ test("comparison refuses mismatched denominators and periods", () => {
   assert.ok(result.reasons.some((reason) => reason.includes("denominators differ")));
 });
 
+test("cross-currency comparison returns unavailable without throwing", () => {
+  const data = documentDesk.normalizeFixture(fixture);
+  const compareDoc = data.documents.find((doc) => doc.id === "sample-nse-result-2024");
+  compareDoc.currency = "USD";
+  const url = new URL("http://localhost/api/v1/comparisons?base=sample-nse-result-2025&compare=sample-nse-result-2024");
+
+  const response = documentDesk.handle({ path: "/api/v1/comparisons", method: "GET", data, url });
+
+  assert.equal(response.status, 200);
+  assert.equal(response.body.status, "unavailable");
+  assert.equal(response.body.currency, null);
+  assert.deepEqual(response.body.rows, []);
+  assert.ok(response.body.reasons.some((reason) => reason.includes("Currencies differ")));
+});
+
 test("briefings are served by scoped path and unavailable scopes fail visibly", () => {
   const data = documentDesk.normalizeFixture(fixture);
   const portfolio = documentDesk.handle({ path: "/api/v1/briefings?scope=portfolio", method: "GET", data, url: new URL("http://localhost/api/v1/briefings?scope=portfolio") });
