@@ -22,3 +22,7 @@ Map the actual repository and compare source behavior with the current product a
 Produce a source-backed repository map, capability registry, architecture findings, verified test/build baseline, prioritized risk and debt findings, and a proposed sequence for P03–P05. Label assumptions and unverified production claims explicitly. Preserve user changes and do not perform production operations.
 
 For follow-on multi-provider architecture, use [the unified platform proposal](../engineering/investigations/TD-P02/AZURE_SECONDARY_CLOUD_PLAN.md). Keep Cloudflare as the app-facing canonical boundary; assess concurrent providers by concrete workload, terms, provenance, verified free eligibility, budgets and outage behavior. Azure Student is a constrained research option until account-specific terms and cost are verified.
+
+## TD-P05 — Product Vision and Engineering Blueprint
+
+**Status:** Active blueprint work alongside unresolved predecessor acceptance. The founding blueprint defines FIOS, TDCollective and the Innovation Laboratory. P06 implementation admission remains open pending an evidence-backed scope, dependencies and verification plan. [P05 blueprint](../engineering/investigations/TD-P05/MASTER_BLUEPRINT.md)
