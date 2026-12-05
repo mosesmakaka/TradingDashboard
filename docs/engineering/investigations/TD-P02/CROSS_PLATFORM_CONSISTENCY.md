@@ -19,3 +19,11 @@ A synthetic position had 10 shares and two provider observations. The first quot
 The test used the real calculation functions and iPhone JavaScript adapter with synthetic inputs. Browser and iPhone rendering were not exercised. The found difference is in saved-history coverage and could make the same session appear available or missing across screens. [Findings register](TECHNICAL_FINDINGS.json)
 
 The existing command `node --test test/calc.test.js test/ios-assistant-evidence.test.js` passed 20 of 20 tests. The mixed-source and stale-market case above was checked separately. [Financial audit](FINANCIAL_AND_MARKET_AUDIT.md) · [Native lifecycle audit](NATIVE_ASYNC_LIFECYCLE_AUDIT.md)
+
+## F-12. Daily-change coverage controls
+
+A local Node check compared the shared browser calculation with the iPhone JavaScript adapter in a VM. The synthetic position held 10 shares at a prior mark of KES 20. Both engines reported a KES −20 move and −10% when given a current KES 18 quote with absolute change of KES −2 per share. With the equivalent percentage-only quote, the browser excluded the holding while the iPhone adapter derived the same KES −20 move and included it.
+
+Two negative controls agreed. Both excluded the holding from daily-change coverage when the only change field was −100% alongside a positive current price, and when the quote was absent. The calculation returns zero aggregates when no holdings contribute, so consumers must preserve count and exclusions to distinguish missing movement evidence from a measured zero move. A last-trade valuation estimate does not supply daily-change evidence.
+
+All four synthetic assertions passed. This narrows F-12 to equivalent quote representations in the checked cases. It does not establish parity for contradictory absolute and percentage fields, provider normalization, or live browser and iPhone rendering.
