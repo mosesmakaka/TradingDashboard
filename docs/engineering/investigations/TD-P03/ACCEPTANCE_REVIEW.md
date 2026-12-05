@@ -65,7 +65,7 @@ For B, the first pilot can replay a sanitized public fixture beside the current 
 
 ## Public snapshot pilot verification
 
-Run against synthetic public quote fixtures through a publisher and two independent local consumer stores. This plan defines acceptance conditions for a pilot and records no new runtime results.
+Run against synthetic public quote fixtures through a publisher and two independent local consumer stores. The isolated replay passed all eight scenarios with `node --test docs/engineering/investigations/TD-P03/experiments/public-snapshot-replay.cjs`. Its 60-second threshold is a fixture value. The replay uses synchronous SQLite with separate stores and rolls back an injected interruption. It also checks staggered delivery, same-version conflicts and restart persistence. The two consumer transactions commit independently. It does not simulate process crashes, network transport, concurrent database writers or real feed coverage.
 
 | Scenario | Observable behavior | Local acceptance condition |
 | --- | --- | --- |
@@ -103,9 +103,9 @@ The pilot should record upstream calls per successful publication, publication-t
 | 16–21. Security and privacy, storage, API, native, web, cloud | Pending |
 | 22–26. AI, behavioural readiness, sustainability and cost, debt, socio-technical requirements | Pending |
 | 27–30. Alternatives, constraints, decision matrix and sensitivity | Partial. Public market acquisition options compared; system-wide assessment remains open. |
-| 31–32. Quality scenarios and fitness functions | Partial. Local public-snapshot scenarios and invariants specified. |
+| 31–32. Quality scenarios and fitness functions | Partial. Eight isolated snapshot checks passed; operational thresholds and deployed validation remain open. |
 | 33. Target architecture | Pending |
 | 34–35. Migration plan and work packages | Partial. Public-snapshot pilot sequence, exit checks and rollback outlined. |
 | 36. Architectural risks | Pending |
-| 37. Experiments and limitations | Partial. Shared market refresh experiment recorded. |
+| 37. Experiments and limitations | Partial. Market refresh and public-snapshot replay recorded with local limitations. |
 | 38–41. Independent decisions, engineering records, preservation, P04/P05 handovers | Pending |
