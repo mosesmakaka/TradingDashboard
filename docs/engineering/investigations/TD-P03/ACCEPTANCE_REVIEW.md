@@ -118,6 +118,19 @@ Shared engine code does not make the input contracts identical. P02 reproduced t
 
 These are code-derived bounds and candidates for measurement. No device or production bottleneck is established by this analysis. Evidence: [shared calculator](../../../../public/js/calc.js), [native runtime adapter](../../../../ios/ZiidiAssist/Dashboard.swift), [ledger engine](../../../../scripts/performance-ledger.js) and [P02 cross-platform evidence](../TD-P02/CROSS_PLATFORM_CONSISTENCY.md).
 
+### Local financial history benchmark
+
+Run `node docs/engineering/investigations/TD-P03/experiments/history-scaling.cjs`. One run used Node 24.22.3 on macOS x86-64. The fixture has ten holdings, buy-only trades accumulated by the first snapshot, and complete dated quotes. Before timing, both functions matched an independent expected holding value on every date. After ten warm-up calls per function, 21 samples averaged five calls each, alternating which function ran first. The table shows median milliseconds per call.
+
+| Trades | Snapshots | Historical value series | Daily comparison |
+| ---: | ---: | ---: | ---: |
+| 250 | 30 | 4.366 | 1.137 |
+| 250 | 90 | 9.285 | 1.951 |
+| 2,500 | 30 | 27.004 | 1.712 |
+| 2,500 | 90 | 56.964 | 1.741 |
+
+The largest history case took about 57 ms locally. This supports investigating repeated position rebuilds for longer histories. The parity assertion covers date and gross holdings value on this fixture. The functions return different outputs and apply different coverage rules, so these timings do not establish that one can replace the other. The benchmark excludes sells, missing or stale quotes, rendered charts, network calls and iPhone execution. Single-run medians are descriptive rather than service thresholds.
+
 ## Acceptance ledger
 
 | Criteria | Status |
@@ -127,7 +140,7 @@ These are code-derived bounds and candidates for measurement. No device or produ
 | 3. Root causes established | Partial. F-05 traced; wider root-cause analysis remains open. |
 | 4–5. Dependency topology, coupling and cohesion | Pending |
 | 6–7. Domain boundaries and data ownership | Partial. Main connected, public research and native personal ownership mapped. |
-| 8–10. Financial computation placement, complexity and bottlenecks | Partial. Principal paths and scaling drivers traced; adapter and runtime measurements remain open. |
+| 8–10. Financial computation placement, complexity and bottlenecks | Partial. Principal paths traced and historical calculation timed locally; browser and device measurements remain open. |
 | 11–12. Capacity and breakpoints | Partial. Market provider and D1 scenarios modelled; deployed quotas, usage, and breakpoints remain open. |
 | 13. Concurrency risks | Partial. Market cache and lease scopes traced and checked locally; cross-deployment measurements open. |
 | 14. Consistency requirements | Partial. Source-backed market, account and edition boundaries recorded. |
