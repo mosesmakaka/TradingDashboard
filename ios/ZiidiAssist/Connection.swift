@@ -7,11 +7,6 @@ import Security
 @MainActor final class AccountConnection: ObservableObject {
     static let host = "nse-portfolio-dashboard.moseskax.workers.dev"
     static let origin = "https://" + host
-    // Redundant failsafe API host. When the primary dashboard API is unreachable,
-    // quote fetches automatically fall over to this mirror so users always receive
-    // the latest prices. Point this at the organisation's mirrored dashboard host.
-    static let fallbackHost = "nse-portfolio-dashboard-mirror.moseskax.workers.dev"
-    static let fallbackOrigin = "https://" + fallbackHost
     private var session = AccountConnection.newSession()
     @Published var dashboard: Dashboard?
     @Published var connected = false
@@ -72,35 +67,17 @@ import Security
     }
 
     func request(_ path: String, body: [String: Any]? = nil) async throws -> Data {
-        try await request(path, host: Self.host, origin: Self.origin, body: body)
-    }
-
-    /// Fetches from the primary dashboard API, failing over to the redundant
-    /// fallback host when the primary is unreachable.
-    func requestWithFallback(_ path: String, body: [String: Any]? = nil) async throws -> Data {
-        let wasConnected = connected
-        do {
-            return try await request(path, host: Self.host, origin: Self.origin, body: body)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch {
-            if wasConnected && !connected { throw error }
-            return try await request(path, host: Self.fallbackHost, origin: Self.fallbackOrigin, body: body)
-        }
-    }
-
-    private func request(_ path: String, host: String, origin: String, body: [String: Any]? = nil) async throws -> Data {
         let stamp = generation
-        var request = URLRequest(url: URL(string: origin + path)!)
+        var request = URLRequest(url: URL(string: Self.origin + path)!)
         if let body {
             request.httpMethod = "POST"
-            request.setValue(origin, forHTTPHeaderField: "Origin")
+            request.setValue(Self.origin, forHTTPHeaderField: "Origin")
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
         }
         let (data, response) = try await session.data(for: request)
         guard stamp == generation else { throw CancellationError() }
-        guard let http = response as? HTTPURLResponse, http.url?.host == host else { throw AppFailure("Unexpected server response.") }
+        guard let http = response as? HTTPURLResponse, http.url?.host == Self.host else { throw AppFailure("Unexpected server response.") }
         if connected && (http.statusCode == 401 || http.url?.path == "/login") {
             reset()
             notice = "Your session expired. Sign in again."
@@ -122,8 +99,8 @@ import Security
         let id = UUID()
         reloadID = id
         let stamp = generation
-        async let portfolio = requestWithFallback("/data/portfolio.json")
-        async let prices = requestWithFallback("/data/prices.json")
+        async let portfolio = request("/data/portfolio.json")
+        async let prices = request("/data/prices.json")
         let pair = try await (portfolio, prices)
         let model = try await Task.detached { try Dashboard.load(pair.0, pair.1) }.value
         guard stamp == generation else { throw CancellationError() }
@@ -131,14 +108,12 @@ import Security
         dashboard = model
     }
 
-    /// Force-fetch the latest market quotes from the dashboard API (primary with
-    /// redundant failsafe host), then rebuild the dashboard so every screen shows
-    /// the fresh values immediately.
+    /// Request updated quotes and reload the saved dashboard.
     func fetchLatestQuotes(ignoreRefreshFailure: Bool = false) async throws {
         isFetchingQuotes = true
         defer { isFetchingQuotes = false }
         do {
-            _ = try await requestWithFallback("/api/refresh", body: [:])
+            _ = try await request("/api/refresh", body: [:])
         } catch is CancellationError {
             throw CancellationError()
         } catch {
@@ -151,9 +126,8 @@ import Security
         try await reload()
     }
 
-    /// Begins polling the dashboard for fresh quotes on the primary host (with
-    /// redundant failsafe) every quotePollInterval seconds while the app is visible
-    /// and connected. Polls never overlap an in-flight fetch.
+    /// Poll for fresh quotes while the app is visible and connected.
+    /// Polls never overlap an in-flight fetch.
     func startQuoteMonitoring(immediate: Bool = false) {
         stopQuoteMonitoring()
         quotePollGeneration += 1

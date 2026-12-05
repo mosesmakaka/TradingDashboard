@@ -12,6 +12,7 @@ Read AGENTS.md and docs/{ARCHITECTURE,PRODUCT_VISION,DESIGN_SYSTEM,IMPLEMENTATIO
 | Market and news | MarketRecords, MarketNews and ResearchLab provide native entry points. | Verify publisher fetches, attribution and offline behavior. |
 | Watchlist | QuoteWidget builds and embeds. Source declares small, medium and large Home Screen families. | Reproduce reported widget failure on Home Screen and verify saved pins and sharing on/off. |
 | Connected records and research | Swift request paths exist for historical journal, performance, M-Pesa, insights, research and monitoring. | Exercise success, expired session and error paths against a dedicated account. |
+| Native account transport | F-05 code remediation removes the mirror retry from signed-in data and quote requests. | Verify session retention across a temporary primary failure and sign-in after genuine expiry on device. |
 | Native services and security | Untracked Services and Security directories present at audit. | Verify target membership, callers, privacy and tests before assigning feature credit. |
 | Distribution | Signed Debug startup verified. | Verify distribution entitlements, archive, account management, privacy disclosures and release review. |
 
