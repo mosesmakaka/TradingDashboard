@@ -28,6 +28,8 @@ Chromium passed all four cases (320, 390, 768 and 1440 px). The suite intercepts
 
 Mobile WebKit at 390 px timed out while setting up the page fixture at 30 seconds. An isolated retry with `--project='Mobile WebKit' --workers=1 --timeout=45000` also timed out during page setup. Neither attempt reached dashboard assertions. The combined result is 4 passed and 1 setup failure. WebKit, physical-device and assistive-technology acceptance remain open.
 
+A standalone Playwright smoke check then reproduced the setup stall without dashboard code, fixtures or external requests. WebKit launched and created a mobile context with `isMobile: true` and `hasTouch: true`. The process reached its 18-second deadline awaiting `context.newPage()`, before navigation. The local verification blocker can therefore occur without loading the app. Its underlying cause remains unverified, and this result gives no evidence about dashboard behavior in Safari.
+
 ## Native build evidence
 
 - The current P01 attempt used Xcode 26.5 (17F42), the `ZiidiAssist` scheme and a generic iOS destination. It failed during asset-catalog compilation after CoreSimulator services became unavailable; no complete app build was established.
