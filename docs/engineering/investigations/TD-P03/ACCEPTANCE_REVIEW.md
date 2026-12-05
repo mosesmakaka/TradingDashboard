@@ -63,6 +63,30 @@ The 48-call spread applies to the specific paced scenario. For a common provider
 
 For B, the first pilot can replay a sanitized public fixture beside the current path. Compare counts, snapshot identity, observation age and publisher-to-consumer lag. Exercise a publisher outage and out-of-order delivery locally. Publish a complete version in one visible operation. A consuming store should retain its latest accepted snapshot with its original observation time and decline regressions. Track observation time, acquisition cache time and delivery time separately. An incomplete publication or failed fetch should leave the last accepted version available with its actual age. Independent stores can consume concurrently, while one owner supplies each feed. Expose status and freshness through existing public interfaces; production cutover and provider selection remain undecided.
 
+## Public snapshot pilot verification
+
+Run against synthetic public quote fixtures through a publisher and two independent local consumer stores. This plan defines acceptance conditions for a pilot and records no new runtime results.
+
+| Scenario | Observable behavior | Local acceptance condition |
+| --- | --- | --- |
+| Publisher stops after preparing a new version | Both consumers may still return the previous version | Zero partial payloads visible; version and observation time remain unchanged |
+| Publisher unavailable after a valid snapshot | Consumers retain the last accepted snapshot and report its age | Retained data is labelled stale once the configured source-age threshold is exceeded; no synthetic replacement |
+| Publisher unavailable before any snapshot | Consumers expose an explicit unavailable state | Zero quotes returned as current |
+| Duplicate, out-of-order, or conflicting delivery | Consumers deduplicate retransmissions and retain the newest accepted version | Duplicate does not change state; older data cannot regress it; same version with different content is rejected |
+| Publication carries a fresh delivery time for an old observation | Consumer measures observation age independently | Delivery and cache timestamps cannot clear stale status |
+| Unexpected fields or unsupported schema version | Consumer rejects the snapshot before making it visible | Public schema allowlist and version check reject the payload; previous accepted state is preserved |
+| Consumer restarts after accepting a version | Consumer recovers its accepted version from persistent storage | Restart preserves version, quote age and rejection of older versions |
+| Two consumers receive the same complete version | Both expose equivalent public observations | Same version, provenance, source timestamp and content digest; each consumer records its own receipt time |
+
+The pilot should record upstream calls per successful publication, publication-to-consumer lag, source observation age, and accepted, duplicate and rejected deliveries. Use a fixed clock in local scenarios. Distinguish a complete publication from coverage of the expected ticker universe. Carry provider and feed identity, normalization version, currency, exchange context and any per-quote observation timestamps. Set operational coverage, latency and age budgets after measuring the current feed cadence, publication and consumption delays and the provider's entitlement. The zero-tolerance criteria in the table apply immediately in the local pilot.
+
+### Migration work packages for this slice
+
+1. **Baseline.** Instrument counts and timestamps at acquisition and acceptance boundaries. Compare warm and cold behavior without logging payloads. Exit with a measured reference for each existing consumer.
+2. **Local replay.** Define a versioned public snapshot envelope. Exercise the table above with synthetic data, including an independently stale observation and an interrupted publication. Exit with reproducible results.
+3. **Shadow evaluation.** Subject to verified provider terms and operating eligibility, replay a public feed beside the incumbent path. Compare freshness, completeness and cost with the baseline. Independent consumers keep their existing serving path during evaluation.
+4. **Controlled adoption.** Change one consumer only after the pilot meets the budgets and passes boundary checks. Use its existing read path as the rollback while validating the second consumer. Acquisition authority remains a deployment decision.
+
 ## Acceptance ledger
 
 | Criteria | Status |
@@ -79,7 +103,9 @@ For B, the first pilot can replay a sanitized public fixture beside the current 
 | 16–21. Security and privacy, storage, API, native, web, cloud | Pending |
 | 22–26. AI, behavioural readiness, sustainability and cost, debt, socio-technical requirements | Pending |
 | 27–30. Alternatives, constraints, decision matrix and sensitivity | Partial. Public market acquisition options compared; system-wide assessment remains open. |
-| 31–33. Quality scenarios, fitness functions and target architecture | Pending |
-| 34–36. Migration plan and work packages, risks | Pending |
+| 31–32. Quality scenarios and fitness functions | Partial. Local public-snapshot scenarios and invariants specified. |
+| 33. Target architecture | Pending |
+| 34–35. Migration plan and work packages | Partial. Public-snapshot pilot sequence, exit checks and rollback outlined. |
+| 36. Architectural risks | Pending |
 | 37. Experiments and limitations | Partial. Shared market refresh experiment recorded. |
 | 38–41. Independent decisions, engineering records, preservation, P04/P05 handovers | Pending |
