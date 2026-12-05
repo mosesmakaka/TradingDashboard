@@ -131,6 +131,28 @@ Run `node docs/engineering/investigations/TD-P03/experiments/history-scaling.cjs
 
 The largest history case took about 57 ms locally. This supports investigating repeated position rebuilds for longer histories. The parity assertion covers date and gross holdings value on this fixture. The functions return different outputs and apply different coverage rules, so these timings do not establish that one can replace the other. The benchmark excludes sells, missing or stale quotes, rendered charts, network calls and iPhone execution. Single-run medians are descriptive rather than service thresholds.
 
+## Context-aware updates on web and iPhone
+
+### Current paths
+
+- The connected browser schedules quote checks only when health reports refresh available. It wakes once a minute and on visibility and online events, but checks its due time and suppresses overlapping requests. It uses POST to request backend quote refresh and updates the in-memory price data on success. Its failure path shows saved values. The timed path does not reload the portfolio, and an initial load failure has no equivalent last successful in-memory view.
+- The connected iPhone reloads saved portfolio and prices on return from background when the account is ready. Explicit refresh asks the provider path for updated quotes; the quote polling helper has no caller in the Swift tree. The edition loader separately coalesces in-flight requests and can retain an earlier decoded public edition. The personal ledger and connected account have separate ownership.
+- The current paths therefore differ in triggers, data scope, and how they report a failed background update. Neither source trace establishes a common web/iPhone update contract.
+
+### Proposed contract
+
+| Change | Update the affected context | Retain or recover |
+| --- | --- | --- |
+| New accepted public quotes | Revalue affected holdings and watchlists from that version. Track its observation time independently from when it arrived. Refresh while visible and catch up on foreground return. | Retain the latest accepted complete snapshot on failure, show its age, and retry with bounded backoff. An older response cannot replace a newer accepted view. |
+| Account mutation or account switch | After a successful mutation, reload only the signed-in account state and recalculate dependent views. Treat the signed-in account and selected instrument as part of the context key. | Cancel or discard results from an obsolete account, view or session. Preserve unsaved input during refresh. Expiry applies to the private session and should not remove public research. |
+| New issuer evidence or revised research | Update the affected issuer or edition. Invalidate derived analysis when its actual inputs change, keyed by evidence and quote versions and requested context. | Display the last accepted analysis with its evidence timestamps, or an explicit unavailable state. Retry only after eligibility and freshness checks. |
+
+The initial option is to read saved snapshots and use foreground checks rather than asking every active client to request provider acquisition. Treat scheduled acquisition health and client delivery health as separate signals. Choose intervals and backoff limits from measured quote cadence, freshness goals and resource budgets. Share the state rules across clients. Avoid persisting private browser account state as part of the public fallback.
+
+For local verification, use a controllable clock and transport to cover missed updates while suspended, concurrent triggers, recovery after a failed read, an older response racing a newer one, and an account or ticker switch during refresh. Verify that unrelated panels and unsaved form input stay intact. These are proposed checks and were not executed here.
+
+Evidence: [browser refresh and loading](../../../../public/js/app.js), [iPhone scene lifecycle](../../../../ios/ZiidiAssist/DashboardHome.swift), [iPhone account transport](../../../../ios/ZiidiAssist/Connection.swift), and [iPhone public edition loader](../../../../ios/ZiidiAssist/CentralIntelligenceView.swift).
+
 ## Acceptance ledger
 
 | Criteria | Status |
@@ -145,7 +167,9 @@ The largest history case took about 57 ms locally. This supports investigating r
 | 13. Concurrency risks | Partial. Market cache and lease scopes traced and checked locally; cross-deployment measurements open. |
 | 14. Consistency requirements | Partial. Source-backed market, account and edition boundaries recorded. |
 | 15. Failure propagation | Partial. Market capture behavior traced in both Workers. |
-| 16–21. Security and privacy, storage, API, native, web, cloud | Pending |
+| 16–18. Security and privacy, storage and API | Pending |
+| 19–20. Native and web architecture | Partial. Context-aware refresh entry points and fallback rules mapped. |
+| 21. Cloud infrastructure | Pending |
 | 22–26. AI, behavioural readiness, sustainability and cost, debt, socio-technical requirements | Pending |
 | 27–30. Alternatives, constraints, decision matrix and sensitivity | Partial. Public market acquisition options compared; system-wide assessment remains open. |
 | 31–32. Quality scenarios and fitness functions | Partial. Eight isolated snapshot checks passed; operational thresholds and deployed validation remain open. |
