@@ -47,6 +47,22 @@ Warm refresh still has a database cost. Under a stable valid cache, `captureMark
 
 The candidate breakpoint is whichever budget is exhausted first: provider request quota, D1 work under refresh bursts, or the acceptable quote age. The 30-minute cache limits successful acquisition frequency per store under steady demand, while each account refresh can still repeat D1 and response assembly work. Before choosing shared ingestion, measure calls and provider account limits, rows read and changed, and source timestamp age separately from cache age. Coordination should be evaluated against the current shared module and two runtime bindings.
 
+## Public market acquisition alternatives
+
+Scope: provider acquisition and distribution of normalized public quotes. This is a proposed decision for the market slice. The account Worker remains the authority for private data. A design is eligible only if public research jobs cannot read or write private account state, source identity and observation time survive distribution, and consumers can detect stale or missing snapshots. Moving acquisition also requires verified provider permission to redistribute and an operating cost within the founder's approved budget.
+
+| Option | Tenant boundary | Provider demand in paced model | Failure and operating trade-off | Disposition |
+| --- | --- | ---: | --- | --- |
+| A. Keep independent acquisition and stores | Existing separation retained | 96/day across two active stores | Independent refresh and recovery; duplicated calls where schedules overlap; fewest new components | Retain as current baseline |
+| B. One acquisition owner publishes immutable public snapshots to independent consumers | Eligible with a public-only payload and scoped publishing permissions | 48/day, plus distribution work | One acquisition failure can affect both consumers; their last accepted snapshots can remain available with explicit age | Candidate for a bounded pilot |
+| C. Give the research Worker the main account D1 binding to reuse its cache | Fails the tenant boundary because the binding grants database access beyond public quotes | 48/day when coordinated through one binding | Shared account database and quote failure domain | Exclude this direct-binding variant |
+
+### Sensitivity and decision evidence
+
+The 48-call spread applies to the specific paced scenario. For a common provider and observation specification, avoided calls depend on overlap between acquisition windows. If the deployments rarely need the same snapshots or their entitlements require different feeds, the savings fall and A can remain preferable. If they often need the same snapshots and provider quota is tight, B gains value. Assess publication cost and lag against saved upstream calls and the tolerated observation age. Treat provider restrictions, a private-data boundary violation, or missed freshness requirements as disqualifiers regardless of cost.
+
+For B, the first pilot can replay a sanitized public fixture beside the current path. Compare counts, snapshot identity, observation age and publisher-to-consumer lag. Exercise a publisher outage and out-of-order delivery locally. Publish a complete version in one visible operation. A consuming store should retain its latest accepted snapshot with its original observation time and decline regressions. Track observation time, acquisition cache time and delivery time separately. An incomplete publication or failed fetch should leave the last accepted version available with its actual age. Independent stores can consume concurrently, while one owner supplies each feed. Expose status and freshness through existing public interfaces; production cutover and provider selection remain undecided.
+
 ## Acceptance ledger
 
 | Criteria | Status |
@@ -62,7 +78,8 @@ The candidate breakpoint is whichever budget is exhausted first: provider reques
 | 15. Failure propagation | Partial. Market capture behavior traced in both Workers. |
 | 16–21. Security and privacy, storage, API, native, web, cloud | Pending |
 | 22–26. AI, behavioural readiness, sustainability and cost, debt, socio-technical requirements | Pending |
-| 27–33. Alternatives, constraints, decision matrix, sensitivity, quality scenarios, fitness functions, target architecture | Pending |
+| 27–30. Alternatives, constraints, decision matrix and sensitivity | Partial. Public market acquisition options compared; system-wide assessment remains open. |
+| 31–33. Quality scenarios, fitness functions and target architecture | Pending |
 | 34–36. Migration plan and work packages, risks | Pending |
 | 37. Experiments and limitations | Partial. Shared market refresh experiment recorded. |
 | 38–41. Independent decisions, engineering records, preservation, P04/P05 handovers | Pending |
