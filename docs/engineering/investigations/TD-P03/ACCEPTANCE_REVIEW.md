@@ -173,9 +173,23 @@ The ledger has a relatively cohesive boundary: financial replay logic is reusabl
 
 Evidence: [main Worker](../../../../worker.mjs), [Node router](../../../../server.js), [Central Intelligence Worker](../../../../central-intelligence/worker.mjs), [public inbox bridge](../../../../scripts/research-notifications.mjs), and [native research transport](../../../../ios/ZiidiAssist/CentralResearchAPI.swift).
 
+## Security, privacy and storage boundaries
+
+| Boundary | Source control | Residual verification |
+| --- | --- | --- |
+| Browser/iPhone to connected account | Worker session lookup requires an active user and a credential belonging to the same user as the session. Portfolio reads and updates use the session user. The portfolio update also checks the previous value. | Verify deployed migration state, session expiry and account switching with a dedicated test account. Audit coverage across remaining routes and adapters. |
+| Public research search | The checked Worker wrapper selects public-only search. The search module supplies public scope to the adapter and filters normalized owner metadata before returning results. | Verify that production ingestion excludes private documents from the public index and that owner metadata survives adapter normalization. A public response filter is only one part of that boundary. |
+| Private documents | The Worker requires configured durable storage. The handler requires explicit consent on upload, uses account-scoped metadata queries and stores the supplied byte payload under account-scoped object keys. | Consent and base64 decoding do not establish that bytes were encrypted by a supported client. Verify client key lifecycle, deployed permissions, retention, and supported upload reachability before activation. |
+| Private document facts | Facts contain a user identifier. Migration 0006 links facts to document ID alone, leaving owner matching outside the foreign key. | Carry F-02 forward as a latent schema integrity issue. Confirm deployed schema and writers before proposing a tenant-qualified relation. |
+| Portfolio assistance | The Worker gate requires the appropriate origin and AI enablement before loading account-scoped evidence for the question. The inference call receives the question and selected evidence. | Verify actual activation, input minimization, retention, and access controls before using private evidence in external inference. A public research pilot can use public inputs exclusively. |
+
+Private document metadata and objects use different stores. Upload writes the object before inserting metadata, and deletion removes the object before deleting its metadata. Source shows no common transaction across the object adapter and D1. A failure between steps can therefore leave an unlinked object or a metadata row without an object. Any future supported upload flow needs retry-safe reconciliation and retention checks across both stores. This is a source-derived failure path. No live storage operation was performed.
+
+Evidence: [main Worker gates](../../../../worker.mjs), [research search](../../../../scripts/research-shell.js), [private document storage](../../../../scripts/document-storage.js), [private schema](../../../../migrations/0006_private_documents.sql), and [P02 tenancy audit](../TD-P02/DATABASE_AND_TENANT_AUDIT.md).
+
 ## Acceptance ledger
 
-**1/41 reviewed · 25 partial · 15 pending.**
+**1/41 reviewed · 27 partial · 13 pending.**
 
 | # | Criterion | Status | Evidence and remaining work |
 | ---: | --- | --- | --- |
@@ -194,8 +208,8 @@ Evidence: [main Worker](../../../../worker.mjs), [Node router](../../../../serve
 | 13. | Concurrency risks assessed | Partial | Market cache and lease replayed; review concurrent mutations and schedules. |
 | 14. | Consistency requirements established | Partial | Market, account and edition contracts mapped; check conflicting writes live or in controlled fixtures. |
 | 15. | Failure propagation investigated | Partial | Capture and client refresh traced; expand dependency fault coverage. |
-| 16. | Security and privacy boundaries assessed | Pending | Trace credentials, storage permissions and trust boundaries. |
-| 17. | Storage architecture evaluated | Pending | Compare authoritative, derived and optional stores. |
+| 16. | Security and privacy boundaries assessed | Partial | Session, public search, document and inference boundaries traced; deployment and lifecycle verification open. |
+| 17. | Storage architecture evaluated | Partial | D1/object ordering and tenant-scope limitations traced; validate deployed storage and recovery. |
 | 18. | API architecture evaluated | Pending | Assess versioning, parity and contract enforcement. |
 | 19. | Native architecture assessed | Partial | Lifecycle and refresh model recorded; verify actual integration. |
 | 20. | Web architecture assessed | Partial | Refresh entry points mapped; verify actual browser behavior. |
