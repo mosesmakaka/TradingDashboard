@@ -31,6 +31,22 @@ Run `node docs/engineering/investigations/TD-P03/experiments/market-refresh.cjs`
 
 Both scenarios preserved the same synthetic source timestamp. The experiment demonstrates the lease's database scope under these inputs. It does not measure Cloudflare scheduling, replication, tail latency, quota savings, or production freshness. It exercised successful fetches only. Treat the choice of eight captures and a 75 ms delay as experiment settings, not workload estimates.
 
+## Market refresh capacity scenarios
+
+These are planning scenarios, with one provider selected per store, successful refreshes, a 30-minute cache and no early invalidation. The paced case assumes one successful refresh at each half-hour boundary; idle buckets make zero calls. A blocked or failed provider can break this model because a failed refresh does not populate the cache.
+
+| Demand scenario | One cache and lease | Two independent caches and leases |
+| --- | ---: | ---: |
+| Eight concurrent cold captures, both stores active when split | 1 provider call | 2 provider calls |
+| Eight concurrent warm captures | 0 additional provider calls | 0 additional provider calls |
+| 24 hours paced at one refresh per half hour per store | 48 provider calls | 96 provider calls |
+
+The cold and warm cases were checked with the local experiment. The paced scenario is arithmetic for comparing designs and does not model actual cron or traffic. If both stores use the same provider account, their calls can contribute to one quota; separate credentials and plan terms require verification. No current entitlement or billing claim is made.
+
+Warm refresh still has a database cost. Under a stable valid cache, `captureMarketDay` reads the provider cache twice and attempts two archive upserts, first for the previous cached snapshot and then for the selected snapshot. The conditional upsert can leave the row unchanged. A signed-in Worker refresh also reads the account price record and selects up to 90 shared archive rows before merging them into the response. For 1,000 warm account refreshes, this path alone implies 4,000 SELECT statements, 2,000 archive upsert attempts, and up to 90,000 archive rows returned. Those are source-level operation counts. They exclude authentication, monitor work, cold-lease polling and storage billing.
+
+The candidate breakpoint is whichever budget is exhausted first: provider request quota, D1 work under refresh bursts, or the acceptable quote age. The 30-minute cache limits successful acquisition frequency per store under steady demand, while each account refresh can still repeat D1 and response assembly work. Before choosing shared ingestion, measure calls and provider account limits, rows read and changed, and source timestamp age separately from cache age. Coordination should be evaluated against the current shared module and two runtime bindings.
+
 ## Acceptance ledger
 
 | Criteria | Status |
@@ -40,7 +56,7 @@ Both scenarios preserved the same synthetic source timestamp. The experiment dem
 | 3. Root causes established | Partial. F-05 traced; wider root-cause analysis remains open. |
 | 4–5. Dependency topology, coupling and cohesion | Pending |
 | 6–10. Domain boundaries, data ownership, financial computation placement, complexity, bottlenecks | Pending |
-| 11–12. Capacity and breakpoints | Pending |
+| 11–12. Capacity and breakpoints | Partial. Market provider and D1 scenarios modelled; deployed quotas, usage, and breakpoints remain open. |
 | 13. Concurrency risks | Partial. Market cache and lease scopes traced and checked locally; cross-deployment measurements open. |
 | 14. Consistency requirements | Pending |
 | 15. Failure propagation | Partial. Market capture behavior traced in both Workers. |
