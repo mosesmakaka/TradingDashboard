@@ -31,6 +31,20 @@ A dated article or ingestion timestamp alone cannot reconstruct availability. Te
 
 The initial comparison undercuts a broad claim that research, alerts and portfolio information are fragmented everywhere. A stronger test is whether users can reconstruct a particular NSE decision with verifiable evidence availability, original price context and their recorded rationale. Give participants an identical scenario with a revised issuer disclosure, a late arrival and an incomplete quote. Compare each workflow using only data available at the cutoff. Include a spreadsheet plus participants’ normal research sources as the low-cost baseline, provide equivalent data access for the controlled task, and record access/setup cost separately. Record completion, time, correct exclusions and evidence attribution. Where a competitor lacks equivalent access in the tested setup, report that constraint separately from workflow performance. Internal architectures, Kenyan rights, and willingness to pay remain open. No hands-on sessions or purchases were made.
 
+## Strategy testing and simulated execution
+
+| Product | Documented workflow | Implication for the comparison |
+| --- | --- | --- |
+| MetaTrader 4 | The Strategy Tester runs Expert Advisors over historical quotes, reports virtual transactions, and supports parameter optimization. | Compare the explicit test model and the visibility of assumptions. Historical optimization alone does not establish forward validity. P04-S12. |
+| MetaTrader 5 | The Strategy Tester supports testing Expert Advisors across multiple instruments and offers different historical modelling modes. | Multi-instrument simulation is established. Record tick mode and synchronization assumptions when designing a cross-symbol comparison. P04-S13. |
+| cTrader | The Algo workflow documents historical cBot backtesting and parameter optimization. | Compare configuration-to-result reproducibility and how reports expose assumptions. Local market data and broker coverage are separate questions. P04-S14–S15. |
+| Interactive Brokers | Paper accounts support simulated trading, with published restrictions including top-of-book fills and different behavior for some orders. | Separate the simulated fill from what displayed liquidity or a broker execution can establish. P04-S16. |
+| thinkorswim | Schwab describes paperMoney as practice with live-market data and thinkOnDemand as simulation using historical quotes and charts. | Keep an explicit distinction between replay time, market time and simulation state. P04-S17–S18. |
+
+**Controlled tasks.** First, replay a dated issuer decision with the same eligible disclosures and quote inputs across workflows. Include one revised disclosure, one stale quote and an observation with no matching venue timestamp. Record whether each participant can identify the evidence actually available at the cutoff and distinguish it from later information. Second, hand users a synthetic order larger than visible liquidity and compare whether the workflow distinguishes a quote, a modelled fill and a confirmed execution. Separate research reconstruction and simulated execution in the scoring. For any event-by-event comparison, fix the time zone, price granularity, spread, fees and order assumptions; compare signals and fills before aggregate returns. If a platform cannot ingest equivalent fixtures or does not cover the same market in the tested setup, record that as a constraint and avoid comparing fill results as though inputs were identical.
+
+These are proposed benchmark cases. No product session, broker account, execution, or Kenyan entitlement check was performed. Vendor descriptions support workflow classification, not a superiority claim about accuracy, market coverage, or trading results.
+
 ## Opening source register
 
 All sources below are vendor documentation consulted on 2026-12-05. They establish described behavior, not independent outcome measurements or Kenyan market entitlements.
@@ -48,10 +62,17 @@ All sources below are vendor documentation consulted on 2026-12-05. They establi
 | P04-S09 | [Koyfin portfolio reports](https://www.koyfin.com/features/reports/) | Report scope. |
 | P04-S10 | [Finviz screener help](https://finviz.com/knowledge-base/screener/getting-started-with-screener/introduction-to-screener) | Filters, saved views and documented historical scope. |
 | P04-S11 | [Finviz Watchlist](https://finviz.com/blog/the-new-finviz-watchlist-every-market-in-one-list/) | Vendor-described links between discovery and monitoring. |
+| P04-S12 | [MetaTrader 4 Strategy Tester](https://www.metatrader4.com/en/automated-trading/strategy-tester) | Historical quote testing and Expert Advisor optimization. |
+| P04-S13 | [MetaTrader 5 strategy testing](https://www.metatrader5.com/en/terminal/help/algotrading/testing) | Multi-instrument testing and configuration. |
+| P04-S14 | [cTrader cBot backtesting](https://help.ctrader.com/ctrader-algo/backtesting-and-optimizing-cbots/) | Vendor documentation for historical cBot backtests. |
+| P04-S15 | [cTrader cBot optimization](https://help.ctrader.com/ctrader-algo/documentation/cbots/optimise-a-cbot/) | Built-in parameter optimization workflow. |
+| P04-S16 | [IBKR paper account limitations](https://www.interactivebrokers.com/support/faq/content/limitations-paper-trading-account-35807733) | Simulated fill and order behavior constraints. |
+| P04-S17 | [Schwab thinkorswim paper trading](https://www.schwab.com/trading/thinkorswim/paper-trading) | Live-market simulation and virtual performance review. |
+| P04-S18 | [Schwab thinkorswim workflow guide](https://www.schwab.com/learn/story/ways-to-get-started-with-thinkorswim) | Historical thinkOnDemand distinguished from paperMoney. |
 
 ## Detailed acceptance ledger
 
-**2/49 reviewed · 11 partial · 36 pending.** This is the founder-facing checklist. Directive section 53 separately enumerates 67 formal outcomes, including machine-readable artifacts and preservation checks. Reconcile those outcomes independently before declaring closeout.
+**2/49 reviewed · 15 partial · 32 pending.** This is the founder-facing checklist. Directive section 53 separately enumerates 67 formal outcomes, including machine-readable artifacts and preservation checks. Reconcile those outcomes independently before declaring closeout.
 
 | # | Criterion | Status | Evidence or remaining work |
 | ---: | --- | --- | --- |
@@ -61,12 +82,12 @@ All sources below are vendor documentation consulted on 2026-12-05. They establi
 | 4. | Evidence and source standards applied | Partial | Opening findings sourced; broader application pending. |
 | 5. | Bloomberg Terminal | Partial | Investment-manager workflow and BQuant documented; full dossier open. |
 | 6. | TradingView | Partial | Replay workflow documented; full dossier open. |
-| 7. | MetaTrader 4 and 5 | Pending | Evidence collection and review open. |
-| 8. | cTrader | Pending | Evidence collection and review open. |
+| 7. | MetaTrader 4 and 5 | Partial | Separate strategy testing capability traced for each; deeper comparative review open. |
+| 8. | cTrader | Partial | Historical cBot testing and optimization sourced; full dossier open. |
 | 9. | Koyfin | Partial | Screens, watchlists and reports documented; full dossier open. |
 | 10. | TradeZella | Partial | Plan-to-review workflow documented; full dossier open. |
-| 11. | Interactive Brokers | Pending | Evidence collection and review open. |
-| 12. | Thinkorswim | Pending | Evidence collection and review open. |
+| 11. | Interactive Brokers | Partial | Paper trading execution assumptions sourced; full dossier open. |
+| 12. | Thinkorswim | Partial | Live-market practice and historical simulation distinguished; full dossier open. |
 | 13. | Finviz | Partial | Screening and monitoring flow documented; full dossier open. |
 | 14. | Quantitative platforms investigated | Pending | Evidence collection and review open. |
 | 15. | AI financial applications investigated | Pending | Evidence collection and review open. |
@@ -100,7 +121,7 @@ All sources below are vendor documentation consulted on 2026-12-05. They establi
 | 43. | Product validation plan established | Pending | Evidence collection and review open. |
 | 44. | Competitive moat hypotheses assessed | Pending | Evidence collection and review open. |
 | 45. | Adversarial review completed | Pending | Evidence collection and review open. |
-| 46. | Source register completed | Partial | Eleven first-party sources recorded. |
+| 46. | Source register completed | Partial | Eighteen first-party sources recorded. |
 | 47. | Independent decisions disclosed | Pending | Evidence collection and review open. |
 | 48. | Blockers disclosed | Partial | Predecessor, licensing and validation limits recorded. |
 | 49. | P05 handover prepared | Pending | Evidence collection and review open. |
