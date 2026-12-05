@@ -187,9 +187,17 @@ Private document metadata and objects use different stores. Upload writes the ob
 
 Evidence: [main Worker gates](../../../../worker.mjs), [research search](../../../../scripts/research-shell.js), [private document storage](../../../../scripts/document-storage.js), [private schema](../../../../migrations/0006_private_documents.sql), and [P02 tenancy audit](../TD-P02/DATABASE_AND_TENANT_AUDIT.md).
 
+## API architecture and compatibility
+
+Three contract families need distinct rules: authenticated account reads and mutations, authenticated access to public research shell data, and the separate public Central Intelligence API. Data classification and caller authentication are separate decisions. For example, main-app document search signs in the caller but uses public index scope. The native search path currently collapses error and empty result states. See the [P02 document search contract](../TD-P02/ROUTE_CONTRACT_COVERAGE.md#public-document-search-behind-account-sign-in).
+
+Node and the Worker reuse domain handlers, with routing and authorization implemented at their outer entry points. F-11 demonstrates why handler tests alone cannot establish parity: a broad research route can claim a path before the shared shell handles it. Other intentional or historical differences include Node login redirects for anonymous GETs and Worker JSON 401s on protected API routes. Central Intelligence separately permits public edition reads and caches successful editions by its own policy.
+
+The first compatibility checks should freeze exact method, route selection, auth status, response shape and cache policy at the dispatcher boundary. Use signed-in and anonymous fixtures for each runtime and preserve documented differences until the supported runtime and compatibility policy are decided. Then check caller decoding and states for empty results, unavailable services, and stale evidence before considering consolidation. For public document search, report index coverage as a separate signal from a successful empty search. No live or local requests were executed in this checkpoint.
+
 ## Acceptance ledger
 
-**1/41 reviewed · 27 partial · 13 pending.**
+**1/41 reviewed · 28 partial · 12 pending.**
 
 | # | Criterion | Status | Evidence and remaining work |
 | ---: | --- | --- | --- |
@@ -210,7 +218,7 @@ Evidence: [main Worker gates](../../../../worker.mjs), [research search](../../.
 | 15. | Failure propagation investigated | Partial | Capture and client refresh traced; expand dependency fault coverage. |
 | 16. | Security and privacy boundaries assessed | Partial | Session, public search, document and inference boundaries traced; deployment and lifecycle verification open. |
 | 17. | Storage architecture evaluated | Partial | D1/object ordering and tenant-scope limitations traced; validate deployed storage and recovery. |
-| 18. | API architecture evaluated | Pending | Assess versioning, parity and contract enforcement. |
+| 18. | API architecture evaluated | Partial | Contract families, dispatcher differences and document search verified in source; runtime parity and versioning remain open. |
 | 19. | Native architecture assessed | Partial | Lifecycle and refresh model recorded; verify actual integration. |
 | 20. | Web architecture assessed | Partial | Refresh entry points mapped; verify actual browser behavior. |
 | 21. | Cloud infrastructure evaluated | Pending | Reconcile configurations, operational evidence and workload placement. |

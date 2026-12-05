@@ -184,6 +184,14 @@ The iPhone requests the compact edition, decodes its local cache when starting w
 
 Evidence: [Central Intelligence Worker](../../../../central-intelligence/worker.mjs), [iPhone edition loader](../../../../ios/ZiidiAssist/CentralIntelligenceView.swift), [edition projection test](../../../../test/central-lab.test.mjs) and [status test](../../../../test/central-apis.test.mjs). The projection test checks shared company data, compact logos and omitted fields using a D1 stand-in. This pass did not exercise the deployed Worker or the iPhone cache.
 
+### Public document search behind account sign-in
+
+Exact `GET /api/v1/search/documents` is mounted by both dashboard runtimes behind their account session gates. An anonymous GET redirects to login in Node and returns 401 JSON in the Worker. A signed-in caller searches public evidence. Both wrappers set `publicOnly: true`, pass public scope to the adapter and apply a final owner metadata filter. Node also checks the request host.
+
+The handler accepts `q` or `query`, optional `status`, `type`, `source`, `from`, `to`, and `limit`. The limit defaults to 10 and is capped at 100. A successful response is an unwrapped JSON array of normalized search results with evidence metadata and provenance, with `Cache-Control: no-store`. Empty queries and empty result sets yield an empty array. A non-GET request that reaches the shell returns 405. A malformed date range returns 400 when validation is reached. The adapter receives the result limit before the shell filters by dates, source and status, so a narrow filtered response can omit matches outside the initial retrieval set. The shared handler has a default local adapter fallback. Its presence does not establish a deployed index.
+
+The compiled iPhone Research Lab shell constructs this URL with the current filters and a limit of 50, then decodes an array. Its error branch clears the results, which leaves missing results and transport failures without distinct UI states on that path. The provider-swap case in [vector search tests](../../../../test/vector-search.test.js) covers the shell contract and public metadata using local adapters. That direct handler test does not exercise either outer dispatcher or production index. Evidence: [shell handler](../../../../scripts/research-shell.js), [Node router](../../../../server.js), [Worker router](../../../../worker.mjs) and [native caller](../../../../ios/ZiidiAssist/ResearchLabShell.swift).
+
 ### Client-call inventory addendum
 
 The checked clients call these API families directly:
