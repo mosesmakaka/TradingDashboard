@@ -20,6 +20,17 @@ A valid provider cache entry is reusable for 30 minutes from fetch time. That wi
 
 Local verification on 2026-12-05: `node --test test/market-data.test.js` passed 8/8. The fixtures cover cache reuse, normalized prices, D1 archive merges with tenant data, and preservation of saved snapshots after missing credentials or quota failures. They do not establish deduplication between two deployed Workers. A controlled next experiment should count upstream calls and compare archive freshness for one versus two independent D1 bindings under the same burst and provider delay.
 
+## Controlled market refresh experiment
+
+Run `node docs/engineering/investigations/TD-P03/experiments/market-refresh.cjs` from the repository root with Node and `node:sqlite`. Eight concurrent captures used distinct binding wrappers, a fixed quote timestamp and a fake provider with a 75 ms delay. Distinct wrappers bypass the shared process-local in-flight map, allowing the SQLite implementation of the D1 lease to determine coordination.
+
+| Independent stores | Cold provider calls | Cold cache hits | Additional warm provider calls | Archive rows per store |
+| --- | ---: | ---: | ---: | --- |
+| 1 | 1 | 7 | 0 | 1 |
+| 2 | 2 | 6 | 0 | 1, 1 |
+
+Both scenarios preserved the same synthetic source timestamp. The experiment demonstrates the lease's database scope under these inputs. It does not measure Cloudflare scheduling, replication, tail latency, quota savings, or production freshness. It exercised successful fetches only. Treat the choice of eight captures and a 75 ms delay as experiment settings, not workload estimates.
+
 ## Acceptance ledger
 
 | Criteria | Status |
@@ -30,10 +41,12 @@ Local verification on 2026-12-05: `node --test test/market-data.test.js` passed 
 | 4–5. Dependency topology, coupling and cohesion | Pending |
 | 6–10. Domain boundaries, data ownership, financial computation placement, complexity, bottlenecks | Pending |
 | 11–12. Capacity and breakpoints | Pending |
-| 13. Concurrency risks | Partial. Market cache and lease scopes traced; cross-deployment measurements open. |
+| 13. Concurrency risks | Partial. Market cache and lease scopes traced and checked locally; cross-deployment measurements open. |
 | 14. Consistency requirements | Pending |
 | 15. Failure propagation | Partial. Market capture behavior traced in both Workers. |
 | 16–21. Security and privacy, storage, API, native, web, cloud | Pending |
 | 22–26. AI, behavioural readiness, sustainability and cost, debt, socio-technical requirements | Pending |
 | 27–33. Alternatives, constraints, decision matrix, sensitivity, quality scenarios, fitness functions, target architecture | Pending |
-| 34–41. Migration plan and work packages, risks, experiments and limits, independent decisions, engineering records, preservation, P04/P05 handovers | Pending |
+| 34–36. Migration plan and work packages, risks | Pending |
+| 37. Experiments and limitations | Partial. Shared market refresh experiment recorded. |
+| 38–41. Independent decisions, engineering records, preservation, P04/P05 handovers | Pending |
