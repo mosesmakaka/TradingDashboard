@@ -471,7 +471,7 @@
       "test/document-desk.test.mjs:28-59"
     ],
     "observed_behavior": "Before this checkpoint, compareDocuments referenced reasons.push for a currency mismatch before the const reasons declaration. A comparison between different currencies therefore threw ReferenceError and surfaced as a generic 500. The declaration now precedes the currency check, allowing the existing unavailable-comparison path to return its reason and no comparison rows.",
-    "expected_behavior": "A currency mismatch should return the unavailable comparison and explanation without evaluating incompatible values or failing the request.",
+    "expected_behavior": "A currency mismatch must not expose or return cross-currency arithmetic; the request should return an unavailable comparison with an explanation.",
     "impact": {
       "financial": "No cross-currency value comparison was produced; the request failed instead of returning the intended explicit unavailable state.",
       "security": null,
