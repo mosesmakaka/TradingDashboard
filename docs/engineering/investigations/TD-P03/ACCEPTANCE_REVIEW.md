@@ -87,6 +87,22 @@ The pilot should record upstream calls per successful publication, publication-t
 3. **Shadow evaluation.** Subject to verified provider terms and operating eligibility, replay a public feed beside the incumbent path. Compare freshness, completeness and cost with the baseline. Independent consumers keep their existing serving path during evaluation.
 4. **Controlled adoption.** Change one consumer only after the pilot meets the budgets and passes boundary checks. Use its existing read path as the rollback while validating the second consumer. Acquisition authority remains a deployment decision.
 
+## Data ownership and consistency
+
+This map describes the checked-in source and configuration. It does not establish deployed bindings, migration state, or retention policy.
+
+| Data boundary | Authority and consumers | Consistency requirement |
+| --- | --- | --- |
+| Connected account identity and portfolio | Main Worker session resolves tenant identity. D1 stores the account portfolio under `(user_id, key)`. Browser and connected iPhone read views assembled for that session. | Keep mutations within the authenticated tenant. The portfolio update compares the prior serialized value and returns 409 on conflict. A retry should reload and reapply the intended operation rather than overwrite newer state. |
+| Node compatibility storage | The Node runtime serves its own account files through the Node adapter. No cross-runtime portfolio replication protocol is established in the inspected paths. | Establish which runtime owns writes for a deployment before treating them as interchangeable account endpoints. |
+| Public provider observations and cache | Provider observations are normalized by the shared market module. Each configured Worker D1 holds its own cache and archive. Account price responses can combine saved account state with public observations. | Preserve source identity and observation time. Market snapshots can propagate asynchronously and may be stale. Public publication grants no ability to mutate a portfolio or query a private account table. |
+| Central Intelligence edition | The research Worker produces a derived edition and a daily summary in its own D1. The iPhone retains a local edition cache for reading. | The Worker submits the current edition and historical summary in one D1 batch. Conditional updates compare collection timestamps and allow equality. Collection time is not the quote observation time, and this timestamp predicate does not implement the pilot's stricter same-version conflict rule. |
+| On-device personal ledger | The iPhone personal ledger is stored in Application Support using atomic file replacement and complete file protection. It is an independent source of portfolio entries in personal mode. | Treat device-local and connected portfolio records as separate ownership modes. An import or future sync needs explicit identity, conflict and recovery semantics. |
+
+A connected portfolio view can combine inputs from different moments. The two account GETs and the public history merge do not expose one shared revision across portfolio and quotes. For reconciliation and valuation, carry the account revision and quote observation time as separate evidence. A public snapshot version should identify the quotes used in a calculation without becoming the version of the account itself.
+
+Evidence: [main Worker portfolio storage](../../../../worker.mjs), [Node account adapter](../../../../server.js), [market archive merge](../../../../scripts/market-data.js), [edition writer](../../../../central-intelligence/worker.mjs), [native connection](../../../../ios/ZiidiAssist/Connection.swift), [native personal ledger](../../../../ios/ZiidiAssist/Dashboard.swift), and [P02 tenancy audit](../TD-P02/DATABASE_AND_TENANT_AUDIT.md).
+
 ## Acceptance ledger
 
 | Criteria | Status |
@@ -95,10 +111,11 @@ The pilot should record upstream calls per successful publication, publication-t
 | 2. Repository changes reconciled | Partial. F-05 reconciled; full revision delta remains open. |
 | 3. Root causes established | Partial. F-05 traced; wider root-cause analysis remains open. |
 | 4–5. Dependency topology, coupling and cohesion | Pending |
-| 6–10. Domain boundaries, data ownership, financial computation placement, complexity, bottlenecks | Pending |
+| 6–7. Domain boundaries and data ownership | Partial. Main connected, public research and native personal ownership mapped. |
+| 8–10. Financial computation placement, complexity, bottlenecks | Pending |
 | 11–12. Capacity and breakpoints | Partial. Market provider and D1 scenarios modelled; deployed quotas, usage, and breakpoints remain open. |
 | 13. Concurrency risks | Partial. Market cache and lease scopes traced and checked locally; cross-deployment measurements open. |
-| 14. Consistency requirements | Pending |
+| 14. Consistency requirements | Partial. Source-backed market, account and edition boundaries recorded. |
 | 15. Failure propagation | Partial. Market capture behavior traced in both Workers. |
 | 16–21. Security and privacy, storage, API, native, web, cloud | Pending |
 | 22–26. AI, behavioural readiness, sustainability and cost, debt, socio-technical requirements | Pending |
