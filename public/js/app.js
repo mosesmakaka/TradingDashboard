@@ -553,7 +553,7 @@
     var body = rows.map(function (r) {
       var st = m.stocks[r.ticker] || {}, hasRange = Number.isFinite(st.lo52) && Number.isFinite(st.hi52) && st.hi52 > st.lo52;
       var pos = calc.rangePosition(r.px, st.lo52, st.hi52);
-      var chg = r.change === null ? "" : ' <span class="' + cls(r.change) + '" title="Provider-reported change per share">(' + numFmt(r.change, true, 2) + (r.changePct === null ? "" : " · " + pct(r.changePct)) + ")</span>";
+      var chg = r.change === null ? "" : ' <span class="' + cls(r.change) + '" title="Change per share, reported or derived from the quote">(' + numFmt(r.change, true, 2) + (r.changePct === null ? "" : " · " + pct(r.changePct)) + ")</span>";
       var quoteStatus = r.estimated
         ? '<span class="quote-status status-estimated" title="No market quote is available; the displayed price falls back to the last recorded trade price">Estimated · last trade</span>'
         : !r.quoteDate
