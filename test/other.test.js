@@ -121,12 +121,9 @@ test("charts return well-formed SVG without NaN", () => {
 
 test("history includes every complete API snapshot and ignores newer non-market snapshots for the same date", () => {
   const series = calc.valueSeries(portfolio.trades, prices.snapshots);
-  assert.equal(series.length, 4);
-  assert.equal(series[0].date, "2026-09-30");
-  assert.equal(series.at(-1).date, "2026-11-02");
-  assert.equal(calc.valueSeries(portfolio.trades, prices.snapshots).length, 4, "all stored complete snapshots remain available");
-  assert.deepEqual(marketHistory.filterSeriesByRange(series, "1m").map((point) => point.date), ["2026-10-06", "2026-10-09", "2026-11-02"]);
-  assert.equal(marketHistory.filterSeriesByRange(series, "all").length, 4, "the range filter does not truncate stored history");
+  assert.deepEqual(series.map(point => point.date), ["2026-09-30", "2026-10-06", "2026-11-02"]);
+  assert.deepEqual(marketHistory.filterSeriesByRange(series, "1m").map(point => point.date), ["2026-10-06", "2026-11-02"]);
+  assert.equal(marketHistory.filterSeriesByRange(series, "all").length, 3, "the range filter retains all eligible points");
 
   const sameDay = [
     { date: "2026-11-02", asOf: "2026-11-02T10:00:00Z", source: "RapidAPI Nairobi Securities Exchange", label: "earlier market snapshot" },

@@ -318,16 +318,16 @@
     var snaps = marketSnapshotsByDate();
     var latest = snaps[snaps.length - 1];
     var missingChartQuotes = latest
-      ? calc.buildPositions(D.portfolio.trades.filter(function (trade) { return trade.date <= latest.date; }), latest.quotes || {}).rows.filter(function (row) { return row.estimated; }).map(function (row) { return row.ticker; })
+      ? calc.buildPositions(D.portfolio.trades.filter(function (trade) { return trade.date <= latest.date; }), latest.quotes || {}).rows.filter(function (row) { return calc.priceForSession((latest.quotes || {})[row.ticker], latest.date) === null; }).map(function (row) { return row.ticker; })
       : [];
     $("#historyStatus").textContent = latest
-      ? history.statusText(latest, backend.marketData) + (missingChartQuotes.length ? " Missing market quotes for " + missingChartQuotes.join(", ") + "; incomplete portfolio values are not plotted." : "")
+      ? history.statusText(latest, backend.marketData) + (missingChartQuotes.length ? " Missing or out-of-session market quotes for " + missingChartQuotes.join(", ") + "; incomplete portfolio values are not plotted." : "")
       : (backend.marketData && backend.marketData.available
         ? "No API price snapshot has been saved yet. Your first complete quote update will appear here."
         : "NSE quote refresh is not configured. This chart will start after it is configured and prices are refreshed.");
     if (!m.series.length) {
       var emptyHistory = missingChartQuotes.length
-        ? "No complete portfolio-value point is plotted because the latest market snapshot is missing quotes for " + esc(missingChartQuotes.join(", ")) + ". A point will appear when the API returns prices for every holding."
+        ? "No complete portfolio-value point is plotted because the latest market snapshot has no usable session quotes for " + esc(missingChartQuotes.join(", ")) + ". A point will appear when the API returns prices for every holding."
         : (backend.marketData && backend.marketData.available
           ? "Your first complete market snapshot will start the chart. Each new quote date adds a comparison against recorded investment cost."
           : "Once NSE quote refresh is configured, complete daily snapshots will build this chart against your recorded investment cost.");

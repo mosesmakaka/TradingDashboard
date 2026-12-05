@@ -153,6 +153,16 @@
   }
 
   /* ---------- history ---------- */
+  function priceForSession(quote, date) {
+    if (!quote || !Number.isFinite(quote.price) || quote.price <= 0) { return null; }
+    if (quote.asOf) {
+      var time = Date.parse(quote.asOf);
+      var nairobi = new Date(time + 3 * 60 * 60 * 1000);
+      if (!Number.isFinite(nairobi.getTime()) || nairobi.toISOString().slice(0, 10) !== date) { return null; }
+    }
+    return quote.price;
+  }
+
   function valueSeries(trades, snaps, source) {
     var bySnapshotDate = {};
     snaps.slice().sort(byDate).forEach(function (snapshot) {
@@ -164,7 +174,7 @@
       var tr = trades.filter(function (t) { return t.date <= s.date; });
       if (!tr.length) { return null; }
       var res = buildPositions(tr, s.quotes);
-      if (!res.rows.length || res.rows.some(function (r) { return r.estimated; })) { return null; }
+      if (!res.rows.length || res.rows.some(function (r) { return priceForSession((s.quotes || {})[r.ticker], s.date) === null; })) { return null; }
       return {
         date: s.date, label: s.label, asOf: s.asOf || s.timestamp || null,
         source: s.source || null, cachedAt: s.cachedAt || null,
@@ -185,13 +195,7 @@
         else { quantities.delete(trade.ticker); }
       }
       function price(symbol) {
-        var quote = (snapshot.quotes || {})[symbol];
-        if (!quote || !Number.isFinite(quote.price) || quote.price <= 0) { return null; }
-        if (quote.asOf) {
-          var time = Date.parse(quote.asOf);
-          if (!Number.isFinite(time) || new Date(time + 10800000).toISOString().slice(0, 10) !== snapshot.date) { return null; }
-        }
-        return quote.price;
+        return priceForSession((snapshot.quotes || {})[symbol], snapshot.date);
       }
       var value = null;
       if (ticker) { value = price(ticker); }
@@ -324,7 +328,7 @@
   return {
     sum: sum, round: round, addDays: addDays, addMonths: addMonths, addYears: addYears, dayNumber: dayNumber,
     normalizeQuoteChange: normalizeQuoteChange, buildPositions: buildPositions, summarize: summarize, dayChange: dayChange, concentration: concentration,
-    sectorExposure: sectorExposure, rangePosition: rangePosition, waterfall: waterfall, valueSeries: valueSeries, dailyComparisons: dailyComparisons,
+    sectorExposure: sectorExposure, rangePosition: rangePosition, waterfall: waterfall, priceForSession: priceForSession, valueSeries: valueSeries, dailyComparisons: dailyComparisons,
     cumulativeBuys: cumulativeBuys, feeStats: feeStats, feeBySize: feeBySize, sellImpact: sellImpact,
     depthSeries: depthSeries, dividendCalendar: dividendCalendar, scenarioPath: scenarioPath, sensitivity: sensitivity
   };

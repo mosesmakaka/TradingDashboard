@@ -161,10 +161,9 @@ test("sensitivity grid", () => {
 
 test("history series uses the trades held on each date", () => {
   const v = calc.valueSeries(portfolio.trades, prices.snapshots);
-  assert.equal(v.length, 4);
+  assert.deepEqual(v.map(point => point.date), ["2026-09-30", "2026-10-06", "2026-11-02"]);
   near(v[0].value, 8676.24);
-  near(v[2].value, 8837.75);
-  near(v[3].value, 8739.70);
+  near(v[2].value, 8739.70);
   near(v[0].cost, 8997.65);
   const steps = calc.cumulativeBuys(portfolio.trades);
   assert.equal(steps.length, 4);
@@ -253,4 +252,18 @@ test("daily holdings use the dated ledger, exclude stale quotes and preserve zer
   assert.equal(rows[1].previousDate, "2026-11-13");
   assert.equal(calc.dailyComparisons([], observations, "ABC")[1].delta, 2);
   assert.ok(calc.dailyComparisons(trades, observations, "MISSING").every(row => row.value === null));
+});
+
+test("value series rejects invalid and cross-session marks, using Nairobi dates", () => {
+  const trades = [{ ticker: "ABC", date: "2026-01-01", qty: 10, price: 10, total: 100 }];
+  const snapshots = [
+    { date: "2026-01-01", quotes: { ABC: { price: 10 } } },
+    { date: "2026-01-02", quotes: { ABC: { price: 12, asOf: "2026-01-01T10:00:00Z" } } },
+    { date: "2026-01-03", quotes: { ABC: { price: 13, asOf: "2026-01-02T22:00:00Z" } } },
+    { date: "2026-01-04", quotes: { ABC: { price: 14, asOf: "invalid" } } },
+    { date: "2026-01-05", quotes: { ABC: { price: 0 } } }
+  ];
+  assert.deepEqual(calc.valueSeries(trades, snapshots).map(({ date, value }) => [date, value]), [
+    ["2026-01-01", 100], ["2026-01-03", 130]
+  ]);
 });

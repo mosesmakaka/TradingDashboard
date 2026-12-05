@@ -222,7 +222,7 @@ test("dashboard exposes device settings, watchlist, and keyboard navigation", ()
   assert.match(app, /function renderPulse\(\)/);
   assert.match(app, /classList\.toggle\("awaiting-history", !allPts\.length\)/);
   assert.match(app, /Reported market move/);
-  assert.match(app, /Provider-reported change per share/);
+  assert.match(app, /Change per share, reported or derived from the quote/);
   assert.match(app, /See " \+ additional.length \+ " more/);
   assert.match(app, /Provider time<\/th>/);
   assert.match(app, /Latest available snapshot/);
