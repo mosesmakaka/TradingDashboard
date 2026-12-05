@@ -29,7 +29,7 @@ struct FeaturedCarousel: View {
                                 Spacer(minLength: 4)
                                 Image(systemName: "chevron.right").accessibilityHidden(true)
                             }
-                        }.padding(14).frame(width: 285, minHeight: 158, alignment: .topLeading).background(ZiidiStyle.paper).clipShape(RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(ZiidiStyle.tint.opacity(0.18)))
+                        }.padding(14).frame(width: 285, alignment: .leading).frame(minHeight: 158, alignment: .topLeading).background(ZiidiStyle.paper).clipShape(RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(ZiidiStyle.tint.opacity(0.18)))
                     }.buttonStyle(.plain).accessibilityElement(children: .combine).accessibilityLabel(accessibilityText(card)).accessibilityHint("Opens dated research evidence")
                 }
             }.padding(.horizontal, 16).padding(.vertical, 4)

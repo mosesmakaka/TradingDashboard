@@ -125,11 +125,31 @@ struct ResearchDocumentResultRow: View {
             if !privacyMode && !result.snippet.isEmpty { Text(result.snippet).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).financialPrivacyMasked() }
             else if privacyMode { Text("Evidence hidden in privacy mode").font(.subheadline).foregroundStyle(.secondary) }
             HStack { Label(statusText(result.metadata.status), systemImage: statusSymbol(result.metadata.status)).font(.caption.weight(.semibold)); Spacer(); Text(result.metadata.sourceType).font(.caption).foregroundStyle(.secondary) }
-            if result.metadata.publishedAt != nil || result.metadata.periodFrom != nil || result.metadata.periodTo != nil { Text("Published " + (result.metadata.publishedAt ?? "unknown") + " · Period " + (result.metadata.periodFrom ?? "unknown") + " – " + (result.metadata.periodTo ?? "unknown")).font(.caption).foregroundStyle(.secondary).financialPrivacyMasked() }
+            if let dateSummary {
+                Text(dateSummary).font(.caption).foregroundStyle(.secondary).financialPrivacyMasked()
+            }
             let financial = [result.metadata.currency, result.metadata.unit, result.metadata.denominator].compactMap { $0 }.joined(separator: " · "); if !financial.isEmpty { Text(financial).font(.caption).foregroundStyle(.secondary).financialPrivacyMasked() }
-            Text("Source: " + (result.metadata.sourceUrl ?? result.metadata.sourceKey ?? "not recorded") + " · License: " + (result.metadata.licenseStatus ?? "unknown") + " · Authority: " + (result.metadata.authority ?? "not recorded")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(sourceSummary).font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             if let citation = result.metadata.citation, !citation.isEmpty { Text(citation).font(.caption).foregroundStyle(.tertiary) }
         }.padding(12).background(ZiidiStyle.paper).clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityElement(children: .combine).accessibilityLabel(accessibilityText)
+    }
+
+    private var sourceSummary: String {
+        let metadata = result.metadata
+        let source = metadata.sourceUrl ?? metadata.sourceKey ?? "not recorded"
+        let license = metadata.licenseStatus ?? "unknown"
+        let authority = metadata.authority ?? "not recorded"
+        return "Source: \(source) · License: \(license) · Authority: \(authority)"
+    }
+
+    private var dateSummary: String? {
+        let metadata = result.metadata
+        guard metadata.publishedAt != nil || metadata.periodFrom != nil || metadata.periodTo != nil else { return nil }
+        let published = metadata.publishedAt ?? "unknown"
+        let from = metadata.periodFrom ?? "unknown"
+        let to = metadata.periodTo ?? "unknown"
+        return "Published \(published) · Period \(from) – \(to)"
     }
 
     private var accessibilityText: String {

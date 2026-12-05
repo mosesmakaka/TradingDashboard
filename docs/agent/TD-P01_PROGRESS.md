@@ -1,6 +1,6 @@
 # TD-P01 Progress
 
-**15 of 15 acceptance items reviewed. Mission status: IMPLEMENTED — VERIFICATION INCOMPLETE.** The count follows section 33 of the founder’s Master Engineering Directive. Criterion 9 asks whether baseline verification was attempted where feasible. Passing the runtime checks is a separate outcome.
+**15 of 15 acceptance items reviewed. Mission status: IMPLEMENTED — LOCAL NODE AND NATIVE BASELINES VERIFIED.** The count follows section 33 of the founder’s Master Engineering Directive. Criterion 9 asks whether baseline verification was attempted where feasible. Passing the runtime checks is a separate outcome.
 
 The product revision inspected for P01 was `dc58a8582c053c630cd1f79a3b29b7f8d640e71c`. The engineering foundation records were subsequently committed on `main` at `19e6b30e95db217370b80dd909d1cce436b29062`.
 
@@ -22,9 +22,9 @@ The product revision inspected for P01 was `dc58a8582c053c630cd1f79a3b29b7f8d640
 | 14 | Work stayed within foundation scope | The P01 commit records governance, roadmap and continuity work. The same commit also contains the separately authorised P02 investigation documents. [Implementation status](../IMPLEMENTATION_STATUS.md) |
 | 15 | Next mission documented | TD-P02 is recorded and active. [Next mission](NEXT_MISSION.md) |
 
-## Verification still open
+## Baseline verification and remaining release checks
 
-- **Node baseline.** The original run reported 189 passes and three dependency-load failures. The later P02 run loaded all 210 tests, with 205 passes and five Node HTTP cases stopped by local socket permissions. Historical full success was recorded separately. [Evidence reconciliation](../engineering/investigations/TD-P02/EVIDENCE_RECONCILIATION.md)
-- **Native baseline.** The original unsigned iOS target build stopped during asset-catalogue compilation after CoreSimulator errors. The later single-file Swift check supports only that file. A successful current full build and device workflow remain unverified. [Evidence reconciliation](../engineering/investigations/TD-P02/EVIDENCE_RECONCILIATION.md)
+- **Node baseline.** At clean checkpoint `9ded47f`, the bundled Node 24.22.3 ran `node --test` with loopback access on 2026-12-05 and passed **210/210**. This supersedes the earlier local socket-blocked result for the current baseline. A clean dependency install and browser run were outside this check. [Evidence reconciliation](../engineering/investigations/TD-P02/EVIDENCE_RECONCILIATION.md)
+- **Native baseline.** Xcode 26.5 initially reached Swift compilation and reported type-check timeouts in the Research Lab views. After separating the document date and source summaries and correcting the carousel's frame modifiers, the unsigned generic iOS Debug build of the ZiidiAssist scheme passed on 2026-12-05. Signing, device launch and workflow acceptance remain open. [Evidence reconciliation](../engineering/investigations/TD-P02/EVIDENCE_RECONCILIATION.md)
 
-P02 carries forward the outstanding checks. This scorecard preserves P01’s status and does not reopen the directive.
+P02 carries forward the outstanding integration and release checks. These are local baseline results.

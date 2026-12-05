@@ -14,6 +14,12 @@ P02 found recorded checks that differ from checks available in the investigation
 
 The count and outcomes differ because the checks used different Node environments, dependency availability, and network permissions. The repository record does not attach an exact source SHA, so P02 cannot assert these were byte-for-byte identical checkouts. The current investigation retains the initial 192/3 load result and the resumed 210/205/5 socket-denied result alongside the documented 210/210 run.
 
+## Chronological baseline rerun on 2026-12-05
+
+At clean checkpoint `9ded47f`, the bundled Node 24.22.3 executed the repository's `node --test` command directly, with installed checkout dependencies and loopback access. All **210 tests passed**, with zero failures and zero skipped. This includes the five formerly socket-blocked cases. The shell lacked npm, so this run does not establish a fresh lockfile install.
+
+Xcode 26.5 (17F42) reported the asset compiler version successfully. The unsigned generic iOS build got past the previous asset-tool blocker and exited 65 with Swift type-check diagnostics in the Research Lab document date summary and featured carousel. This established a source compilation blocker at the baseline revision. After simplifying the date and source labels and correcting the carousel frame modifiers, the unsigned Debug build passed (exit 0). Command: `xcodebuild -project ios/ZiidiAssist.xcodeproj -scheme ZiidiAssist -configuration Debug -destination generic/platform=iOS -derivedDataPath /tmp/td-p01-chronological-native CODE_SIGNING_ALLOWED=NO -quiet build`. No signed build, install or device run was performed.
+
 ## Native build evidence
 
 - The current P01 attempt used Xcode 26.5 (17F42), the `ZiidiAssist` scheme and a generic iOS destination. It failed during asset-catalog compilation after CoreSimulator services became unavailable; no complete app build was established.
