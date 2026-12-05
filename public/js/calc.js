@@ -35,6 +35,23 @@
     return t.length ? t[t.length - 1].price : 0;
   }
 
+  function normalizeQuoteChange(quote) {
+    if (!quote || !Number.isFinite(quote.price) || quote.price <= 0) { return quote; }
+    if (!Number.isFinite(quote.change) && Number.isFinite(quote.changePct) && quote.changePct > -100) {
+      var prior = quote.price / (1 + quote.changePct / 100);
+      if (Number.isFinite(prior) && prior > 0) {
+        return Object.assign({}, quote, { change: quote.price - prior });
+      }
+    } else if (Number.isFinite(quote.change) && !Number.isFinite(quote.changePct)) {
+      var previous = quote.price - quote.change;
+      var pct = quote.change / previous * 100;
+      if (previous > 0 && Number.isFinite(pct)) {
+        return Object.assign({}, quote, { changePct: pct });
+      }
+    }
+    return quote;
+  }
+
   function buildPositions(trades, quotes) {
     var book = {}, order = [];
     trades.slice().sort(byDate).forEach(function (t) {
@@ -53,7 +70,7 @@
     order.forEach(function (tk) {
       var p = book[tk]; realized += p.realized;
       if (p.shares <= 0) { return; }
-      var q = (quotes && quotes[tk]) || {};
+      var q = normalizeQuoteChange(quotes && quotes[tk]) || {};
       var hasPrice = typeof q.price === "number";
       var px = hasPrice ? q.price : lastTradePrice(trades, tk);
       var val = p.shares * px;
@@ -306,7 +323,7 @@
 
   return {
     sum: sum, round: round, addDays: addDays, addMonths: addMonths, addYears: addYears, dayNumber: dayNumber,
-    buildPositions: buildPositions, summarize: summarize, dayChange: dayChange, concentration: concentration,
+    normalizeQuoteChange: normalizeQuoteChange, buildPositions: buildPositions, summarize: summarize, dayChange: dayChange, concentration: concentration,
     sectorExposure: sectorExposure, rangePosition: rangePosition, waterfall: waterfall, valueSeries: valueSeries, dailyComparisons: dailyComparisons,
     cumulativeBuys: cumulativeBuys, feeStats: feeStats, feeBySize: feeBySize, sellImpact: sellImpact,
     depthSeries: depthSeries, dividendCalendar: dividendCalendar, scenarioPath: scenarioPath, sensitivity: sensitivity

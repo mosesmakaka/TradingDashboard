@@ -9,15 +9,7 @@ function dashboardModel(portfolioJSON, pricesJSON) {
     const normalizedQuotes = {};
     for (const [ticker, q] of Object.entries(latest.quotes || {})) {
         if (!q || typeof q !== "object") continue;
-        const copy = Object.assign({}, q);
-        if (Number.isFinite(copy.price) && copy.price > 0) {
-            if (!Number.isFinite(copy.change) && Number.isFinite(copy.changePct) && copy.changePct > -100) {
-                copy.change = copy.price - copy.price / (1 + copy.changePct / 100);
-            } else if (Number.isFinite(copy.change) && !Number.isFinite(copy.changePct) && (copy.price - copy.change) > 0) {
-                copy.changePct = copy.change / (copy.price - copy.change) * 100;
-            }
-        }
-        normalizedQuotes[ticker] = copy;
+        normalizedQuotes[ticker] = c.normalizeQuoteChange(q);
     }
     const market = history.snapshotsByDate(prices.snapshots, s =>
         ["MansaAPI Nairobi Securities Exchange","RapidAPI Nairobi Securities Exchange","Personal ledger","Synthetic demonstration quotes"].includes(s.source));
