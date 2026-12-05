@@ -20,6 +20,14 @@ At clean checkpoint `9ded47f`, the bundled Node 24.22.3 executed the repository'
 
 Xcode 26.5 (17F42) reported the asset compiler version successfully. The unsigned generic iOS build got past the previous asset-tool blocker and exited 65 with Swift type-check diagnostics in the Research Lab document date summary and featured carousel. This established a source compilation blocker at the baseline revision. After simplifying the date and source labels and correcting the carousel frame modifiers, the unsigned Debug build passed (exit 0). Command: `xcodebuild -project ios/ZiidiAssist.xcodeproj -scheme ZiidiAssist -configuration Debug -destination generic/platform=iOS -derivedDataPath /tmp/td-p01-chronological-native CODE_SIGNING_ALLOWED=NO -quiet build`. No signed build, install or device run was performed.
 
+## Browser baseline rerun
+
+On 2026-12-05, the browser suite ran with the bundled Node 24.22.3 and the checkout-local Playwright CLI after the native compile checkpoint `8d572f9`. Command: `node node_modules/@playwright/test/cli.js test e2e/ --workers=1 --output=/tmp/td-p02-browser-results --reporter=line`.
+
+Chromium passed all four cases (320, 390, 768 and 1440 px). The suite intercepts the app's requests and supplies synthetic account, price and inference responses. This supports responsive layout, simulated refresh, and selected keyboard and contrast assertions. It does not exercise a live account, provider, or deployed origin.
+
+Mobile WebKit at 390 px timed out while setting up the page fixture at 30 seconds. An isolated retry with `--project='Mobile WebKit' --workers=1 --timeout=45000` also timed out during page setup. Neither attempt reached dashboard assertions. The combined result is 4 passed and 1 setup failure. WebKit, physical-device and assistive-technology acceptance remain open.
+
 ## Native build evidence
 
 - The current P01 attempt used Xcode 26.5 (17F42), the `ZiidiAssist` scheme and a generic iOS destination. It failed during asset-catalog compilation after CoreSimulator services became unavailable; no complete app build was established.
