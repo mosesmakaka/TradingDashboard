@@ -25,6 +25,18 @@
 
 These are narrow arithmetic checks of a synthetic fixture and align with the existing assertions. They do not validate methodology against real exchange sessions or independently establish signal usefulness.
 
+## Independent hand reconciliation of the composite ledger fixture
+
+The opening statement is KES 100 cash plus 10 shares at KES 10, for KES 200 equity. A midpoint deposit of KES 100 and dividend of KES 5, less KES 1 in tax and KES 1 in fees, leave KES 203 cash. The closing-day 2-for-1 split creates 20 shares. The sale of two shares adds KES 11 in proceeds, and a KES 20 withdrawal leaves KES 194 cash and 18 shares. At KES 6 per share, closing equity is KES 302.
+
+Net external flow is KES 80, so gain is KES 22. In this ten-day window the midpoint deposit has a weight of one half and the final withdrawal has zero weight. Weighted capital is KES 250, giving a Modified Dietz return of 8.8%.
+
+A direct local call to the production calculation module matched these hand values. In a one-variable negative control, lowering the closing checkpoint cash by one minor unit returned `statement_mismatch` and suppressed numeric gain and return. The main scenario uses the same inputs as the composite case in [the ledger suite](../../../../test/performance-ledger.test.js). This verifies arithmetic and checkpoint handling on synthetic inputs. It does not validate live data, device presentation, or all accounting cases.
+
+## Cross-engine check of fee-inclusive trades
+
+Starting with KES 1,000 cash, buy five shares for KES 505 including charges, receive a KES 10 dividend, and sell two shares for KES 238 net of charges. Closing cash is KES 743. The position engine returned three shares, KES 303 remaining cost, KES 36 realised gain and KES 57 unrealised gain at KES 120 per share. These gains plus the dividend total KES 103. The performance ledger independently returned KES 103 gain and 10.3% return over the same period with no external flows. No separate fee event was added for charges already included in trade totals. Both engines ran locally in Node. This does not exercise client adapters or imply that display and ledger contracts match across other cases.
+
 ## Important limitations
 
 - The NSE price history in the main app is a collection of dated observations and may contain mixed sources, stale symbols, manual app screenshots and synthetic examples. The `observedSessions` helper rejects invalid/non-positive quotes and applies date/source rules, but a session calendar and survivorship-complete universe are not established by this module alone.
