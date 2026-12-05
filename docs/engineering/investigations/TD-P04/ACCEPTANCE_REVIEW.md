@@ -45,6 +45,16 @@ The initial comparison undercuts a broad claim that research, alerts and portfol
 
 These are proposed benchmark cases. No product session, broker account, execution, or Kenyan entitlement check was performed. Vendor descriptions support workflow classification, not a superiority claim about accuracy, market coverage, or trading results.
 
+## Quantitative research and decision cutoffs
+
+QuantConnect documents an event-driven LEAN time frontier to reduce look-ahead bias, alongside a research guide that calls out filing release delays, later revisions and survivorship. Its execution modelling exposes fills, slippage and fees as separate assumptions. QuantLib is an open-source financial modelling and risk library, a different comparison class from a backtesting platform. These are reference approaches. Neither establishes available NSE history, a production fill model for this project, or a reason to add an engine dependency before measuring the workflow. P04-S19–S22.
+
+**Local falsification fixture.** Compare an inclusive publication-time filter with a filter that additionally needs the exact evidence version's verified availability time. A hand-specified oracle admits the original filing and one quote at the cutoff (expressed as the same instant in Nairobi time). Reject a revision with an older publication stamp but verified later availability, a row with unknown availability, and a quote that reached the system only after the cutoff. The future publication should be excluded by both methods.
+
+Run `node docs/engineering/investigations/TD-P04/experiments/decision-cutoff.cjs`. The assertions passed. The publication-only filter admitted five of six rows, three of them incorrectly for this oracle. The availability check admitted both eligible rows and zero others. In a control with complete, consistent metadata, the filters agreed. In a control with no verified availability, the gate admitted nothing. Row order did not change eligibility, and later rows entered only when the cutoff reached their availability time. Unknown availability needs an explicit state in the product.
+
+This is a deliberately constructed counterexample to using the publication timestamp alone. It does not estimate the error rate on real feeds or prove correctness with bad availability metadata. It tests eligibility only; selecting the applicable version among multiple eligible revisions, reconstructing historical holdings, assessing user outcomes and modelling execution remain separate work. In production, source availability and the time a user or system actually received an item can answer different questions. Establish the intended meaning and provenance before applying a cutoff.
+
 ## Opening source register
 
 All sources below are vendor documentation consulted on 2026-12-05. They establish described behavior, not independent outcome measurements or Kenyan market entitlements.
@@ -69,10 +79,14 @@ All sources below are vendor documentation consulted on 2026-12-05. They establi
 | P04-S16 | [IBKR paper account limitations](https://www.interactivebrokers.com/support/faq/content/limitations-paper-trading-account-35807733) | Simulated fill and order behavior constraints. |
 | P04-S17 | [Schwab thinkorswim paper trading](https://www.schwab.com/trading/thinkorswim/paper-trading) | Live-market simulation and virtual performance review. |
 | P04-S18 | [Schwab thinkorswim workflow guide](https://www.schwab.com/learn/story/ways-to-get-started-with-thinkorswim) | Historical thinkOnDemand distinguished from paperMoney. |
+| P04-S19 | [QuantConnect research guide](https://www.quantconnect.com/docs/v2/writing-algorithms/key-concepts/research-guide) | Look-ahead, release timing, revisions and survivorship. |
+| P04-S20 | [LEAN algorithm engine](https://www.quantconnect.com/docs/v2/writing-algorithms/key-concepts/algorithm-engine) | Documented event-driven time frontier. |
+| P04-S21 | [QuantConnect reality modelling](https://www.quantconnect.com/docs/v2/writing-algorithms/reality-modeling/key-concepts) | Execution model assumptions and extension points. |
+| P04-S22 | [QuantLib project](https://www.quantlib.org/) | Open-source quantitative modelling and risk scope. |
 
 ## Detailed acceptance ledger
 
-**2/49 reviewed · 15 partial · 32 pending.** This is the founder-facing checklist. Directive section 53 separately enumerates 67 formal outcomes, including machine-readable artifacts and preservation checks. Reconcile those outcomes independently before declaring closeout.
+**2/49 reviewed · 18 partial · 29 pending.** This is the founder-facing checklist. Directive section 53 separately enumerates 67 formal outcomes, including machine-readable artifacts and preservation checks. Reconcile those outcomes independently before declaring closeout.
 
 | # | Criterion | Status | Evidence or remaining work |
 | ---: | --- | --- | --- |
@@ -89,11 +103,11 @@ All sources below are vendor documentation consulted on 2026-12-05. They establi
 | 11. | Interactive Brokers | Partial | Paper trading execution assumptions sourced; full dossier open. |
 | 12. | Thinkorswim | Partial | Live-market practice and historical simulation distinguished; full dossier open. |
 | 13. | Finviz | Partial | Screening and monitoring flow documented; full dossier open. |
-| 14. | Quantitative platforms investigated | Pending | Evidence collection and review open. |
+| 14. | Quantitative platforms investigated | Partial | LEAN and QuantLib scope distinguished; wider quantitative platforms remain open. |
 | 15. | AI financial applications investigated | Pending | Evidence collection and review open. |
 | 16. | Native Apple experiences investigated | Pending | Evidence collection and review open. |
 | 17. | Public competitor architectures assessed | Pending | Evidence collection and review open. |
-| 18. | Financial methodologies compared | Pending | Evidence collection and review open. |
+| 18. | Financial methodologies compared | Partial | Point-in-time and execution assumptions traced; synthetic cutoff comparison passed. |
 | 19. | Workflow and UX benchmarks conducted | Pending | Evidence collection and review open. |
 | 20. | User complaints analysed | Pending | Evidence collection and review open. |
 | 21. | Customer needs identified | Pending | Evidence collection and review open. |
@@ -113,7 +127,7 @@ All sources below are vendor documentation consulted on 2026-12-05. They establi
 | 35. | Original innovation concepts developed | Partial | Decision reconstruction hypothesis scoped; originality unverified. |
 | 36. | Technical feasibility assessed | Pending | Evidence collection and review open. |
 | 37. | Prior-art research performed | Pending | Evidence collection and review open. |
-| 38. | Open-source opportunities assessed | Pending | Evidence collection and review open. |
+| 38. | Open-source opportunities assessed | Partial | LEAN and QuantLib identified as reference candidates; adoption review open. |
 | 39. | Opportunity ranking completed | Pending | Evidence collection and review open. |
 | 40. | Differentiation strategy established | Pending | Evidence collection and review open. |
 | 41. | Strategic non-goals established | Pending | Evidence collection and review open. |
@@ -121,7 +135,7 @@ All sources below are vendor documentation consulted on 2026-12-05. They establi
 | 43. | Product validation plan established | Pending | Evidence collection and review open. |
 | 44. | Competitive moat hypotheses assessed | Pending | Evidence collection and review open. |
 | 45. | Adversarial review completed | Pending | Evidence collection and review open. |
-| 46. | Source register completed | Partial | Eighteen first-party sources recorded. |
+| 46. | Source register completed | Partial | Twenty-two first-party sources recorded. |
 | 47. | Independent decisions disclosed | Pending | Evidence collection and review open. |
 | 48. | Blockers disclosed | Partial | Predecessor, licensing and validation limits recorded. |
 | 49. | P05 handover prepared | Pending | Evidence collection and review open. |
