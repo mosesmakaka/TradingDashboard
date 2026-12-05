@@ -103,6 +103,21 @@ A connected portfolio view can combine inputs from different moments. The two ac
 
 Evidence: [main Worker portfolio storage](../../../../worker.mjs), [Node account adapter](../../../../server.js), [market archive merge](../../../../scripts/market-data.js), [edition writer](../../../../central-intelligence/worker.mjs), [native connection](../../../../ios/ZiidiAssist/Connection.swift), [native personal ledger](../../../../ios/ZiidiAssist/Dashboard.swift), and [P02 tenancy audit](../TD-P02/DATABASE_AND_TENANT_AUDIT.md).
 
+## Financial computation placement and complexity
+
+The browser and iPhone use the shared JavaScript position engine for average cost, holdings valuation and related figures. The iPhone loads it into JavaScriptCore with its native adapter. The performance API uses a separate JavaScript ledger engine behind both Node and Worker handlers. It replays entries, trades and reconciled cash from an opening statement, values holdings in minor units, and requires priced endpoints for its Modified Dietz result. The dashboard can estimate missing prices from last trades. These are distinct calculation contracts, so a displayed dashboard value cannot stand in for the ledger endpoint valuation.
+
+Shared engine code does not make the input contracts identical. P02 reproduced two relevant divergences: the iPhone adapter derives absolute change from percentage-only quotes, while the browser path can omit those holdings from daily change (F-12); the main web history path can accept stale observations that the daily comparison path rejects (F-19). Preserve unit, currency, rounding, date, and source-age semantics at the adapter boundary. The first differential fixture should hand the same normalized trade and quote values to both callers and assert both the numeric output and the evidence status.
+
+| Path | Source-derived work | Measurement focus |
+| --- | --- | --- |
+| Current positions | Sort and replay T trades, then sort H position rows. Each missing quote triggers another trade scan and sorts that ticker's matching trades. | Separate priced and missing-quote inputs. Count fallback scans as holding count grows. |
+| Web historical value series | Sort S snapshots, then filter the trade list and rebuild positions for each selected date. With complete quotes, the upper bound is O(S log S + S(T log T + H log H)), including repeated replay and row sorting. Missing quotes add fallback work despite rejection of estimated result rows. | Vary trade and snapshot counts independently. Compare with a one-pass replay only after matching same-date ordering, source selection, missing marks and estimated-value rules. |
+| Daily comparison | Sort trades once. With snapshots already ordered, advance one cursor across the trades and visit every active holding for each portfolio snapshot. A single-symbol comparison uses one quote lookup per snapshot. | Compare coverage and quote-date rejection as well as time. |
+| Performance ledger | Build the price and event indexes, sort calculation dates and order events within each date. Then replay events and visit holdings on each reporting date. | Separate price normalization, event ordering, valuation and response assembly. Track cold execution independently of warm runs. |
+
+These are code-derived bounds and candidates for measurement. No device or production bottleneck is established by this analysis. Evidence: [shared calculator](../../../../public/js/calc.js), [native runtime adapter](../../../../ios/ZiidiAssist/Dashboard.swift), [ledger engine](../../../../scripts/performance-ledger.js) and [P02 cross-platform evidence](../TD-P02/CROSS_PLATFORM_CONSISTENCY.md).
+
 ## Acceptance ledger
 
 | Criteria | Status |
@@ -112,7 +127,7 @@ Evidence: [main Worker portfolio storage](../../../../worker.mjs), [Node account
 | 3. Root causes established | Partial. F-05 traced; wider root-cause analysis remains open. |
 | 4–5. Dependency topology, coupling and cohesion | Pending |
 | 6–7. Domain boundaries and data ownership | Partial. Main connected, public research and native personal ownership mapped. |
-| 8–10. Financial computation placement, complexity, bottlenecks | Pending |
+| 8–10. Financial computation placement, complexity and bottlenecks | Partial. Principal paths and scaling drivers traced; adapter and runtime measurements remain open. |
 | 11–12. Capacity and breakpoints | Partial. Market provider and D1 scenarios modelled; deployed quotas, usage, and breakpoints remain open. |
 | 13. Concurrency risks | Partial. Market cache and lease scopes traced and checked locally; cross-deployment measurements open. |
 | 14. Consistency requirements | Partial. Source-backed market, account and edition boundaries recorded. |
