@@ -75,6 +75,10 @@ Use the same synthetic evidence, timestamps, labels and source links across all 
 
 Expose the same curated links in all arms, including the spreadsheet and timeline, to isolate presentation from evidence enrichment. Record confidence alongside correctness to detect false confidence. Set tolerable error, practical improvement and maintenance thresholds before participant testing; faster completion cannot offset more serious cutoff errors. A relational edge table can support a graph view for the prototype. Dedicated graph infrastructure needs separate evidence of scale, query or maintenance benefit. An early workflow can show the evidence, user-noted rationale and revision trail without automated scoring, predictions, or trade execution. A Kenya-specific moat remains hypothetical until source access, maintenance quality and user value are validated.
 
+### Reusable evaluation task pack
+
+The [participant fixture](evaluation/decision-review-fixture.json) provides eight synthetic records, four links and three tasks for the same spreadsheet, timeline and graph comparison. The [assessor protocol](evaluation/DECISION_REVIEW_PROTOCOL.md) keeps the answer key separate, records serious errors separately from completion time and sets a control against learning the same answers across views. Local checks verified the unique IDs, link endpoints and decision/review timestamp relationships. Participant testing and independent scoring calibration are still open.
+
 ## Opening source register
 
 All sources below are vendor documentation consulted on 2026-12-05. They establish described behavior, not independent outcome measurements or Kenyan market entitlements.
@@ -152,7 +156,7 @@ All sources below are vendor documentation consulted on 2026-12-05. They establi
 | 40. | Differentiation strategy established | Pending | Evidence collection and review open. |
 | 41. | Strategic non-goals established | Partial | Initial decision-review scope and excluded capabilities documented; wider non-goals open. |
 | 42. | Integrated workflows proposed | Partial | Single decision, linked decision and correction workflows proposed. |
-| 43. | Product validation plan established | Partial | Controlled benchmark measures and falsifiers proposed; participant validation open. |
+| 43. | Product validation plan established | Partial | Synthetic task pack and scoring protocol prepared; participant validation and independent scorer calibration open. |
 | 44. | Competitive moat hypotheses assessed | Partial | Kenya evidence-traceability moat framed as hypothesis with validation dependencies. |
 | 45. | Adversarial review completed | Partial | Opening graph hypothesis challenged; broader independent review remains open. |
 | 46. | Source register completed | Partial | Twenty-two first-party sources recorded. |
