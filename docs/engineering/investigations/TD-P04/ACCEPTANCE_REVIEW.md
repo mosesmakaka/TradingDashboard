@@ -21,6 +21,16 @@ TradingDashboard has source evidence for portfolio calculations, a performance l
 
 A dated article or ingestion timestamp alone cannot reconstruct availability. Test late arrivals, revised filings, missing quotes and portfolio changes using source versions and explicit cutoff rules. Score evidence attribution, reconstruction accuracy and task time independently of trading returns. Kenyan coverage and an advantage over existing workflows have yet to be verified.
 
+## Institutional and screening workflows
+
+| Product | Documented workflow | Competitive implication and open question |
+| --- | --- | --- |
+| Bloomberg Terminal | Research, portfolio analytics and risk sit within the broader investment-manager workflow. BQuant Desktop adds a Bloomberg-managed research environment for custom analysis. | An integrated research-to-portfolio environment already exists at the institutional end. Compare the work needed for a Kenyan issuer review, including data entitlement and onboarding. The public pages do not establish which point-in-time sources or holdings were available to a particular subscriber. P04-S05–S06. |
+| Koyfin | Saved equity screens can feed watchlists, alongside macro dashboards and portfolio analytics. Reports summarize holdings, allocation, performance and fees. | Connecting macro context and portfolios is an established product capability. Measure whether a source-linked historical decision reconstruction saves steps or improves evidence quality for the intended user. Kenyan instrument and filing coverage were not verified. P04-S07–S09. |
+| Finviz | The screener combines fundamentals and technical filters; its documented Watchlist workflow connects screens, portfolios and charts. Its screener help states that historical data is available in charts, while historical screener data is unavailable on that documented surface. | Discovery-to-monitoring is established. A saved record of the evidence and criteria that justified a past screen result is a narrower comparison. The stated historical limit applies to the documented screener surface; it cannot establish a gap across other products or tools. P04-S10–S11. |
+
+The initial comparison undercuts a broad claim that research, alerts and portfolio information are fragmented everywhere. A stronger test is whether users can reconstruct a particular NSE decision with verifiable evidence availability, original price context and their recorded rationale. Give participants an identical scenario with a revised issuer disclosure, a late arrival and an incomplete quote. Compare each workflow using only data available at the cutoff. Include a spreadsheet plus participants’ normal research sources as the low-cost baseline, provide equivalent data access for the controlled task, and record access/setup cost separately. Record completion, time, correct exclusions and evidence attribution. Where a competitor lacks equivalent access in the tested setup, report that constraint separately from workflow performance. Internal architectures, Kenyan rights, and willingness to pay remain open. No hands-on sessions or purchases were made.
+
 ## Opening source register
 
 All sources below are vendor documentation consulted on 2026-12-05. They establish described behavior, not independent outcome measurements or Kenyan market entitlements.
@@ -31,10 +41,17 @@ All sources below are vendor documentation consulted on 2026-12-05. They establi
 | P04-S02 | [TradingView replay data coverage](https://www.tradingview.com/support/solutions/43000692816-how-much-data-is-available-for-bar-replay/) | Plan, symbol and interval caveats for historical depth. |
 | P04-S03 | [TradeZella guided trading day](https://help.tradezella.com/en/articles/16934706-getting-started-with-the-start-my-day-feature) | Planning, trading, import, review and vendor-described AI assistance. |
 | P04-S04 | [TradeZella replay versus backtesting](https://help.tradezella.com/en/articles/11787298-what-is-the-trade-replay-feature-in-tradezella-and-how-does-it-compare-to-backtesting) | Vendor distinction between those workflows. |
+| P04-S05 | [Bloomberg buy-side workflow](https://professional.bloomberg.com/solutions/buy-side/) | Vendor-described investment manager workflow, portfolio analytics and quantitative tools. |
+| P04-S06 | [Bloomberg BQuant](https://professional.bloomberg.com/products/bloomberg-terminal/research/bquant/) | Publicly described managed compute and research environment. |
+| P04-S07 | [Koyfin product features](https://www.koyfin.com/features/) | Macro, dashboards and portfolio workflow. |
+| P04-S08 | [Koyfin equity screener](https://www.koyfin.com/features/stock-screener/) | Screen-to-watchlist workflow. |
+| P04-S09 | [Koyfin portfolio reports](https://www.koyfin.com/features/reports/) | Report scope. |
+| P04-S10 | [Finviz screener help](https://finviz.com/knowledge-base/screener/getting-started-with-screener/introduction-to-screener) | Filters, saved views and documented historical scope. |
+| P04-S11 | [Finviz Watchlist](https://finviz.com/blog/the-new-finviz-watchlist-every-market-in-one-list/) | Vendor-described links between discovery and monitoring. |
 
 ## Detailed acceptance ledger
 
-**2/49 reviewed · 8 partial · 39 pending.** This is the founder-facing checklist. Directive section 53 separately enumerates 67 formal outcomes, including machine-readable artifacts and preservation checks. Reconcile those outcomes independently before declaring closeout.
+**2/49 reviewed · 11 partial · 36 pending.** This is the founder-facing checklist. Directive section 53 separately enumerates 67 formal outcomes, including machine-readable artifacts and preservation checks. Reconcile those outcomes independently before declaring closeout.
 
 | # | Criterion | Status | Evidence or remaining work |
 | ---: | --- | --- | --- |
@@ -42,15 +59,15 @@ All sources below are vendor documentation consulted on 2026-12-05. They establi
 | 2. | Current internal capabilities established | Partial | P02 feature reality and P03 prototype scope carried forward. |
 | 3. | Research scope and methodology documented | Reviewed | Opening method and six research lenses recorded. |
 | 4. | Evidence and source standards applied | Partial | Opening findings sourced; broader application pending. |
-| 5. | Bloomberg Terminal | Pending | Evidence collection and review open. |
+| 5. | Bloomberg Terminal | Partial | Investment-manager workflow and BQuant documented; full dossier open. |
 | 6. | TradingView | Partial | Replay workflow documented; full dossier open. |
 | 7. | MetaTrader 4 and 5 | Pending | Evidence collection and review open. |
 | 8. | cTrader | Pending | Evidence collection and review open. |
-| 9. | Koyfin | Pending | Evidence collection and review open. |
+| 9. | Koyfin | Partial | Screens, watchlists and reports documented; full dossier open. |
 | 10. | TradeZella | Partial | Plan-to-review workflow documented; full dossier open. |
 | 11. | Interactive Brokers | Pending | Evidence collection and review open. |
 | 12. | Thinkorswim | Pending | Evidence collection and review open. |
-| 13. | Finviz | Pending | Evidence collection and review open. |
+| 13. | Finviz | Partial | Screening and monitoring flow documented; full dossier open. |
 | 14. | Quantitative platforms investigated | Pending | Evidence collection and review open. |
 | 15. | AI financial applications investigated | Pending | Evidence collection and review open. |
 | 16. | Native Apple experiences investigated | Pending | Evidence collection and review open. |
@@ -83,7 +100,7 @@ All sources below are vendor documentation consulted on 2026-12-05. They establi
 | 43. | Product validation plan established | Pending | Evidence collection and review open. |
 | 44. | Competitive moat hypotheses assessed | Pending | Evidence collection and review open. |
 | 45. | Adversarial review completed | Pending | Evidence collection and review open. |
-| 46. | Source register completed | Partial | Four first-party sources recorded. |
+| 46. | Source register completed | Partial | Eleven first-party sources recorded. |
 | 47. | Independent decisions disclosed | Pending | Evidence collection and review open. |
 | 48. | Blockers disclosed | Partial | Predecessor, licensing and validation limits recorded. |
 | 49. | P05 handover prepared | Pending | Evidence collection and review open. |
