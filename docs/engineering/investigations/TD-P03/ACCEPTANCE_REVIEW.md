@@ -149,9 +149,15 @@ The largest history case took about 57 ms locally. This supports investigating r
 
 The initial option is to read saved snapshots and use foreground checks rather than asking every active client to request provider acquisition. Treat scheduled acquisition health and client delivery health as separate signals. Choose intervals and backoff limits from measured quote cadence, freshness goals and resource budgets. Share the state rules across clients. Avoid persisting private browser account state as part of the public fallback.
 
-For local verification, use a controllable clock and transport to cover missed updates while suspended, concurrent triggers, recovery after a failed read, an older response racing a newer one, and an account or ticker switch during refresh. Verify that unrelated panels and unsaved form input stay intact. These are proposed checks and were not executed here.
+For local verification, use a controllable clock and transport to cover missed updates while suspended, concurrent triggers, recovery after a failed read, an older response racing a newer one, and an account or ticker switch during refresh. Verify that unrelated panels and unsaved form input stay intact. The isolated replay below covers the transport and acceptance rules. UI form and panel preservation remain proposed checks.
 
 Evidence: [browser refresh and loading](../../../../public/js/app.js), [iPhone scene lifecycle](../../../../ios/ZiidiAssist/DashboardHome.swift), [iPhone account transport](../../../../ios/ZiidiAssist/Connection.swift), and [iPhone public edition loader](../../../../ios/ZiidiAssist/CentralIntelligenceView.swift).
+
+### Local client refresh replay
+
+Run `node --test docs/engineering/investigations/TD-P03/experiments/client-refresh-replay.cjs`. The isolated model passed seven cases: duplicate trigger coalescing, suspension catch-up, bounded backoff and recovery while retaining accepted data, rejection of older/conflicting/malformed updates, obsolete account/ticker results, first-failure unavailable state, and returning to a previous selection while its old request is still in flight.
+
+This model uses synthetic identities, deferred promises and fixed-clock test settings. It does not wire the controller into either client or exercise browser visibility, native lifecycle, session expiry, saved form state or production requests. Same-context overlap is prevented by coalescing. Context changes still allow two requests to overlap and discard obsolete results using selection identity rather than account/ticker strings alone.
 
 ## Acceptance ledger
 
@@ -176,5 +182,5 @@ Evidence: [browser refresh and loading](../../../../public/js/app.js), [iPhone s
 | 33. Target architecture | Pending |
 | 34–35. Migration plan and work packages | Partial. Public-snapshot pilot sequence, exit checks and rollback outlined. |
 | 36. Architectural risks | Pending |
-| 37. Experiments and limitations | Partial. Market refresh and public-snapshot replay recorded with local limitations. |
+| 37. Experiments and limitations | Partial. Market refresh, public-snapshot and client lifecycle replays recorded with local limitations. |
 | 38–41. Independent decisions, engineering records, preservation, P04/P05 handovers | Pending |
