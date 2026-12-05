@@ -55,6 +55,26 @@ Run `node docs/engineering/investigations/TD-P04/experiments/decision-cutoff.cjs
 
 This is a deliberately constructed counterexample to using the publication timestamp alone. It does not estimate the error rate on real feeds or prove correctness with bad availability metadata. It tests eligibility only; selecting the applicable version among multiple eligible revisions, reconstructing historical holdings, assessing user outcomes and modelling execution remain separate work. In production, source availability and the time a user or system actually received an item can answer different questions. Establish the intended meaning and provenance before applying a cutoff.
 
+## Decision Intelligence Graph evaluation
+
+The supplied 60/100 is a neutral prior. The weights total 100%, and uniform 3/5 ratings produce 60/100. A revised score requires evidence per dimension. Treat the six mandatory gates as separate eligibility decisions, with unknown as a hold for real-data deployment. Synthetic evaluations can proceed within their own authorised scope.
+
+| Option | Testable benefit | Cost and failure mode | Current disposition |
+| --- | --- | --- | --- |
+| Spreadsheet plus source links | Low setup and familiar manual review | Users must preserve timestamps and joins themselves; edits can obscure reconstruction | Control workflow |
+| Chronological evidence timeline | Show source versions, cutoff, quote and recorded rationale in one view | Cross-issuer and cross-decision relationships may require manual tracking | First product-shaped prototype |
+| Decision graph | Trace relationships across issuers, releases, portfolios, claims and decisions | Unverified links can look authoritative; richer schema and interactions cost more to maintain | Evaluate only on tasks that require relationships |
+
+### Validation and decision rule
+
+Use the same synthetic evidence, timestamps, labels and source links across all views. Keep portfolio data synthetic. Prepare an independently reviewed answer key before running the tasks and vary task order and interface order. Record correct evidence versions, inadmissible claims, traceable citations, time to completion, and time to update or correct records. Measure coverage separately from precision so withholding all evidence cannot pass. Record failures and task completion separately from time. No participant sample size, effect threshold or statistical significance is claimed here.
+
+1. **Single decision.** Reconstruct a dated issuer decision with a revision released late, a stale quote and an evidence gap. Compare the timeline with the spreadsheet. If the timeline cannot improve evidence use or save meaningful time at similar accuracy, deprioritise it.
+2. **Linked decisions.** Trace one disclosure affecting two issuers, a portfolio exposure and two earlier decisions. Include one plausible unsupported link and one competing interpretation. Compare the timeline and graph on this same fixture. If the graph adds no meaningful relationship-tracing gain, or increases unsupported explanations or editing cost beyond the acceptable budget, keep the timeline.
+3. **Correction.** Replace an issuer statement with a later revision and confirm that the original decision view remains reproducible. Newly derived claims must show the revised evidence without rewriting the historical view.
+
+Expose the same curated links in all arms, including the spreadsheet and timeline, to isolate presentation from evidence enrichment. Record confidence alongside correctness to detect false confidence. Set tolerable error, practical improvement and maintenance thresholds before participant testing; faster completion cannot offset more serious cutoff errors. A relational edge table can support a graph view for the prototype. Dedicated graph infrastructure needs separate evidence of scale, query or maintenance benefit. An early workflow can show the evidence, user-noted rationale and revision trail without automated scoring, predictions, or trade execution. A Kenya-specific moat remains hypothetical until source access, maintenance quality and user value are validated.
+
 ## Opening source register
 
 All sources below are vendor documentation consulted on 2026-12-05. They establish described behavior, not independent outcome measurements or Kenyan market entitlements.
@@ -86,7 +106,7 @@ All sources below are vendor documentation consulted on 2026-12-05. They establi
 
 ## Detailed acceptance ledger
 
-**2/49 reviewed · 18 partial · 29 pending.** This is the founder-facing checklist. Directive section 53 separately enumerates 67 formal outcomes, including machine-readable artifacts and preservation checks. Reconcile those outcomes independently before declaring closeout.
+**2/49 reviewed · 25 partial · 22 pending.** This is the founder-facing checklist. Directive section 53 separately enumerates 67 formal outcomes, including machine-readable artifacts and preservation checks. Reconcile those outcomes independently before declaring closeout.
 
 | # | Criterion | Status | Evidence or remaining work |
 | ---: | --- | --- | --- |
@@ -125,16 +145,16 @@ All sources below are vendor documentation consulted on 2026-12-05. They establi
 | 33. | Competitive Feature Matrix completed | Pending | Evidence collection and review open. |
 | 34. | Market gaps challenged | Partial | Opening hypothesis has explicit falsifiers. |
 | 35. | Original innovation concepts developed | Partial | Decision reconstruction hypothesis scoped; originality unverified. |
-| 36. | Technical feasibility assessed | Pending | Evidence collection and review open. |
+| 36. | Technical feasibility assessed | Partial | Staged timeline and graph options scoped; implementation and data feasibility open. |
 | 37. | Prior-art research performed | Pending | Evidence collection and review open. |
 | 38. | Open-source opportunities assessed | Partial | LEAN and QuantLib identified as reference candidates; adoption review open. |
-| 39. | Opportunity ranking completed | Pending | Evidence collection and review open. |
+| 39. | Opportunity ranking completed | Partial | Neutral score reconciled and staged decision rule recorded; evidence-weighted ranking open. |
 | 40. | Differentiation strategy established | Pending | Evidence collection and review open. |
-| 41. | Strategic non-goals established | Pending | Evidence collection and review open. |
-| 42. | Integrated workflows proposed | Pending | Evidence collection and review open. |
-| 43. | Product validation plan established | Pending | Evidence collection and review open. |
-| 44. | Competitive moat hypotheses assessed | Pending | Evidence collection and review open. |
-| 45. | Adversarial review completed | Pending | Evidence collection and review open. |
+| 41. | Strategic non-goals established | Partial | Initial decision-review scope and excluded capabilities documented; wider non-goals open. |
+| 42. | Integrated workflows proposed | Partial | Single decision, linked decision and correction workflows proposed. |
+| 43. | Product validation plan established | Partial | Controlled benchmark measures and falsifiers proposed; participant validation open. |
+| 44. | Competitive moat hypotheses assessed | Partial | Kenya evidence-traceability moat framed as hypothesis with validation dependencies. |
+| 45. | Adversarial review completed | Partial | Opening graph hypothesis challenged; broader independent review remains open. |
 | 46. | Source register completed | Partial | Twenty-two first-party sources recorded. |
 | 47. | Independent decisions disclosed | Pending | Evidence collection and review open. |
 | 48. | Blockers disclosed | Partial | Predecessor, licensing and validation limits recorded. |
