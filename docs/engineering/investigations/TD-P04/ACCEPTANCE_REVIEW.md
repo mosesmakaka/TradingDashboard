@@ -1,0 +1,89 @@
+# TD-P04 Competitive Research Acceptance
+
+**PARTIALLY COMPLETE.** P01 is 15/15 reviewed with baseline verification incomplete. P02 remains 44/44 in the overview and 33/46 in detailed acceptance. P03 remains 1/41 reviewed, 28 partial and 12 pending. P04 can proceed with external research while internal feasibility remains provisional. [P01 scorecard](../../../agent/TD-P01_PROGRESS.md) · [P02 feature reality matrix](../TD-P02/FEATURE_REALITY_MATRIX.md) · [P03 acceptance](../TD-P03/ACCEPTANCE_REVIEW.md)
+
+## Opening research scope and method
+
+Compare workflows across institutional finance, retail trading, quantitative research, behavioural analytics, AI assistance, and native product experience. Start with replay and review because both competitors already advertise mature versions of those workflows. For each dossier, distinguish a documented feature, an independently observed workflow, an inference about incentives, and an unverified claim. Record date, product surface, geography, tier and evidence limits where known. Use first-party documentation for product facts and seek independent evidence for outcomes. Missing documentation is an open question about coverage.
+
+The four supplied diagrams are design inputs. The Intelligence Framework sets the industry comparison lenses. Review Consistency suggests dimensions to validate before assigning any score. Connected Financial Intelligence proposes links between official releases, market observations and decisions. Competitive Moat proposes layers of defensibility to test. None establishes feature completion or validated behavioural measures.
+
+TradingDashboard has source evidence for portfolio calculations, a performance ledger, public issuer research and connected account views. The public snapshot and client refresh prototypes have local verification; they are not shipped integrations. Use the P02 feature reality matrix to distinguish those capability levels. The supplied Financial Decision Intelligence Graph score of 60/100 is a neutral starting estimate. Its gates for financial integrity, privacy, lawful data access, scientific honesty, regulatory feasibility and authorised expenditure remain unassessed.
+
+## First competitor workflow comparison
+
+| Competitor | Documented workflow | Implication for P04 |
+| --- | --- | --- |
+| TradingView | Bar Replay supports synchronized historical charts. Some adjacent surfaces retain live semantics, including alert execution and panel quotes. Historical depth depends on symbol, interval and plan. | Replay alone is established. Evaluate whether a Kenyan workflow can keep evidence, quote timestamps and the user's recorded decision aligned to the same historical cutoff. |
+| TradeZella | The vendor documents planning, importing trades, and reviewing the session, with AI-assisted tagging and rule-adherence feedback. It also documents execution replay and distinguishes it from backtesting. | Journal review and AI feedback are established. Test whether contemporaneous public issuer evidence and account context improve reconstruction of why a decision was made. |
+
+**Opportunity hypothesis.** A Kenyan investor can reconstruct a past decision faster and with fewer attribution errors when eligible issuer evidence, observed quotes, and the recorded rationale are presented together at the decision's historical cutoff. Compare this with the user's existing chart and journal workflow on the same research tasks. The hypothesis weakens if existing tools assemble equivalent evidence with similar effort, if rights or point-in-time records are inadequate, or if users cannot recover the rationale more reliably. Deeper comparative study, actual user testing and prior-art review remain open. No hands-on benchmark or competitor internal architecture assessment was performed.
+
+A dated article or ingestion timestamp alone cannot reconstruct availability. Test late arrivals, revised filings, missing quotes and portfolio changes using source versions and explicit cutoff rules. Score evidence attribution, reconstruction accuracy and task time independently of trading returns. Kenyan coverage and an advantage over existing workflows have yet to be verified.
+
+## Opening source register
+
+All sources below are vendor documentation consulted on 2026-12-05. They establish described behavior, not independent outcome measurements or Kenyan market entitlements.
+
+| ID | Primary source | Evidence scope |
+| --- | --- | --- |
+| P04-S01 | [TradingView Bar Replay help](https://www.tradingview.com/support/solutions/43000474024-how-do-i-turn-bar-replay-on/) | Chart synchronization and mixed live/replay surfaces. |
+| P04-S02 | [TradingView replay data coverage](https://www.tradingview.com/support/solutions/43000692816-how-much-data-is-available-for-bar-replay/) | Plan, symbol and interval caveats for historical depth. |
+| P04-S03 | [TradeZella guided trading day](https://help.tradezella.com/en/articles/16934706-getting-started-with-the-start-my-day-feature) | Planning, trading, import, review and vendor-described AI assistance. |
+| P04-S04 | [TradeZella replay versus backtesting](https://help.tradezella.com/en/articles/11787298-what-is-the-trade-replay-feature-in-tradezella-and-how-does-it-compare-to-backtesting) | Vendor distinction between those workflows. |
+
+## Detailed acceptance ledger
+
+**2/49 reviewed · 8 partial · 39 pending.** This is the founder-facing checklist. Directive section 53 separately enumerates 67 formal outcomes, including machine-readable artifacts and preservation checks. Reconcile those outcomes independently before declaring closeout.
+
+| # | Criterion | Status | Evidence or remaining work |
+| ---: | --- | --- | --- |
+| 1. | P01, P02 and P03 reviewed | Reviewed | Predecessor records and open verification limits reconciled. |
+| 2. | Current internal capabilities established | Partial | P02 feature reality and P03 prototype scope carried forward. |
+| 3. | Research scope and methodology documented | Reviewed | Opening method and six research lenses recorded. |
+| 4. | Evidence and source standards applied | Partial | Opening findings sourced; broader application pending. |
+| 5. | Bloomberg Terminal | Pending | Evidence collection and review open. |
+| 6. | TradingView | Partial | Replay workflow documented; full dossier open. |
+| 7. | MetaTrader 4 and 5 | Pending | Evidence collection and review open. |
+| 8. | cTrader | Pending | Evidence collection and review open. |
+| 9. | Koyfin | Pending | Evidence collection and review open. |
+| 10. | TradeZella | Partial | Plan-to-review workflow documented; full dossier open. |
+| 11. | Interactive Brokers | Pending | Evidence collection and review open. |
+| 12. | Thinkorswim | Pending | Evidence collection and review open. |
+| 13. | Finviz | Pending | Evidence collection and review open. |
+| 14. | Quantitative platforms investigated | Pending | Evidence collection and review open. |
+| 15. | AI financial applications investigated | Pending | Evidence collection and review open. |
+| 16. | Native Apple experiences investigated | Pending | Evidence collection and review open. |
+| 17. | Public competitor architectures assessed | Pending | Evidence collection and review open. |
+| 18. | Financial methodologies compared | Pending | Evidence collection and review open. |
+| 19. | Workflow and UX benchmarks conducted | Pending | Evidence collection and review open. |
+| 20. | User complaints analysed | Pending | Evidence collection and review open. |
+| 21. | Customer needs identified | Pending | Evidence collection and review open. |
+| 22. | Behavioural economics researched | Pending | Evidence collection and review open. |
+| 23. | Cognitive science and neuroscience researched | Pending | Evidence collection and review open. |
+| 24. | Sociological considerations evaluated | Pending | Evidence collection and review open. |
+| 25. | Macroeconomic opportunities investigated | Pending | Evidence collection and review open. |
+| 26. | Current pricing researched | Pending | Evidence collection and review open. |
+| 27. | Business models investigated | Pending | Evidence collection and review open. |
+| 28. | Market segments assessed | Pending | Evidence collection and review open. |
+| 29. | Market opportunity assumptions documented | Pending | Evidence collection and review open. |
+| 30. | Data licensing assessed | Pending | Evidence collection and review open. |
+| 31. | Regulatory questions identified | Pending | Evidence collection and review open. |
+| 32. | Sustainability and costs assessed | Pending | Evidence collection and review open. |
+| 33. | Competitive Feature Matrix completed | Pending | Evidence collection and review open. |
+| 34. | Market gaps challenged | Partial | Opening hypothesis has explicit falsifiers. |
+| 35. | Original innovation concepts developed | Partial | Decision reconstruction hypothesis scoped; originality unverified. |
+| 36. | Technical feasibility assessed | Pending | Evidence collection and review open. |
+| 37. | Prior-art research performed | Pending | Evidence collection and review open. |
+| 38. | Open-source opportunities assessed | Pending | Evidence collection and review open. |
+| 39. | Opportunity ranking completed | Pending | Evidence collection and review open. |
+| 40. | Differentiation strategy established | Pending | Evidence collection and review open. |
+| 41. | Strategic non-goals established | Pending | Evidence collection and review open. |
+| 42. | Integrated workflows proposed | Pending | Evidence collection and review open. |
+| 43. | Product validation plan established | Pending | Evidence collection and review open. |
+| 44. | Competitive moat hypotheses assessed | Pending | Evidence collection and review open. |
+| 45. | Adversarial review completed | Pending | Evidence collection and review open. |
+| 46. | Source register completed | Partial | Four first-party sources recorded. |
+| 47. | Independent decisions disclosed | Pending | Evidence collection and review open. |
+| 48. | Blockers disclosed | Partial | Predecessor, licensing and validation limits recorded. |
+| 49. | P05 handover prepared | Pending | Evidence collection and review open. |
