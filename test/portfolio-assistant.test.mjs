@@ -255,3 +255,88 @@ test("Worker POST /api/insights returns unavailable before parsing when AI is di
   assert.deepEqual(await response.json(), { error: "Workers AI is unavailable." });
   assert.equal(aiInvoked, false);
 });
+
+test("Worker POST /api/insights hides unexpected AI provider errors behind a generic 503", async () => {
+  const { default: worker } = await import("../worker.mjs");
+  const token = "portfolio-assistant-provider-error-session";
+  const userId = "provider-error-test-user";
+  const sessionHash = createHash("sha256").update(token).digest("hex");
+  const portfolio = {
+    account: { cash: 10 },
+    trades: [{ date: "2026-02-01", side: "buy", ticker: "ABC", qty: 2, price: 10, total: 21 }],
+    unreconciled: []
+  };
+  const prices = {
+    snapshots: [{ date: "2026-02-02", quotes: { ABC: { price: 11 } } }]
+  };
+  const sql = {
+    session: "SELECT user_id, credential_id, expires_at FROM sessions WHERE token_hash = ? AND EXISTS (SELECT 1 FROM credentials c JOIN users u ON u.id=c.user_id WHERE u.status='active' AND c.id=sessions.credential_id AND c.user_id=sessions.user_id)",
+    keys: "SELECT key FROM user_dashboard_data WHERE user_id = ?",
+    flag: "SELECT value FROM app_meta WHERE key = ?",
+    data: "SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = ?",
+    history: "SELECT value FROM app_meta WHERE key GLOB 'nse-day/*' ORDER BY key DESC LIMIT 90"
+  };
+  const allowedQueries = new Set(Object.values(sql));
+  const DB = {
+    prepare(query) {
+      assert.ok(allowedQueries.has(query), `Unexpected D1 query: ${query}`);
+      let values = [];
+      const statement = {
+        bind(...boundValues) { values = boundValues; return statement; },
+        async first() {
+          if (query === sql.session) {
+            assert.deepEqual(values, [sessionHash]);
+            return { user_id: userId, credential_id: "provider-error-test-key", expires_at: Date.now() + 60_000 };
+          }
+          if (query === sql.flag) {
+            assert.deepEqual(values, ["workers_ai_free_plan"]);
+            return { value: "enabled" };
+          }
+          if (query === sql.data) {
+            assert.equal(values[0], userId);
+            assert.ok(values[1] === "portfolio" || values[1] === "prices");
+            return { value: JSON.stringify(values[1] === "portfolio" ? portfolio : prices) };
+          }
+          assert.fail(`Unexpected D1 first(): ${query}`);
+        },
+        async all() {
+          if (query === sql.keys) {
+            assert.deepEqual(values, [userId]);
+            return { results: [{ key: "portfolio" }, { key: "prices" }] };
+          }
+          assert.equal(query, sql.history);
+          assert.deepEqual(values, []);
+          return { results: [] };
+        },
+        async run() {
+          assert.fail(`Unexpected D1 write: ${query}`);
+        }
+      };
+      return statement;
+    }
+  };
+  let aiCalls = 0;
+  const providerDetail = "UNIQUE_PROVIDER_DETAIL_SENTINEL_7F3A";
+  const AI = {
+    async run(model) {
+      aiCalls++;
+      assert.equal(model, MODEL);
+      throw new Error(providerDetail);
+    }
+  };
+  const response = await worker.fetch(new Request("https://portfolio.example/api/insights", {
+    method: "POST",
+    headers: {
+      cookie: "__Host-admin_session=" + token,
+      origin: "https://portfolio.example",
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({ question: "What is my ABC position worth?" })
+  }), { DB, AI });
+
+  const responseText = await response.text();
+  assert.equal(response.status, 503);
+  assert.deepEqual(JSON.parse(responseText), { error: "The AI service is temporarily unavailable. Try again." });
+  assert.equal(aiCalls, 1);
+  assert.ok(!responseText.includes(providerDetail));
+});
