@@ -16,6 +16,10 @@ This inventory describes outbound execution paths in the checked product revisio
 
 Source references include `worker.mjs`, `server.js`, `central-intelligence/worker.mjs`, `central-intelligence/sources.mjs`, `central-intelligence/indicators.mjs`, `scripts/market-data.js`, `scripts/order-push.mjs`, `scripts/research-notifications.mjs`, `scripts/document-indexer.js`, `scripts/document-storage.js`, `scripts/vector-adapter.js` and `ios/ZiidiAssist/CentralResearchAPI.swift`. The table groups endpoints with common ownership. CLI utilities, media attribution and deployed provider terms require separate evidence.
 
+## Dormant or unconnected network-capable source
+
+`ios/ZiidiAssist/Services/NetworkService.swift` implements a generic `URLSession` client. Its only checked source caller is `QuoteService.swift`, also outside the configured Xcode app target; that service requests `/api/quotes/batch`, which is not implemented by the checked Node or Worker backend. No compiled app caller to this pair was found. `PortfolioEvidence.swift` is present in the app target but receives remote access through an injected async fetch closure; the only checked constructor is in a standalone test source, and no production app constructor was found. Neither path is established as current network traffic. Preserve both as dormant/unconnected code unless a future implementation task wires and verifies them. See the [native target map](NATIVE_SOURCE_MEMBERSHIP_AND_WIRING.md) and [route caller inventory](ROUTE_CONTRACT_COVERAGE.md#browser-and-native-callsite-reconciliation).
+
 ## External research and media provenance addendum
 
 - Quote refresh has two configured adapters: MansaAPI and RapidAPI NSE. Runtime selection prefers RapidAPI when its key is configured; no credential was read and no external request was made. Source code preserves provider and observation/cache timestamps. The repository records a founder selection of RapidAPI's $0 plan, but current plan eligibility, coverage and redistribution rights were not verified.
