@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { portfolioEvidence, generateAnswer, MODEL } from "../scripts/portfolio-assistant.mjs";
 
 test("inference uses dated portfolio arithmetic and excludes private record fields", async () => {
@@ -22,4 +23,114 @@ test("inference uses dated portfolio arithmetic and excludes private record fiel
 test("quota exhaustion and empty model output remain visible errors", async () => {
   await assert.rejects(generateAnswer({run:async()=>{throw new Error("daily neuron limit");}}, "why", {}), {status:429});
   await assert.rejects(generateAnswer({run:async()=>({response:""})}, "why", {}), {status:502});
+});
+
+test("Worker POST /api/insights sends bounded portfolio evidence for an authenticated same-origin request", async () => {
+  const { default: worker } = await import("../worker.mjs");
+  const token = "portfolio-assistant-worker-test-session";
+  const userId = "assistant-test-user";
+  const sessionHash = createHash("sha256").update(token).digest("hex");
+  const portfolio = {
+    account: { name: "private-account-name", cash: 10 },
+    trades: [{
+      date: "2026-02-01", side: "buy", ticker: "ABC", qty: 2, price: 10, total: 21,
+      ref: "private-trade-reference"
+    }],
+    unreconciled: [{ ticker: "XYZ", qty: 3, total: 30, ref: "private-receipt-reference" }]
+  };
+  const prices = {
+    stocks: { ABC: { sector: "Sample sector" } },
+    snapshots: [
+      { date: "2026-02-01", source: "Sample quotes", quotes: { ABC: { price: 10, asOf: "2026-02-01" } } },
+      { date: "2026-02-02", source: "Sample quotes", quotes: { ABC: { price: 11, asOf: "2026-02-02" } } }
+    ]
+  };
+  const sql = {
+    session: "SELECT user_id, credential_id, expires_at FROM sessions WHERE token_hash = ? AND EXISTS (SELECT 1 FROM credentials c JOIN users u ON u.id=c.user_id WHERE u.status='active' AND c.id=sessions.credential_id AND c.user_id=sessions.user_id)",
+    flag: "SELECT value FROM app_meta WHERE key = ?",
+    keys: "SELECT key FROM user_dashboard_data WHERE user_id = ?",
+    data: "SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = ?",
+    history: "SELECT value FROM app_meta WHERE key GLOB 'nse-day/*' ORDER BY key DESC LIMIT 90"
+  };
+  const allowedQueries = new Set(Object.values(sql));
+  const DB = {
+    prepare(query) {
+      assert.ok(allowedQueries.has(query), `Unexpected D1 query: ${query}`);
+      let values = [];
+      const statement = {
+        bind(...boundValues) { values = boundValues; return statement; },
+        async first() {
+          if (query === sql.session) {
+            assert.deepEqual(values, [sessionHash]);
+            return { user_id: userId, credential_id: "assistant-test-key", expires_at: Date.now() + 60_000 };
+          }
+          if (query === sql.flag) {
+            assert.deepEqual(values, ["workers_ai_free_plan"]);
+            return { value: "enabled" };
+          }
+          if (query === sql.data) {
+            assert.equal(values[0], userId);
+            assert.ok(values[1] === "portfolio" || values[1] === "prices");
+            return { value: JSON.stringify(values[1] === "portfolio" ? portfolio : prices) };
+          }
+          assert.fail(`Unexpected D1 first(): ${query}`);
+        },
+        async all() {
+          if (query === sql.keys) {
+            assert.deepEqual(values, [userId]);
+            return { results: [{ key: "portfolio" }, { key: "prices" }] };
+          }
+          assert.equal(query, sql.history);
+          assert.deepEqual(values, []);
+          return { results: [] };
+        },
+        async run() {
+          assert.fail(`Unexpected D1 write: ${query}`);
+        }
+      };
+      return statement;
+    }
+  };
+
+  let invocation;
+  const AI = {
+    async run(model, options) {
+      invocation = { model, options };
+      return { response: "Portfolio evidence answer." };
+    }
+  };
+  const request = new Request("https://portfolio.example/api/insights", {
+    method: "POST",
+    headers: {
+      cookie: "__Host-admin_session=" + token,
+      origin: "https://portfolio.example",
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({ question: "What is my ABC position worth?" })
+  });
+
+  const response = await worker.fetch(request, { DB, AI });
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type"), /application\/json/);
+  assert.equal(body.text, "Portfolio evidence answer.");
+  assert.equal(body.asOf, "2026-02-02");
+  assert.equal(body.model, "gpt-oss-20b");
+  assert.equal(invocation.model, MODEL);
+
+  const userMessage = JSON.parse(invocation.options.messages[1].content);
+  assert.equal(userMessage.question, "What is my ABC position worth?");
+  assert.equal(userMessage.portfolio.accountValue, 32);
+  assert.equal(userMessage.portfolio.holdingsValue, 22);
+  assert.equal(userMessage.portfolio.recordedTradeFees, 1);
+  assert.equal(userMessage.portfolio.quoteDate, "2026-02-02");
+  assert.deepEqual(userMessage.portfolio.holdings.map(({ ticker, shares, price }) => ({ ticker, shares, price })), [
+    { ticker: "ABC", shares: 2, price: 11 }
+  ]);
+  const aiInput = JSON.stringify(invocation.options);
+  assert.doesNotMatch(aiInput, /private-account-name|private-trade-reference|private-receipt-reference/);
+  assert.equal(Object.hasOwn(userMessage.portfolio, "accountName"), false);
+  assert.equal(Object.hasOwn(userMessage.portfolio.holdings[0], "ref"), false);
+  assert.deepEqual(userMessage.portfolio.unresolvedReceipts, [{ ticker: "XYZ", shares: 3, amount: 30 }]);
 });
