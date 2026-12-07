@@ -1,0 +1,215 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { createRequire } from "node:module";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+const { createServer } = require("../server.js");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const fixture = JSON.parse(fs.readFileSync(path.join(root, "public/data/document-desk.json"), "utf8"));
+const comparisonPath = "/api/v1/comparisons?base=sample-nse-result-2025&compare=sample-nse-result-2024";
+const workerSessionToken = "worker-document-desk-session";
+
+const SQL = {
+  session: "SELECT user_id, credential_id, expires_at FROM sessions WHERE token_hash = ? AND EXISTS (SELECT 1 FROM credentials c JOIN users u ON u.id=c.user_id WHERE u.status='active' AND c.id=sessions.credential_id AND c.user_id=sessions.user_id)",
+  meta: "SELECT value FROM app_meta WHERE key = ?",
+  sources: "SELECT key, name, url, authority, license_status, status FROM document_sources",
+  documents: "SELECT id, source_key, body_json FROM investor_documents ORDER BY published_at DESC",
+  facts: "SELECT document_id, metric, value, unit, period_from, period_to, status, citation FROM document_facts",
+  briefings: "SELECT body_json FROM document_briefings ORDER BY as_of DESC",
+  insertMeta: "INSERT OR IGNORE INTO app_meta (key, value) VALUES (?, ?)",
+  insertSource: "INSERT OR IGNORE INTO document_sources (key, name, url, authority, license_status, status, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+  insertDocument: "INSERT OR IGNORE INTO investor_documents (id, source_key, ticker, issuer, title, type, published_at, period_from, period_to, currency, unit, denominator, status, source_url, body_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  insertFact: "INSERT OR IGNORE INTO document_facts (document_id, metric, value, unit, denominator, period_from, period_to, status, citation) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+  insertBriefing: "INSERT OR IGNORE INTO document_briefings (id, scope, as_of, body_json, created_at) VALUES (?, ?, ?, ?, ?)"
+};
+
+function createWorkerD1() {
+  const tables = {
+    app_meta: new Map(),
+    document_sources: new Map(),
+    investor_documents: new Map(),
+    document_facts: [],
+    document_briefings: new Map()
+  };
+  const sessionHash = createHash("sha256").update(workerSessionToken).digest("hex");
+  const sessions = new Map([[sessionHash, {
+    user_id: "document-desk-user",
+    credential_id: "document-desk-credential",
+    expires_at: Date.now() + 60_000
+  }]]);
+
+  return {
+    prepare(sql) {
+      assert.ok(Object.values(SQL).includes(sql), `Unexpected Worker D1 SQL: ${sql}`);
+      let values = [];
+      const statement = {
+        bind(...boundValues) { values = boundValues; return statement; },
+        async first() {
+          if (sql === SQL.session) {
+            assert.equal(values.length, 1);
+            return sessions.get(values[0]) || null;
+          }
+          if (sql === SQL.meta) {
+            assert.equal(values.length, 1);
+            return tables.app_meta.get(values[0]) || null;
+          }
+          assert.fail(`Unexpected Worker D1 first(): ${sql}`);
+        },
+        async all() {
+          const rowsByQuery = new Map([
+            [SQL.sources, [...tables.document_sources.values()]],
+            [SQL.documents, [...tables.investor_documents.values()]],
+            [SQL.facts, tables.document_facts],
+            [SQL.briefings, [...tables.document_briefings.values()]]
+          ]);
+          assert.ok(rowsByQuery.has(sql), `Unexpected Worker D1 all(): ${sql}`);
+          assert.equal(values.length, 0);
+          return { results: rowsByQuery.get(sql) };
+        },
+        async run() {
+          if (sql === SQL.insertMeta) {
+            assert.equal(values.length, 2);
+            if (!tables.app_meta.has(values[0])) { tables.app_meta.set(values[0], { value: values[1] }); }
+          } else if (sql === SQL.insertSource) {
+            assert.equal(values.length, 7);
+            const [key, name, url, authority, license_status, status] = values;
+            if (!tables.document_sources.has(key)) {
+              tables.document_sources.set(key, { key, name, url, authority, license_status, status });
+            }
+          } else if (sql === SQL.insertDocument) {
+            assert.equal(values.length, 16);
+            const [id, source_key, , , , , , , , , , , , , body_json] = values;
+            if (!tables.investor_documents.has(id)) { tables.investor_documents.set(id, { id, source_key, body_json }); }
+          } else if (sql === SQL.insertFact) {
+            assert.equal(values.length, 9);
+            const [document_id, metric, value, unit, denominator, period_from, period_to, status, citation] = values;
+            tables.document_facts.push({ document_id, metric, value, unit, denominator, period_from, period_to, status, citation });
+          } else if (sql === SQL.insertBriefing) {
+            assert.equal(values.length, 5);
+            const [id, , , body_json] = values;
+            if (!tables.document_briefings.has(id)) { tables.document_briefings.set(id, { body_json }); }
+          } else {
+            assert.fail(`Unexpected Worker D1 run(): ${sql}`);
+          }
+          return { success: true };
+        }
+      };
+      return statement;
+    }
+  };
+}
+
+function mockWebAuthn() {
+  return {
+    generateRegistrationOptions: async () => ({ challenge: "document-desk-registration" }),
+    verifyRegistrationResponse: async ({ response }) => ({
+      verified: true,
+      registrationInfo: {
+        credential: { id: response.id, publicKey: Buffer.from("test-key"), counter: 0, transports: [] },
+        userVerified: true,
+        credentialDeviceType: "singleDevice",
+        credentialBackedUp: false
+      }
+    })
+  };
+}
+
+function request(port, method, urlPath, body, headers = {}) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({
+      host: "127.0.0.1", port, method, path: urlPath,
+      headers: { "content-type": "application/json", ...headers }
+    }, (res) => {
+      let responseBody = "";
+      res.on("data", (chunk) => { responseBody += chunk; });
+      res.on("end", () => resolve({ status: res.statusCode, body: JSON.parse(responseBody), headers: res.headers }));
+    });
+    req.on("error", reject);
+    if (body) { req.write(JSON.stringify(body)); }
+    req.end();
+  });
+}
+
+function stableComparison(body) {
+  const stable = { ...body };
+  delete stable.createdAt;
+  return stable;
+}
+
+test("session-gated Node and Worker comparison routes return matching unavailable cross-currency responses", async () => {
+  const mismatchFixture = structuredClone(fixture);
+  mismatchFixture.documents.find((document) => document.id === "sample-nse-result-2024").currency = "USD";
+
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "document-desk-dispatch-"));
+  const setupToken = "document-desk-dispatch-setup-token-123456";
+  const server = createServer({
+    env: { AUTH_SETUP_TOKEN: setupToken },
+    dataDir,
+    documentDeskFixture: mismatchFixture,
+    webauthn: mockWebAuthn()
+  });
+
+  let nodeComparison;
+  let workerComparison;
+  try {
+    const port = await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", () => {
+        server.off("error", reject);
+        const listeningPort = server.address().port;
+        server.setAllowedHosts(["127.0.0.1:" + listeningPort]);
+        resolve(listeningPort);
+      });
+    });
+    const origin = "http://127.0.0.1:" + port;
+    const options = await request(port, "POST", "/auth/register/options", { setupToken }, { origin });
+    assert.equal(options.status, 200);
+    const registered = await request(port, "POST", "/auth/register/verify", {
+      attemptId: options.body.attemptId,
+      label: "Test passkey",
+      response: { id: "document-desk-test-passkey", response: { transports: [] } }
+    }, { origin });
+    assert.equal(registered.status, 200);
+    const nodeResponse = await request(port, "GET", comparisonPath, undefined, {
+      cookie: registered.headers["set-cookie"][0].split(";")[0]
+    });
+    nodeComparison = nodeResponse.body;
+    assert.equal(nodeResponse.status, 200);
+  } finally {
+    if (server.listening) {
+      await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    }
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+
+  const DB = createWorkerD1();
+  let assetFetches = 0;
+  const worker = (await import("../worker.mjs")).default;
+  const workerResponse = await worker.fetch(new Request("https://portfolio.example" + comparisonPath, {
+    headers: { cookie: "__Host-admin_session=" + workerSessionToken }
+  }), {
+    DB,
+    ASSETS: {
+      async fetch(request) {
+        assert.equal(new URL(request.url).pathname, "/data/document-desk.json");
+        assetFetches++;
+        return Response.json(mismatchFixture);
+      }
+    }
+  });
+  workerComparison = await workerResponse.json();
+
+  assert.equal(workerResponse.status, 200);
+  assert.equal(assetFetches, 1, "Worker cold-start route should seed D1 from the fixture asset.");
+  assert.deepEqual(stableComparison(nodeComparison), stableComparison(workerComparison));
+  assert.equal(nodeComparison.status, "unavailable");
+  assert.equal(nodeComparison.currency, null);
+  assert.deepEqual(nodeComparison.rows, []);
+  assert.ok(nodeComparison.reasons.some((reason) => reason.includes("Currencies differ")));
+});

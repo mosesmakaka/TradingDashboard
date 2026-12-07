@@ -110,6 +110,7 @@ function createServer(options) {
     generateAuthenticationOptions, generateRegistrationOptions,
     verifyAuthenticationResponse, verifyRegistrationResponse
   };
+  const documentDeskFixture = opts.documentDeskFixture;
   const publicDir = path.join(__dirname, "public");
   const sourceDataDir = path.join(publicDir, "data");
   const dataDir = path.resolve(opts.dataDir || env.DATA_DIR || path.join(__dirname, ".data"));
@@ -952,7 +953,7 @@ function createServer(options) {
         if (url.pathname === documentDesk.prefix || url.pathname.startsWith(documentDesk.prefix + "/")
           || url.pathname === documentDesk.briefingPrefix || url.pathname.startsWith(documentDesk.briefingPrefix + "/")
           || url.pathname === documentDesk.comparisonPrefix) {
-          const fixture = JSON.parse(fs.readFileSync(path.join(publicDir, "data", "document-desk.json"), "utf8"));
+          const fixture = documentDeskFixture || JSON.parse(fs.readFileSync(path.join(publicDir, "data", "document-desk.json"), "utf8"));
           const result = documentDesk.handle({ path: url.pathname, method: req.method, data: fixture, url });
           return sendJson(res, result.status, result.body);
         }

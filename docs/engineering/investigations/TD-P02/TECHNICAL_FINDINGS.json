@@ -462,13 +462,14 @@
     "subsystem": "Document comparison API reliability",
     "severity": "S3",
     "confidence": "high",
-    "evidence_classification": "VERIFIED-STATIC; shared-handler regression-verified",
+    "evidence_classification": "REGRESSION-VERIFIED; Node/Worker fixture route dispatch",
     "source_commit": "30d34126c64f0a3c29b102e14a15c926b5ed8614",
     "source_references": [
       "scripts/document-desk.js:190-245",
       "server.js:952-957",
       "worker.mjs:870-875",
-      "test/document-desk.test.mjs:28-59"
+      "test/document-desk.test.mjs:28-59",
+      "test/document-desk-dispatch.test.mjs:1-215"
     ],
     "observed_behavior": "Before this checkpoint, compareDocuments referenced reasons.push for a currency mismatch before the const reasons declaration. A comparison between different currencies therefore threw ReferenceError and surfaced as a generic 500. The declaration now precedes the currency check, allowing the existing unavailable-comparison path to return its reason and no comparison rows.",
     "expected_behavior": "A currency mismatch must not expose or return cross-currency arithmetic; the request should return an unavailable comparison with an explanation.",
@@ -478,11 +479,12 @@
       "operational": "A valid comparison request could produce an unhandled server error.",
       "user": "The comparison screen could not show the reason that differently denominated documents were not comparable."
     },
-    "verification_status": "Static cause confirmed by independent review. The Document Desk test suite passes 7/7; a cross-currency request through the shared handler returns 200 with unavailable status, null currency, no rows and an explanatory reason. Node/Worker dispatch and live endpoint parity remain unverified.",
-    "recommended_mission": "Verify Node/Worker route dispatch and parity for mismatched currencies",
+    "verification_status": "Static cause confirmed by independent review. The Document Desk handler suite passes 7/7. A session-gated dispatch test passes through Node HTTP and Worker fetch/cold D1 seeding; Node WebAuthn is mocked and Worker uses a synthetic session row. Both return matching HTTP 200 unavailable responses with null currency, no rows and the same mismatch reason. Live production data remains unverified.",
+    "recommended_mission": "Extend route parity coverage to other Document Desk outcomes when their contracts are accepted",
     "limitations": [
       "The regression uses a normalized sample fixture pair; no live data request was made.",
-      "The test invokes the shared handler directly and does not verify Node/Worker route dispatch.",
+      "The route test uses a modified sample fixture, not current curated or live issuer data.",
+      "The route test mocks Node WebAuthn and Worker session lookup; it does not validate real credentials or Worker auth-schema constraints.",
       "The route remains fixture-based; production document sources are not connected."
     ]
   }
