@@ -340,3 +340,78 @@ test("Worker POST /api/insights hides unexpected AI provider errors behind a gen
   assert.equal(aiCalls, 1);
   assert.ok(!responseText.includes(providerDetail));
 });
+
+test("Worker POST /api/insights rejects invalid questions and oversized JSON before account reads", async () => {
+  const { default: worker } = await import("../worker.mjs");
+  const sessionQuery = "SELECT user_id, credential_id, expires_at FROM sessions WHERE token_hash = ? AND EXISTS (SELECT 1 FROM credentials c JOIN users u ON u.id=c.user_id WHERE u.status='active' AND c.id=sessions.credential_id AND c.user_id=sessions.user_id)";
+  const keysQuery = "SELECT key FROM user_dashboard_data WHERE user_id = ?";
+  const flagQuery = "SELECT value FROM app_meta WHERE key = ?";
+  const cases = [
+    {
+      name: "invalid question",
+      body: JSON.stringify({ question: "  " }),
+      expected: { status: 400, error: "Enter a question of up to 1,200 characters." }
+    },
+    {
+      name: "oversized JSON body",
+      body: JSON.stringify({ question: "x".repeat(8192) }),
+      expected: { status: 413, error: "Request is too large." }
+    }
+  ];
+
+  for (const [index, scenario] of cases.entries()) {
+    const token = "portfolio-assistant-invalid-input-" + index;
+    const userId = "invalid-input-user-" + index;
+    const sessionHash = createHash("sha256").update(token).digest("hex");
+    const DB = {
+      prepare(query) {
+        assert.ok(
+          query === sessionQuery || query === keysQuery || query === flagQuery,
+          `${scenario.name}: unexpected D1 query: ${query}`
+        );
+        let values = [];
+        const statement = {
+          bind(...boundValues) { values = boundValues; return statement; },
+          async first() {
+            if (query === sessionQuery) {
+              assert.deepEqual(values, [sessionHash]);
+              return { user_id: userId, credential_id: "test-key", expires_at: Date.now() + 60_000 };
+            }
+            assert.equal(query, flagQuery);
+            assert.deepEqual(values, ["workers_ai_free_plan"]);
+            return { value: "enabled" };
+          },
+          async all() {
+            assert.equal(query, keysQuery);
+            assert.deepEqual(values, [userId]);
+            return { results: [{ key: "portfolio" }, { key: "prices" }] };
+          },
+          async run() {
+            assert.fail(`${scenario.name}: unexpected D1 write: ${query}`);
+          }
+        };
+        return statement;
+      }
+    };
+    let aiInvoked = false;
+    const AI = {
+      async run() {
+        aiInvoked = true;
+        assert.fail(`${scenario.name}: AI must not run`);
+      }
+    };
+    const response = await worker.fetch(new Request("https://portfolio.example/api/insights", {
+      method: "POST",
+      headers: {
+        cookie: "__Host-admin_session=" + token,
+        origin: "https://portfolio.example",
+        "content-type": "application/json"
+      },
+      body: scenario.body
+    }), { DB, AI });
+
+    assert.equal(response.status, scenario.expected.status, scenario.name);
+    assert.deepEqual(await response.json(), { error: scenario.expected.error }, scenario.name);
+    assert.equal(aiInvoked, false, scenario.name);
+  }
+});
