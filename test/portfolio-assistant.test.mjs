@@ -134,3 +134,58 @@ test("Worker POST /api/insights sends bounded portfolio evidence for an authenti
   assert.equal(Object.hasOwn(userMessage.portfolio.holdings[0], "ref"), false);
   assert.deepEqual(userMessage.portfolio.unresolvedReceipts, [{ ticker: "XYZ", shares: 3, amount: 30 }]);
 });
+
+test("Worker POST /api/insights rejects cross-origin requests before feature or account data reads", async () => {
+  const { default: worker } = await import("../worker.mjs");
+  const token = "portfolio-assistant-cross-origin-session";
+  const sessionHash = createHash("sha256").update(token).digest("hex");
+  const sessionQuery = "SELECT user_id, credential_id, expires_at FROM sessions WHERE token_hash = ? AND EXISTS (SELECT 1 FROM credentials c JOIN users u ON u.id=c.user_id WHERE u.status='active' AND c.id=sessions.credential_id AND c.user_id=sessions.user_id)";
+  const keysQuery = "SELECT key FROM user_dashboard_data WHERE user_id = ?";
+  const DB = {
+    prepare(query) {
+      assert.ok(query === sessionQuery || query === keysQuery, `Unexpected D1 query before origin rejection: ${query}`);
+      let values = [];
+      const statement = {
+        bind(...boundValues) { values = boundValues; return statement; },
+        async first() {
+          assert.equal(query, sessionQuery, `Unexpected D1 first() before origin rejection: ${query}`);
+          assert.deepEqual(values, [sessionHash]);
+          return {
+            user_id: "cross-origin-test-user",
+            credential_id: "cross-origin-test-key",
+            expires_at: Date.now() + 60_000
+          };
+        },
+        async all() {
+          assert.equal(query, keysQuery, `Unexpected D1 all() before origin rejection: ${query}`);
+          assert.deepEqual(values, ["cross-origin-test-user"]);
+          return { results: [{ key: "portfolio" }, { key: "prices" }] };
+        },
+        async run() {
+          assert.fail(`Unexpected D1 write before origin rejection: ${query}`);
+        }
+      };
+      return statement;
+    }
+  };
+  let aiInvoked = false;
+  const AI = {
+    async run() {
+      aiInvoked = true;
+      return { response: "Must not run." };
+    }
+  };
+  const response = await worker.fetch(new Request("https://portfolio.example/api/insights", {
+    method: "POST",
+    headers: {
+      cookie: "__Host-admin_session=" + token,
+      origin: "https://attacker.example",
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({ question: "What is my account value?" })
+  }), { DB, AI });
+
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { error: "Request origin not allowed." });
+  assert.equal(aiInvoked, false);
+});
