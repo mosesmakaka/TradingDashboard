@@ -282,10 +282,14 @@ struct RecordsScreen: View {
                     }
                     ForEach(ledger.entries.reversed()) { entry in
                         VStack(alignment:.leading) {
-                            LabeledContent(entry.kind.rawValue + (entry.symbol.isEmpty ? "" : " · " + entry.symbol),
-                                           value:kes(NSDecimalNumber(decimal:entry.amount).doubleValue))
-                            Text(entry.date + (entry.shares > 0 ? " · " + entry.shares.formatted() + " shares at the displayed price" : ""))
-                                .font(.caption).foregroundStyle(.secondary)
+                            LabeledContent(entry.kind.rawValue + (entry.symbol.isEmpty ? "" : " · " + entry.symbol)) {
+                                Text(kes(NSDecimalNumber(decimal:entry.amount).doubleValue)).financialPrivacyMasked(true)
+                            }
+                            Text(entry.date).font(.caption).foregroundStyle(.secondary)
+                            if entry.shares > 0 {
+                                Text(entry.shares.formatted() + " shares at the displayed price")
+                                    .font(.caption).foregroundStyle(.secondary).financialPrivacyMasked(true)
+                            }
                         }
                     }
                 }
@@ -340,13 +344,15 @@ struct RecordsScreen: View {
                 }.pickerStyle(.segmented)
                 if filteredTrades.isEmpty { Text(data.trades.isEmpty ? "No trades recorded" : "No matching trades") }
                 if !filteredTrades.isEmpty {
-                    LabeledContent("Fees in selection", value: kes(filteredTrades.reduce(0) { $0 + $1.fee }))
+                    LabeledContent("Fees in selection") {
+                        Text(kes(filteredTrades.reduce(0) { $0 + $1.fee })).financialPrivacyMasked(true)
+                    }
                     Button("Export selection to CSV", systemImage: "square.and.arrow.up") { exporting = true }
                 }
                 if !exportNotice.isEmpty { Text(exportNotice).font(.caption) }
                 ForEach(Array(filteredTrades.enumerated()),id:\.offset) { _,trade in
                         DisclosureGroup {
-                            LabeledContent("Shares",value:trade.qty.formatted())
+                            LabeledContent("Shares") { Text(trade.qty.formatted()).financialPrivacyMasked(true) }
                             LabeledContent("Price per share") { Text(kes(trade.price)).financialPrivacyMasked(true) }
                             LabeledContent("Fee") { Text(kes(trade.fee)).financialPrivacyMasked(true) }
                         } label: {
