@@ -488,6 +488,7 @@ test("worker: data routes select only the tenant bound to the session", async ()
     constructor() {
       this.sessions = new Map();
       this.data = new Map();
+      this.writes = [];
     }
     prepare(sql) {
       const statement = {
@@ -514,8 +515,19 @@ test("worker: data routes select only the tenant bound to the session", async ()
         async run() {
           if (this.sql.startsWith("INSERT OR IGNORE INTO user_dashboard_data")) {
             const [userId, key, value] = this.values;
-            if (!this.db.data.has(userId + ":" + key)) { this.db.data.set(userId + ":" + key, { value }); }
+            if (!this.db.data.has(userId + ":" + key)) {
+              this.db.data.set(userId + ":" + key, { value });
+              this.db.writes.push({ userId, key, value });
+            }
             return { success: true };
+          }
+          if (this.sql.startsWith("UPDATE user_dashboard_data SET value = ? WHERE user_id = ? AND key = ? AND value = ?")) {
+            const [value, userId, key, previous] = this.values;
+            const stored = this.db.data.get(userId + ":" + key);
+            if (!stored || stored.value !== previous) { return { meta: { changes: 0 } }; }
+            this.db.data.set(userId + ":" + key, { value });
+            this.db.writes.push({ userId, key, value });
+            return { meta: { changes: 1 } };
           }
           throw new Error("Unexpected D1 write: " + this.sql);
         }
@@ -579,6 +591,65 @@ test("worker: data routes select only the tenant bound to the session", async ()
     assert.equal(entries.status,200);
     assert.equal((await entries.json()).entries.length,count);
   }
+  DB.data.set("user-one:portfolio", { value: JSON.stringify(users[0].portfolio) });
+  const openingEntry = { id: "route-opening", type: "opening", date: "2026-10-01", cashMinor: 12500, holdings: { ABC: 10 } };
+  async function writeLedger(token, body, origin = "https://portfolio.example") {
+    return worker.fetch(new Request("https://portfolio.example/api/v1/ledger/entries", {
+      method: "POST",
+      headers: { cookie: "__Host-admin_session=" + token, origin, "content-type": "application/json" },
+      body
+    }), env);
+  }
+  const firstWrite = await writeLedger("session-one", JSON.stringify(openingEntry));
+  assert.equal(firstWrite.status, 201);
+  assert.deepEqual(await firstWrite.json(), { created: true, entry: openingEntry });
+  const portfolioAfterWrite = JSON.parse(DB.data.get("user-one:portfolio").value);
+  assert.deepEqual(portfolioAfterWrite.performanceLedger, [openingEntry]);
+  assert.equal(DB.data.get("user-two:portfolio").value, JSON.stringify(users[1].portfolio));
+  const depositEntry = { id: "route-deposit", type: "deposit", date: "2026-10-06", amountMinor: 5000 };
+  const depositWrite = await writeLedger("session-one", JSON.stringify(depositEntry));
+  assert.equal(depositWrite.status, 201);
+  assert.deepEqual(await depositWrite.json(), { created: true, entry: depositEntry });
+  DB.data.set("user-one:prices", { value: JSON.stringify({
+    stocks: {}, watch: {}, snapshots: [
+      { date: "2026-10-01", source: "Synthetic ledger endpoint test", quotes: { ABC: { price: 10, asOf: "2026-10-01" } } },
+      { date: "2026-10-06", source: "Synthetic ledger endpoint test", quotes: { ABC: { price: 11, asOf: "2026-10-06" } } },
+      { date: "2026-10-11", source: "Synthetic ledger endpoint test", quotes: { ABC: { price: 12, asOf: "2026-10-11" } } }
+    ]
+  }) });
+  async function getPerformance(token) {
+    return worker.fetch(new Request("https://portfolio.example/api/v1/ledger/performance?from=2026-10-01&to=2026-10-11", {
+      headers: { cookie: "__Host-admin_session=" + token }
+    }), env);
+  }
+  const performanceResponse = await getPerformance("session-one");
+  assert.equal(performanceResponse.status, 200);
+  const performanceReport = await performanceResponse.json();
+  assert.equal(performanceReport.status, "ok");
+  assert.equal(performanceReport.currency, "KES");
+  assert.equal(performanceReport.gainMinor, 2000);
+  assert.equal(performanceReport.netExternalFlowMinor, 5000);
+  assert.ok(Math.abs(performanceReport.returnPct - 8) < 1e-12);
+  assert.deepEqual(performanceReport.points.map(point => [point.date, point.equityMinor]), [
+    ["2026-10-01", 22500], ["2026-10-06", 28500], ["2026-10-11", 29500]
+  ]);
+  const otherTenantReport = await getPerformance("session-two");
+  assert.equal(otherTenantReport.status, 200);
+  assert.equal((await otherTenantReport.json()).status, "opening_statement_required");
+  DB.data.set("user-one:prices", { value: JSON.stringify(firstPricesBeforeRefresh) });
+  const retry = await writeLedger("session-one", JSON.stringify(openingEntry));
+  assert.equal(retry.status, 200);
+  assert.deepEqual(await retry.json(), { created: false, entry: openingEntry });
+  const conflict = await writeLedger("session-one", JSON.stringify({ ...openingEntry, cashMinor: 12501 }));
+  assert.equal(conflict.status, 409);
+  assert.equal(JSON.parse(DB.data.get("user-one:portfolio").value).performanceLedger.length, 2);
+  const beforeCrossOrigin = DB.data.get("user-one:portfolio").value;
+  const writesBeforeCrossOrigin = DB.writes.length;
+  const crossOrigin = await writeLedger("session-one", "{ malformed JSON", "https://attacker.example");
+  assert.equal(crossOrigin.status, 403);
+  assert.deepEqual(await crossOrigin.json(), { error: "Request origin not allowed." });
+  assert.equal(DB.data.get("user-one:portfolio").value, beforeCrossOrigin);
+  assert.equal(DB.writes.length, writesBeforeCrossOrigin);
   DB.data.set("user-one:portfolio",{value:JSON.stringify(users[0].portfolio)});
   const anonymous = await worker.fetch(new Request("https://portfolio.example/api/v1/research"),env);
   assert.equal(anonymous.status,401);

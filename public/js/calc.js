@@ -299,9 +299,11 @@
 
   /* ---------- scenarios ---------- */
   function scenarioPath(rows, shock, months, events, cash) {
+    if (!Number.isInteger(months) || months < 0) { return []; }
     var out = [];
+    var horizon = months || 1;
     for (var m = 0; m <= months; m++) {
-      var v = sum(rows, function (r) { return r.shares * r.px * (1 + ((shock[r.ticker] || 0) / 100) * m / months); });
+      var v = sum(rows, function (r) { return r.shares * r.px * (1 + ((shock[r.ticker] || 0) / 100) * m / horizon); });
       var d = sum((events || []).filter(function (e) { return m >= e.payMonth; }), function (e) { return e.net; });
       out.push({ month: m, holdings: v, dividends: d, total: v + d, account: v + d + cash });
     }

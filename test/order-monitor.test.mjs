@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {createHash} from "node:crypto";
 import {DatabaseSync} from "node:sqlite";
 import {readFileSync} from "node:fs";
 import {route,latestDay,evaluate,observation} from "../scripts/order-monitor.mjs";
@@ -18,7 +19,98 @@ function fixture(t) {
   }
   return {env,call,db};
 }
+const workerSQL={
+  session:"SELECT user_id, credential_id, expires_at FROM sessions WHERE token_hash = ? AND EXISTS (SELECT 1 FROM credentials c JOIN users u ON u.id=c.user_id WHERE u.status='active' AND c.id=sessions.credential_id AND c.user_id=sessions.user_id)",
+  rules:"SELECT id,ticker,kind,threshold,seen FROM monitor_rules WHERE user_id=? ORDER BY ticker",
+  events:"SELECT body FROM monitor_events WHERE user_id=? ORDER BY seq DESC LIMIT 100",
+  orders:"SELECT body FROM monitor_orders WHERE user_id=? ORDER BY stamp DESC",
+  research:"SELECT started_at FROM monitor_research_subscriptions WHERE user_id=?"
+};
+function workerDispatchEnv(token){
+  const userId="monitor-dispatch-test-user";
+  const sessionHash=token&&createHash("sha256").update(token).digest("hex");
+  const queries=[];
+  const rule={id:"rule-abc",ticker:"ABC",kind:"above",threshold:15,seen:""};
+  const event={ticker:"ABC",kind:"above",asOf:"2026-02-02T10:00:00Z",previous:14,value:15};
+  const order={id:"order-abc",ticker:"ABC",side:"buy",status:"open",updatedAt:"2026-02-02T10:00:00Z",
+    quantity:3,filled:1,remaining:2,reservedMinor:25000,averagePriceMinor:1000,feesMinor:20};
+  const DB={
+    prepare(sql){
+      queries.push(sql);
+      assert.ok(Object.values(workerSQL).includes(sql),`Unexpected Worker D1 SQL: ${sql}`);
+      let values=[];
+      const statement={
+        bind(...boundValues){values=boundValues;return statement;},
+        async first(){
+          if(sql===workerSQL.session){
+            assert.deepEqual(values,[sessionHash]);
+            return {user_id:userId,credential_id:"monitor-test-credential",expires_at:Date.now()+60_000};
+          }
+          if(sql===workerSQL.research){
+            assert.deepEqual(values,[userId]);
+            return {started_at:"2026-02-01T00:00:00Z"};
+          }
+          assert.fail(`Unexpected Worker D1 first(): ${sql}`);
+        },
+        async all(){
+          assert.deepEqual(values,[userId]);
+          if(sql===workerSQL.rules)return {results:[rule]};
+          if(sql===workerSQL.events)return {results:[{body:JSON.stringify(event)}]};
+          if(sql===workerSQL.orders)return {results:[{body:JSON.stringify(order)}]};
+          assert.fail(`Unexpected Worker D1 all(): ${sql}`);
+        },
+        async run(){assert.fail(`Unexpected Worker D1 write: ${sql}`);}
+      };
+      return statement;
+    },
+    batch(){assert.fail("Unexpected Worker D1 batch.");}
+  };
+  return {env:{DB},queries,userId,rule,event,order};
+}
 const base={id:"R-7",side:"buy",ticker:"ABC",quantity:10,filled:0,reservedMinor:50000,feesMinor:0,averagePriceMinor:0,status:"open",updatedAt:"2025-01-05T10:00:00Z"};
+
+test("Worker monitor route rejects anonymous requests before monitor-state SQL",async()=>{
+  const {default:worker}=await import("../worker.mjs");
+  const {env,queries}=workerDispatchEnv();
+  const response=await worker.fetch(new Request("https://portfolio.example/api/v1/monitor"),env);
+  assert.equal(response.status,401);
+  assert.deepEqual(await response.json(),{error:"Sign in with a passkey to continue."});
+  assert.deepEqual(queries,[]);
+});
+
+test("authenticated Worker monitor GET returns report fields consumed by the iPhone clients",async()=>{
+  const {default:worker}=await import("../worker.mjs");
+  const token="monitor-dispatch-authenticated-session";
+  const {env,queries,rule,event,order}=workerDispatchEnv(token);
+  const response=await worker.fetch(new Request("https://portfolio.example/api/v1/monitor",{
+    headers:{cookie:"__Host-admin_session="+token}
+  }),env);
+  assert.equal(response.status,200);
+  assert.match(response.headers.get("content-type"),/application\/json/);
+  assert.deepEqual(await response.json(),{
+    rules:[rule],events:[event],orders:[order],reservedMinor:25000,pushConfigured:false,researchAlerts:true
+  });
+  assert.deepEqual(queries,[workerSQL.session,workerSQL.rules,workerSQL.events,workerSQL.orders,workerSQL.research]);
+});
+
+test("authenticated cross-origin Worker monitor POST rejects before parsing or monitor-state SQL",async()=>{
+  const {default:worker}=await import("../worker.mjs");
+  const token="monitor-dispatch-cross-origin-session";
+  const {env,queries}=workerDispatchEnv(token);
+  const response=await worker.fetch(new Request("https://portfolio.example/api/v1/monitor/rules",{
+    method:"POST",
+    headers:{
+      cookie:"__Host-admin_session="+token,
+      origin:"https://attacker.example",
+      "content-type":"application/json"
+    },
+    body:"{ malformed JSON"
+  }),env);
+  assert.equal(response.status,403);
+  assert.deepEqual(await response.json(),{error:"A same-origin POST is required."});
+  assert.deepEqual(queries,[workerSQL.session]);
+});
+
 test("broker reports replay safely, preserve history, settle reservations and stay private",async t=>{
   const {call}=fixture(t);
   const submit=o=>call("/orders/import",{orders:[o]});

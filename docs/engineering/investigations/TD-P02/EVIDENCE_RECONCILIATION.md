@@ -20,6 +20,18 @@ At clean checkpoint `9ded47f`, the bundled Node 24.22.3 executed the repository'
 
 Xcode 26.5 (17F42) reported the asset compiler version successfully. The unsigned generic iOS build got past the previous asset-tool blocker and exited 65 with Swift type-check diagnostics in the Research Lab document date summary and featured carousel. This established a source compilation blocker at the baseline revision. After simplifying the date and source labels and correcting the carousel frame modifiers, the unsigned Debug build passed (exit 0). Command: `xcodebuild -project ios/ZiidiAssist.xcodeproj -scheme ZiidiAssist -configuration Debug -destination generic/platform=iOS -derivedDataPath /tmp/td-p01-chronological-native CODE_SIGNING_ALLOWED=NO -quiet build`. No signed build, install or device run was performed.
 
+## Current-worktree full Node run on 2026-12-07
+
+The bundled Node 24 runtime ran `node --test` from the present worktree after the F-22/F-24 updates and F-25 documentation reconciliation. It discovered **229 tests: 223 passed and 6 failed before assertions**. All six errors were `listen EPERM: operation not permitted 127.0.0.1` in Node HTTP integration tests (document comparison dispatch, M-Pesa import and four `server.js` cases); the test runner reported no skipped or cancelled tests. This is a fresh, current-worktree execution and a useful partial baseline, but not a full-suite pass. It does not show those six routes work or fail; local listener creation was denied before their handlers could be exercised. The other 223 tests passed. The historic 210/210 clean run at `9ded47f` remains checkpoint-specific and must not be combined with these counts.
+
+## Loopback-enabled current-worktree full Node run on 2026-12-07 (231-test checkpoint)
+
+After requesting local network permission for the HTTP integration tests, the bundled Node 24 runtime ran `node --test` from the current worktree. **All 231 tests passed; zero failed, skipped or cancelled.** The count includes the two added synthetic calculation cases in `test/calc.test.js`. The six HTTP cases blocked with `EPERM` in the earlier attempt now reached and passed their assertions. This superseded 223/229 at that checkpoint; the later 232-test run below is the current-worktree result. This local run does not establish a clean dependency install, exact Git revision, live provider/account behavior, browser acceptance, iOS build, signing or device behavior. Git ownership remained with Copilot; the current branch status was checked later and is recorded in the [progress ledger](INVESTIGATION_PROGRESS.md#copilot-agent-3-git-checkpoint).
+
+## Latest current-worktree full Node run on 2026-12-07
+
+After adding a zero-month scenario regression, the bundled Node 24 runtime passed **232/232** tests, with zero failures, skips or cancellations. The focused `test/calc.test.js` suite passed 23/23, including finite zero-horizon baseline output and rejection of negative, fractional, NaN and infinite horizons. This local run does not establish a clean install, current browser/native build, device or deployed-service behavior.
+
 ## Browser baseline rerun
 
 On 2026-12-05, the browser suite ran with the bundled Node 24.22.3 and the checkout-local Playwright CLI after the native compile checkpoint `8d572f9`. Command: `node node_modules/@playwright/test/cli.js test e2e/ --workers=1 --output=/tmp/td-p02-browser-results --reporter=line`.
@@ -30,7 +42,13 @@ Mobile WebKit at 390 px timed out while setting up the page fixture at 30 second
 
 A standalone Playwright smoke check then reproduced the setup stall without dashboard code, fixtures or external requests. WebKit launched and created a mobile context with `isMobile: true` and `hasTouch: true`. The process reached its 18-second deadline awaiting `context.newPage()`, before navigation. The local verification blocker can therefore occur without loading the app. Its underlying cause remains unverified, and this result gives no evidence about dashboard behavior in Safari.
 
+## Current-worktree browser launch retry on 2026-12-07
+
+Retried all five existing Playwright cases with bundled Node 24.22.3, one worker and a 15-second per-test timeout. **All five failed before dashboard assertions.** Chromium logged macOS Mach rendezvous bootstrap permission denial (`KERN_SUCCESS` check / permission denied 1100) in each of four cases; Mobile WebKit aborted during launch. This result supersedes the earlier 4-pass/1-setup-timeout result for the latest attempt only; the prior viewport passes remain historical evidence. No current browser rendering or interaction conclusion can be drawn from the failed launch.
+
 ## Native build evidence
+
+- A later current-worktree retry used Xcode 26.5, the `ZiidiAssist` scheme, a generic iOS destination, and a temporary derived-data directory. It was stopped after 25 seconds while CoreSimulator reported connection refusal and no available iOS runtimes; no successful build result was produced. This is an environment-blocked timeout, not a confirmed Swift compilation error.
 
 - The current P01 attempt used Xcode 26.5 (17F42), the `ZiidiAssist` scheme and a generic iOS destination. It failed during asset-catalog compilation after CoreSimulator services became unavailable; no complete app build was established.
 - Earlier `docs/TEST_REPORT.md` entries record successful Xcode 26.5 builds/signing and, in one historical entry, an iPhone 15 Pro installation/launch. Those are historical results tied to earlier work/checkouts; they do not prove this investigated revision builds or runs.
@@ -40,7 +58,7 @@ A standalone Playwright smoke check then reproduced the setup stall without dash
 ## Release and provider boundaries
 
 - `npx wrangler deploy --dry-run` is documented as packaging success. No production deployment or deployed revision was inspected.
-- RapidAPI NSE selection and the stated $0 plan/redistribution rights are recorded as founder-confirmed. P02 did not inspect the secret or issue a live provider request; current key validity, plan terms, coverage and display rights remain unverified.
+- The founder selected RapidAPI NSE and stated a $0 plan; that selection does not establish redistribution rights or current entitlement. P02 did not inspect the secret or issue a live provider request. Public listings/terms, the NSE client-distribution licensing requirement and the unresolved TradingDashboard-specific right chain are documented in the [provider review](OUTBOUND_INTEGRATIONS.md#market-data-plan-and-licensing-review-public-pages-checked-2026-12-07) and U-14. Current key validity, plan entitlement, coverage and display rights remain unverified pending written confirmation.
 - The dependency audit is documented as clean after the 2026-12-02 lockfile follow-up. An earlier local npm 12 install reported zero advisories at install time. The checkout later contained a partial dependency tree. No fresh standalone audit was recorded.
 
 ## Source and account-data baseline

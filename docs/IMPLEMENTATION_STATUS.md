@@ -40,6 +40,8 @@ The signed Renaissance milestone was installed and launched on an iPhone 15 Pro.
 
 See [Project Alpha](PROJECT_ALPHA.md) for the 20-capability audit, dependencies and next implementation slices. Opportunity Radar and the constrained screener are integrated in Market. The existing ledger and pre-trade calculator use precise decimal rounding for the affected calculations. Company detail passes the ticker into existing connected research. Continuous monitoring, validated fundamentals and full lifecycle coverage remain open.
 
+**2026-12-07 P02 local correction:** Market research now returns explicit range/partial-coverage statuses for non-representable derived returns, scales finite returns before Pearson covariance, uses an overflow-safe midpoint for Opportunity Radar's even-sample median, and exposes a per-row reason when a standardized anomaly score is unavailable. The iPhone routes research and anomaly status values through explanatory labels in source. The focused alpha/research suites pass 26/26 and the combined alpha/research/market-data suites pass 35/35 on synthetic data. The changed Swift file passes syntax parsing; the current Xcode build stopped at asset catalog compilation before emitting the Research Lab object, so type-checking and device acceptance remain unverified. These changes are local only; they are not committed or deployed. Market signals remain descriptive research, not validated predictions.
+
 ## Client growth
 
 Five native acquisition features are in the working tree: editorial first-run design, on-device goal-based personalization, sample-first company discovery, authenticated email account invitations, and privacy-safe sharing of dated market coverage. See [Client growth](CLIENT_GROWTH.md) for evidence, boundaries and measurement gates. Build and device checks are pending for this milestone; no client lift is claimed.
@@ -187,6 +189,8 @@ Updated the semver-compatible Wrangler dependency graph and pinned transitive `w
 ## 2026-12-02 provider and privacy selections
 
 The user selected RapidAPI NSE and confirmed the $0 plan and redistribution rights. The existing `scripts/market-data.js` adapter is already used by the Central Intelligence Worker and has provider-normalization and selection tests; a name-only check found no `RAPIDAPI_NSE_KEY` in the current local process environment. The key must be configured through runtime secrets before live quote refresh can be verified; no credential value was read. The user chose to keep private-document uploads disabled. Xcode/iPhone acceptance remains pending until the developer tools and device are made available.
+
+**2026-12-07 P02 evidence clarification:** The prior sentence records the founder's reported selection and confirmation; it is not independent proof of the provider's current grant. Public Mansa API licensing pages and the RapidAPI listing/marketplace terms reviewed for P02 leave FIOS product classification, active subscription entitlement, and explicit NSE data redistribution authority unresolved. Treat the reported selection as a founder statement pending written provider confirmation; see the [P02 provider review](engineering/investigations/TD-P02/OUTBOUND_INTEGRATIONS.md#market-data-plan-and-licensing-review-public-pages-checked-2026-12-07). No live key, provider account or contract was inspected.
 
 ## 2026-12-02 TD-P01 engineering foundation
 

@@ -108,7 +108,6 @@ public final class ExportService: NSObject {
         try data.write(to: url)
         return url
     }
-    }
 
     public func exportTradesCSV(trades: [Dashboard.Trade]) throws -> URL {
         let lines = ["date,ticker,side,shares,price_kes,fee_kes,total_kes"]

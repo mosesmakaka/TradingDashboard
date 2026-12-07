@@ -8,7 +8,7 @@ AccountConnection expects a successful JSON response from the requested host and
 | POST /api/refresh | Requests a provider refresh. A successful call alone does not establish quote freshness. |
 | GET and POST /api/v1/ledger/entries | PerformanceJournal reads and appends account entries. Stable entry IDs support retries. |
 | GET /api/v1/ledger/performance | Records supplies inclusive from and to Nairobi dates. Render missing-price and opening-statement issues alongside the result. |
-| GET /api/v1/research and POST /api/v1/research/{id} | ResearchLab reads published tool definitions and submits their inputs. |
+| GET /api/v1/research and POST /api/v1/research/{id} | ResearchLab reads published tool definitions and submits read-only calculation inputs. Market tools return explicit coverage/range statuses; non-representable changes use `numeric_out_of_range`, and breadth/movers expose `partial_numeric_coverage` with `invalidMoves`. Opportunity Radar uses an overflow-safe median midpoint and adds row-level `anomalyStatus` for available/insufficient/constant/missing-source/out-of-range scores while retaining `anomalyScore` and the Boolean `unusual` field. The iPhone maps research and anomaly states to explanatory labels in source; current native type-check/build, device rendering and deployed API version skew remain unverified. |
 | /api/v1/monitor | TradingMonitor uses account rules, alert history and broker revisions. |
 | POST /api/mpesa/preview, /import, /reconcile and /delete under /api/mpesa | Records previews the input, obtains consent and submits decisions. Deletion is explicit. |
 | POST /api/insights | Records submits a question. Provider failure needs a visible unavailable state. |

@@ -114,7 +114,10 @@
     const median = values => {
       const sorted = values.slice().sort((a,b) => a-b);
       const middle = Math.floor(sorted.length / 2);
-      return sorted.length % 2 ? sorted[middle] : (sorted[middle-1]+sorted[middle])/2;
+      if (sorted.length % 2) return sorted[middle];
+      const lower = sorted[middle-1], upper = sorted[middle];
+      const difference = upper - lower;
+      return Number.isFinite(difference) ? lower + difference / 2 : lower / 2 + upper / 2;
     };
     const changes = (a,b) => {
       const move = (a.price / b.price - 1) * 100;
@@ -138,10 +141,13 @@
       const center = baseline.length >= 10 ? median(baseline) : null;
       const mad = center === null ? null : median(baseline.map(value => Math.abs(value - center)));
       const score = quote.source && mad > 0 ? 0.67448975 * (changePct-center) / mad : null;
-      const anomalyScore = Number.isFinite(score) ? score : null;
+      const anomalyStatus = !quote.source ? "missing_source" : baseline.length < 10 ? "insufficient_baseline" :
+        mad === 0 ? "constant_baseline" : !Number.isFinite(score) ? "numeric_out_of_range" : "available";
+      const anomalyScore = anomalyStatus === "available" ? score : null;
       rows.push({ticker, sector: typeof references?.[ticker]?.sector === "string" ? references[ticker].sector : null,
         price: quote.price, changePct, asOf: quote.asOf, previousAsOf: previous.asOf, source: quote.source,
-        baselineCount: baseline.length, anomalyScore, unusual: anomalyScore !== null && Math.abs(anomalyScore) >= 3.5});
+        baselineCount: baseline.length, anomalyStatus, anomalyScore,
+        unusual: anomalyScore !== null && Math.abs(anomalyScore) >= 3.5});
     }
     rows.sort((a,b) => Number(b.unusual)-Number(a.unusual) || Math.abs(b.changePct)-Math.abs(a.changePct) || a.ticker.localeCompare(b.ticker));
     const quoteDate = latest?.date ?? null;

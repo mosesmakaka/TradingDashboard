@@ -128,6 +128,24 @@ test("fee statistics", () => {
   near(sizes.large.pct, 1.592, 0.01);
 });
 
+test("fee-size bands use gross-weighted paid-fee rates", () => {
+  const trades = [
+    { date: "2026-01-01", ticker: "S1", qty: 10, price: 10, total: 101 },
+    { date: "2026-01-02", ticker: "S2", qty: 20, price: 10, total: 204 },
+    { date: "2026-01-03", ticker: "S3", qty: 25, price: 10, total: 250 },
+    { date: "2026-01-04", ticker: "L1", qty: 100, price: 10, total: 1015 },
+    { date: "2026-01-05", ticker: "L2", qty: 200, price: 10, total: 2020 },
+    { date: "2026-01-06", ticker: "L3", qty: 200, price: 10, total: 1999 }
+  ];
+  const rows = calc.feeStats(trades).rows;
+  const bands = calc.feeBySize(rows, 300, 1000);
+  const halfCentBands = calc.feeBySize([...rows, { gross: 250, fee: 0.005, feePct: 0.002 }], 300, 1000);
+
+  assert.deepEqual(bands.small, { count: 2, pct: 5 / 300 * 100, min: 1, max: 2 });
+  assert.deepEqual(bands.large, { count: 2, pct: 35 / 3000 * 100, min: 1, max: 1.5 });
+  assert.deepEqual(halfCentBands, bands);
+});
+
 test("dividend calendar finds KPLC payouts and the missed ABSA interim", () => {
   const { rows } = calc.buildPositions(portfolio.trades, latest.quotes);
   const cal = calc.dividendCalendar(rows, prices.stocks, portfolio.trades, "2026-10-09", 6, 5);
@@ -150,6 +168,33 @@ test("scenarios", () => {
   near(bear[6].holdings, 7386.93, 0.01);
   near(bull[6].holdings, 10001.97, 0.01);
   near(bear[6].account, bear[6].total + 2194.46);
+});
+
+test("scenario path linearly ramps the endpoint shock and includes dividends at pay month", () => {
+  const path = calc.scenarioPath(
+    [{ ticker: "TEST", shares: 2, px: 100 }],
+    { TEST: -10 },
+    2,
+    [{ net: 9.5, payMonth: 2 }],
+    30
+  );
+
+  assert.deepEqual(path.map(({ month, holdings, dividends, total, account }) => [month, holdings, dividends, total, account]), [
+    [0, 200, 0, 200, 230],
+    [1, 190, 0, 190, 220],
+    [2, 180, 9.5, 189.5, 219.5]
+  ]);
+});
+
+test("zero-month scenario returns baseline and invalid horizons are rejected", () => {
+  const rows = [{ ticker: "TEST", shares: 2, px: 100 }];
+  const events = [{ net: 9.5, payMonth: 0 }];
+  assert.deepEqual(calc.scenarioPath(rows, { TEST: -10 }, 0, events, 30), [
+    { month: 0, holdings: 200, dividends: 9.5, total: 209.5, account: 239.5 }
+  ]);
+  for (const invalidMonths of [-1, 1.5, NaN, Infinity]) {
+    assert.deepEqual(calc.scenarioPath(rows, { TEST: -10 }, invalidMonths, events, 30), []);
+  }
 });
 
 test("sensitivity grid", () => {

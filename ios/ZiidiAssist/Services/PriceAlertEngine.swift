@@ -201,9 +201,9 @@ public final class PriceAlertEngine: ObservableObject {
     private func alertKindMessage(alert: Alert, currentValue: Double) -> String {
         switch alert.kind {
         case .above:
-            return "\(alert.ticker) reached KSh \(currentValue.formatted(.number.precision(.fractionLength(2))), at or above your KSh \(alert.threshold.formatted()) target."
+            return "\(alert.ticker) reached KSh \(currentValue.formatted(.number.precision(.fractionLength(2)))), at or above your KSh \(alert.threshold.formatted()) target."
         case .below:
-            return "\(alert.ticker) fell to KSh \(currentValue.formatted(.number.precision(.fractionLength(2))), at or below your KSh \(alert.threshold.formatted()) threshold."
+            return "\(alert.ticker) fell to KSh \(currentValue.formatted(.number.precision(.fractionLength(2)))), at or below your KSh \(alert.threshold.formatted()) threshold."
         case .drawdown:
             return "\(alert.ticker) is down \(String(format: "%.1f", abs(currentValue)))% from your alert threshold of \(alert.threshold)%."
         case .concentration:

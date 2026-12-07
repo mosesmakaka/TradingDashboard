@@ -95,7 +95,6 @@ public final class BacktestService {
             ]
         )
     }
-}
 
     public func movingAverageCrossover(
         ticker: String,

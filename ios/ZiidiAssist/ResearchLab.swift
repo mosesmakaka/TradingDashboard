@@ -394,10 +394,24 @@ private struct ResearchCalculation: View {
             "targetPct": "Target weight (%)", "periods": "Saved-session intervals (1–89)",
             "benchmark": "Benchmark ticker", "entry": "Entry price", "stop": "Stop price",
             "target": "Target price", "quantity": "Whole shares", "holdingsHHI": "Holdings concentration index",
-            "pricedObservations": "Observations with quotes", "pairs": "Matched intervals"
+            "pricedObservations": "Observations with quotes", "pairs": "Matched intervals",
+            "invalidMoves": "Price moves outside numeric range",
+            "numeric_out_of_range": "Calculation unavailable: return exceeds numeric range",
+            "partial_numeric_coverage": "Partial coverage: some price moves exceed numeric range"
         ]
         return labels[key] ?? key.replacingOccurrences(of: "([a-z0-9])([A-Z])", with: "$1 $2", options: .regularExpression)
             .replacingOccurrences(of: "_", with: " ").replacingOccurrences(of: "Pct", with: "%").capitalized
+    }
+
+    fileprivate static func anomalyTitle(_ status: String) -> String {
+        switch status {
+        case "available": "Anomaly estimate available"
+        case "insufficient_baseline": "Not enough historical moves for an anomaly estimate"
+        case "constant_baseline": "Anomaly estimate unavailable: baseline variation is zero"
+        case "missing_source": "Anomaly estimate unavailable: source provenance is missing"
+        case "numeric_out_of_range": "Anomaly estimate unavailable: value exceeds numeric range"
+        default: title(status)
+        }
     }
 }
 
@@ -426,7 +440,11 @@ private struct ResearchResultField: View {
 
     private func label(_ input: Any?, key: String) -> String {
         if let list = input as? [String] { return list.joined(separator: ", ") }
-        if let text = input as? String { return text }
+        if let text = input as? String {
+            if key == "status" { return ResearchCalculation.title(text) }
+            if key == "anomalyStatus" { return ResearchCalculation.anomalyTitle(text) }
+            return text
+        }
         guard let number = input as? NSNumber else { return "Unavailable" }
         if CFGetTypeID(number) == CFBooleanGetTypeID() { return number.boolValue ? "Yes" : "No" }
         let value = number.doubleValue
@@ -445,6 +463,7 @@ struct AlphaRadarReport: Codable, Equatable {
         let sector, source: String?
         let price, changePct: Double
         let baselineCount: Int
+        let anomalyStatus: String?
         let anomalyScore: Double?
         let unusual: Bool
         var id: String { ticker }
@@ -616,7 +635,8 @@ private struct RadarQuoteRow: View {
                 Label("Unusual vs. \(row.baselineCount) recorded moves", systemImage: "waveform.path")
                     .font(.caption)
             } else if row.anomalyScore == nil {
-                Text("Anomaly estimate unavailable").font(.caption).foregroundStyle(.secondary)
+                Text(row.anomalyStatus.map { ResearchCalculation.anomalyTitle($0) } ?? "Anomaly estimate unavailable")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
     }

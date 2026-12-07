@@ -43,6 +43,53 @@ test("stale quotes and short histories produce explicit gaps",async()=>{
   assert.equal((await request("drawdown",{ticker,periods},{load})).result.status,"missing_quotes");
   assert.equal((await request("momentum",{ticker,periods:6},{load})).result.status,"insufficient_history");
 });
+test("market indicators do not label non-finite returns as valid",async()=>{
+  const extreme = [1e-308,1e308,1e308,1e308,1e308,1e308];
+  const snapshots = extreme.map((price,i) => ({date:`2026-02-0${i+1}`,source:"synthetic",
+    quotes:{AAA:{price},BBB:{price:10+i}}}));
+  const load=()=>({portfolio,prices:{snapshots}});
+  const twoSessions=()=>({portfolio,prices:{snapshots:snapshots.slice(0,2)}});
+
+  for (const [tool,input] of [
+    ["momentum",{ticker:"AAA",periods:5}],
+    ["relative-strength",{ticker:"AAA",benchmark:"BBB",periods:5}],
+    ["correlation",{ticker:"AAA",benchmark:"BBB",periods:5}]
+  ]) {
+    const result=(await request(tool,input,{load})).result;
+    assert.equal(result.status,"numeric_out_of_range",tool);
+    assert.doesNotMatch(JSON.stringify(result),/"(?:changePct|benchmarkPct|excessPercentagePoints|correlation)":null/);
+  }
+
+  const movers=(await request("movers",{},{load:twoSessions})).result;
+  assert.equal(movers.status,"partial_numeric_coverage");
+  assert.equal(movers.invalidMoves,1);
+  assert.equal(movers.paired,1);
+  const breadth=(await request("breadth",{},{load:twoSessions})).result;
+  assert.equal(breadth.status,"partial_numeric_coverage");
+  assert.equal(breadth.invalidMoves,1);
+
+  const largeFinite = [1e-100,1e100,1e-100,1e100,1e-100,1e100];
+  const largeSnapshots = largeFinite.map((price,i) => ({date:`2026-03-0${i+1}`,source:"synthetic",
+    quotes:{AAA:{price},BBB:{price}}}));
+  const largeLoad=()=>({portfolio,prices:{snapshots:largeSnapshots}});
+  const largeCorrelation=(await request("correlation",{ticker:"AAA",benchmark:"BBB",periods:5},{load:largeLoad})).result;
+  assert.equal(largeCorrelation.status,"ok");
+  assert.ok(Math.abs(largeCorrelation.correlation-1)<1e-12);
+
+  const inverseSnapshots = largeFinite.map((price,i) => ({date:`2026-04-0${i+1}`,source:"synthetic",
+    quotes:{AAA:{price},BBB:{price:largeFinite.at(i % 2 === 0 ? 1 : 0)}}}));
+  const inverseLoad=()=>({portfolio,prices:{snapshots:inverseSnapshots}});
+  const inverseCorrelation=(await request("correlation",{ticker:"AAA",benchmark:"BBB",periods:5},{load:inverseLoad})).result;
+  assert.equal(inverseCorrelation.status,"ok");
+  assert.ok(Math.abs(inverseCorrelation.correlation+1)<1e-12);
+
+  const constantSnapshots = Array.from({length:6},(_,i) => ({date:`2026-05-0${i+1}`,source:"synthetic",
+    quotes:{AAA:{price:25},BBB:{price:10+i}}}));
+  const constantLoad=()=>({portfolio,prices:{snapshots:constantSnapshots}});
+  const constantCorrelation=(await request("correlation",{ticker:"AAA",benchmark:"BBB",periods:5},{load:constantLoad})).result;
+  assert.equal(constantCorrelation.status,"constant_series");
+  assert.equal(constantCorrelation.correlation,null);
+});
 test("same-date revisions preserve symbols and resolve overlapping prices by instant",async()=>{
   const snapshots=[...prices.snapshots,{date:"2026-01-06",source:"revision",asOf:"2026-01-06T21:30:00+03:00",quotes:{AAA:{price:15}}}];
   const load=()=>({portfolio,prices:{snapshots}});

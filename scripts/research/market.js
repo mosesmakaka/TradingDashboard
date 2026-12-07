@@ -1,29 +1,37 @@
 "use strict";
 
-const percent = (end, start) => (end / start - 1) * 100;
+const percent = (end, start) => {
+  const changePct = (end / start - 1) * 100;
+  return Number.isFinite(changePct) ? changePct : null;
+};
 const { observedSessions: sessions } = require("../../public/js/market-history.js");
 
 function changes(days) {
   const last = days.at(-1)?.quotes || new Map();
   const prior = days.at(-2)?.quotes || new Map();
   const rows = [];
+  let invalidMoves = 0;
   for (const [ticker, quote] of last) {
     const previous = prior.get(ticker);
-    if (previous) rows.push({ticker, price: quote.price, changePct: percent(quote.price, previous.price)});
+    if (!previous) continue;
+    const changePct = percent(quote.price, previous.price);
+    if (changePct === null) { invalidMoves++; continue; }
+    rows.push({ticker, price: quote.price, changePct});
   }
   rows.sort((a,b) => b.changePct - a.changePct || a.ticker.localeCompare(b.ticker));
-  return {rows, observedSymbols: new Set([...last.keys(), ...prior.keys()]).size, previousDate: days.at(-2)?.date ?? null};
+  return {rows, invalidMoves, observedSymbols: new Set([...last.keys(), ...prior.keys()]).size, previousDate: days.at(-2)?.date ?? null};
 }
 
 function analyze(tool, days, input) {
   if (tool === "breadth" || tool === "movers") {
-    const {rows, observedSymbols, previousDate} = changes(days);
-    const coverage = {previousDate, paired: rows.length, observedSymbols};
-    if (tool === "movers") return {...coverage, rows};
+    const {rows, invalidMoves, observedSymbols, previousDate} = changes(days);
+    const coverage = {previousDate, paired: rows.length, observedSymbols, invalidMoves};
+    const status = invalidMoves ? {status: "partial_numeric_coverage"} : {};
+    if (tool === "movers") return {...coverage, ...status, rows};
     const advances = rows.filter(row => row.changePct > 0).length;
     const declines = rows.filter(row => row.changePct < 0).length;
     return {...coverage, advances, declines, unchanged: rows.length - advances - declines,
-      advancingPct: rows.length ? 100 * advances / rows.length : null};
+      advancingPct: rows.length ? 100 * advances / rows.length : null, ...status};
   }
   const window = days.slice(-(input.periods + 1));
   const series = symbol => window.map(day => day.quotes.get(symbol)?.price ?? null);
@@ -36,25 +44,41 @@ function analyze(tool, days, input) {
     const b = series(input.benchmark);
     const pairs = [];
     for (let i = 1; i < a.length; i++) {
-      if ([a[i-1], a[i], b[i-1], b[i]].every(v => v !== null)) pairs.push([a[i]/a[i-1]-1, b[i]/b[i-1]-1]);
+      if (![a[i-1], a[i], b[i-1], b[i]].every(v => v !== null)) continue;
+      const x = percent(a[i], a[i-1]);
+      const y = percent(b[i], b[i-1]);
+      if (x === null || y === null) return {...coverage, status: "numeric_out_of_range", pairs: pairs.length};
+      pairs.push([x, y]);
     }
     if (pairs.length < 5) return {...coverage, status: "insufficient_pairs", pairs: pairs.length};
-    const mean = i => pairs.reduce((sum, pair) => sum + pair[i], 0)/pairs.length;
+    const xScale = Math.max(...pairs.map(pair => Math.abs(pair[0])));
+    const yScale = Math.max(...pairs.map(pair => Math.abs(pair[1])));
+    if (!xScale || !yScale) return {...coverage, status: "constant_series", pairs: pairs.length, correlation: null};
+    const scaled = pairs.map(([x, y]) => [x / xScale, y / yScale]);
+    const mean = i => scaled.reduce((sum, pair) => sum + pair[i], 0)/scaled.length;
     const mx = mean(0), my = mean(1);
     let cross = 0, xx = 0, yy = 0;
-    for (const [x,y] of pairs) { cross += (x-mx)*(y-my); xx += (x-mx)**2; yy += (y-my)**2; }
+    for (const [x,y] of scaled) { cross += (x-mx)*(y-my); xx += (x-mx)**2; yy += (y-my)**2; }
     const scale = Math.sqrt(xx*yy);
-    return {...coverage, status: scale ? "ok" : "constant_series", pairs: pairs.length,
-      correlation: scale ? Math.min(1, Math.max(-1, cross/scale)) : null};
+    if (!scale) return {...coverage, status: "constant_series", pairs: pairs.length, correlation: null};
+    const correlation = cross / scale;
+    return Number.isFinite(correlation)
+      ? {...coverage, status: "ok", pairs: pairs.length, correlation: Math.min(1, Math.max(-1, correlation))}
+      : {...coverage, status: "numeric_out_of_range", pairs: pairs.length};
   }
   if (a.includes(null)) return {...coverage, status: "missing_quotes"};
   const end = a.at(-1), changePct = percent(end,a[0]);
-  if (tool === "momentum") return {...coverage, status:"ok", startPrice:a[0], endPrice:end, changePct};
+  if (tool === "momentum") return changePct === null
+    ? {...coverage, status:"numeric_out_of_range"}
+    : {...coverage, status:"ok", startPrice:a[0], endPrice:end, changePct};
   if (tool === "relative-strength") {
     const b = series(input.benchmark);
     if (b.includes(null)) return {...coverage, status:"missing_benchmark"};
     const benchmarkPct = percent(b.at(-1),b[0]);
-    return {...coverage, status:"ok", changePct, benchmarkPct, excessPercentagePoints:changePct-benchmarkPct};
+    const excessPercentagePoints = changePct === null || benchmarkPct === null ? null : changePct - benchmarkPct;
+    return !Number.isFinite(excessPercentagePoints)
+      ? {...coverage, status:"numeric_out_of_range"}
+      : {...coverage, status:"ok", changePct, benchmarkPct, excessPercentagePoints};
   }
   if (tool === "breakout") {
     const prior = a.slice(0,-1), high = Math.max(...prior), low = Math.min(...prior);

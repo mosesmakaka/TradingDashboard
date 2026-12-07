@@ -4,7 +4,7 @@
 
 The tracked `test/` tree contains 36 paths: 30 `*.test.*` files, three JSON fixtures and three mocks. The repository has one Playwright spec in `e2e/`. The package scripts expose `npm test` (`node --test`) and `npm run test:browser`; CI runs the Node suite on Node 22 and 24 and runs browser coverage on Node 24. CI installs Chromium and WebKit for that browser job and runs `npm audit --audit-level=moderate` before build and tests.
 
-The latest recorded full Node run in this investigation loaded 210 cases. The observed run with a partially installed dependency tree passed 205 and had five local-server tests fail at `listen(127.0.0.1)` with `EPERM`; those tests did not reach their assertions. A prior baseline run loaded 192 cases because three files could not load without `@simplewebauthn/server`. Historical 210/210 success is documented elsewhere but was not reproduced against this exact checkout/runtime. No coverage percentage or branch report is configured in the inspected package scripts or CI workflow.
+An earlier full Node run in this investigation loaded 210 cases. With a partially installed dependency tree, 205 passed and five local-server tests stopped at `listen(127.0.0.1)` with `EPERM`. A later current-worktree run, after local loopback permission was granted, passed 231/231; the latest run after the scenario horizon guard passed 232/232. The earlier failure remains useful as an environment-specific attempt, not the latest suite status. A prior baseline run loaded 192 cases because three files could not load without `@simplewebauthn/server`. Historical 210/210 success is documented elsewhere but was not reproduced against this exact checkout/runtime. No coverage percentage or branch report is configured in the inspected package scripts or CI workflow.
 
 ## What has meaningful test evidence
 
@@ -19,10 +19,16 @@ The latest recorded full Node run in this investigation loaded 210 cases. The ob
 - The Playwright flow stubs `/api/health`, tenant data, insights and refresh. It does not sign in, exercise real Node/Worker API persistence, connect to a quote provider, test offline behavior against a running deployed service, or validate the complete application workflow.
 - `integration-smoke.test.js` is explicitly a synthetic contract simulation. It creates its own display object and mock pipeline; its source-string assertions establish that selected labels/guards exist in files, not that the actual iOS UI, VoiceOver, upload screen or billing configuration behaves that way. Its comments correctly state that the upload UI is not built and VoiceOver was not run.
 - Some UI tests (`ux.test.js`) assert literal markup/source fragments. Such checks can detect intentional contract removal but can also pass when a control is disconnected or fail after harmless refactoring; they do not replace interaction/accessibility testing.
-- Tests for Node HTTP handlers depend on loopback `listen`. The current environment blocked five such tests before assertions, leaving the full Node session/account route evidence incomplete for this run. Worker Request-based route tests do not cover the Node file-backed adapter.
+- Tests for Node HTTP handlers depend on loopback `listen`. An earlier environment blocked six current-worktree tests before assertions; after loopback permission was granted, the full current-worktree suite passed, including those HTTP cases. Worker Request-based route tests remain distinct from testing deployed bindings.
 - Existing privacy/isolation mocks and fixture contracts do not prove a deployed R2/vector provider’s IAM policy, retention, tenant filters or encryption key lifecycle. No live service was queried.
 - No checked-in iOS XCTest target or CI Xcode build/test job was identified in the reviewed project/workflow. Swift helper source checks and JavaScriptCore adapter tests cannot establish a full iOS build, lifecycle, signing, widget or accessibility result.
 - No generated line/branch coverage, mutation testing, fuzzing, property-based suite, provider contract test against a controlled sandbox, or browser accessibility-tree scan is evidenced by the inspected scripts.
+
+## Current-worktree rerun (2026-12-07)
+
+After requesting turn-scoped local network permission for loopback HTTP integration cases, bundled Node 24 `node --test` first passed **231/231**; after adding the zero-horizon scenario regression, it passed **232/232** with zero failures, skips or cancellations. The current count is three higher than the earlier 229-test attempt. This confirms those Node server, document/M-Pesa integration assertions and scenario boundary checks in this local worktree; it does not replace clean lockfile installation, current browser/native build, device or deployed-service evidence.
+
+The latest browser retry ran the five checked-in Playwright cases with one worker. All failed before app assertions because Chromium could not register a macOS Mach rendezvous port and Mobile WebKit aborted during startup. Four Chromium viewport passes from an earlier run remain historical evidence. This does not establish a product rendering regression.
 
 ## Assessment
 

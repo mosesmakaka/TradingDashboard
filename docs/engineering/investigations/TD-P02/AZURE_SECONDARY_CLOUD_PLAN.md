@@ -32,6 +32,12 @@ Sources checked 2026-12-03:
 
 All quotas, product names, eligibility, regions and plan rates can change. They must be rechecked before choosing an implementation. The subscription's actual offer, balance, expiry, region and limits have not been inspected.
 
+## Public-research data-rights gate (rechecked 2026-12-07)
+
+“Free” is not an eligibility or redistribution guarantee for the selected public-research pilot. Mansa API's [current terms](https://mansaapi.com/terms) and [licensing page](https://mansaapi.com/licensing) allow free-tier display only with visible attribution and up to 24 hours of cache, but exclude use by or for financial/investment firms and investor-facing financial data/research/analytics products. The licensing page says those products require at least its Platform / AI licence. Its terms also prohibit spreading one organisation's use across keys to remain on a lower tier. Therefore, do not treat a Mansa Free key as cleared for FIOS, and do not use separate Worker caches or keys to work around provider quota/licence limits. Obtain written Mansa classification or select a source with terms that clearly permit the intended product.
+
+The configured RapidAPI NSE listing advertises financial dashboard and portfolio use cases, but its [marketplace terms](https://rapidapi.com/page/terms) put API-specific rights between the listing provider and consumer and assign the provider responsibility for its listed terms and related claims. The Nairobi Securities Exchange's [licensed-vendors page](https://www.nse.co.ke/dataservices/nse-licensed-information-vendors/) says a distribution licence is required for any entity passing NSE data to clients, including via applications or websites; its [delayed-data page](https://www.nse.co.ke/dataservices/delayed-data/) also requires licensing for derivative products and redistribution. The RapidAPI listing and Basic quota do not establish this permission or confirm the listing/provider's chain of rights. Stage 2 may run data sources concurrently only after each source's product use, attribution, freshness, caching and downstream rights are verified in writing for FIOS; otherwise select sources with explicit reuse permission or limit the experiment to non-external synthetic/public inputs whose terms allow the intended use. No provider entitlement or live request was checked.
+
 ## Staged roadmap
 
 | Stage | Work | Default data and operating rule | Gate |

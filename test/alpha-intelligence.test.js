@@ -26,6 +26,48 @@ test("radar measures a held-out move and leaves flat or stale evidence explicit"
     assert.ok(move.anomalyScore>13 && move.anomalyScore<14);
     assert.equal(move.unusual,true);
     assert.equal(flat.anomalyScore,null);
+    assert.equal(flat.anomalyStatus,"constant_baseline");
+});
+
+test("radar median retains finite large baseline moves", () => {
+    const low=1e-308;
+    const prices=[low];
+    for (const [first,second] of [[1.2e306,1.35e306],[1.4e306,1.5e306],[1.55e306,1.6e306]]) {
+        const middle=low*first;
+        prices.push(middle,middle*second,low);
+    }
+    prices.push(low*1.7e306,low,low,low);
+    const snapshots=prices.map((price,index)=>({date:`2026-06-${String(index+1).padStart(2,"0")}`,
+        source:"synthetic",quotes:{AAA:{price}}}));
+    const report=radar(snapshots,{});
+    const row=report.rows.find(item=>item.ticker==="AAA");
+    assert.equal(row.baselineCount,12);
+    assert.ok(Number.isFinite(row.anomalyScore));
+});
+
+test("radar exposes an unrepresentable standardized score instead of a negative signal", () => {
+    const prices=Array.from({length:22},(_,i)=>i===21?1e306:(i%2===0?1:1+Number.EPSILON));
+    const snapshots=prices.map((price,i)=>{
+        const date=`2026-01-${String(i+1).padStart(2,"0")}`;
+        return {date,asOf:`${date}T10:00:00+03:00`,source:"synthetic",quotes:{AAA:{price}}};
+    });
+    const result=radar(snapshots);
+    const row=result.rows[0];
+    assert.equal(result.status,"available");
+    assert.equal(row.baselineCount,20);
+    assert.equal(row.anomalyStatus,"numeric_out_of_range");
+    assert.equal(row.anomalyScore,null);
+    assert.equal(row.unusual,false);
+});
+
+test("radar identifies insufficient history and missing source for an unavailable score", () => {
+    const short=radar(prices.snapshots.slice(0,10),prices.stocks).rows.find(row=>row.ticker==="AAA");
+    assert.equal(short.baselineCount,8);
+    assert.equal(short.anomalyStatus,"insufficient_baseline");
+
+    const noSource=radar(prices.snapshots.map(snapshot=>({...snapshot,source:undefined})),prices.stocks)
+        .rows.find(row=>row.ticker==="AAA");
+    assert.equal(noSource.anomalyStatus,"missing_source");
 });
 
 test("screen applies typed intersecting filters and preserves quoted sectors", () => {
