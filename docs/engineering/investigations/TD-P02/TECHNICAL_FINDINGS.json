@@ -383,7 +383,7 @@
       "operational": null,
       "user": "A user who enables Hide values may still expose saved amounts when opening financial details."
     },
-    "verification_status": "Source navigation and render paths checked. Device display and spoken output remain unverified.",
+    "verification_status": "Original finding is verified static at source_commit dc58a8582c053c630cd1f79a3b29b7f8d640e71c. Current-worktree source mitigation applies financialPrivacyMasked to portfolio history, Waterfall, Risk, performance and journal values; it hides portfolio-history and Waterfall chart data and replaces Risk impact accessibility labels while privacy mode is active. Public instrument price histories remain visible. Journal edit actions and form fields are unavailable while privacy mode is active. Dates, tickers, journal types, identifiers, missing-quote ticker lists and shock percentages remain visible. The four modified Swift files pass swiftc -frontend -parse. Current Xcode type-check/build, device display and spoken output remain unverified.",
     "recommended_mission": "Scoped native privacy and accessibility follow-up",
     "limitations": [
       "Account access and data storage were outside this finding.",
@@ -588,7 +588,7 @@
       "operational": "A transient network outage can leave the connected account unavailable until the user finds another way to restart or recover it.",
       "user": "The welcome screen's refresh action gives no visible result after the initial error alert, and the separate account reload control cannot be opened from this state."
     },
-    "verification_status": "Confirmed by tracing the account restore, dashboard conditional rendering, welcome action and refresh-status presentation in source.",
+    "verification_status": "Original finding is verified static at source_commit dc58a8582c053c630cd1f79a3b29b7f8d640e71c. Current-worktree welcome UI displays AccountConnection.refreshStatus, prevents duplicate refresh taps while refreshing, and exposes the Account sheet so the user can reload saved data, retry quote refresh, sign out or use passkey management. This is source-level mitigation only; Xcode build, network retry behavior and device accessibility remain unverified.",
     "recommended_mission": "Scoped iPhone account recovery and offline-state usability correction",
     "limitations": [
       "No device or simulated-network interaction was performed.",

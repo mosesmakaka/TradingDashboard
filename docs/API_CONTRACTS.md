@@ -17,7 +17,7 @@ AccountConnection expects a successful JSON response from the requested host and
 | GET /api/v1/briefings | DocumentDesk renders curated portfolio/watchlist/today feeds with freshness states. |
 | GET /api/v1/comparisons | DocumentDesk compares only facts with matching units, denominators and evidence state. |
 
-`/api/v1/private/documents` requires an authenticated session, explicit upload consent and client-encrypted bytes. Production writes return `503` until durable encrypted-byte and account-metadata storage are configured; process-local memory is not treated as successful persistence.
+`/api/v1/private/documents` requires an authenticated session. Only `POST` uploads require `consent: true` and client-encrypted bytes; list, detail and delete operations use session ownership and do not accept those upload fields. Node disables this route in production with `503`; Worker writes use D1 plus configured durable encrypted-byte storage and return `503` when storage is unavailable or memory-only. Local handler behavior does not verify deployed configuration.
 
 Additional schemas and limits are in [historical accounting](performance-ledger.md), [research](trader-research-api.md) and [order monitoring](order-monitor.md). The checkout contains fallback-host logic. Mirror deployment, authorization boundaries and session behavior need verification before relying on it.
 

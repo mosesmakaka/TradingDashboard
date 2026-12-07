@@ -33,7 +33,7 @@ The app source tree contains 47 Swift files, while the app target source phase i
 
 Sampled native views use SwiftUI controls, semantic labels, Dynamic Type adaptations, reduced-motion handling, privacy masking, scene-phase behavior and accessibility hints. The project includes `PrivacyInfo.xcprivacy`, entitlements, Keychain/session code, app-group widget snapshots, live-activity/order-monitor code and local export services. These source signals do not establish device behavior. A current Xcode app build, physical installation, VoiceOver/Dynamic Type/Reduce Motion acceptance, notification permission handling and app-group widget verification remain unperformed.
 
-The [accessibility review](ACCESSIBILITY_AND_PRIVACY_REVIEW.md) records F-13, which identifies reachable financial detail screens with no source-level mask for the root “Hide values” preference.
+The [accessibility review](ACCESSIBILITY_AND_PRIVACY_REVIEW.md) records F-13 at the investigated source revision. Current-worktree edits now mask the reviewed native account financial values while “Hide values” is active; current Xcode build, device display and spoken behavior remain unverified.
 
 ## Assessment
 

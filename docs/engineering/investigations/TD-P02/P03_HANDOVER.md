@@ -1,5 +1,9 @@
 # TD-P03 Handover — Architectural Forensic Analysis
-**P02 status at handover checkpoint:** Partial; continue P02 before treating this as a final handoff. This record captures questions already visible from the first source pass and does not propose a replacement architecture.
+**P02 status at this handover:** Partially complete. The 44-item overview is 44/44 reviewed and all 46 detailed criteria have outcomes recorded at bounded scopes. The synthesis and this checkpoint handover exist. Known wrapper-generated browser/native requests have been enumerated, while detailed response contracts/branches, callers outside the searched patterns/configuration and broader Swift/browser source coverage remain under investigation. Product release and operational verification are also incomplete. This document transfers principal architecture questions to P03; it does not propose a replacement architecture.
+
+## Acceptance and evidence boundary
+
+The [44-item P02 review](INVESTIGATION_PROGRESS.md) is fully reviewed and the [46-item detailed checklist](ACCEPTANCE_CHECKLIST.md) is structurally complete with 46 recorded outcomes. Those outcomes include source-only inventories, selected synthetic checks and environment-limited attempts. They do not establish current deployment behavior, live data rights, billing/configuration, market-prediction performance, physical-device behavior or release readiness. P03 should use the bounded evidence in the handover and preserve these uncertainties as explicit dependencies.
 
 ## Founder direction for multi-provider work
 
@@ -29,7 +33,9 @@ See [System Architecture](SYSTEM_ARCHITECTURE.md), [Feature Reality Matrix](FEAT
 
 - **F-12, quote change normalization.** Shared accounting produced matching position values in the synthetic check. The iOS adapter and web calculate market-move coverage differently for percentage-only quotes. Link this to A-02. [Financial audit](FINANCIAL_AND_MARKET_AUDIT.md)
 
-- **F-13, iOS masking scope.** Portfolio history, connected performance and the historical journal render financial details without the shared mask. Include the preference’s coverage in the native UI contract review. [Accessibility and privacy review](ACCESSIBILITY_AND_PRIVACY_REVIEW.md)
+- **F-13, iOS masking scope.** The original audited snapshot displayed portfolio history, connected performance and journal values without the shared mask. The current worktree adds source-level masking across those views; five affected Swift files parse, but Xcode build, physical-device, app-switcher and VoiceOver acceptance remain unverified. Include the mitigation and residual runtime checks in the native UI contract review. [Accessibility and privacy review](ACCESSIBILITY_AND_PRIVACY_REVIEW.md)
+
+- **F-20, account restoration and recovery.** The current-worktree welcome screen surfaces refresh status, prevents duplicate retries while refreshing and exposes Account recovery controls when the portfolio is unavailable. Runtime/network and spoken-status acceptance remain open. [Accessibility and privacy review](ACCESSIBILITY_AND_PRIVACY_REVIEW.md)
 
 - **F-14, research answer citations.** The enhanced answer can append a counterpoint without its cited material. Include output attribution in A-06 alongside privacy and model activation boundaries. [AI and behavioural audit](AI_AND_BEHAVIOURAL_AUDIT.md)
 
@@ -43,7 +49,7 @@ See [System Architecture](SYSTEM_ARCHITECTURE.md), [Feature Reality Matrix](FEAT
 | A-02 | Which shared financial contracts are canonical across Swift, browser and ledger? | Call graph, unit/date schema, differential calculations | Inconsistent portfolio and return values | P03 + financial methodology mission |
 | A-03 | What are the exact private/public data trust boundaries across both Workers? | DB schemas, route auth, data classifications, deployment metadata | Privacy or tenant integrity exposure | P03 security/privacy review |
 | A-04 | Are Central Intelligence schedules, D1 and public endpoints operated as configured? | Read-only deployment metadata, scheduler history, API status | Stale or unavailable research | P03 operations review |
-| A-05 | Which adapters are production paths versus prototypes or dormant implementations? | Import graph, feature flags, deployment bindings, tests | Unnecessary complexity or false capability claims | P02 closeout then P03 |
+| A-05 | Which adapters are production paths versus prototypes or dormant implementations? | Import graph, feature flags, deployment bindings, tests | Unnecessary complexity or false capability claims | P03 and architecture follow-through |
 | A-06 | Can user-facing AI be enabled without confusing source evidence, model interpretation and advice? | Prompt/context audit, output validation, consent and cost controls | Financial/user trust and privacy concerns | P03 before activation |
 
 ## Do not infer

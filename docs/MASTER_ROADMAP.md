@@ -63,10 +63,10 @@ This is the founder's initial 60-mission programme, adapted from TD-P01. It is a
 ## Phase 8 — Artificial intelligence
 
 - **P36** Artificial Intelligence Architecture.
-- **P37** Specialised Analytical Agents.
+- **P37** Specialised Analytical Agents (task-specific parallel teams, evidence synthesis, uncertainty-triggered escalation and adversarial review).
 - **P38** Personal Financial Intelligence Companion.
-- **P39** AI Verification and Explainability.
-- **P40** Adaptive Intelligence and Personalisation.
+- **P39** AI Verification and Explainability (time-aware evaluation, uncertainty and release evidence).
+- **P40** Adaptive Intelligence and Personalisation (model registry, candidate discovery, controlled evaluation, policy-bounded promotion and rollback; explicit account-data authorization and provider lifecycle controls). Establish autonomy levels A0–A5, role-level ablation, freshness/quality/cost baselines and rollback evidence before expanding authority.
 
 ## Phase 9 — Product design and user experience
 
@@ -104,4 +104,4 @@ This is the founder's initial 60-mission programme, adapted from TD-P01. It is a
 
 The sequence is provisional. Record rationale for changes. Assess prerequisites and operational risk before beginning a mission. A feature moves from proposed to verified only with implementation evidence and appropriate checks. Production readiness requires its own evidence and authorization. Distribution, paid services and other approval-gated actions are not implied by this roadmap.
 
-P01 is the active foundational mission. P02 is the next planned investigation. Their current status is maintained in `docs/agent/CURRENT_STATE.md` and `docs/agent/NEXT_MISSION.md`.
+P01 governance is implemented and its 15 criteria are reviewed, with current release verification incomplete. P02 remains partially complete: 44/44 overview items are reviewed and 46/46 detailed outcomes are recorded at bounded scopes; known browser/iOS wrapper routes are enumerated, while detailed API schemas/branches, callers outside searched patterns/configuration, broader Swift/browser source review and release/deployment evidence remain open. P03 and P04 have separate open acceptance reviews. P05's founding blueprint remains a strategic workstream and does not authorize implementation, release or spending. Current statuses are maintained in `docs/agent/CURRENT_STATE.md` and `docs/agent/NEXT_MISSION.md`.

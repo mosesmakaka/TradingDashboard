@@ -1,6 +1,6 @@
 # TD-P04 Competitive Research Acceptance
 
-**PARTIALLY COMPLETE.** P01 is 15/15 reviewed with baseline verification incomplete. P02 remains 44/44 in the overview and 33/46 in detailed acceptance. P03 remains 1/41 reviewed, 28 partial and 12 pending. P04 can proceed with external research while internal feasibility remains provisional. [P01 scorecard](../../../agent/TD-P01_PROGRESS.md) · [P02 feature reality matrix](../TD-P02/FEATURE_REALITY_MATRIX.md) · [P03 acceptance](../TD-P03/ACCEPTANCE_REVIEW.md)
+**PARTIALLY COMPLETE.** P01 is 15/15 reviewed with release verification incomplete. P02 has 44/44 overview items reviewed and 46/46 detailed outcomes recorded at bounded scopes; detailed API schemas/branches, broader Swift/browser source coverage and release evidence remain open. P03 remains 1/41 reviewed, 28 partial and 12 pending. P04 can proceed with external research while internal feasibility remains provisional. [P01 scorecard](../../../agent/TD-P01_PROGRESS.md) · [P02 feature reality matrix](../TD-P02/FEATURE_REALITY_MATRIX.md) · [P03 acceptance](../TD-P03/ACCEPTANCE_REVIEW.md)
 
 ## Opening research scope and method
 

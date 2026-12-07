@@ -35,4 +35,4 @@ The reviewed sources yielded no integrated measurement of trade-plan adherence, 
 - The optional Groq/Together/OpenRouter adapter is not connected to a checked active route. Its source enforces public-evidence fields, redaction and request/response bounds, but these controls do not establish that the providers are currently free, terms-compatible or deployed.
 - No prompt, response, or portfolio evidence retention policy was established from source. Logs are not proof of provider-side retention. No model was invoked; actual settings, terms, retention, cost and answer quality remain unverified.
 
-The source assessment is broader, but criterion 24 remains partial until the active configuration, processing terms/retention, response quality and deployed privacy controls are established.
+Criterion 24 is recorded for AI-functionality classification at checked-source/configuration scope. Operational readiness remains unresolved: deployed bindings/flags, provider terms and retention, cost, response quality, evidentiary citation support and privacy controls were not verified.
