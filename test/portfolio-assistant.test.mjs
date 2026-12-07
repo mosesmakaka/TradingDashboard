@@ -189,3 +189,69 @@ test("Worker POST /api/insights rejects cross-origin requests before feature or 
   assert.deepEqual(await response.json(), { error: "Request origin not allowed." });
   assert.equal(aiInvoked, false);
 });
+
+test("Worker POST /api/insights returns unavailable before parsing when AI is disabled", async () => {
+  const { default: worker } = await import("../worker.mjs");
+  const token = "portfolio-assistant-disabled-ai-session";
+  const userId = "disabled-ai-test-user";
+  const sessionHash = createHash("sha256").update(token).digest("hex");
+  const sql = {
+    session: "SELECT user_id, credential_id, expires_at FROM sessions WHERE token_hash = ? AND EXISTS (SELECT 1 FROM credentials c JOIN users u ON u.id=c.user_id WHERE u.status='active' AND c.id=sessions.credential_id AND c.user_id=sessions.user_id)",
+    keys: "SELECT key FROM user_dashboard_data WHERE user_id = ?",
+    flag: "SELECT value FROM app_meta WHERE key = ?"
+  };
+  const allowedQueries = new Set(Object.values(sql));
+  const DB = {
+    prepare(query) {
+      assert.ok(allowedQueries.has(query), `Unexpected D1 query before disabled-AI response: ${query}`);
+      let values = [];
+      const statement = {
+        bind(...boundValues) { values = boundValues; return statement; },
+        async first() {
+          if (query === sql.session) {
+            assert.deepEqual(values, [sessionHash]);
+            return {
+              user_id: userId,
+              credential_id: "disabled-ai-test-key",
+              expires_at: Date.now() + 60_000
+            };
+          }
+          if (query === sql.flag) {
+            assert.deepEqual(values, ["workers_ai_free_plan"]);
+            return { value: "disabled" };
+          }
+          assert.fail(`Unexpected D1 first(): ${query}`);
+        },
+        async all() {
+          assert.equal(query, sql.keys);
+          assert.deepEqual(values, [userId]);
+          return { results: [{ key: "portfolio" }, { key: "prices" }] };
+        },
+        async run() {
+          assert.fail(`Unexpected D1 write: ${query}`);
+        }
+      };
+      return statement;
+    }
+  };
+  let aiInvoked = false;
+  const AI = {
+    async run() {
+      aiInvoked = true;
+      return { response: "Must not run." };
+    }
+  };
+  const response = await worker.fetch(new Request("https://portfolio.example/api/insights", {
+    method: "POST",
+    headers: {
+      cookie: "__Host-admin_session=" + token,
+      origin: "https://portfolio.example",
+      "content-type": "application/json"
+    },
+    body: "{"
+  }), { DB, AI });
+
+  assert.equal(response.status, 503);
+  assert.deepEqual(await response.json(), { error: "Workers AI is unavailable." });
+  assert.equal(aiInvoked, false);
+});
