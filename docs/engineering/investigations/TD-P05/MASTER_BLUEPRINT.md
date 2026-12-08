@@ -96,7 +96,7 @@ These records make the research path operationally reviewable; they do not estab
 
 ## Dependency and handover policy
 
-P06 is the next implementation mission. P05 defines requirements and work packages. The P06 admission package must identify the baseline and intended change, preserve existing behavior and financial semantics, and include verification and rollback criteria. P02–P04 gaps become explicit dependencies or excluded scope, rather than assumed complete. Resolve release-blocking financial and security issues as prerequisites to affected work. Subsequent implementation ordering follows the supplied dependency structure, with security/privacy and backend constraints informing domain work before broad distribution. The full P06–P60 dependency matrix and P06 handover remain open.
+P06 is the next architecture investigation mission. P05 defines requirements and work packages. The [P06 handover](P06_ARCHITECTURE_RECONSTRUCTION_HANDOVER.md) identifies admission scope, inherited evidence, unresolved dependencies and preservation constraints; the full P06–P60 dependency matrix remains open. P02–P04 gaps become explicit dependencies or excluded scope, rather than assumed complete. Resolve release-blocking financial and security issues as prerequisites to affected implementation. Subsequent work follows the supplied dependency structure, with security/privacy and backend constraints informing domain work before broad distribution. This handover does not close P05, authorize production changes or start P06.
 
 ## FIOS release assessment
 
