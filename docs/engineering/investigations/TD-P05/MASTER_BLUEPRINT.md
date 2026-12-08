@@ -76,6 +76,14 @@ Measure the loop on four dimensions before expanding autonomy: **evidence** (sou
 
 Use explicit autonomy levels so the product can become more capable without skipping proof: **A0** present verified data and deterministic calculations; **A1** run read-only specialist analysis and evidence synthesis; **A2** discover candidates and run approved offline replays; **A3** conduct isolated non-user-visible shadow evaluation; **A4** enter a limited preapproved canary with automatic rollback; **A5** broaden within the named release authority's already-approved scope after all predeclared gates pass. Advancing a level requires a dated evidence package, independent challenge, budget/privacy/rights checks and rollback readiness. New scope, methods, customer claims, private-account processing or transaction capability returns to explicit review; no AI system can approve its own promotion. Initial implementation remains at the verified capabilities only, not at a target autonomy level inferred from this plan.
 
+### Research execution artifacts
+
+- [FIOS model and algorithm evaluation protocol](FIOS_MODEL_EVALUATION_PROTOCOL.md): proposed task-specific comparison, evidence grounding, time-aware validation, role ablation and promotion evidence. No candidate has passed it.
+- [Kenyan-market pilot preregistration template](KENYAN_PILOT_PREREGISTRATION_TEMPLATE.md): blank experiment registration for point-in-time NSE work. It grants no data-operation, provider, spending or deployment authority.
+- [Free-provider routing research](FIOS_FREE_PROVIDER_ROUTING_RESEARCH.md): dated public-terms review and deny-by-default routing proposal. No new provider was configured or called; the existing optional Workers AI integration remains controlled by the checked disabled flag. Account-specific quota, credits and production quality remain unverified.
+
+These records make the research path operationally reviewable; they do not establish market-prediction skill, customer benefit, a production multi-provider system or release readiness.
+
 ## TDCollective initial operating protocol
 
 - **Codex** owns decomposition, implementation and evidence synthesis. **Antigravity** is the preferred independent technical reviewer where available. **Copilot** owns Git workflow and can provide bounded independent reviews. Capture actual contributors and unresolved dissent. When a reviewer is unavailable, choose an authorised fallback and retain the same evidence standard.
