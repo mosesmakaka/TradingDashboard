@@ -6,6 +6,8 @@
 
 This protocol turns the model-improvement requirements in the [FIOS Master Blueprint](MASTER_BLUEPRINT.md#model-and-algorithm-improvement-loop) into a repeatable experiment. It does not authorize data collection, model training, provider calls, trading, deployment, or release. A candidate is “stronger” only for a named task, market universe, horizon, evidence window, and operating budget; there is no universal best model.
 
+For a Kenyan-market pilot, start from the blank [pilot preregistration template](KENYAN_PILOT_PREREGISTRATION_TEMPLATE.md); registration does not authorize execution or promotion.
+
 ## 1. Separate the questions being evaluated
 
 Register each candidate against one primary question before accessing holdout outcomes:
