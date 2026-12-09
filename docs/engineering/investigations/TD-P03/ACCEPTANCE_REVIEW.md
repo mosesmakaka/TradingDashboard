@@ -47,6 +47,14 @@ Warm refresh still has a database cost. Under a stable valid cache, `captureMark
 
 The candidate breakpoint is whichever budget is exhausted first: provider request quota, D1 work under refresh bursts, or the acceptable quote age. The 30-minute cache limits successful acquisition frequency per store under steady demand, while each account refresh can still repeat D1 and response assembly work. Before choosing shared ingestion, measure calls and provider account limits, rows read and changed, and source timestamp age separately from cache age. Coordination should be evaluated against the current shared module and two runtime bindings.
 
+## Cross-workload capacity envelope
+
+The P02 usage baseline assumes eight Worker-handled requests per daily user session and counts 386 scheduled invocations per day. For U hypothetical daily sessions, that model gives `8U + 386` Worker invocations/day. This is an assumption-driven scenario, not an observed traffic forecast; retries, inactive sessions, task routes and provider failures are outside that coefficient. See [P02 resource and cost baseline](../TD-P02/RESOURCE_AND_COST_BASELINE.md).
+
+For W warm calls to `marketData.refresh` against a stable valid cache, the inspected source gives approximately `4W` D1 SELECT statements, `2W` archive upsert attempts and at most `90W` archived rows selected for response assembly. These are statement and row-return counts, not D1 billed-row counts, provider API calls or measured latency. The two Workers' caches remain independent. This is not a full `/api/refresh` request budget: the Worker route also resolves the session and tenant, initializes data, then schedules a post-response archive read and monitor work. Those wrapper and asynchronous operations need separate counts. Separately, the performance-ledger path caps stored ledger entries at 5,000, the updated serialized ledger at 512 KiB, opening/checkpoint holdings maps at 500 symbols and incoming endpoint bodies at 32 KiB. These are explicit input/storage boundaries, not demonstrated throughput limits.
+
+For a selected measurement window, a cap for this warm `marketData.refresh` path can be calculated as `W_limit = min(floor(S/4), floor(A/2), floor(R/90), H)`, where S is the approved SELECT-operation budget, A the archive-upsert-attempt budget, R the permitted archive-row-return budget and H the HTTP-request budget for that same window. These are locally chosen path budgets, not provider limits. Do not treat the result as a `/api/refresh` endpoint-wide cap until session, tenant, archive and monitor operations are included. Do not substitute a provider's D1 rows-read or rows-written quota without measuring the actual SQL scan and write counts. Cold cache misses, per-provider account quotas, retries, different query plans and source observation age remain separate constraints. No numerical cap is established until the deployed plan, actual route mix, query rows and freshness requirement are verified.
+
 ## Public market acquisition alternatives
 
 Scope: provider acquisition and distribution of normalized public quotes. This is a proposed decision for the market slice. The account Worker remains the authority for private data. A design is eligible only if public research jobs cannot read or write private account state, source identity and observation time survive distribution, and consumers can detect stale or missing snapshots. Moving acquisition also requires verified provider permission to redistribute and an operating cost within the founder's approved budget.
@@ -244,8 +252,8 @@ Separate worktree snapshot after `431c3fd` (2026-12-09): 51 tracked files were m
 | 8. | Financial computation placement assessed | Partial | Dashboard and ledger traced; finish quantitative module inventory. |
 | 9. | Computational complexity analysed | Partial | Position, history and ledger bounds mapped; inventory remaining hot paths. |
 | 10. | Performance bottlenecks investigated | Partial | Node benchmark and client-path candidates recorded; browser, iPhone and backend measurements remain open. |
-| 11. | Capacity scenarios established | Partial | Market acquisition and query model recorded; extend to other workloads. |
-| 12. | Scalability breakpoints identified | Partial | Candidate limits modelled; validate with deployed observations. |
+| 11. | Capacity scenarios established | Partial | Refresh and P02 user-request scenarios modeled; extend research, export and offline workloads. |
+| 12. | Scalability breakpoints identified | Partial | Source caps and budget equation recorded; verify deployed budgets, query rows and freshness thresholds. |
 | 13. | Concurrency risks assessed | Partial | Market cache and lease replayed; review concurrent mutations and schedules. |
 | 14. | Consistency requirements established | Partial | Market, account and edition contracts mapped; check conflicting writes live or in controlled fixtures. |
 | 15. | Failure propagation investigated | Partial | Capture and client refresh traced; expand dependency fault coverage. |
