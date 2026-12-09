@@ -122,6 +122,17 @@ Evidence: [main Worker portfolio storage](../../../../worker.mjs), [Node account
 
 These controls reduce specific races but do not establish end-to-end single-writer semantics across the Cloudflare, Node, iPhone personal-ledger and separate public-research stores. Review deployed bindings, process count and schedule overlap, then replay simultaneous portfolio writes, order revisions and market refreshes against the intended topology before claiming production concurrency safety. Evidence: [portfolio compare-and-swap](../../../../worker.mjs), [market cache and lease](../../../../scripts/market-data.js), [order import](../../../../scripts/order-monitor.mjs), [order revision trigger](../../../../migrations/0003_order_monitor.sql) and [Node portfolio file adapter](../../../../server.js).
 
+## Failure propagation paths
+
+| Failure origin | Current source behavior | Architectural consequence or unverified boundary |
+| --- | --- | --- |
+| Main Worker market schedule | When market data is configured, the market cron awaits quote capture, archive merge and then `monitor.monitorTick` without a local catch around capture. A capture exception exits before the monitor tick. | Quote acquisition and order monitoring share one scheduled invocation; deployed retry behavior and skipped-tick recovery are not verified. If market data is unconfigured, this branch is skipped. |
+| Central Intelligence quote/issuer collection | Within a full collection, quote-capture failure is recorded in `lastFullIssues`; the Worker still attempts to read its archive. Archive failure records a separate issue and retains the prior report when available. Issuer-index failure retains prior issuer data. | These are local stage fallbacks, not a guarantee that the whole collection completes: other collection stages have separate failure paths. A partial edition can remain useful, but consumers must inspect per-source status and `lastCompleteFullAt`; collection time alone does not establish complete freshness. |
+| Browser quote refresh | The page replaces in-memory prices only after a successful response. On request failure it shows saved values and the error status; a first data-load failure instead hides the dashboard behind a load error. | Warm-session resilience is better than cold-start resilience. No browser fault-injection or offline recovery measurement was run here. |
+| Private document object/metadata writes | Upload writes to the document storage backend before D1 metadata; deletion removes the stored object before D1 metadata. There is no shared transaction across those stores. | An interrupted operation can leave an orphaned object or metadata pointing to a missing object. This is a source-derived possibility, not a confirmed incident. |
+
+These traces identify distinct fallback policies and partial-failure boundaries; they do not establish user-visible reliability or automatic recovery in production. Controlled fault injection should interrupt each boundary, then verify the retained data, user status, retry safety and recovery path. Evidence: [main Worker schedule](../../../../worker.mjs), [Central Intelligence collection](../../../../central-intelligence/worker.mjs), [browser quote refresh](../../../../public/js/app.js) and [document storage](../../../../scripts/document-storage.js).
+
 ## Financial computation placement and complexity
 
 The browser and iPhone use the shared JavaScript position engine for average cost, holdings valuation and related figures. The iPhone loads it into JavaScriptCore with its native adapter. The performance API uses a separate JavaScript ledger engine behind both Node and Worker handlers. It replays entries, trades and reconciled cash from an opening statement, values holdings in minor units, and requires priced endpoints for its Modified Dietz result. The dashboard can estimate missing prices from last trades. These are distinct calculation contracts, so a displayed dashboard value cannot stand in for the ledger endpoint valuation.
@@ -267,7 +278,7 @@ Separate worktree snapshot after `431c3fd` (2026-12-09): 51 tracked files were m
 | 12. | Scalability breakpoints identified | Partial | Source caps and budget equation recorded; verify deployed budgets, query rows and freshness thresholds. |
 | 13. | Concurrency risks assessed | Partial | Market lease, portfolio CAS and order guard traced; verify deployed schedules and multi-process behavior. |
 | 14. | Consistency requirements established | Partial | Market, account and edition contracts mapped; check conflicting writes live or in controlled fixtures. |
-| 15. | Failure propagation investigated | Partial | Capture and client refresh traced; expand dependency fault coverage. |
+| 15. | Failure propagation investigated | Partial | Collection, browser and document-store paths traced; verify recovery with fault injection. |
 | 16. | Security and privacy boundaries assessed | Partial | Session, public search, document and inference boundaries traced; deployment and lifecycle verification open. |
 | 17. | Storage architecture evaluated | Partial | D1/object ordering and tenant-scope limitations traced; validate deployed storage and recovery. |
 | 18. | API architecture evaluated | Partial | Contract families, dispatcher differences and document search verified in source; runtime parity and versioning remain open. |
