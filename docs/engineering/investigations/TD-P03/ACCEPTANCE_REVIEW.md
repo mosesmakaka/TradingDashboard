@@ -197,7 +197,7 @@ The first compatibility checks should freeze exact method, route selection, auth
 
 ## Committed repository delta since P03 admission
 
-P03 opened from `d398b820921b0be1ac57bb616df94807b8680a03` (`fix: keep iOS account requests on the primary host`, 2026-12-05). The current committed baseline is `7b9eb94` on `codex/td-p02-lifecycle`. The committed delta is 96 files, 5,054 insertions and 251 deletions. This count excludes the current unstaged worktree, which contains additional shared edits and must be reconciled separately.
+P03 opened from `d398b820921b0be1ac57bb616df94807b8680a03` (`fix: keep iOS account requests on the primary host`, 2026-12-05). The delta under review ends at `7b9eb94` on `codex/td-p02-lifecycle`: 96 files, 5,054 insertions and 251 deletions. This reconciliation note was later published as `c1cd650` and is not included in those counts. The counts also exclude the current unstaged worktree, which contains additional shared edits and must be reconciled separately.
 
 | Area | Changed files | Reconciliation |
 | --- | ---: | --- |
@@ -207,7 +207,7 @@ P03 opened from `d398b820921b0be1ac57bb616df94807b8680a03` (`fix: keep iOS accou
 | P05 records | 6 | Added blueprint, model-evaluation and pilot research records, including the release-gate evidence ledger. These are product requirements/evidence records, not authorization to skip earlier missions. |
 | P06 records | 16 | Added handover and architecture-reconstruction documentation after the P05 handover. This is later-mission material and does not close P03 or P04. |
 | Other engineering/product/agent documentation | 11 | Updated instructions, architecture/product records and continuity notes. |
-| Implementation/configuration | 14 | Eight iOS files, three web files, the research-market module, `server.js`, and `AGENTS.md`. Changes include shared quote-change normalization, finite-number and anomaly-status handling, native privacy masking/label adjustments, document-desk fixture injection, and collective-engineering guidance. |
+| Implementation/configuration | 14 | Eight iOS files, three web files, the research-market module, `server.js`, and `AGENTS.md`. Changes include shared quote-change normalization, finite-number and anomaly-status handling, native privacy masking/label adjustments, document-desk fixture injection, and collective-engineering guidance. Three standalone Swift `Services` files receive syntax/message-format corrections; they are outside the app target in the reviewed source map, so these changes do not establish shipped behavior. |
 | Tests | 11 | Added or extended calculation, research, document-desk, issuer, market-refresh, monitor, assistant, and UX tests. Their presence is not a current test run or release proof. |
 
 This is a full committed-path/count reconciliation and an initial behavioral classification, not a semantic review of every documentation paragraph or every test assertion. **Criterion 2 remains partial** until every changed implementation/test path is reviewed against its relevant P03 risks and the current shared unstaged delta is separately inventoried. No current worktree changes were included in the counts above.
