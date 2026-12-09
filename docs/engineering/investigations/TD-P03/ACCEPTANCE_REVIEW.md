@@ -111,6 +111,17 @@ A connected portfolio view can combine inputs from different moments. The two ac
 
 Evidence: [main Worker portfolio storage](../../../../worker.mjs), [Node account adapter](../../../../server.js), [market archive merge](../../../../scripts/market-data.js), [edition writer](../../../../central-intelligence/worker.mjs), [native connection](../../../../ios/ZiidiAssist/Connection.swift), [native personal ledger](../../../../ios/ZiidiAssist/Dashboard.swift), and [P02 tenancy audit](../TD-P02/DATABASE_AND_TENANT_AUDIT.md).
 
+## Concurrency controls and limits
+
+| Concurrent path | Source-level control | Residual risk or limit |
+| --- | --- | --- |
+| Cloudflare account portfolio mutations | `savePortfolio` updates only when the stored JSON still matches the value read by the request; a loser receives HTTP 409. | The compare-and-swap covers the whole portfolio record, so separate concurrent edits can conflict. The caller must reload and reapply its intent; deployed conflict rates and retry behavior are unknown. |
+| Market cache refresh | A process-local in-flight map coalesces matching work, and a 20-second D1 lease coordinates callers sharing one database. The local replay observed one cold provider call for one store and two calls for two stores. | Independent Worker databases do not coordinate. The replay does not establish Cloudflare placement, overlapping cron outcomes, or provider freshness under deployment load. |
+| Broker order imports | The import path batches updates; the D1 trigger rejects non-increasing timestamps, terminal-order rewrites and fill regressions. A racing update that violates the rule returns 409. | Trigger behavior is source/migration evidence only; applied production migration state and conflict recovery are unverified. |
+| Node file-backed ledger writes | The handler reads the current portfolio and uses a temporary file plus atomic rename. Its synchronous read/append/write segment serializes within one Node process. | The helper has no version check or cross-process lock. If multiple processes share one data directory, concurrent stale reads could be followed by last-writer-wins replacement. No such deployment or lost update is established here. |
+
+These controls reduce specific races but do not establish end-to-end single-writer semantics across the Cloudflare, Node, iPhone personal-ledger and separate public-research stores. Review deployed bindings, process count and schedule overlap, then replay simultaneous portfolio writes, order revisions and market refreshes against the intended topology before claiming production concurrency safety. Evidence: [portfolio compare-and-swap](../../../../worker.mjs), [market cache and lease](../../../../scripts/market-data.js), [order import](../../../../scripts/order-monitor.mjs), [order revision trigger](../../../../migrations/0003_order_monitor.sql) and [Node portfolio file adapter](../../../../server.js).
+
 ## Financial computation placement and complexity
 
 The browser and iPhone use the shared JavaScript position engine for average cost, holdings valuation and related figures. The iPhone loads it into JavaScriptCore with its native adapter. The performance API uses a separate JavaScript ledger engine behind both Node and Worker handlers. It replays entries, trades and reconciled cash from an opening statement, values holdings in minor units, and requires priced endpoints for its Modified Dietz result. The dashboard can estimate missing prices from last trades. These are distinct calculation contracts, so a displayed dashboard value cannot stand in for the ledger endpoint valuation.
@@ -254,7 +265,7 @@ Separate worktree snapshot after `431c3fd` (2026-12-09): 51 tracked files were m
 | 10. | Performance bottlenecks investigated | Partial | Node benchmark and client-path candidates recorded; browser, iPhone and backend measurements remain open. |
 | 11. | Capacity scenarios established | Partial | Refresh and P02 user-request scenarios modeled; extend research, export and offline workloads. |
 | 12. | Scalability breakpoints identified | Partial | Source caps and budget equation recorded; verify deployed budgets, query rows and freshness thresholds. |
-| 13. | Concurrency risks assessed | Partial | Market cache and lease replayed; review concurrent mutations and schedules. |
+| 13. | Concurrency risks assessed | Partial | Market lease, portfolio CAS and order guard traced; verify deployed schedules and multi-process behavior. |
 | 14. | Consistency requirements established | Partial | Market, account and edition contracts mapped; check conflicting writes live or in controlled fixtures. |
 | 15. | Failure propagation investigated | Partial | Capture and client refresh traced; expand dependency fault coverage. |
 | 16. | Security and privacy boundaries assessed | Partial | Session, public search, document and inference boundaries traced; deployment and lifecycle verification open. |
