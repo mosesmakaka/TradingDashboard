@@ -197,7 +197,7 @@ The first compatibility checks should freeze exact method, route selection, auth
 
 ## Committed repository delta since P03 admission
 
-P03 opened from `d398b820921b0be1ac57bb616df94807b8680a03` (`fix: keep iOS account requests on the primary host`, 2026-12-05). The delta under review ends at `7b9eb94` on `codex/td-p02-lifecycle`: 96 files, 5,054 insertions and 251 deletions. This reconciliation note was later published as `c1cd650` and is not included in those counts. The counts also exclude the current unstaged worktree, which contains additional shared edits and must be reconciled separately.
+P03 opened from `d398b820921b0be1ac57bb616df94807b8680a03` (`fix: keep iOS account requests on the primary host`, 2026-12-05). The delta under review ends at `7b9eb94` on `codex/td-p02-lifecycle`: 96 files, 5,054 insertions and 251 deletions. This reconciliation record was published after the measured range and is not included in those counts. The counts also exclude the current unstaged worktree, which contains additional shared edits and must be reconciled separately.
 
 | Area | Changed files | Reconciliation |
 | --- | ---: | --- |
@@ -211,6 +211,8 @@ P03 opened from `d398b820921b0be1ac57bb616df94807b8680a03` (`fix: keep iOS accou
 | Tests | 11 | Added or extended calculation, research, document-desk, issuer, market-refresh, monitor, assistant, and UX tests. Their presence is not a current test run or release proof. |
 
 This is a full committed-path/count reconciliation and an initial behavioral classification, not a semantic review of every documentation paragraph or every test assertion. **Criterion 2 remains partial** until every changed implementation/test path is reviewed against its relevant P03 risks and the current shared unstaged delta is separately inventoried. No current worktree changes were included in the counts above.
+
+Separate worktree snapshot after `431c3fd` (2026-12-09): 51 tracked files were modified, with 1,161 insertions and 210 deletions, and no staged or untracked paths. The path inventory was 24 P02 records, 13 iOS files, four other documentation files, four agent-continuity files, three Central Intelligence files, two scripts, and one P05 record. These are shared/unattributed edits; this path/count snapshot is not semantic reconciliation or authorization to stage them. Recheck status before using these figures after any other agent continues work.
 
 ## Acceptance ledger
 
