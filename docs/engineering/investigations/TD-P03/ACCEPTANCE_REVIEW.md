@@ -235,9 +235,11 @@ Evidence: [main Worker gates](../../../../worker.mjs), [research search boundary
 
 Three contract families need distinct rules: authenticated account reads and mutations, authenticated access to public research shell data, and the separate public Central Intelligence API. Data classification and caller authentication are separate decisions. For example, main-app document search signs in the caller but uses public index scope. The native search path currently collapses error and empty result states. See the [P02 document search contract](../TD-P02/ROUTE_CONTRACT_COVERAGE.md#public-document-search-behind-account-sign-in).
 
-Node and the Worker reuse domain handlers, with routing and authorization implemented at their outer entry points. F-11 demonstrates why handler tests alone cannot establish parity: a broad research route can claim a path before the shared shell handles it. Other intentional or historical differences include Node login redirects for anonymous GETs and Worker JSON 401s on protected API routes. Central Intelligence separately permits public edition reads and caches successful editions by its own policy.
+Node and the Worker reuse domain handlers, with routing and authorization implemented at their outer entry points. F-11's source root cause is overlapping route ownership with different dispatcher precedence for **GET paths under `/api/v1/research/`**: the Worker checks the broad `research.handle` prefix before the shared shell, while Node checks the shell before its broad research handler. This affects the overlapping library and research-tool paths; separate edition and document-search routes are outside this overlap. Handler tests alone cannot establish parity; freeze the exact route, method, authentication result and response at each dispatcher. Other intentional or historical differences include Node login redirects for anonymous GETs and Worker JSON 401s on protected API routes. Central Intelligence separately permits public edition reads and caches successful editions by its own policy.
 
 The first compatibility checks should freeze exact method, route selection, auth status, response shape and cache policy at the dispatcher boundary. Use signed-in and anonymous fixtures for each runtime and preserve documented differences until the supported runtime and compatibility policy are decided. Then check caller decoding and states for empty results, unavailable services, and stale evidence before considering consolidation. For public document search, report index coverage as a separate signal from a successful empty search. No live or local requests were executed in this checkpoint.
+
+Evidence: [Worker dispatcher](../../../../worker.mjs), [Node dispatcher](../../../../server.js), and [P02 route-contract coverage](../TD-P02/ROUTE_CONTRACT_COVERAGE.md).
 
 ## Committed repository delta since P03 admission
 
@@ -266,7 +268,7 @@ Separate worktree snapshot after `431c3fd` (2026-12-09): 51 tracked files were m
 | ---: | --- | --- | --- |
 | 1. | P01 and P02 evidence reviewed | Reviewed | Opening baseline reconciled; predecessor verification limits retained. |
 | 2. | Repository changes reconciled | Partial | Committed delta from P03 admission to `7b9eb94` is counted and classified above; semantic review of all changed implementation/test paths and reconciliation of the current shared unstaged delta remain open. |
-| 3. | Root causes established | Partial | F-05 and F-12/F-19 source changes reconciled; cross-client source-selection and remaining findings open. |
+| 3. | Root causes established | Partial | F-05, F-11 and F-12/F-19 source paths reconciled; cross-client source-selection and remaining findings open. |
 | 4. | Dependency topology reconstructed | Partial | Principal runtime and source edges mapped; inventory optional integrations and deployment bindings. |
 | 5. | Coupling and cohesion evaluated | Partial | Dispatcher, domain adapters and ingestion assessed; finish module-level review. |
 | 6. | Domain boundaries assessed | Partial | Connected, research and personal modes mapped; assess remaining domains. |
