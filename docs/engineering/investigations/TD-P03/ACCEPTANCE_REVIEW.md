@@ -2,7 +2,7 @@
 
 **PARTIALLY COMPLETE — final synthesis pending.** P01 is 15/15 reviewed with baseline verification incomplete. P02 is 44/44 reviewed in its overview and **46/46 outcomes recorded** in its detailed acceptance checklist at explicitly bounded scopes; its mission remains partially complete because detailed API schema/branch coverage and broader Swift/browser source review are still open. Criteria 15, 17–24 and 29–30 cover bounded API/provider investigation, calculation catalogue/checks/methodology, auth/security/privacy/AI, cost and accessibility; criteria 38–39 cover reference integrity and source-revision maturity. This does not close quantitative validation, current runtime, deployment or release evidence. [P01 scorecard](../../../agent/TD-P01_PROGRESS.md) · [P02 acceptance](../TD-P02/ACCEPTANCE_CHECKLIST.md) · [P03 handover](../TD-P02/P03_HANDOVER.md)
 
-**P03 acceptance checkpoint (2026-12-09): 1/41 reviewed, 37 partial, 3 pending.** Partial criteria are still open and do not count as accepted gates.
+**P03 acceptance checkpoint (2026-12-09): 1/41 reviewed, 38 partial, 2 pending.** Partial criteria are still open and do not count as accepted gates.
 
 The founder's architecture diagram proposes a modular financial core behind API and identity boundaries, with service extraction when justified. The stream-efficiency diagram proposes shared public market ingestion and caching. Both are candidate designs. Their labels do not establish deployed modules, service boundaries or measured savings.
 
@@ -316,7 +316,7 @@ Separate worktree snapshot after `431c3fd` (2026-12-09): 51 tracked files were m
 
 ## Acceptance ledger
 
-**Current ledger: 1/41 reviewed · 37 partial · 3 pending (2026-12-09).**
+**Current ledger: 1/41 reviewed · 38 partial · 2 pending (2026-12-09).**
 
 | # | Criterion | Status | Evidence and remaining work |
 | ---: | --- | --- | --- |
@@ -358,6 +358,6 @@ Separate worktree snapshot after `431c3fd` (2026-12-09): 51 tracked files were m
 | 36. | Architectural risks documented | Partial | [Initial evidence-linked risk register](ARCHITECTURAL_RISKS.md) records conditions, source evidence and candidate treatments; likelihood, impact, deployment exposure and control effectiveness are unverified. |
 | 37. | Experiments and limitations documented | Partial | Market, history and client replays recorded; finish experiment inventory. |
 | 38. | Independent decisions disclosed | Partial | [Decision and assumption record](DECISIONS_AND_ASSUMPTIONS.md) discloses qualitative priorities, candidate judgments, weighting limits and Codex review contributions; mission-wide tradeoffs and sensitivity assumptions still need reconciliation. |
-| 39. | Permanent engineering records updated | Pending | Reconcile accepted conclusions into permanent records. |
+| 39. | Permanent engineering records updated | Partial | P03 now has durable, cross-linked [target architecture](TARGET_ARCHITECTURE.md), [risk](ARCHITECTURAL_RISKS.md) and [decision](DECISIONS_AND_ASSUMPTIONS.md) records; broader reconciliation into canonical architecture/API/operations records and final accepted conclusions remains open. |
 | 40. | Production and existing work preserved | Pending | Verify full mission delta and side effects at handover. |
 | 41. | P04 and P05 handovers prepared | Pending | Prepare distinct handovers with unresolved evidence and dependencies. |
