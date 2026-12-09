@@ -3,8 +3,8 @@ import CryptoKit
 import Security
 
 /// Client-side AES-256-GCM encryption for private Ziidi Assist documents.
-/// The key is derived from the user account context and held in the iOS Keychain
-/// under the `com.ziidiassist.portfolio` service. The server never receives the key.
+/// Random key material is stored in an account-scoped iOS Keychain item under the
+/// `com.ziidiassist.portfolio` service. The server never receives the key.
 public final class DocumentEncryption {
 
     public static let keychainService = "com.ziidiassist.portfolio"
@@ -21,6 +21,16 @@ public final class DocumentEncryption {
         ]
     }
 
+    private static func randomBytes(count: Int, failure: DocumentEncryptionError) throws -> Data {
+        var data = Data(count: count)
+        let status = data.withUnsafeMutableBytes { buffer -> OSStatus in
+            guard let baseAddress = buffer.baseAddress else { return errSecParam }
+            return SecRandomCopyBytes(kSecRandomDefault, count, baseAddress)
+        }
+        guard status == errSecSuccess else { throw failure }
+        return data
+    }
+
     private static func load(userId: String) throws -> SymmetricKey {
         var query: [String: Any] = keyQuery(userId: userId)
         query[kSecReturnData as String] = true
@@ -34,16 +44,12 @@ public final class DocumentEncryption {
     }
 
     private static func generate(userId: String) throws -> SymmetricKey {
-        var bytes = UnsafeMutablePointer<UInt8>.allocate(capacity: Int(keySize))
-        bytes.initialize(repeating: 0, count: Int(keySize))
-        let status = SecRandomCopyBytes(kSecRandomDefault, Int(keySize), bytes)
-        if status != errSecSuccess { free(bytes) ; throw DocumentEncryptionError.keyGenerationFailed }
-        let key = SymmetricKey(data: Data(bytes: bytes, count: Int(keySize)))
+        let bytes = try randomBytes(count: keySize, failure: .keyGenerationFailed)
+        let key = SymmetricKey(data: bytes)
         var query: [String: Any] = keyQuery(userId: userId)
-        query[kSecValueData as String] = Data(bytes: bytes, count: Int(keySize))
+        query[kSecValueData as String] = bytes
         query[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         let addStatus = SecItemAdd(query as CFDictionary, nil)
-        free(bytes)
         guard addStatus == errSecSuccess else { throw DocumentEncryptionError.keyGenerationFailed }
         return key
     }
@@ -57,11 +63,7 @@ public final class DocumentEncryption {
     }
 
     private static func randomNonceBytes() throws -> Data {
-        var bytes = UnsafeMutablePointer<UInt8>.allocate(capacity: Int(nonceSize))
-        bytes.initialize(repeating: 0, count: Int(nonceSize))
-        let status = SecRandomCopyBytes(kSecRandomDefault, Int(nonceSize), bytes)
-        guard status == errSecSuccess else { free(bytes); throw DocumentEncryptionError.nonceGenerationFailed }
-        return Data(bytes: bytes, count: Int(nonceSize))
+        try randomBytes(count: nonceSize, failure: .nonceGenerationFailed)
     }
 
     /// Seals plaintext with AES-256-GCM. Returns the authenticated sealed value

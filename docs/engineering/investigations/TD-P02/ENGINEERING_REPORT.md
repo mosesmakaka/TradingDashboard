@@ -71,7 +71,7 @@ The register separates severity from confidence. This synthesis checks scope, pl
 | F-13 | S2 | Original source gap; current-worktree mitigation masks the reviewed account values. Device and spoken behaviour remain unverified. This is a local privacy control follow-up, not a verified release closure. |
 | F-02 | S3 | The missing composite relationship is visible in the schema. No active fact insert or cross-account exposure was established. |
 | F-05 | S3 | Primary-host cookie scope explains the fallback limitation under the checked client contract. Mirror deployment behaviour was not observed. |
-| F-07 | S3 | The allocation and cleanup mismatch is visible in the utility. No reachable caller or runtime memory failure was found. |
+| F-07 | S3 | The original P02 source had a Swift-allocation/C-`free()` mismatch and leaked the successful nonce buffer. The current helper replaces those raw pointers with scoped `Data.withUnsafeMutableBytes` buffers and passes iOS-target typechecking. No reachable caller or runtime failure was found; upload integration and Keychain/runtime behaviour remain unverified. |
 | F-08 | S3 | Target membership and unresolved references establish an integration gap. Private uploads are intentionally gated. |
 | F-09 | S3 | The standalone alert files are outside both targets. The server monitor remains a distinct implementation. |
 | F-10 | S3 | The compiled poller has no checked caller. Manual refresh and scheduled market capture still exist. |
