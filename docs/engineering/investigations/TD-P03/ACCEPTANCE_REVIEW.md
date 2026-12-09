@@ -241,6 +241,17 @@ The first compatibility checks should freeze exact method, route selection, auth
 
 Evidence: [Worker dispatcher](../../../../worker.mjs), [Node dispatcher](../../../../server.js), and [P02 route-contract coverage](../TD-P02/ROUTE_CONTRACT_COVERAGE.md).
 
+## Cloud infrastructure represented in the repository
+
+| Runtime | Checked-in configuration | Source-level role | What configuration alone cannot establish |
+| --- | --- | --- | --- |
+| Main Cloudflare Worker | `wrangler.toml` binds `worker.mjs`, public assets, AI and a main D1 database; schedules include market, monitoring and intelligence jobs. | App-facing account API, private account storage and market/monitor paths. | Deployed binding IDs, enabled secrets, migrations, invocation history, quota use or successful provider access. |
+| Central Intelligence Worker | `central-intelligence/wrangler.toml` binds a separate D1 database and AI; `CENTRAL_AI_ENABLED` is set to `0` in checked-in vars, with separate collection schedules. | Public research and derived edition service. | Deployed flag value, D1 state, job success, provider entitlements or actual inference activation. |
+| Node compatibility server | `npm start` runs `server.js`; account state is stored in tenant files under its configured data directory. | Local or Node-hosted compatibility runtime for shared route/domain handlers. | Multi-process file coordination, shared state with Cloudflare, or a supported active/active deployment topology. |
+| Azure and other secondary clouds | No Azure deployment manifest or Azure service call was found outside documentation; the P02 Azure plan is explicitly proposed. | Candidate workload adapters only; no secondary runtime is evidenced in this repository. | Student subscription eligibility, resources, region, deployed services, quotas, balances or operating cost. |
+
+The repository therefore describes two separate Cloudflare Workers plus a Node compatibility runtime, not a deployed unified multi-cloud control plane. The P02 read-only Cloudflare snapshot records configuration and limited control-plane telemetry, including deployment timestamps and a zero-event observability result that does not establish request volume; actual workload usage and spend remain unknown. The Azure plan records neither subscription state nor deployment. The multi-provider plan treats Cloudflare as the canonical account boundary, but this repository does not implement a cross-provider coordinator, versioned job/result contract or cross-runtime single-writer rules. Evidence: [main Worker configuration](../../../../wrangler.toml), [Central Intelligence configuration](../../../../central-intelligence/wrangler.toml), [Node start script](../../../../package.json), [P02 resource snapshot](../TD-P02/RESOURCE_AND_COST_BASELINE.md) and [proposed Azure plan](../TD-P02/AZURE_SECONDARY_CLOUD_PLAN.md).
+
 ## Committed repository delta since P03 admission
 
 P03 opened from `d398b820921b0be1ac57bb616df94807b8680a03` (`fix: keep iOS account requests on the primary host`, 2026-12-05). The delta under review ends at `7b9eb94` on `codex/td-p02-lifecycle`: 96 files, 5,054 insertions and 251 deletions. This reconciliation record was published after the measured range and is not included in those counts. The counts also exclude the current unstaged worktree, which contains additional shared edits and must be reconciled separately.
@@ -286,7 +297,7 @@ Separate worktree snapshot after `431c3fd` (2026-12-09): 51 tracked files were m
 | 18. | API architecture evaluated | Partial | Contract families, dispatcher differences and document search verified in source; runtime parity and versioning remain open. |
 | 19. | Native architecture assessed | Partial | Lifecycle and refresh model recorded; verify actual integration. |
 | 20. | Web architecture assessed | Partial | Refresh entry points mapped; verify actual browser behavior. |
-| 21. | Cloud infrastructure evaluated | Pending | Reconcile configurations, operational evidence and workload placement. |
+| 21. | Cloud infrastructure evaluated | Partial | Two Cloudflare Workers and Node compatibility are mapped; Azure is plan-only, with deployment and workload evidence open. |
 | 22. | AI architecture readiness assessed | Pending | Assess evidence grounding, activation, isolation and evaluation. |
 | 23. | Behavioural architecture readiness assessed | Pending | Assess event inputs, consent, attribution and maturity. |
 | 24. | Sustainability and costs assessed | Pending | Extend the capacity model to measured operating costs and eligibility. |
