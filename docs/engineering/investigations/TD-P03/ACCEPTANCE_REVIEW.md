@@ -131,6 +131,20 @@ Run `node docs/engineering/investigations/TD-P03/experiments/history-scaling.cjs
 
 The largest history case took about 57 ms locally. This supports investigating repeated position rebuilds for longer histories. The parity assertion covers date and gross holdings value on this fixture. The functions return different outputs and apply different coverage rules, so these timings do not establish that one can replace the other. The benchmark excludes sells, missing or stale quotes, rendered charts, network calls and iPhone execution. Single-run medians are descriptive rather than service thresholds.
 
+### Browser and native profiling gaps
+
+The following are source-derived candidates, not measured bottlenecks:
+
+| Path | Candidate work | Why it merits measurement |
+| --- | --- | --- |
+| Browser full refresh | `renderAll` rebuilds the model, including historical valuation, then redraws all dashboard sections. `heroChart` separately normalizes market snapshots and rebuilds latest positions to describe quote coverage. Startup also calls `buildModel` immediately before `renderAll`, which builds it again. | A quote update can trigger calculation and DOM/SVG work together. The startup path repeats model construction, but the impact is unmeasured. The history benchmark isolates only two calculation functions. |
+| Browser chart refresh | Resize is debounced by 150 ms, then `renderCharts` redraws six chart sections. The history-range control calls `heroChart` directly; that path also scans snapshots and rebuilds latest positions before drawing the selected points. | Repeated viewport changes and a long history can spend time in both chart preparation and SVG generation. No browser trace or dropped-frame measurement is recorded. |
+| iPhone model load | `Dashboard.load` creates a JavaScriptCore context, evaluates three bundled scripts, parses input JSON in the adapter, computes the dashboard model, serializes it to JSON and decodes that JSON into Swift models. The adapter normalizes history for instruments, market snapshots and radar analysis. | This is an end-to-end local calculation/bridge path, but no Instruments trace separates JavaScript execution, JSON conversion and SwiftUI rendering. |
+
+No browser or iPhone performance measurements appear in the reviewed evidence. To establish a bottleneck, profile identical deterministic inputs across clients: include the repository's representative data plus labelled scale cases at 250 and 2,500 trades, 30, 90 and 365 snapshots, 10 and 100 holdings where the data contract permits, and complete, missing or out-of-session quotes. Record input sizes and device/browser/OS versions. In the browser, separately time cold startup through first rendered frame, a full `renderAll` after quote refresh, `heroChart` on history-range change, and debounced `renderCharts` on resize; collect p50/p95 duration, long tasks and interaction/frame responsiveness so DOM painting is represented. On iPhone, use Instruments signposts for `Dashboard.load` from JSON input through JavaScriptCore and Swift decoding to first SwiftUI presentation; also measure connected-account reload and personal-ledger model update, with visible frame responsiveness. Include cold and repeated runs, and keep network wait time separate from local computation. Do not present synthetic results as customer workload or a release threshold.
+
+Evidence: [browser render and refresh paths](../../../../public/js/app.js), [JavaScriptCore model bridge](../../../../ios/ZiidiAssist/Dashboard.swift), [native dashboard adapter](../../../../ios/ZiidiAssist/DashboardAdapter.js) and [shared position/history engine](../../../../public/js/calc.js). Criterion 10 remains **Partial** until representative browser and iPhone measurements are recorded and the remaining backend/database paths have an end-to-end latency baseline.
+
 ## Context-aware updates on web and iPhone
 
 ### Current paths
@@ -229,7 +243,7 @@ Separate worktree snapshot after `431c3fd` (2026-12-09): 51 tracked files were m
 | 7. | Data ownership mapped | Partial | Principal authorities mapped; verify optional storage and deployed ownership. |
 | 8. | Financial computation placement assessed | Partial | Dashboard and ledger traced; finish quantitative module inventory. |
 | 9. | Computational complexity analysed | Partial | Position, history and ledger bounds mapped; inventory remaining hot paths. |
-| 10. | Performance bottlenecks investigated | Partial | Node history benchmark recorded; measure browser and device paths. |
+| 10. | Performance bottlenecks investigated | Partial | Node benchmark and client-path candidates recorded; browser, iPhone and backend measurements remain open. |
 | 11. | Capacity scenarios established | Partial | Market acquisition and query model recorded; extend to other workloads. |
 | 12. | Scalability breakpoints identified | Partial | Candidate limits modelled; validate with deployed observations. |
 | 13. | Concurrency risks assessed | Partial | Market cache and lease replayed; review concurrent mutations and schedules. |
