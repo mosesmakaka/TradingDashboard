@@ -71,6 +71,21 @@ Codex, Antigravity and Copilot are development collaborators, not FIOS runtime a
 7. Model or algorithm changes are replayed against a dated holdout and deterministic baseline before promotion. No look-ahead data, selective success-only reporting or automatic trading is permitted.
 8. Cross-runtime route fixtures assert method, authentication, response schema and status for every supported contract.
 
+## Quality-attribute scenarios
+
+These are proposed acceptance scenarios, not measured guarantees. Numeric thresholds remain unset until workload, data rights, user expectations and operational ownership are established.
+
+| Attribute and stimulus | Expected response | Evidence or fitness measure |
+| --- | --- | --- |
+| **Availability:** a public data or optional compute provider times out or returns an invalid response. | Sign-in, canonical account reads and unrelated research remain usable; last-known valid public output is marked with its source observation time, or a clear unavailable state is shown. | Inject provider timeout/invalid-result fixtures; measure unaffected route success, stale-state accuracy and recovery behavior. |
+| **Consistency:** an account write races with another write, or a quote snapshot arrives after a newer accepted version. | Account revision conflict is explicit; public data never regresses to the older version; calculations identify the account revision and quote version they used. | Replay concurrent revisions and reordered snapshot deliveries; assert conflict outcomes, monotonic accepted versions and provenance completeness. |
+| **Privacy:** a job is dispatched to a secondary provider, or ownership metadata is missing at public ingestion. | Only classified public/synthetic payload is sent; job storage is isolated from private account data; unknown ownership is rejected. | Inspect serialized job payloads and binding permissions; test ownerless/owner-tagged fixtures and assert no private table access. |
+| **Interoperability:** web, iPhone, Worker and Node consume the same versioned result or route contract. | Supported fields, units, auth requirements and degraded states have compatible meaning; unsupported schema versions fail safely. | Run shared contract fixtures across runtimes and clients; compare status, schema, unit conversion and freshness labels. |
+| **Integrity of intelligence:** model or algorithm output changes or disagrees across providers. | Results retain model/method version, dataset window, sources and expiry; disagreement is recorded; no model changes production configuration or account state. | Reproduce held-out evaluations against deterministic baselines; report all misses, calibration, source coverage and disagreement rates. |
+| **Cost control:** scheduled work, retries and concurrent provider jobs approach an approved budget. | New work is bounded, deduplicated or deferred; sign-in and account operations are not gated by research compute; operators can see budget and failure state. | Count scheduled invocations, retries, provider calls, D1 operations, storage growth and inference against measured limits with explicit headroom. |
+
+Operational thresholds, sample sizes, recovery objectives and owners are open decisions; no production SLO or availability guarantee is inferred by these scenarios.
+
 ## Alternatives retained for comparison
 
 | Alternative | Strength | Cost or risk | Current disposition |

@@ -350,7 +350,7 @@ Separate worktree snapshot after `431c3fd` (2026-12-09): 51 tracked files were m
 | 28. | Mandatory constraints established | Partial | Pilot constraints recorded; reconcile project-wide constraints. |
 | 29. | Decision matrix completed | Partial | Market acquisition matrix recorded; complete wider evaluation. |
 | 30. | Sensitivity analysis conducted | Partial | Acquisition overlap and quota assumptions considered; quantify with evidence. |
-| 31. | Quality attribute scenarios established | Partial | Market and client scenarios recorded; extend across system boundaries. |
+| 31. | Quality attribute scenarios established | Partial | [System-wide scenarios](TARGET_ARCHITECTURE.md#quality-attribute-scenarios) cover availability, consistency, privacy, interoperability, intelligence integrity and cost; numeric thresholds, owners and production SLOs remain open. |
 | 32. | Fitness functions proposed | Partial | Local replay checks passed; specify operating thresholds and automated gates. |
 | 33. | Target architecture documented | Partial | [Candidate target architecture](TARGET_ARCHITECTURE.md) defines candidate boundaries, ownership, async provider jobs, fitness functions, alternatives and migration evidence; no implementation, deployment validation or approval exists. |
 | 34. | Evolutionary migration plan developed | Partial | Pilot sequence outlined; reconcile system migration dependencies. |
