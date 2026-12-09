@@ -195,6 +195,23 @@ Node and the Worker reuse domain handlers, with routing and authorization implem
 
 The first compatibility checks should freeze exact method, route selection, auth status, response shape and cache policy at the dispatcher boundary. Use signed-in and anonymous fixtures for each runtime and preserve documented differences until the supported runtime and compatibility policy are decided. Then check caller decoding and states for empty results, unavailable services, and stale evidence before considering consolidation. For public document search, report index coverage as a separate signal from a successful empty search. No live or local requests were executed in this checkpoint.
 
+## Committed repository delta since P03 admission
+
+P03 opened from `d398b820921b0be1ac57bb616df94807b8680a03` (`fix: keep iOS account requests on the primary host`, 2026-12-05). The current committed baseline is `7b9eb94` on `codex/td-p02-lifecycle`. The committed delta is 96 files, 5,054 insertions and 251 deletions. This count excludes the current unstaged worktree, which contains additional shared edits and must be reconciled separately.
+
+| Area | Changed files | Reconciliation |
+| --- | ---: | --- |
+| P02 investigation records | 29 | Updated acceptance, findings, route, provider, privacy, cost, performance, native, web, and operations evidence. These records refine predecessor evidence; they do not establish deployment or release readiness. |
+| P03 records and experiments | 5 | Added the acceptance review and market refresh, history-scaling, public-snapshot and client-refresh replay artifacts. Results and limits are recorded in this review. |
+| P04 research records | 4 | Added competitive-research acceptance and decision-workflow research/experiment records. These do not imply P04 completion. |
+| P05 records | 6 | Added blueprint, model-evaluation and pilot research records, including the release-gate evidence ledger. These are product requirements/evidence records, not authorization to skip earlier missions. |
+| P06 records | 16 | Added handover and architecture-reconstruction documentation after the P05 handover. This is later-mission material and does not close P03 or P04. |
+| Other engineering/product/agent documentation | 11 | Updated instructions, architecture/product records and continuity notes. |
+| Implementation/configuration | 14 | Eight iOS files, three web files, the research-market module, `server.js`, and `AGENTS.md`. Changes include shared quote-change normalization, finite-number and anomaly-status handling, native privacy masking/label adjustments, document-desk fixture injection, and collective-engineering guidance. |
+| Tests | 11 | Added or extended calculation, research, document-desk, issuer, market-refresh, monitor, assistant, and UX tests. Their presence is not a current test run or release proof. |
+
+This is a full committed-path/count reconciliation and an initial behavioral classification, not a semantic review of every documentation paragraph or every test assertion. **Criterion 2 remains partial** until every changed implementation/test path is reviewed against its relevant P03 risks and the current shared unstaged delta is separately inventoried. No current worktree changes were included in the counts above.
+
 ## Acceptance ledger
 
 **1/41 reviewed · 28 partial · 12 pending.**
@@ -202,7 +219,7 @@ The first compatibility checks should freeze exact method, route selection, auth
 | # | Criterion | Status | Evidence and remaining work |
 | ---: | --- | --- | --- |
 | 1. | P01 and P02 evidence reviewed | Reviewed | Opening baseline reconciled; predecessor verification limits retained. |
-| 2. | Repository changes reconciled | Partial | F-05 reconciled; verify full revision delta. |
+| 2. | Repository changes reconciled | Partial | Committed delta from P03 admission to `7b9eb94` is counted and classified above; semantic review of all changed implementation/test paths and reconciliation of the current shared unstaged delta remain open. |
 | 3. | Root causes established | Partial | F-05 traced; establish causes across remaining findings. |
 | 4. | Dependency topology reconstructed | Partial | Principal runtime and source edges mapped; inventory optional integrations and deployment bindings. |
 | 5. | Coupling and cohesion evaluated | Partial | Dispatcher, domain adapters and ingestion assessed; finish module-level review. |
