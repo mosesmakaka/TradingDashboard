@@ -32,7 +32,7 @@
 - **P02:** 44/44 overview items reviewed and 46/46 detailed outcome records at bounded evidence scopes; mission remains partially complete.
 - **P03:** predecessor record shows 1/41 reviewed, 28 partial, 12 pending.
 - **P04:** predecessor record shows 2/49 reviewed, 25 partial, 22 pending; participant research for the decision-graph hypothesis remains open.
-- **P05:** FIOS release assessment remains 0/12 gates verified; blueprint and evaluation protocol are proposals.
+- **P05:** FIOS release assessment remains 0/12 gates verified; blueprint and evaluation protocol are proposals. See the [gate-by-gate evidence assessment](../TD-P05/FIOS_RELEASE_ASSESSMENT.md).
 
 Counts are inherited snapshots. Check the linked acceptance ledgers before using them as a later P06 baseline.
 
