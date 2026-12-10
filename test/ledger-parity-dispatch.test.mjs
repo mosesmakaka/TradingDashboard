@@ -253,6 +253,35 @@ test("paired Node and Worker ledger writes preserve response and persistence con
     ["2026-10-11", 130000, 153900]
   ]);
 
+  const voidDeposit = { id: "void-mid-period-deposit", type: "void", date: deposit.date, targetId: deposit.id };
+  const [nodeVoid, workerVoid] = await Promise.all([
+    nodeCall(path, "POST", voidDeposit), workerCall(path, "POST", voidDeposit)
+  ]);
+  assert.equal(nodeVoid.status, 201);
+  assert.deepEqual(workerVoid, nodeVoid);
+  assert.deepEqual(nodeVoid.body, { created: true, entry: voidDeposit });
+  const [nodeAfterVoid, workerAfterVoid] = await Promise.all([
+    nodeCall(performancePath), workerCall(performancePath)
+  ]);
+  assert.deepEqual(workerAfterVoid, nodeAfterVoid);
+  assert.equal(nodeAfterVoid.body.status, "ok");
+  assert.equal(nodeAfterVoid.body.gainMinor, 1900, "voiding the external deposit restores the investment-only gain");
+  assert.equal(nodeAfterVoid.body.netExternalFlowMinor, 0);
+  const [nodeJournalWithVoid, workerJournalWithVoid] = await Promise.all([nodeCall(path), workerCall(path)]);
+  assert.deepEqual(workerJournalWithVoid, nodeJournalWithVoid);
+  assert.deepEqual(nodeJournalWithVoid.body.entries.slice(-2), [deposit, voidDeposit], "the original event stays in history beside its void event");
+  for (const [id, targetId] of [["void-missing-target", "missing-entry"], ["void-already-voided-target", deposit.id]]) {
+    const invalidVoid = { id, type: "void", date: "2026-10-11", targetId };
+    const [nodeRejectedVoid, workerRejectedVoid] = await Promise.all([
+      nodeCall(path, "POST", invalidVoid), workerCall(path, "POST", invalidVoid)
+    ]);
+    assert.equal(nodeRejectedVoid.status, 409);
+    assert.deepEqual(workerRejectedVoid, nodeRejectedVoid);
+    const [nodeJournalAfterReject, workerJournalAfterReject] = await Promise.all([nodeCall(path), workerCall(path)]);
+    assert.deepEqual(nodeJournalAfterReject, nodeJournalWithVoid, "rejected corrections leave Node history unchanged");
+    assert.deepEqual(workerJournalAfterReject, workerJournalWithVoid, "rejected corrections leave Worker history unchanged");
+  }
+
   const [nodeMissingMark, workerMissingMark] = await Promise.all([
     nodeCall("/api/v1/ledger/performance?from=2026-10-02&to=2026-10-11"),
     workerCall("/api/v1/ledger/performance?from=2026-10-02&to=2026-10-11")
