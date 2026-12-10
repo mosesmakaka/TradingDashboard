@@ -758,15 +758,19 @@ async function routeAuth(request, env, url) {
   }
   if (path === "/auth/credentials/revoke" && request.method === "POST") {
     const body = await bodyJson(request);
-    const deleted = await db(env, "DELETE FROM credentials WHERE id = ? AND user_id = ? AND EXISTS (SELECT 1 FROM credentials other WHERE other.user_id = credentials.user_id AND other.id <> credentials.id) RETURNING id",
-      body.id, current.userId).first();
+    const results = await env.DB.batch([
+      db(env, "DELETE FROM credentials WHERE id = ? AND user_id = ? AND EXISTS (SELECT 1 FROM credentials other WHERE other.user_id = credentials.user_id AND other.id <> credentials.id)",
+        body.id, current.userId),
+      db(env, "DELETE FROM sessions WHERE credential_id = ? AND user_id = ? AND NOT EXISTS (SELECT 1 FROM credentials WHERE id = ? AND user_id = ?)",
+        body.id, current.userId, body.id, current.userId)
+    ]);
+    const deleted = Number(results?.[0]?.meta?.changes ?? results?.[0]?.changes ?? 0) > 0;
     if (!deleted) {
       const owned = await db(env, "SELECT id FROM credentials WHERE id = ? AND user_id = ?", body.id, current.userId).first();
       return owned
         ? json(409, { error: "The last passkey cannot be revoked. Add another first." })
         : json(404, { error: "Passkey not found." });
     }
-    await db(env, "DELETE FROM sessions WHERE credential_id = ? AND user_id = ?", deleted.id, current.userId).run();
     return json(200, { ok: true });
   }
   if (path === "/auth/invites" && request.method === "POST") {

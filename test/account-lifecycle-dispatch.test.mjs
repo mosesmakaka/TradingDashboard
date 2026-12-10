@@ -156,7 +156,13 @@ test("Worker verifies signup once, revokes owned credentials and logs out only t
   assert.equal((await verifyRecovery()).status, 400);
 
   const revoke = id => request("/auth/credentials/revoke", { id });
-  assert.equal((await revoke("owned-extra")).status, 200);
+  failBatchStatement = 2;
+  assert.equal((await revoke("owned-extra")).status, 500, "a D1 failure does not partly revoke a passkey");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM credentials WHERE id = 'owned-extra' AND user_id = 'legacy-owner'").get().total, 1);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM sessions WHERE token_hash = ? AND credential_id = 'owned-extra'").get(hash("owned-extra")).total, 1);
+  failBatchStatement = 0;
+  const revokeRace = await Promise.all([revoke("owned-extra"), revoke("owned-extra")]);
+  assert.deepEqual(revokeRace.map(response => response.status).sort((a, b) => a - b), [200, 404]);
   assert.equal((await request("/auth/logout", {}, "owned-extra")).status, 401);
   for (const id of ["unknown-key", "other-key"]) {
     const response = await revoke(id);
