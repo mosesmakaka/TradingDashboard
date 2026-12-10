@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { createHash, generateKeyPairSync, randomBytes } from "node:crypto";
+import { createHash, generateKeyPairSync, randomBytes, sign as signBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
@@ -26,7 +26,7 @@ function cbor(value) {
 }
 
 function syntheticRegistration(challenge, origin, rpId, existingCredentialId = "") {
-  const { publicKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   const jwk = publicKey.export({ format: "jwk" });
   const credentialId = existingCredentialId ? Buffer.from(existingCredentialId, "base64url") : randomBytes(24);
   const coseKey = cbor(new Map([
@@ -38,11 +38,32 @@ function syntheticRegistration(challenge, origin, rpId, existingCredentialId = "
   ]);
   const clientDataJSON = Buffer.from(JSON.stringify({ type: "webauthn.create", challenge, origin, crossOrigin: false }));
   const attestationObject = cbor({ fmt: "none", attStmt: new Map(), authData });
-  return {
+  const response = {
     id: credentialId.toString("base64url"), rawId: credentialId.toString("base64url"), type: "public-key",
     response: {
       clientDataJSON: clientDataJSON.toString("base64url"), attestationObject: attestationObject.toString("base64url"),
       transports: ["internal"]
+    }, clientExtensionResults: {}
+  };
+  Object.defineProperty(response, "testPrivateKey", { value: privateKey });
+  return response;
+}
+
+function syntheticAuthentication(challenge, origin, rpId, credentialId, privateKey, counter = 1, userHandle = null) {
+  const clientDataJSON = Buffer.from(JSON.stringify({ type: "webauthn.get", challenge, origin, crossOrigin: false }));
+  const counterBytes = Buffer.alloc(4);
+  counterBytes.writeUInt32BE(counter);
+  const authenticatorData = Buffer.concat([
+    createHash("sha256").update(rpId).digest(), Buffer.from([0x05]), counterBytes
+  ]);
+  const signed = Buffer.concat([authenticatorData, createHash("sha256").update(clientDataJSON).digest()]);
+  return {
+    id: credentialId, rawId: credentialId, type: "public-key",
+    response: {
+      authenticatorData: authenticatorData.toString("base64url"),
+      clientDataJSON: clientDataJSON.toString("base64url"),
+      signature: signBytes("sha256", signed, privateKey).toString("base64url"),
+      userHandle
     }, clientExtensionResults: {}
   };
 }
@@ -141,6 +162,13 @@ test("Worker verifies signup once, revokes owned credentials and logs out only t
   });
   assert.equal(staleRegistration.status, 403, "a consumed enrollment grant keeps the account-specific error");
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM credentials WHERE user_id = (SELECT id FROM users WHERE email = ?)").get(signup.email).total, 0);
+
+  const missingResponseOptions = await request("/auth/login/options", { discoverable: true });
+  assert.equal(missingResponseOptions.status, 200);
+  const missingResponseAttempt = await missingResponseOptions.json();
+  const missingResponse = await request("/auth/login/verify", { attemptId: missingResponseAttempt.attemptId });
+  assert.equal(missingResponse.status, 400);
+  assert.deepEqual(await missingResponse.json(), { error: "Missing passkey response." });
 
   const recoveryRequest = email => signupRequest("/auth/recovery/request", { email });
   assert.equal((await recoveryRequest("unknown@example.test")).status, 200);
@@ -394,4 +422,38 @@ test("Worker email invitation creates one account and one enrollment", async t =
   assert.deepEqual(claimAttempts.map(result => result.status).sort((a, b) => a - b), [200, 400]);
   assert.equal((await verifyClaim()).status, 400, "the email claim is single-use");
   assert.equal(sqlite.prepare("SELECT email FROM users WHERE id = ?").get(user.id).email, claimEmail);
+
+  const activeLoginOptions = await post("/auth/login/options", { email: claimEmail });
+  assert.equal(activeLoginOptions.status, 200);
+  const activeLoginAttempt = await activeLoginOptions.json();
+  const activeLogin = await post("/auth/login/verify", {
+    attemptId: activeLoginAttempt.attemptId,
+    response: syntheticAuthentication(activeLoginAttempt.options.challenge, origin, "portfolio.example", response.id, response.testPrivateKey)
+  });
+  assert.equal(activeLogin.status, 200, "active accounts receive a session through the guarded insert");
+  const activeLoginCookie = activeLogin.headers.get("set-cookie").match(/__Host-admin_session=([^;]+)/)[1];
+
+  const deactivationOptions = await post("/auth/login/options", { email: claimEmail });
+  assert.equal(deactivationOptions.status, 200);
+  const deactivationAttempt = await deactivationOptions.json();
+  sqlite.prepare("UPDATE users SET status = 'pending' WHERE id = ?").run(user.id);
+  const deactivatedSignIn = await post("/auth/login/verify", {
+    attemptId: deactivationAttempt.attemptId,
+    response: syntheticAuthentication(deactivationAttempt.options.challenge, origin, "portfolio.example", response.id, response.testPrivateKey, 2)
+  });
+  assert.equal(deactivatedSignIn.status, 401);
+  assert.deepEqual(await deactivatedSignIn.json(), { error: "This account is unavailable." });
+  const discoverableOptions = await post("/auth/login/options", { discoverable: true });
+  assert.equal(discoverableOptions.status, 200);
+  const discoverableAttempt = await discoverableOptions.json();
+  const deactivatedDiscoverableSignIn = await post("/auth/login/verify", {
+    attemptId: discoverableAttempt.attemptId,
+    response: syntheticAuthentication(discoverableAttempt.options.challenge, origin, "portfolio.example",
+      response.id, response.testPrivateKey, 2, Buffer.from(user.id).toString("base64url"))
+  });
+  assert.equal(deactivatedDiscoverableSignIn.status, 401);
+  assert.deepEqual(await deactivatedDiscoverableSignIn.json(), { error: "This account is unavailable." });
+  const inactiveSessionLogout = await post("/auth/logout", {}, activeLoginCookie);
+  assert.equal(inactiveSessionLogout.status, 401);
+  assert.deepEqual(await inactiveSessionLogout.json(), { error: "Sign in with a passkey to continue." });
 });

@@ -249,11 +249,15 @@ function createServer(options) {
     return entry ? entry.slice(cookieName.length + 1) : "";
   }
 
-  function getSession(req) {
+  function getSession(req, state = readState()) {
     const id = sessionId(req);
     const session = id && sessions.get(id);
     if (!session || session.expiresAt <= Date.now()) {
       if (id) { sessions.delete(id); }
+      return null;
+    }
+    if (!state.users.some((user) => user.id === session.userId && user.status === "active")) {
+      sessions.delete(id);
       return null;
     }
     return session;
@@ -276,8 +280,8 @@ function createServer(options) {
     setSessionCookie(req, res, id);
   }
 
-  function requireSession(req, res) {
-    const current = getSession(req);
+  function requireSession(req, res, state = readState()) {
+    const current = getSession(req, state);
     if (current) { return current; }
     if (req.method === "GET" || req.method === "HEAD") {
       res.writeHead(303, { location: "/login", "cache-control": "no-store", "referrer-policy": "no-referrer" });
@@ -750,6 +754,7 @@ function createServer(options) {
         return sendJson(res, 400, { error: "The sign-in attempt expired. Try again." });
       }
       const presentedId = body.response && body.response.id;
+      if (typeof presentedId !== "string") { return sendJson(res, 400, { error: "Missing passkey response." }); }
       let credential = state.credentials.find((item) => item.id === presentedId && (attempt.discoverable || item.userId === attempt.userId));
       if (attempt.discoverable && credential && body.response.response?.userHandle !== Buffer.from(credential.userId).toString("base64url")) {
         return sendJson(res, 401, { error: "Use account-specific sign-in for this passkey." });
@@ -791,13 +796,13 @@ function createServer(options) {
       return sendJson(res, 200, { ok: true });
     }
     if (pathname === "/auth/logout" && req.method === "POST") {
-      if (!checkOrigin(req, res) || !requireSession(req, res)) { return; }
+      if (!checkOrigin(req, res) || !requireSession(req, res, state)) { return; }
       sessions.delete(sessionId(req));
       clearSessionCookie(req, res);
       return sendJson(res, 200, { ok: true });
     }
     if (pathname === "/auth/credentials" && (req.method === "GET" || req.method === "HEAD")) {
-      const currentSession = getSession(req);
+      const currentSession = getSession(req, state);
       if (!currentSession) { return sendJson(res, 401, { error: "Sign in with a passkey to continue." }); }
       return sendJson(res, 200, {
         emailAvailable: hasEmailDelivery(),
@@ -805,7 +810,7 @@ function createServer(options) {
           .map(({ id, label, createdAt, deviceType, backedUp }) => ({ id, label, createdAt, deviceType, backedUp }))
       });
     }
-    const currentSession = requireSession(req, res);
+    const currentSession = requireSession(req, res, state);
     if (!currentSession) { return; }
     if (pathname === "/auth/credentials/revoke" && req.method === "POST") {
       if (!checkOrigin(req, res)) { return; }

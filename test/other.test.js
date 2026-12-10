@@ -611,6 +611,35 @@ test("server: invitations, email claims, recovery and tenant isolation", async (
     }), originHeaders);
     assert.equal(staleRecoveryRegistration.status, 403);
     assert.deepEqual(JSON.parse(staleRecoveryRegistration.body), { error: "The account verification or recovery has expired. Start again." });
+
+    const missingResponseOptions = JSON.parse((await request(port, "POST", "/auth/login/options",
+      JSON.stringify({ discoverable: true }), originHeaders)).body);
+    const missingResponse = await request(port, "POST", "/auth/login/verify",
+      JSON.stringify({ attemptId: missingResponseOptions.attemptId }), originHeaders);
+    assert.equal(missingResponse.status, 400);
+    assert.deepEqual(JSON.parse(missingResponse.body), { error: "Missing passkey response." });
+
+    const deactivationOptions = JSON.parse((await request(port, "POST", "/auth/login/options",
+      JSON.stringify({ email: "two@example.test" }), originHeaders)).body);
+    const deactivationState = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    deactivationState.users.find((user) => user.email === "two@example.test").status = "pending";
+    fs.writeFileSync(path.join(tmp, "auth.json"), JSON.stringify(deactivationState));
+    const deactivatedSignIn = await request(port, "POST", "/auth/login/verify", JSON.stringify({
+      attemptId: deactivationOptions.attemptId, response: { id: "two-passkey" }
+    }), originHeaders);
+    assert.equal(deactivatedSignIn.status, 401);
+    assert.deepEqual(JSON.parse(deactivatedSignIn.body), { error: "This account is unavailable." });
+    const discoverableOptions = JSON.parse((await request(port, "POST", "/auth/login/options",
+      JSON.stringify({ discoverable: true }), originHeaders)).body);
+    const deactivatedDiscoverableSignIn = await request(port, "POST", "/auth/login/verify", JSON.stringify({
+      attemptId: discoverableOptions.attemptId,
+      response: { id: "two-passkey", response: { userHandle: Buffer.from(secondUser).toString("base64url") } }
+    }), originHeaders);
+    assert.equal(deactivatedDiscoverableSignIn.status, 401);
+    assert.deepEqual(JSON.parse(deactivatedDiscoverableSignIn.body), { error: "This account is unavailable." });
+    const inactiveSessionLogout = await authPost("/auth/logout", {}, secondCookie);
+    assert.equal(inactiveSessionLogout.status, 401);
+    assert.deepEqual(JSON.parse(inactiveSessionLogout.body), { error: "Sign in with a passkey to continue." });
   } finally { server.close(); }
 });
 

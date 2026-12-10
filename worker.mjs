@@ -279,9 +279,11 @@ async function session(env, request) {
 
 async function createSession(env, request, userId, credentialId, ttl = SESSION_TTL) {
   const id = token();
-  await db(env, "INSERT INTO sessions (token_hash, credential_id, expires_at, user_id) VALUES (?, ?, ?, ?)",
-    await digest(id), credentialId, Date.now() + ttl, userId).run();
-  return makeCookie(request, id, Math.floor(ttl / 1000));
+  const inserted = await db(env, `INSERT INTO sessions (token_hash, credential_id, expires_at, user_id)
+    SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM users WHERE id = ? AND status = 'active')
+      AND EXISTS (SELECT 1 FROM credentials WHERE id = ? AND user_id = ?) RETURNING token_hash`,
+  await digest(id), credentialId, Date.now() + ttl, userId, userId, credentialId, userId).first();
+  return inserted ? makeCookie(request, id, Math.floor(ttl / 1000)) : null;
 }
 
 function loginRedirect() {
@@ -727,7 +729,7 @@ async function routeAuth(request, env, url) {
     if (typeof id !== "string") { return json(400, { error: "Missing passkey response." }); }
     const discoverable = attempt.purpose === "discover";
     const row = discoverable
-      ? await db(env, "SELECT c.* FROM credentials c JOIN users u ON c.user_id = u.id WHERE c.id = ? AND u.status = 'active'", id).first()
+      ? await db(env, "SELECT * FROM credentials WHERE id = ?", id).first()
       : await db(env, "SELECT * FROM credentials WHERE id = ? AND user_id = ?", id, attempt.user_id).first();
     if (discoverable && row && body.response.response?.userHandle !== Buffer.from(row.user_id).toString("base64url")) {
       return json(401, { error: "Use account-specific sign-in for this passkey." });
@@ -748,10 +750,18 @@ async function routeAuth(request, env, url) {
       return json(401, { error: "Passkey sign-in could not be verified." });
     }
     if (!verification.verified || !verification.authenticationInfo.userVerified) { return json(401, { error: "Passkey sign-in could not be verified." }); }
+    const user = await db(env, "SELECT status FROM users WHERE id = ?", row.user_id).first();
+    if (!user || user.status !== "active") { return json(401, { error: "This account is unavailable." }); }
     const updated = await db(env, "UPDATE credentials SET counter = ? WHERE id = ? AND user_id = ? AND counter = ? RETURNING id",
       verification.authenticationInfo.newCounter, id, row.user_id, row.counter).first();
     if (!updated) { return json(401, { error: "This passkey is no longer registered." }); }
     const cookie = await createSession(env, request, row.user_id, id);
+    if (!cookie) {
+      const active = await db(env, "SELECT status FROM users WHERE id = ?", row.user_id).first();
+      return active?.status === "active"
+        ? json(401, { error: "This passkey is no longer registered." })
+        : json(401, { error: "This account is unavailable." });
+    }
     return json(200, { ok: true }, { "set-cookie": cookie });
   }
   if (path === "/auth/logout" && request.method === "POST") {
