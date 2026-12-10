@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { createRequire } from "node:module";
@@ -144,6 +147,73 @@ test("Worker quote refresh handles success and quota failure without persisting 
   assert.equal(quotaFailure.status, 429);
   assert.match((await quotaFailure.json()).error, /request quota was reached/i);
   assert.equal(providerCalls.length, 2);
+
+  const dataDir = mkdtempSync(join(tmpdir(), "td-refresh-parity-"));
+  const setupToken = "market-parity-test-enrollment-token";
+  const { createServer } = require("../server.js");
+  const server = createServer({
+    dataDir,
+    env: { AUTH_SETUP_TOKEN: setupToken, RAPIDAPI_NSE_KEY: apiKey },
+    fetchImpl: (...args) => globalThis.fetch(...args),
+    webauthn: {
+      generateRegistrationOptions: async () => ({ challenge: "market-parity-test" }),
+      verifyRegistrationResponse: async ({ response }) => ({
+        verified: true,
+        registrationInfo: {
+          credential: { id: response.id, publicKey: Buffer.from("test-key"), counter: 0 },
+          userVerified: true, credentialDeviceType: "singleDevice", credentialBackedUp: false
+        }
+      })
+    }
+  });
+  t.after(async () => {
+    if (server.listening) await new Promise(resolve => server.close(resolve));
+    rmSync(dataDir, { recursive: true, force: true });
+  });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const host = "127.0.0.1:" + server.address().port;
+  const origin = "http://" + host;
+  server.setAllowedHosts([host]);
+  const post = (route, body, cookie) => originalFetch(origin + route, {
+    method: "POST",
+    headers: { origin, "content-type": "application/json", ...(cookie ? { cookie } : {}) },
+    body: JSON.stringify(body)
+  });
+  const options = await post("/auth/register/options", { setupToken });
+  assert.equal(options.status, 200);
+  const registered = await post("/auth/register/verify", {
+    attemptId: (await options.json()).attemptId,
+    response: { id: "market-parity-test", response: { transports: [] } }
+  });
+  assert.equal(registered.status, 200);
+  const cookie = registered.headers.get("set-cookie").split(";")[0];
+  const nodeInsights = await post("/api/insights", { question: "Test" }, cookie);
+  const workerInsights = await worker.fetch(new Request("https://portfolio.example/api/insights", {
+    method: "POST",
+    headers: {
+      origin: "https://portfolio.example",
+      cookie: "__Host-admin_session=refresh-session-one",
+      "content-type": "application/json"
+    },
+    body: JSON.stringify({ question: "Test" })
+  }), env);
+  assert.equal(nodeInsights.status, 410, "Node uses local assistance");
+  assert.equal(workerInsights.status, 503, "Worker inference is unavailable without an enabled binding");
+  assert.equal(providerCalls.length, 2, "disabled assistance does not call the quote provider");
+
+
+  for (const [providerStatus, expectedStatus] of [[429, 429], [500, 502], [403, 503]]) {
+    globalThis.fetch = async () => new Response("synthetic upstream failure", { status: providerStatus });
+    const nodeResponse = await post("/api/refresh", {}, cookie);
+    const workerResponse = await callRefresh("refresh-session-one");
+    assert.equal(nodeResponse.status, expectedStatus);
+    assert.equal(workerResponse.status, expectedStatus);
+    assert.deepEqual(await nodeResponse.json(), await workerResponse.json());
+  }
+
   assert.equal(sqlite.prepare("SELECT value FROM app_meta WHERE key = 'rapidapi_nse_quotes_v1'").get().value, JSON.stringify(cacheBeforeQuota));
   assert.equal(sqlite.prepare("SELECT value FROM app_meta WHERE key = 'nse-day/2026-10-13'").get().value, archiveBeforeQuota);
   for (const user of users) {

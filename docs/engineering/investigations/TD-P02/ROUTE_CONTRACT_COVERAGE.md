@@ -408,3 +408,11 @@ Worker now evaluates the research shell before the broader research calculation 
 ### Worker HEAD parity for authentication reads
 
 The Worker now accepts HEAD for public /auth/status and session-gated /auth/credentials, matching Node on successful reads. The security response wrapper preserves the status and headers while omitting the HEAD body. The authorized credentials check uses the session tenant. The existing Worker access suite now checks both response types with JSON and no-store headers and empty bodies. The full suite passed 232/232. Anonymous credentials admission still differs between Node navigation redirects and Worker JSON errors.
+
+### Paired Document Desk and quote refresh error responses
+
+The expanded [Document Desk dispatch test](../../../../test/document-desk-dispatch.test.mjs) compares Node HTTP and Worker fetch responses for eight additional authenticated branches: listing, detail, facts, unknown document, unknown resource, briefing, unknown scope and unsupported method. Status, no-store and JSON body agree on all eight. The existing comparison case also agrees after excluding the generated timestamp. Both runtimes use a synthetic fixture and the Worker test exercises initialization from the fixture asset.
+
+The [quote-refresh dispatch test](../../../../test/market-data-dispatch.test.mjs) pairs simulated provider HTTP 429, 500 and 403 with application HTTP 429, 502 and 503, respectively. Node and Worker returned matching error bodies. Existing assertions confirm Worker storage keeps the last good prices and shared archive when the provider fails. The paired test also records an intentional difference: authenticated POST /api/insights returns 410 on Node, which uses local assistance, and 503 on Worker without an enabled AI binding. No upstream network or inference was used. All 232 existing tests passed with the extended assertions.
+
+This closes the paired checks for these named cases. Deployed bindings, provider behavior, full account lifecycle parity, and differences in refresh storage and session management remain separately scoped.

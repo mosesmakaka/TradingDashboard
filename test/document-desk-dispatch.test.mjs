@@ -142,7 +142,7 @@ function stableComparison(body) {
   return stable;
 }
 
-test("session-gated Node and Worker comparison routes return matching unavailable cross-currency responses", async () => {
+test("session-gated Node and Worker document desk branches return matching responses", async () => {
   const mismatchFixture = structuredClone(fixture);
   mismatchFixture.documents.find((document) => document.id === "sample-nse-result-2024").currency = "USD";
 
@@ -155,6 +155,17 @@ test("session-gated Node and Worker comparison routes return matching unavailabl
     webauthn: mockWebAuthn()
   });
 
+  const cases = [
+    ["GET", "/api/v1/documents", 200],
+    ["GET", "/api/v1/documents/sample-nse-result-2025", 200],
+    ["GET", "/api/v1/documents/sample-nse-result-2025/facts", 200],
+    ["GET", "/api/v1/documents/unknown-document", 404],
+    ["GET", "/api/v1/documents/sample-nse-result-2025/unknown", 404],
+    ["GET", "/api/v1/briefings?scope=today", 200],
+    ["GET", "/api/v1/briefings?scope=unknown", 404],
+    ["POST", "/api/v1/documents", 405]
+  ];
+  const nodeCases = [];
   let nodeComparison;
   let workerComparison;
   try {
@@ -180,6 +191,14 @@ test("session-gated Node and Worker comparison routes return matching unavailabl
       cookie: registered.headers["set-cookie"][0].split(";")[0]
     });
     nodeComparison = nodeResponse.body;
+    for (const [method, route, expected] of cases) {
+      const result = await request(port, method, route, undefined, {
+        cookie: registered.headers["set-cookie"][0].split(";")[0]
+      });
+      assert.equal(result.status, expected, route);
+      assert.equal(result.headers["cache-control"], "no-store", route);
+      nodeCases.push(result.body);
+    }
     assert.equal(nodeResponse.status, 200);
   } finally {
     if (server.listening) {
@@ -207,6 +226,15 @@ test("session-gated Node and Worker comparison routes return matching unavailabl
 
   assert.equal(workerResponse.status, 200);
   assert.equal(assetFetches, 1, "Worker cold-start route should seed D1 from the fixture asset.");
+  for (const [index, [method, route, expected]] of cases.entries()) {
+    const result = await worker.fetch(new Request("https://portfolio.example" + route, {
+      method,
+      headers: { cookie: "__Host-admin_session=" + workerSessionToken }
+    }), { DB });
+    assert.equal(result.status, expected, route);
+    assert.equal(result.headers.get("cache-control"), "no-store", route);
+    assert.deepEqual(await result.json(), nodeCases[index], route);
+  }
   assert.deepEqual(stableComparison(nodeComparison), stableComparison(workerComparison));
   assert.equal(nodeComparison.status, "unavailable");
   assert.equal(nodeComparison.currency, null);
