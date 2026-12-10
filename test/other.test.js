@@ -528,6 +528,19 @@ test("server: invitations, email claims, recovery and tenant isolation", async (
     assert.equal(claimedUser.email, claimEmail);
     assert.equal(typeof claimedUser.emailVerifiedAt, "string");
 
+    const additionalDeviceInvite = JSON.parse((await authPost("/auth/invites", {}, invitedCookie)).body);
+    const staleInviteOptions = JSON.parse((await authPost("/auth/register/options", { inviteToken: additionalDeviceInvite.token })).body);
+    const inviteState = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    inviteState.invites = inviteState.invites.filter((item) =>
+      item.hash !== crypto.createHash("sha256").update(additionalDeviceInvite.token).digest("hex"));
+    fs.writeFileSync(path.join(tmp, "auth.json"), JSON.stringify(inviteState));
+    const staleInviteRegistration = await authPost("/auth/register/verify", {
+      attemptId: staleInviteOptions.attemptId,
+      response: { id: "expired-invite-passkey", response: { transports: ["internal"] } }
+    });
+    assert.equal(staleInviteRegistration.status, 403);
+    assert.deepEqual(JSON.parse(staleInviteRegistration.body), { error: "The invitation is invalid or expired." });
+
     const secondCookie = await createAccount("two@example.test", "two-passkey");
     const secondState = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
     const secondUser = secondState.credentials.find((credential) => credential.id === "two-passkey").userId;
@@ -573,6 +586,22 @@ test("server: invitations, email claims, recovery and tenant isolation", async (
       response: { id: "expired-enrollment-passkey", response: { transports: ["internal"] } }
     }), originHeaders);
     assert.equal(staleRegistration.status, 403, "Node returns the account-specific expired-grant response");
+
+    assert.equal((await request(port, "POST", "/auth/recovery/request", JSON.stringify({ email: "one@example.test" }), originHeaders)).status, 200);
+    const staleRecoveryToken = decodeURIComponent(sent.at(-1).text.match(/#recover=([^\s]+)/)[1]);
+    const staleRecovery = JSON.parse((await request(port, "POST", "/auth/recovery/verify", JSON.stringify({ token: staleRecoveryToken }), originHeaders)).body);
+    const staleRecoveryOptions = JSON.parse((await request(port, "POST", "/auth/register/options",
+      JSON.stringify({ recoveryToken: staleRecovery.enrollmentToken }), originHeaders)).body);
+    const recoveryState = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    recoveryState.emailTokens = recoveryState.emailTokens.filter((item) =>
+      item.hash !== crypto.createHash("sha256").update(staleRecovery.enrollmentToken).digest("hex"));
+    fs.writeFileSync(path.join(tmp, "auth.json"), JSON.stringify(recoveryState));
+    const staleRecoveryRegistration = await request(port, "POST", "/auth/register/verify", JSON.stringify({
+      attemptId: staleRecoveryOptions.attemptId,
+      response: { id: "expired-recovery-passkey", response: { transports: ["internal"] } }
+    }), originHeaders);
+    assert.equal(staleRecoveryRegistration.status, 403);
+    assert.deepEqual(JSON.parse(staleRecoveryRegistration.body), { error: "The account verification or recovery has expired. Start again." });
   } finally { server.close(); }
 });
 

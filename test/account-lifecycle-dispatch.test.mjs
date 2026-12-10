@@ -253,6 +253,18 @@ test("Worker recovery registration atomically replaces credentials and sessions"
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE user_id = 'legacy-owner' AND purpose IN ('recover', 'recover-enroll', 'enroll')").get().total, 0);
   assert.equal((await post("/auth/register/verify", { attemptId, response })).status, 400, "the registration challenge is single-use");
   assert.equal((await post("/auth/register/options", { recoveryToken: "recovery-enroll" })).status, 403, "the recovery enrollment grant is consumed");
+
+  grant.run(digestToken("stale-recovery-enroll"), "recover-enroll", now + 60_000, now);
+  const staleRecoveryOptions = await post("/auth/register/options", { recoveryToken: "stale-recovery-enroll" });
+  assert.equal(staleRecoveryOptions.status, 200);
+  const staleRecoveryData = await staleRecoveryOptions.json();
+  sqlite.prepare("DELETE FROM email_tokens WHERE token_hash = ?").run(digestToken("stale-recovery-enroll"));
+  const staleRecoveryRegistration = await post("/auth/register/verify", {
+    attemptId: staleRecoveryData.attemptId,
+    response: syntheticRegistration(staleRecoveryData.options.challenge, origin, "portfolio.example")
+  });
+  assert.equal(staleRecoveryRegistration.status, 403);
+  assert.deepEqual(await staleRecoveryRegistration.json(), { error: "The account verification or recovery has expired. Start again." });
 });
 
 test("Worker email invitation creates one account and one enrollment", async t => {
@@ -333,6 +345,20 @@ test("Worker email invitation creates one account and one enrollment", async t =
   const memberCookie = registered.headers.get("set-cookie").match(/__Host-admin_session=([^;]+)/)[1];
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM credentials WHERE user_id = ? AND id = ?").get(user.id, response.id).total, 1);
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE token_hash = ?").get(enrollmentHash).total, 0);
+
+  const memberInviteResponse = await post("/auth/invites", {}, memberCookie);
+  assert.equal(memberInviteResponse.status, 200);
+  const memberInvite = await memberInviteResponse.json();
+  const staleInviteOptions = await post("/auth/register/options", { inviteToken: memberInvite.token });
+  assert.equal(staleInviteOptions.status, 200);
+  const staleInviteData = await staleInviteOptions.json();
+  sqlite.prepare("DELETE FROM invites WHERE token_hash = ?").run(digestToken(memberInvite.token));
+  const staleInviteRegistration = await post("/auth/register/verify", {
+    attemptId: staleInviteData.attemptId,
+    response: syntheticRegistration(staleInviteData.options.challenge, origin, "portfolio.example")
+  });
+  assert.equal(staleInviteRegistration.status, 403);
+  assert.deepEqual(await staleInviteRegistration.json(), { error: "The invitation is invalid or expired." });
   assert.equal((await post("/auth/email/claim", { email: "owner@example.test" }, memberCookie)).status, 200);
   const conflictingClaimToken = decodeURIComponent(emails[2].text.split("#claim=")[1]);
   const verifyConflictingClaim = () => post("/auth/email/claim/verify", { token: conflictingClaimToken });
