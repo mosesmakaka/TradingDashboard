@@ -79,6 +79,72 @@ function workerDispatchEnv(token, options={}){
   };
   return {env:{DB},queries,userId,rule,event,order,reconciliationOrders,portfolio};
 }
+function workerDeviceEnv(token,t) {
+  const userId="monitor-device-current-user";
+  const sessionHash=token&&createHash("sha256").update(token).digest("hex");
+  const queries=[];
+  const deviceToken="ab".repeat(32);
+  const orderId="owned-order";
+  const sqlite=new DatabaseSync(":memory:");
+  t.after(()=>sqlite.close());
+  for(const name of ["0001_initial","0002_multi_user","0003_order_monitor","0005_research_alerts"]){
+    sqlite.exec(readFileSync(new URL("../migrations/"+name+".sql",import.meta.url),"utf8"));
+  }
+  sqlite.prepare("INSERT INTO users (id,display_name,status,created_at) VALUES (?,?,?,?)").run(userId,"Current","active","2026-12-10");
+  sqlite.prepare("INSERT INTO users (id,display_name,status,created_at) VALUES (?,?,?,?)").run("monitor-device-previous-user","Previous","active","2026-12-10");
+  const addCredential=sqlite.prepare("INSERT INTO credentials (id,public_key,counter,transports,label,created_at,device_type,backed_up,user_id) VALUES (?, ?, 0, '[]', 'Fixture', '2026-12-10', 'singleDevice', 0, ?)");
+  addCredential.run("current-credential","fixture",userId);
+  addCredential.run("old-credential","fixture","monitor-device-previous-user");
+  sqlite.prepare("INSERT INTO sessions (token_hash,credential_id,expires_at,user_id) VALUES (?,?,?,?)").run(sessionHash,"current-credential",Date.now()+60_000,userId);
+  sqlite.prepare("INSERT INTO monitor_orders (user_id,id,stamp,body) VALUES (?,?,?,?)").run(userId,orderId,"2026-12-10T00:00:00Z",JSON.stringify({id:orderId}));
+  sqlite.prepare("INSERT INTO monitor_orders (user_id,id,stamp,body) VALUES (?,?,?,?)").run("monitor-device-previous-user","another-users-order","2026-12-10T00:00:00Z",JSON.stringify({id:"another-users-order"}));
+  sqlite.prepare("INSERT INTO monitor_devices VALUES (?,?,?,?,?)").run(deviceToken,"monitor-device-previous-user","old-session","old-credential","old-order");
+  sqlite.prepare("INSERT INTO monitor_delivery VALUES (?,?,?,?)").run(deviceToken,"private-old-order",'{"private":true}',Date.now()+60_000);
+  const currentDevice="cd".repeat(32);
+  sqlite.prepare("INSERT INTO monitor_devices VALUES (?,?,?,?,?)").run(currentDevice,userId,sessionHash,"current-credential","");
+  sqlite.prepare("INSERT INTO monitor_delivery VALUES (?,?,?,?)").run(currentDevice,"research/current","{\"private\":\"current\"}",Date.now()+60_000);
+  sqlite.prepare("INSERT INTO monitor_delivery VALUES (?,?,?,?)").run(deviceToken,"research/previous","{\"private\":\"previous\"}",Date.now()+60_000);
+  sqlite.prepare("INSERT INTO monitor_delivery VALUES (?,?,?,?)").run(currentDevice,"order/current","{\"private\":\"order\"}",Date.now()+60_000);
+  sqlite.prepare("INSERT INTO monitor_research_subscriptions VALUES (?,?)").run(userId,"2026-12-10T00:00:00Z");
+  sqlite.prepare("INSERT INTO monitor_research_subscriptions VALUES (?,?)").run("monitor-device-previous-user","2026-12-10T00:00:00Z");
+  const DB={
+    prepare(sql) {
+      queries.push(sql);
+      let values=[];
+      let prepared=sqlite.prepare(sql);
+      const statement={
+        sql,
+        get values(){return values;},
+        bind(...boundValues){values=boundValues;prepared=sqlite.prepare(sql);return statement;},
+        async first(){return prepared.get(...values)??null;},
+        async all(){return {results:prepared.all(...values)};},
+        async run(){const result=prepared.run(...values);return {meta:{changes:result.changes}};}
+      };
+      return statement;
+    },
+    async batch(statements){
+      sqlite.exec("BEGIN");
+      try{
+        const results=statements.map(statement=>{
+          const result=sqlite.prepare(statement.sql).run(...statement.values);
+          return {meta:{changes:result.changes}};
+        });
+        sqlite.exec("COMMIT");
+        return results;
+      }catch(error){sqlite.exec("ROLLBACK");throw error;}
+    }
+  };
+  return {
+    env:{DB,APNS_KEY_P8:"test",APNS_TEAM_ID:"test",APNS_KEY_ID:"test",APNS_ENV:"sandbox"},
+    queries,userId,deviceToken,orderId,
+    sqlite,
+    get device(){return sqlite.prepare("SELECT token,user_id AS userId,session_hash AS sessionHash,credential_id AS credentialId,order_id AS orderId FROM monitor_devices WHERE token=?").get(deviceToken);},
+    get deliveries(){return sqlite.prepare("SELECT token,event_key AS eventKey,payload,expires FROM monitor_delivery WHERE token=?").all(deviceToken);},
+    currentDevice,
+    subscription(owner=userId){return sqlite.prepare("SELECT user_id,started_at FROM monitor_research_subscriptions WHERE user_id=?").get(owner)??null;},
+    deliveryRows(){return sqlite.prepare("SELECT token,event_key AS eventKey,payload FROM monitor_delivery ORDER BY token,event_key").all();}
+  };
+}
 const base={id:"R-7",side:"buy",ticker:"ABC",quantity:10,filled:0,reservedMinor:50000,feesMinor:0,averagePriceMinor:0,status:"open",updatedAt:"2025-01-05T10:00:00Z"};
 
 test("Worker monitor route rejects anonymous requests before monitor-state SQL",async()=>{
@@ -171,6 +237,137 @@ test("authenticated Worker reconciliation route returns suggestions without book
   assert.ok(queries.includes(workerSQL.reconciliationOrder));
   assert.ok(queries.includes(workerSQL.portfolio));
   assert.ok(userId);
+});
+
+test("Worker device registration rejects invalid tokens and foreign orders without writes",async t=>{
+  const {default:worker}=await import("../worker.mjs");
+  const token="monitor-device-validation-session";
+  const state=workerDeviceEnv(token,t);
+  const beforeDevice=state.device,beforeDelivery=state.deliveries;
+  const send=body=>worker.fetch(new Request("https://portfolio.example/api/v1/monitor/device",{
+    method:"POST",headers:{cookie:"__Host-admin_session="+token,origin:"https://portfolio.example","content-type":"application/json"},body:JSON.stringify(body)
+  }),state.env);
+  for(const [body,status,message] of [
+    [{token:"not-a-push-token"},400,"Invalid push token."],
+    [{token:state.deviceToken,orderId:"another-users-order"},404,"Unknown order."]
+  ]){
+    const response=await send(body);
+    assert.equal(response.status,status);
+    assert.deepEqual(await response.json(),{error:message});
+    assert.deepEqual(state.device,beforeDevice,"rejected registration must preserve device ownership");
+    assert.deepEqual(state.deliveries,beforeDelivery,"rejected registration must not delete or expose queued payloads");
+  }
+  assert.equal(state.queries.filter(sql=>sql==="SELECT id FROM monitor_orders WHERE user_id=? AND id=?").length,1);
+});
+
+test("Worker device registration clears previous-owner deliveries before rebinding the installation",async t=>{
+  const {default:worker}=await import("../worker.mjs");
+  const token="monitor-device-rebind-session";
+  const state=workerDeviceEnv(token,t);
+  const response=await worker.fetch(new Request("https://portfolio.example/api/v1/monitor/device",{
+    method:"POST",headers:{cookie:"__Host-admin_session="+token,origin:"https://portfolio.example","content-type":"application/json"},
+    body:JSON.stringify({token:state.deviceToken,orderId:state.orderId})
+  }),state.env);
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{ok:true});
+  assert.deepEqual({...state.device},{
+    token:state.deviceToken,userId:state.userId,sessionHash:createHash("sha256").update(token).digest("hex"),
+    credentialId:"current-credential",orderId:state.orderId
+  });
+  assert.deepEqual(state.deliveries,[],"queued notification for prior owner must be discarded during token rebind");
+  assert.deepEqual(state.queries,[workerSQL.session,"SELECT id FROM monitor_orders WHERE user_id=? AND id=?",
+    "DELETE FROM monitor_delivery WHERE token=? AND EXISTS(SELECT 1 FROM monitor_devices WHERE token=? AND user_id<>?)",
+    "INSERT OR REPLACE INTO monitor_devices VALUES(?,?,?,?,?)"]);
+});
+
+test("Worker research-alert opt-out removes only the account's subscription and queued alerts",async t=>{
+  const {default:worker}=await import("../worker.mjs");
+  const token="monitor-research-alert-session";
+  const state=workerDeviceEnv(token,t);
+  const send=(body,env=state.env)=>worker.fetch(new Request("https://portfolio.example/api/v1/monitor/research-alerts",{
+    method:"POST",headers:{cookie:"__Host-admin_session="+token,origin:"https://portfolio.example","content-type":"application/json"},body:JSON.stringify(body)
+  }),env);
+  const before=state.deliveryRows();
+  const invalid=await send({enabled:"false"});
+  assert.equal(invalid.status,400);
+  assert.deepEqual(await invalid.json(),{error:"Choose whether to receive research alerts."});
+  assert.deepEqual(state.deliveryRows(),before,"invalid preference must not mutate deliveries");
+  assert.ok(state.subscription(),"invalid preference must preserve the subscription");
+  const unconfigured=await send({enabled:true},{DB:state.env.DB});
+  assert.equal(unconfigured.status,503);
+  assert.deepEqual(await unconfigured.json(),{error:"Remote delivery is awaiting Apple push configuration."});
+  assert.ok(state.subscription(),"unavailable opt-in must not change subscription state");
+  assert.deepEqual(state.deliveryRows(),before,"unavailable opt-in must not mutate queued notifications");
+
+  const disabled=await send({enabled:false});
+  assert.equal(disabled.status,200);
+  assert.deepEqual(await disabled.json(),{ok:true});
+  assert.equal(state.subscription(),null);
+  assert.ok(state.subscription("monitor-device-previous-user"),"another tenant's preference must remain");
+  const remaining=state.deliveryRows();
+  assert.ok(remaining.some(row=>row.token===state.deviceToken&&row.eventKey==="research/previous"),"other tenant's queued research alert must remain");
+  assert.ok(remaining.some(row=>row.token===state.currentDevice&&row.eventKey==="order/current"),"non-research notification for this account must remain");
+  assert.equal(remaining.some(row=>row.token===state.currentDevice&&row.eventKey.startsWith("research/")),false,"this account's queued research alerts must be removed");
+
+  const report=await worker.fetch(new Request("https://portfolio.example/api/v1/monitor",{
+    headers:{cookie:"__Host-admin_session="+token}
+  }),state.env);
+  assert.equal(report.status,200);
+  assert.equal((await report.json()).researchAlerts,false);
+});
+
+test("Worker rule dispatch persists new rules, evaluates armed rules idempotently and rejects conflicts",async t=>{
+  const {default:worker}=await import("../worker.mjs");
+  const token="monitor-rule-dispatch-session";
+  const state=workerDeviceEnv(token,t);
+  state.sqlite.prepare("INSERT INTO app_meta (key,value) VALUES (?,?)").run("nse-day/2026-12-10",JSON.stringify({
+    date:"2026-12-10",asOf:"2026-12-10T10:00:00+03:00",source:"synthetic test",quotes:{ABC:{price:10}}
+  }));
+  state.sqlite.prepare("INSERT INTO monitor_rules (user_id,id,kind,ticker,threshold,seen,value,peak,triggered) VALUES (?,?,?,?,?,?,?,?,?)")
+    .run(state.userId,"rule-crossing","above","ABC",5,"2026-12-09T10:00:00+03:00",4,4,0);
+  const send=body=>worker.fetch(new Request("https://portfolio.example/api/v1/monitor/rules",{
+    method:"POST",headers:{cookie:"__Host-admin_session="+token,origin:"https://portfolio.example","content-type":"application/json"},body:JSON.stringify(body)
+  }),state.env);
+  const rule={id:"rule-crossing",kind:"above",ticker:"ABC",threshold:5};
+  const registered=await send(rule);
+  assert.equal(registered.status,200);
+  assert.deepEqual(await registered.json(),{ok:true});
+  const report=async()=>{
+    const response=await worker.fetch(new Request("https://portfolio.example/api/v1/monitor",{headers:{cookie:"__Host-admin_session="+token}}),state.env);
+    assert.equal(response.status,200);
+    return response.json();
+  };
+  let current=await report();
+  assert.equal(current.rules.length,1);
+  assert.equal(current.rules[0].seen,"2026-12-10T07:00:00.000Z");
+  assert.equal(current.events.length,1);
+  assert.equal(current.events[0].value,10);
+  const duplicate=await send(rule);
+  assert.equal(duplicate.status,200);
+  current=await report();
+  assert.equal(current.events.length,1,"replaying the observation must not duplicate its event");
+
+  const newRule={id:"rule-new",kind:"above",ticker:"ABC",threshold:5};
+  const inserted=await send(newRule);
+  assert.equal(inserted.status,200);
+  current=await report();
+  assert.equal(current.rules.length,2,"new rule must persist through the dispatcher");
+  assert.ok(current.rules.some(saved=>saved.id===newRule.id&&saved.seen==="2026-12-10T07:00:00.000Z"));
+  assert.equal(current.events.length,1,"initial quote establishes state without claiming a prior threshold crossing");
+
+  const beforeConflictRules=state.sqlite.prepare("SELECT id,ticker,kind,threshold,seen,value,peak,triggered FROM monitor_rules WHERE user_id=? ORDER BY id").all(state.userId).map(row=>({...row}));
+  const beforeConflictEvents=state.sqlite.prepare("SELECT rule_id,stamp,body FROM monitor_events WHERE user_id=? ORDER BY seq").all(state.userId).map(row=>({...row}));
+  const conflict=await send({...rule,ticker:"XYZ"});
+  assert.equal(conflict.status,409);
+  assert.deepEqual(await conflict.json(),{error:"Rule ID already used."});
+  current=await report();
+  assert.ok(current.rules.some(saved=>saved.id===rule.id&&saved.ticker==="ABC"&&saved.threshold===5));
+  assert.ok(current.rules.some(saved=>saved.id===newRule.id&&saved.ticker==="ABC"&&saved.threshold===5));
+  assert.equal(current.events.length,1);
+  assert.deepEqual(state.sqlite.prepare("SELECT id,ticker,kind,threshold,seen,value,peak,triggered FROM monitor_rules WHERE user_id=? ORDER BY id").all(state.userId).map(row=>({...row})),beforeConflictRules,
+    "conflicting ID reuse must preserve the complete saved rule state");
+  assert.deepEqual(state.sqlite.prepare("SELECT rule_id,stamp,body FROM monitor_events WHERE user_id=? ORDER BY seq").all(state.userId).map(row=>({...row})),beforeConflictEvents,
+    "conflicting ID reuse must preserve the event journal");
 });
 
 test("broker reports replay safely, preserve history, settle reservations and stay private",async t=>{
