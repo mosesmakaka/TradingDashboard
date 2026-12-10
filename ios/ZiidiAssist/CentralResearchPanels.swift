@@ -98,7 +98,7 @@ struct InlineMarketResearch: View {
 
     private func story(_ card: CentralIntelligenceAPI.Feed.Card) -> some View {
         VStack(alignment: .leading, spacing: 7) {
-            if let image = card.imageURL, image.scheme == "https" {
+            if let image = CentralResearchMediaPolicy.publisherMediaURL(card.imageURL, publisher: card.source) {
                 AsyncImage(url: image) { phase in
                     if let artwork = phase.image {
                         artwork.resizable().scaledToFill()
@@ -130,7 +130,7 @@ struct InlineMarketResearch: View {
                   card.sourceStatus == "indexed" ? nil : "Source " + card.sourceStatus]
                 .compactMap { $0 }.joined(separator: " · "))
                 .font(.caption).foregroundStyle(.secondary)
-            if let video = card.videoURL, video.scheme == "https" {
+            if let video = CentralResearchMediaPolicy.publisherMediaURL(card.videoURL, publisher: card.source) {
                 Link(destination: video) { Label("Watch source video", systemImage: "play.circle") }.font(.footnote)
             }
             if !privacyMode {

@@ -109,7 +109,8 @@ import Security
             dashboard = model
         } catch {
             // A newer reload owns the UI outcome, even when this older request fails.
-            guard stamp == generation, reloadID == id else { return }
+            guard stamp == generation else { throw CancellationError() }
+            guard reloadID == id else { return }
             throw error
         }
     }

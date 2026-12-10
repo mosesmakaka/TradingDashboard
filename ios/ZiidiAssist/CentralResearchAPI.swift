@@ -49,6 +49,31 @@ enum CentralIntelligenceAPI {
     }
 }
 
+enum CentralResearchMediaPolicy {
+    // Keep aligned with central-intelligence/sources.mjs publisher imageDomains.
+    private static let publisherDomains: [String: [String]] = [
+        "Business Daily": ["businessdailyafrica.com", "nation.africa"],
+        "The Standard": ["standardmedia.co.ke"],
+        "Nation Africa": ["nation.africa"],
+        "Capital FM Business": ["capitalfm.co.ke"],
+        "The EastAfrican": ["theeastafrican.co.ke", "nation.africa"]
+    ]
+
+    static func publisherMediaURL(_ candidate: URL?, publisher: String) -> URL? {
+        guard let candidate, candidate.absoluteString.utf16.count <= 2048,
+              candidate.scheme?.lowercased() == "https",
+              let host = candidate.host?.lowercased(),
+              candidate.user == nil, candidate.password == nil,
+              candidate.port == nil || candidate.port == 443,
+              let domains = publisherDomains[publisher],
+              domains.contains(where: { host == $0 || host.hasSuffix("." + $0) }),
+              var components = URLComponents(url: candidate, resolvingAgainstBaseURL: false) else { return nil }
+        components.port = nil
+        components.fragment = nil
+        return components.url
+    }
+}
+
 extension CentralIntelligenceAPI {
     static func canonicalTicker(_ ticker: String) -> String {
         let symbol = ticker.uppercased()
