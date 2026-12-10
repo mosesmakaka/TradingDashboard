@@ -177,6 +177,24 @@ test("service worker caches only the generic local shell and bypasses private ro
   assert.equal(sw.cacheWrites.length, writesAfterInstall);
 });
 
+test("service worker returns a no-store 503 when offline navigation has no cached page", async () => {
+  const sw = serviceWorkerHarness();
+  await sw.install();
+  const writesAfterInstall = sw.cacheWrites.length;
+  sw.stored.delete("/offline.html");
+  sw.setNetworkFails(true);
+  const navigation = await sw.fetch("/portfolio?view=week", { mode: "navigate" });
+  assert.equal(navigation.intercepted, true);
+  assert.equal(navigation.response.status, 503);
+  assert.equal(navigation.response.ok, false);
+  assert.equal(navigation.response.headers["content-type"], "text/plain; charset=utf-8");
+  assert.equal(navigation.response.headers["cache-control"], "no-store");
+  assert.equal(await navigation.response.text(), "Offline. Your private portfolio data is not available.");
+  assert.equal(sw.cacheWrites.length, writesAfterInstall, "offline fallback must not write a failed response to cache");
+  const privateApi = await sw.fetch("/api/v1/ledger/entries");
+  assert.equal(privateApi.intercepted, false, "private API requests stay outside offline navigation handling");
+});
+
 test("service worker activation retires the previous shell cache", async () => {
   const sw = serviceWorkerHarness();
   await sw.activate();
