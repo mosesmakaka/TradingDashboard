@@ -24,9 +24,11 @@ const workerSQL={
   rules:"SELECT id,ticker,kind,threshold,seen FROM monitor_rules WHERE user_id=? ORDER BY ticker",
   events:"SELECT body FROM monitor_events WHERE user_id=? ORDER BY seq DESC LIMIT 100",
   orders:"SELECT body FROM monitor_orders WHERE user_id=? ORDER BY stamp DESC",
+  reconciliationOrder:"SELECT body FROM monitor_orders WHERE user_id=? AND id=?",
+  portfolio:"SELECT value FROM user_dashboard_data WHERE user_id=? AND key='portfolio'",
   research:"SELECT started_at FROM monitor_research_subscriptions WHERE user_id=?"
 };
-function workerDispatchEnv(token){
+function workerDispatchEnv(token, options={}){
   const userId="monitor-dispatch-test-user";
   const sessionHash=token&&createHash("sha256").update(token).digest("hex");
   const queries=[];
@@ -34,6 +36,8 @@ function workerDispatchEnv(token){
   const event={ticker:"ABC",kind:"above",asOf:"2026-02-02T10:00:00Z",previous:14,value:15};
   const order={id:"order-abc",ticker:"ABC",side:"buy",status:"open",updatedAt:"2026-02-02T10:00:00Z",
     quantity:3,filled:1,remaining:2,reservedMinor:25000,averagePriceMinor:1000,feesMinor:20};
+  const reconciliationOrders=new Map(options.reconciliationOrders || [[order.id,order]]);
+  const portfolio={trades:options.trades || []};
   const DB={
     prepare(sql){
       queries.push(sql);
@@ -50,6 +54,14 @@ function workerDispatchEnv(token){
             assert.deepEqual(values,[userId]);
             return {started_at:"2026-02-01T00:00:00Z"};
           }
+          if(sql===workerSQL.reconciliationOrder){
+            assert.equal(values[0],userId,"order lookup must be scoped to the signed-in user");
+            return reconciliationOrders.has(values[1]) ? {body:JSON.stringify(reconciliationOrders.get(values[1]))} : null;
+          }
+          if(sql===workerSQL.portfolio){
+            assert.deepEqual(values,[userId]);
+            return {value:JSON.stringify(portfolio)};
+          }
           assert.fail(`Unexpected Worker D1 first(): ${sql}`);
         },
         async all(){
@@ -65,7 +77,7 @@ function workerDispatchEnv(token){
     },
     batch(){assert.fail("Unexpected Worker D1 batch.");}
   };
-  return {env:{DB},queries,userId,rule,event,order};
+  return {env:{DB},queries,userId,rule,event,order,reconciliationOrders,portfolio};
 }
 const base={id:"R-7",side:"buy",ticker:"ABC",quantity:10,filled:0,reservedMinor:50000,feesMinor:0,averagePriceMinor:0,status:"open",updatedAt:"2025-01-05T10:00:00Z"};
 
@@ -109,6 +121,56 @@ test("authenticated cross-origin Worker monitor POST rejects before parsing or m
   assert.equal(response.status,403);
   assert.deepEqual(await response.json(),{error:"A same-origin POST is required."});
   assert.deepEqual(queries,[workerSQL.session]);
+});
+
+
+test("authenticated Worker reconciliation route returns suggestions without booking trades",async()=>{
+  const {default:worker}=await import("../worker.mjs");
+  const token="monitor-reconciliation-authenticated-session";
+  const filledOrder={id:"reconcile-possible",ticker:"ABC",side:"buy",status:"filled",updatedAt:"2026-02-02T10:00:00Z",
+    quantity:5,filled:5,remaining:0,reservedMinor:0,averagePriceMinor:400,feesMinor:80};
+  const ambiguousOrder={...filledOrder,id:"reconcile-ambiguous"};
+  const unmatchedOrder={...filledOrder,id:"reconcile-none"};
+  const incomparableOrder={...filledOrder,id:"reconcile-no-total",filled:0};
+  const candidate={id:"execution-one",ticker:"ABC",side:"buy",qty:5,total:20.8,date:"2026-02-01"};
+  const secondCandidate={...candidate,id:"execution-two"};
+  const wrongSide={...candidate,id:"other-side",side:"sell"};
+  const {env,queries,reconciliationOrders,portfolio,userId}=workerDispatchEnv(token,{
+    reconciliationOrders:[filledOrder,ambiguousOrder,unmatchedOrder,incomparableOrder].map(item=>[item.id,item])
+  });
+  const beforeOrders=JSON.stringify([...reconciliationOrders]);
+  const call=async query=>{
+    const response=await worker.fetch(new Request("https://portfolio.example/api/v1/monitor/reconciliation"+query,{
+      headers:{cookie:"__Host-admin_session="+token}
+    }),env);
+    return {status:response.status,body:await response.json()};
+  };
+  for(const [id,trades,expected] of [
+    [filledOrder.id,[candidate],{status:"possible_match",candidates:[{id:"execution-one",date:"2026-02-01"}]}],
+    [ambiguousOrder.id,[candidate,secondCandidate],{status:"ambiguous",candidates:[{id:"execution-one",date:"2026-02-01"},{id:"execution-two",date:"2026-02-01"}]}],
+    [unmatchedOrder.id,[wrongSide],{status:"no_single_trade_match",candidates:[]}],
+    [incomparableOrder.id,[],{status:"no_comparable_total",candidates:[]}]
+  ]){
+    portfolio.trades=structuredClone(trades);
+    const inputTrades=JSON.stringify(portfolio.trades);
+    const result=await call("?id="+encodeURIComponent(id));
+    assert.equal(result.status,200);
+    assert.deepEqual(result.body,expected);
+    assert.equal(JSON.stringify(portfolio.trades),inputTrades,"reconciliation must not mutate the portfolio");
+  }
+  for(const query of ["", "?id=bad%2Fid"]){
+    const result=await call(query);
+    assert.equal(result.status,400);
+    assert.deepEqual(result.body,{error:"Invalid order ID."});
+  }
+  const unknown=await call("?id=unknown-order");
+  assert.equal(unknown.status,404);
+  assert.deepEqual(unknown.body,{error:"Unknown order."});
+  assert.deepEqual(JSON.stringify([...reconciliationOrders]),beforeOrders,"reconciliation must not mutate saved order state");
+  assert.ok(queries.every(query=>query===workerSQL.session || query===workerSQL.reconciliationOrder || query===workerSQL.portfolio));
+  assert.ok(queries.includes(workerSQL.reconciliationOrder));
+  assert.ok(queries.includes(workerSQL.portfolio));
+  assert.ok(userId);
 });
 
 test("broker reports replay safely, preserve history, settle reservations and stay private",async t=>{
