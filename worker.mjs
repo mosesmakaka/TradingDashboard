@@ -390,26 +390,56 @@ async function routeAuth(request, env, url) {
       return json(429, { error: "Too many email requests. Try again later." });
     }
     await db(env, "DELETE FROM email_tokens WHERE expires_at <= ?", Date.now()).run();
-    const existing = await db(env, "SELECT id, status FROM users WHERE email = ?", email).first();
+    let existing = await db(env, "SELECT id, status FROM users WHERE email = ?", email).first();
     if (existing && existing.status !== "pending") { return json(409, { error: "An account already uses this email address." }); }
-    const userId = existing ? existing.id : token();
+    let userId = existing ? existing.id : token();
+    let deleteNewUserOnMailFailure = !existing;
     const rawToken = token();
+    const rawTokenHash = await digest(rawToken);
     const expires = Date.now() + INVITE_TTL;
+    const insertVerificationToken = () => db(env, `INSERT INTO email_tokens
+      (token_hash, purpose, user_id, email, display_name, expires_at, created_at)
+      SELECT ?, 'verify', id, email, ?, ?, ? FROM users WHERE id = ? AND status = 'pending'`,
+    rawTokenHash, displayName, expires, Date.now(), userId);
     if (existing) {
-      await db(env, "DELETE FROM email_tokens WHERE user_id = ? AND purpose = 'verify'", userId).run();
-      await db(env, "UPDATE users SET display_name = ? WHERE id = ? AND status = 'pending'", displayName, userId).run();
+      await env.DB.batch([
+        db(env, "DELETE FROM email_tokens WHERE user_id = ? AND purpose = 'verify'", userId),
+        db(env, "UPDATE users SET display_name = ? WHERE id = ? AND status = 'pending'", displayName, userId),
+        insertVerificationToken()
+      ]);
     } else {
-      await db(env, "INSERT INTO users (id, email, display_name, status, created_at) VALUES (?, ?, ?, 'pending', ?)",
-        userId, email, displayName, new Date().toISOString()).run();
+      try {
+        await env.DB.batch([
+          db(env, "INSERT INTO users (id, email, display_name, status, created_at) VALUES (?, ?, ?, 'pending', ?)",
+            userId, email, displayName, new Date().toISOString()),
+          insertVerificationToken()
+        ]);
+      } catch (error) {
+        const raced = await db(env, "SELECT id, status FROM users WHERE email = ?", email).first();
+        if (!raced) { throw error; }
+        if (raced.status !== "pending") { return json(409, { error: "An account already uses this email address." }); }
+        existing = raced;
+        userId = raced.id;
+        deleteNewUserOnMailFailure = false;
+        await env.DB.batch([
+          db(env, "DELETE FROM email_tokens WHERE user_id = ? AND purpose = 'verify'", userId),
+          db(env, "UPDATE users SET display_name = ? WHERE id = ? AND status = 'pending'", displayName, userId),
+          insertVerificationToken()
+        ]);
+      }
     }
-    await db(env, "INSERT INTO email_tokens (token_hash, purpose, user_id, email, display_name, expires_at, created_at) VALUES (?, 'verify', ?, ?, ?, ?, ?)",
-      await digest(rawToken), userId, email, displayName, expires, Date.now()).run();
+    const verification = await db(env, "SELECT token_hash FROM email_tokens WHERE token_hash = ? AND purpose = 'verify'", rawTokenHash).first();
+    if (!verification) { return json(409, { error: "An account already uses this email address." }); }
     try {
       const link = new URL("/login#verify=" + encodeURIComponent(rawToken), url.origin).toString();
       await deliverEmail(env, { to: email, subject: "Verify your Ziidi Assist account", text: "Verify your email and create a Ziidi Assist passkey: " + link });
     } catch (error) {
-      await db(env, "DELETE FROM email_tokens WHERE token_hash = ?", await digest(rawToken)).run();
-      if (!existing) { await db(env, "DELETE FROM users WHERE id = ? AND status = 'pending'", userId).run(); }
+      const cleanup = [db(env, "DELETE FROM email_tokens WHERE token_hash = ?", rawTokenHash)];
+      if (deleteNewUserOnMailFailure) {
+        cleanup.push(db(env, `DELETE FROM users WHERE id = ? AND status = 'pending'
+          AND NOT EXISTS (SELECT 1 FROM email_tokens WHERE user_id = ? AND purpose = 'verify')`, userId, userId));
+      }
+      await env.DB.batch(cleanup);
       throw error;
     }
     return json(200, { ok: true });

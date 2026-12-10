@@ -119,6 +119,7 @@ test("Worker verifies signup once, revokes owned credentials and logs out only t
     body: JSON.stringify(body)
   }), { DB });
   const emails = [];
+  let failSignupEmailDelivery = false;
   const signupRequest = (path, body, emailEnabled = true) => worker.fetch(new Request(origin + path, {
     method: "POST",
     headers: { origin, "content-type": "application/json" },
@@ -128,17 +129,48 @@ test("Worker verifies signup once, revokes owned credentials and logs out only t
     ...(emailEnabled ? { EMAIL_DELIVERY: {
       async fetch(message) {
         emails.push(await message.json());
-        return new Response(null, { status: 204 });
+        return new Response(null, { status: failSignupEmailDelivery ? 500 : 204 });
       }
     } } : {})
   });
   const signup = { email: "fixture-signup@example.test", displayName: "Fixture signup" };
   assert.equal((await signupRequest("/auth/signup", {}, false)).status, 400);
   assert.equal((await signupRequest("/auth/signup", signup, false)).status, 503);
+  failBatchStatement = 2;
+  assert.equal((await signupRequest("/auth/signup", signup)).status, 500, "a D1 failure rolls back pending account creation");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM users WHERE email = ?").get(signup.email).total, 0);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE email = ? AND purpose = 'verify'").get(signup.email).total, 0);
+  assert.equal(emails.length, 0, "mail is not sent for an uncommitted account");
+  failBatchStatement = 0;
+  sqlite.prepare("DELETE FROM email_send_limits WHERE action IN ('signup-email', 'signup-ip')").run();
+  failSignupEmailDelivery = true;
+  assert.equal((await signupRequest("/auth/signup", signup)).status, 502, "email failure removes an unverified new account");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM users WHERE email = ?").get(signup.email).total, 0);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE email = ? AND purpose = 'verify'").get(signup.email).total, 0);
+  failSignupEmailDelivery = false;
+  sqlite.prepare("DELETE FROM email_send_limits WHERE action IN ('signup-email', 'signup-ip')").run();
   assert.equal((await signupRequest("/auth/signup", signup)).status, 200);
-  assert.equal(emails.length, 1);
-  assert.equal(emails[0].to, signup.email);
-  const verificationToken = decodeURIComponent(emails[0].text.split("#verify=")[1]);
+  assert.equal(emails.at(-1).to, signup.email);
+  const firstVerificationToken = decodeURIComponent(emails.at(-1).text.split("#verify=")[1]);
+  const firstVerificationHash = hash(firstVerificationToken);
+  failBatchStatement = 3;
+  assert.equal((await signupRequest("/auth/signup", { ...signup, displayName: "Updated pending" })).status, 500,
+    "a D1 failure rolls back replacement of pending signup verification");
+  assert.equal(sqlite.prepare("SELECT display_name FROM users WHERE email = ?").get(signup.email).display_name, signup.displayName);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE token_hash = ? AND purpose = 'verify'").get(firstVerificationHash).total, 1);
+  failBatchStatement = 0;
+  sqlite.prepare("DELETE FROM email_send_limits WHERE action IN ('signup-email', 'signup-ip')").run();
+  failSignupEmailDelivery = true;
+  assert.equal((await signupRequest("/auth/signup", { ...signup, displayName: "Delivery failed" })).status, 502,
+    "mail failure removes only the attempted replacement token for an existing pending account");
+  assert.equal(sqlite.prepare("SELECT status FROM users WHERE email = ?").get(signup.email).status, "pending");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE email = ? AND purpose = 'verify'").get(signup.email).total, 0);
+  assert.equal(sqlite.prepare("SELECT display_name FROM users WHERE email = ?").get(signup.email).display_name, "Delivery failed");
+  failSignupEmailDelivery = false;
+  sqlite.prepare("DELETE FROM email_send_limits WHERE action IN ('signup-email', 'signup-ip')").run();
+  assert.equal((await signupRequest("/auth/signup", { ...signup, displayName: "Updated pending" })).status, 200);
+  const verificationToken = decodeURIComponent(emails.at(-1).text.split("#verify=")[1]);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE token_hash = ? AND purpose = 'verify'").get(firstVerificationHash).total, 0);
   const verifySignup = () => signupRequest("/auth/signup/verify", { token: verificationToken });
   const verificationHash = hash(verificationToken);
   failBatchStatement = 2;
@@ -171,11 +203,12 @@ test("Worker verifies signup once, revokes owned credentials and logs out only t
   assert.deepEqual(await missingResponse.json(), { error: "Missing passkey response." });
 
   const recoveryRequest = email => signupRequest("/auth/recovery/request", { email });
+  const recoveryEmailCount = emails.length;
   assert.equal((await recoveryRequest("unknown@example.test")).status, 200);
-  assert.equal(emails.length, 1, "an unknown address must not trigger mail");
+  assert.equal(emails.length, recoveryEmailCount, "an unknown address must not trigger mail");
   assert.equal((await recoveryRequest(signup.email)).status, 200);
-  assert.equal(emails.length, 2);
-  const recoveryToken = decodeURIComponent(emails[1].text.split("#recover=")[1]);
+  assert.equal(emails.length, recoveryEmailCount + 1);
+  const recoveryToken = decodeURIComponent(emails.at(-1).text.split("#recover=")[1]);
   const verifyRecovery = () => signupRequest("/auth/recovery/verify", { token: recoveryToken });
   const recoveryHash = hash(recoveryToken);
   failBatchStatement = 2;
@@ -456,4 +489,24 @@ test("Worker email invitation creates one account and one enrollment", async t =
   const inactiveSessionLogout = await post("/auth/logout", {}, activeLoginCookie);
   assert.equal(inactiveSessionLogout.status, 401);
   assert.deepEqual(await inactiveSessionLogout.json(), { error: "Sign in with a passkey to continue." });
+
+  sqlite.prepare("DELETE FROM email_send_limits WHERE action IN ('signup-email', 'signup-ip')").run();
+  const raceEmail = "race-signup@example.test";
+  const emailCountBeforeRace = emails.length;
+  const raceRequests = await Promise.all([
+    post("/auth/signup", { email: raceEmail, displayName: "First request" }),
+    post("/auth/signup", { email: raceEmail, displayName: "Second request" })
+  ]);
+  assert.ok(raceRequests.every((response) => response.status === 200 || response.status === 409),
+    "concurrent signup returns success/conflict instead of an internal error: " + raceRequests.map((response) => response.status));
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM users WHERE email = ? AND status = 'pending'").get(raceEmail).total, 1);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE email = ? AND purpose = 'verify'").get(raceEmail).total, 1);
+  const raceMessages = emails.slice(emailCountBeforeRace);
+  assert.ok(raceMessages.length >= 1);
+  const raceVerifications = await Promise.all(raceMessages.map((message) => {
+    const token = decodeURIComponent(message.text.split("#verify=")[1]);
+    return post("/auth/signup/verify", { token });
+  }));
+  assert.equal(raceVerifications.filter((response) => response.status === 200).length, 1,
+    "only the currently persisted concurrent signup verification link can be redeemed");
 });
