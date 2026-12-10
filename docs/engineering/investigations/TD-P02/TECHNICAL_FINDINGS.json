@@ -162,7 +162,7 @@
       "server.js:742-765",
       "worker.mjs:760-782"
     ],
-    "observed_behavior": "Worker account-specific login-options atomically caps unexpired `purpose='login'` challenges at 100 per user using the existing user/expiry index; the conditional insert rejects the 101st outstanding attempt with the same 429 error as Node. Expiry cleanup and single-use challenge consumption free slots. The cap is not global or per-client: discoverable challenges use an empty user ID and remain uncapped, and requests across many accounts remain possible. Node has a process-local 100-pending challenge cap. No Cloudflare rate-limiting rule or deployed anti-automation policy was checked.",
+    "observed_behavior": "Worker account-specific login-options atomically caps unexpired `purpose='login'` challenges at 100 per user using the existing user/expiry index; the conditional insert rejects the 101st outstanding attempt with the same 429 error as Node. A paired synthetic route check shows that after account A reaches its Worker cap, account B on the same origin is admitted; Node's process-wide 100-entry cap instead returns 429 to account B after account A fills the map. This is an observed admission-scope difference; intended shared policy is unresolved. Expiry cleanup and single-use challenge consumption free Worker slots. Discoverable challenges use an empty user ID and remain uncapped in the Worker, and repeated requests across many accounts remain possible. No Cloudflare rate-limiting rule or deployed anti-automation policy was checked.",
     "expected_behavior": "Unauthenticated challenge endpoints should have an explicit, reviewed abuse boundary appropriate to the deployed provider quotas and service availability requirements.",
     "impact": {
       "financial": "Potential D1/Worker quota consumption; actual charge exposure depends on account plan and external limits.",
@@ -170,12 +170,13 @@
       "operational": "Challenge-table write volume could exhaust capacity or impair sign-in under abusive traffic.",
       "user": "Potential sign-in degradation during a request flood."
     },
-    "verification_status": "account-specific mitigation verified by migration-backed synthetic route regression, including cap, expiry, consumption, user isolation and concurrent admission; the local SQLite query plan selects the existing user/expiry index; deployed D1 plan, discoverable/global and edge controls remain unverified; no attack traffic or load test performed",
+    "verification_status": "account-specific mitigation verified by migration-backed synthetic route regression, including cap, expiry, consumption, user isolation and concurrent admission; paired synthetic routes verify Worker cross-account admission versus Node process-wide rejection at 100 pending challenges; the local SQLite query plan selects the existing user/expiry index; deployed D1 plan, discoverable/global and edge controls remain unverified; no attack traffic or load test performed",
     "recommended_mission": "P03 security/operations analysis; verify existing edge controls before prioritizing remediation",
     "limitations": [
       "Cloudflare edge protections, WAF rules and account plan were inaccessible.",
       "Discoverable-login challenges are deliberately not capped by the per-account control because they share an empty user identifier.",
       "The per-account ceiling does not bound aggregate challenge creation across accounts.",
+      "Node's process-wide cap and Worker per-account cap have different cross-account admission behavior; the intended product policy has not been decided.",
       "No attack traffic or load test was run."
     ]
   },

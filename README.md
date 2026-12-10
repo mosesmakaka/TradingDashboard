@@ -1,5 +1,8 @@
 # Ziidi Assist
 
+The project claims **Ziidi Assist** as its product name. It is not registered
+or formally cleared as a trademark; see [TRADEMARKS.md](TRADEMARKS.md).
+
 A dashboard for a ZiiDi Trader account on the Nairobi Securities Exchange. It turns your trade ledger and cash balance into figures, charts, plain-language analyst notes and six-month stress tests. The local Node.js server and Cloudflare Worker protect the dashboard and its data with passkeys. Local user data lives in separate folders under `.data/users/`; the pre-existing `.data/portfolio.json` and `.data/prices.json` remain the owner's files.
 
 ## What it shows

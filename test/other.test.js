@@ -456,6 +456,40 @@ test("server: passkey-only access, private data, admin invites and retired assis
   } finally { server.close(); }
 });
 
+test("server: global pending-challenge cap blocks another account", async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nse-challenge-cap-"));
+  fs.writeFileSync(path.join(tmp, "auth.json"), JSON.stringify({
+    credentials: [
+      { id: "account-a-passkey", userId: "account-a", transports: [] },
+      { id: "account-b-passkey", userId: "account-b", transports: [] }
+    ],
+    invites: [],
+    users: [
+      { id: "account-a", email: "account-a@example.test", displayName: "Account A", status: "active" },
+      { id: "account-b", email: "account-b@example.test", displayName: "Account B", status: "active" }
+    ],
+    emailTokens: []
+  }));
+  const server = createServer({ dataDir: tmp, webauthn: mockWebAuthn() });
+  const port = await listen(server);
+  const origin = "http://127.0.0.1:" + port;
+  const headers = { origin };
+  try {
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      const options = await request(port, "POST", "/auth/login/options",
+        JSON.stringify({ email: "account-a@example.test" }), headers);
+      assert.equal(options.status, 200, "the first account can fill the Node process-wide challenge map");
+    }
+    const secondAccountOptions = await request(port, "POST", "/auth/login/options",
+      JSON.stringify({ email: "account-b@example.test" }), headers);
+    assert.equal(secondAccountOptions.status, 429, "the global Node cap blocks the second account");
+    assert.deepEqual(JSON.parse(secondAccountOptions.body), { error: "Too many pending passkey attempts." });
+  } finally {
+    server.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("server: invitations, email claims, recovery and tenant isolation", async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nse-tenants-"));
   const sent = [];
