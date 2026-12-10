@@ -529,6 +529,33 @@ test("Worker email invitation creates one account and one enrollment", async t =
   assert.equal(rejectedLoginRetry.status, 400, "failed Worker sign-in consumes its challenge");
   assert.deepEqual(await rejectedLoginRetry.json(), { error: "The sign-in attempt expired. Try again." });
 
+  const mismatchedHandleOptions = await post("/auth/login/options", { discoverable: true });
+  assert.equal(mismatchedHandleOptions.status, 200);
+  const mismatchedHandleAttempt = await mismatchedHandleOptions.json();
+  const counterBeforeMismatchedHandle = sqlite.prepare("SELECT counter FROM credentials WHERE id = ? AND user_id = ?").get(response.id, user.id).counter;
+  const sessionsBeforeMismatchedHandle = sqlite.prepare("SELECT COUNT(*) AS total FROM sessions").get().total;
+  const mismatchedHandleLogin = await post("/auth/login/verify", {
+    attemptId: mismatchedHandleAttempt.attemptId,
+    response: syntheticAuthentication(mismatchedHandleAttempt.options.challenge, origin, "portfolio.example",
+      response.id, response.testPrivateKey, counterBeforeMismatchedHandle + 1,
+      Buffer.from("legacy-owner").toString("base64url"))
+  });
+  assert.equal(mismatchedHandleLogin.status, 401, "discoverable login rejects a credential paired with another active account's handle");
+  assert.deepEqual(await mismatchedHandleLogin.json(), { error: "Use account-specific sign-in for this passkey." });
+  assert.equal(mismatchedHandleLogin.headers.get("set-cookie"), null, "mismatched userHandle must not issue a session cookie");
+  assert.equal(sqlite.prepare("SELECT counter FROM credentials WHERE id = ? AND user_id = ?").get(response.id, user.id).counter,
+    counterBeforeMismatchedHandle, "mismatched userHandle must not advance the credential counter");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM sessions").get().total,
+    sessionsBeforeMismatchedHandle, "mismatched userHandle must not create a session");
+  const mismatchedHandleRetry = await post("/auth/login/verify", {
+    attemptId: mismatchedHandleAttempt.attemptId,
+    response: syntheticAuthentication(mismatchedHandleAttempt.options.challenge, origin, "portfolio.example",
+      response.id, response.testPrivateKey, counterBeforeMismatchedHandle + 1,
+      Buffer.from("legacy-owner").toString("base64url"))
+  });
+  assert.equal(mismatchedHandleRetry.status, 400, "failed discoverable login consumes its challenge");
+  assert.deepEqual(await mismatchedHandleRetry.json(), { error: "The sign-in attempt expired. Try again." });
+
   const deactivationOptions = await post("/auth/login/options", { email: claimEmail });
   assert.equal(deactivationOptions.status, 200);
   const deactivationAttempt = await deactivationOptions.json();
