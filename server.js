@@ -695,6 +695,10 @@ function createServer(options) {
       }
       const credential = verification.registrationInfo.credential;
       const latest = readState();
+      const currentUser = latest.users.find((item) => item.id === attempt.userId);
+      if (!currentUser || currentUser.status !== "active") {
+        return sendJson(res, 403, { error: "This account is not active." });
+      }
       const userCredentials = latest.credentials.filter((item) => item.userId === attempt.userId);
       if (latest.credentials.some((item) => item.id === credential.id)
         || (attempt.kind === "enroll" && userCredentials.length > 0)

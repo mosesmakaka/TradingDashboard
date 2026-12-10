@@ -391,6 +391,68 @@ test("Worker recovery registration atomically replaces credentials and sessions"
   assert.deepEqual(await staleRecoveryRegistration.json(), { error: "The account verification or recovery has expired. Start again." });
 });
 
+test("Worker refuses registration verification after the account becomes inactive", async t => {
+  const sqlite = new DatabaseSync(":memory:");
+  t.after(() => sqlite.close());
+  for (const migration of ["0001_initial", "0002_multi_user", "0003_order_monitor"]) {
+    sqlite.exec(readFileSync(new URL("../migrations/" + migration + ".sql", import.meta.url), "utf8"));
+  }
+  const DB = {
+    prepare(sql) {
+      return { bind(...args) {
+        const statement = sqlite.prepare(sql);
+        return { first: () => statement.get(...args) ?? null, run: () => statement.run(...args), all: () => ({ results: statement.all(...args) }) };
+      } };
+    },
+    batch(statements) {
+      sqlite.exec("BEGIN");
+      try { statements.forEach(statement => statement.run()); sqlite.exec("COMMIT"); }
+      catch (error) { sqlite.exec("ROLLBACK"); throw error; }
+    }
+  };
+  const hash = value => createHash("sha256").update(value).digest("hex");
+  const now = Date.now();
+  sqlite.prepare("UPDATE users SET email = ?, status = 'active' WHERE id = 'legacy-owner'").run("owner@example.test");
+  sqlite.prepare("INSERT INTO credentials VALUES (?, 'fixture', 0, '[]', 'Existing', ?, 'singleDevice', 0, 'legacy-owner')")
+    .run("existing-passkey", "2026-12-10");
+  sqlite.prepare("INSERT INTO sessions VALUES (?, ?, ?, 'legacy-owner')").run(hash("existing-session"), "existing-passkey", now + 60_000);
+  const inviteToken = "deactivation-race-invite";
+  sqlite.prepare("INSERT INTO invites (token_hash, expires_at, user_id) VALUES (?, ?, 'legacy-owner')").run(hash(inviteToken), now + 60_000);
+  const recoveryToken = "deactivation-race-recovery-enrollment";
+  sqlite.prepare("INSERT INTO email_tokens (token_hash, purpose, user_id, email, expires_at, created_at) VALUES (?, 'recover-enroll', 'legacy-owner', 'owner@example.test', ?, ?)")
+    .run(hash(recoveryToken), now + 60_000, now);
+  const origin = "https://portfolio.example";
+  const post = (path, body) => worker.fetch(new Request(origin + path, {
+    method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify(body)
+  }), { DB });
+
+  const inviteOptionsResponse = await post("/auth/register/options", { inviteToken });
+  assert.equal(inviteOptionsResponse.status, 200);
+  const inviteOptions = await inviteOptionsResponse.json();
+  const recoveryOptionsResponse = await post("/auth/register/options", { recoveryToken });
+  assert.equal(recoveryOptionsResponse.status, 200);
+  const recoveryOptions = await recoveryOptionsResponse.json();
+  sqlite.prepare("UPDATE users SET status = 'pending' WHERE id = 'legacy-owner'").run();
+  const snapshot = () => ({
+    credentials: sqlite.prepare("SELECT id, user_id FROM credentials ORDER BY id").all(),
+    invites: sqlite.prepare("SELECT token_hash, user_id FROM invites ORDER BY token_hash").all(),
+    emailTokens: sqlite.prepare("SELECT token_hash, purpose, user_id FROM email_tokens ORDER BY token_hash").all(),
+    sessions: sqlite.prepare("SELECT token_hash, credential_id, user_id FROM sessions ORDER BY token_hash").all()
+  });
+  const before = snapshot();
+  for (const [attempt, response, branch] of [
+    [inviteOptions, syntheticRegistration(inviteOptions.options.challenge, origin, "portfolio.example"), "invite"],
+    [recoveryOptions, syntheticRegistration(recoveryOptions.options.challenge, origin, "portfolio.example"), "recovery"]
+  ]) {
+    const result = await post("/auth/register/verify", { attemptId: attempt.attemptId, response });
+    assert.equal(result.status, 403, `${branch} registration is refused after deactivation`);
+    assert.deepEqual(await result.json(), { error: "This account is not active." });
+    assert.deepEqual(snapshot(), before, `inactive ${branch} registration preserves credentials, grants, and sessions`);
+    assert.equal((await post("/auth/register/verify", { attemptId: attempt.attemptId, response })).status, 400,
+      `the rejected ${branch} challenge remains single-use`);
+  }
+});
+
 test("Worker email invitation creates one account and one enrollment", async t => {
   const sqlite = new DatabaseSync(":memory:");
   t.after(() => sqlite.close());
@@ -482,6 +544,50 @@ test("Worker email invitation creates one account and one enrollment", async t =
   });
   assert.equal(duplicateRegistration.status, 409);
   assert.deepEqual(await duplicateRegistration.json(), { error: "This passkey cannot be added to the account." });
+
+  const maxPendingAccountRegistrationChallenges = 100;
+  sqlite.prepare("DELETE FROM challenges WHERE user_id = ? AND kind = 'registration'").run(user.id);
+  const registrationCapQueryPlan = sqlite.prepare(`EXPLAIN QUERY PLAN
+    SELECT COUNT(*) FROM challenges WHERE user_id = ? AND kind = 'registration' AND expires_at > ?`).all(user.id, Date.now());
+  assert.ok(registrationCapQueryPlan.some(step => step.detail?.includes("challenges_user_expiry")),
+    "the registration challenge count uses the existing user/expiry index");
+  const registrationAttempts = [];
+  for (let index = 0; index < maxPendingAccountRegistrationChallenges; index += 1) {
+    const response = await post("/auth/register/options", { inviteToken: memberInvite.token });
+    assert.equal(response.status, 200, "the valid invitation can fill the account-specific registration cap");
+    registrationAttempts.push(await response.json());
+  }
+  const cappedRegistrationOptions = await post("/auth/register/options", { inviteToken: memberInvite.token });
+  assert.equal(cappedRegistrationOptions.status, 429, "the Worker refuses registration options at the outstanding-challenge cap");
+  assert.deepEqual(await cappedRegistrationOptions.json(), { error: "Too many pending passkey attempts." });
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM challenges WHERE user_id = ? AND kind = 'registration' AND expires_at > ?")
+    .get(user.id, Date.now()).total, maxPendingAccountRegistrationChallenges, "rejected registration options do not add a D1 challenge row");
+
+  sqlite.prepare("UPDATE challenges SET expires_at = ? WHERE id = ?").run(Date.now() - 1, registrationAttempts[0].attemptId);
+  assert.equal((await post("/auth/register/options", { inviteToken: memberInvite.token })).status, 200,
+    "expired registration challenges free their account-specific slots");
+
+  sqlite.prepare("INSERT INTO invites (token_hash, expires_at, user_id) VALUES (?, ?, 'legacy-owner')")
+    .run(digestToken("old-invite"), Date.now() + 60 * 60 * 1000);
+  const otherAccountRegistration = await post("/auth/register/options", { inviteToken: "old-invite" });
+  assert.equal(otherAccountRegistration.status, 200, "a full account-specific registration set does not block another user's grant");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM challenges WHERE user_id = 'legacy-owner' AND kind = 'registration'").get().total, 1);
+
+  sqlite.prepare("DELETE FROM challenges WHERE user_id = ? AND kind = 'registration'").run(user.id);
+  const seedRegistrationChallenge = sqlite.prepare(`INSERT INTO challenges
+    (id, kind, challenge, expires_at, origin, rp_id, purpose, invite_hash, user_id)
+    VALUES (?, 'registration', ?, ?, ?, ?, 'invite', ?, ?)`);
+  for (let index = 0; index < maxPendingAccountRegistrationChallenges - 1; index += 1) {
+    seedRegistrationChallenge.run(`account-registration-slot-${index}`, randomBytes(32).toString("base64url"),
+      Date.now() + 5 * 60 * 1000, origin, "portfolio.example", digestToken(memberInvite.token), user.id);
+  }
+  const concurrentRegistrationOptions = await Promise.all(Array.from({ length: 5 }, () =>
+    post("/auth/register/options", { inviteToken: memberInvite.token })));
+  assert.deepEqual(concurrentRegistrationOptions.map(result => result.status).sort((a, b) => a - b), [200, 429, 429, 429, 429],
+    "the conditional insert keeps concurrent registration requests within the outstanding account cap");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM challenges WHERE user_id = ? AND kind = 'registration' AND expires_at > ?")
+    .get(user.id, Date.now()).total, maxPendingAccountRegistrationChallenges);
+  sqlite.prepare("DELETE FROM challenges WHERE user_id = ? AND kind = 'registration'").run(user.id);
 
   const staleInviteResponse = await post("/auth/invites", {}, memberCookie);
   assert.equal(staleInviteResponse.status, 200);

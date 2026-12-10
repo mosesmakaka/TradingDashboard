@@ -34,6 +34,7 @@ const { createDocumentStorage, handlePrivateDocuments, DEFAULT_NAMESPACE } = doc
 const SESSION_TTL = 12 * 60 * 60 * 1000;
 const CHALLENGE_TTL = 5 * 60 * 1000;
 const MAX_PENDING_ACCOUNT_LOGIN_CHALLENGES = 100;
+const MAX_PENDING_ACCOUNT_REGISTRATION_CHALLENGES = 100;
 const INVITE_TTL = 24 * 60 * 60 * 1000;
 const MAX_PASSKEYS = 2;
 const MAX_BODY_SIZE = 200 * 1024;
@@ -327,6 +328,15 @@ async function makeChallenge(env, request, options, kind, purpose, inviteHash = 
       WHERE (SELECT COUNT(*) FROM challenges WHERE user_id = ? AND purpose = 'login' AND expires_at > ?) < ?
       RETURNING id`, id, kind, options.challenge, now + CHALLENGE_TTL, url.origin, url.hostname, purpose, inviteHash,
       userId, userId, now, MAX_PENDING_ACCOUNT_LOGIN_CHALLENGES).first();
+    return inserted ? id : null;
+  }
+  if (kind === "registration") {
+    const now = Date.now();
+    const inserted = await db(env, `INSERT INTO challenges (id, kind, challenge, expires_at, origin, rp_id, purpose, invite_hash, user_id)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?
+      WHERE (SELECT COUNT(*) FROM challenges WHERE user_id = ? AND kind = 'registration' AND expires_at > ?) < ?
+      RETURNING id`, id, kind, options.challenge, now + CHALLENGE_TTL, url.origin, url.hostname, purpose, inviteHash,
+      userId, userId, now, MAX_PENDING_ACCOUNT_REGISTRATION_CHALLENGES).first();
     return inserted ? id : null;
   }
   await db(env, "INSERT INTO challenges (id, kind, challenge, expires_at, origin, rp_id, purpose, invite_hash, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -668,6 +678,7 @@ async function routeAuth(request, env, url) {
       authenticatorSelection: { residentKey: "preferred", userVerification: "required" }
     });
     const attemptId = await makeChallenge(env, request, options, "registration", purpose, inviteHash, userId);
+    if (!attemptId) { return json(429, { error: "Too many pending passkey attempts." }); }
     return json(200, { attemptId, options });
   }
   if (path === "/auth/register/verify" && request.method === "POST") {
@@ -736,6 +747,8 @@ async function routeAuth(request, env, url) {
       ]);
     } catch (error) {
       if (!/constraint/i.test(String(error?.cause || error))) { throw error; }
+      const activeUser = await db(env, "SELECT id FROM users WHERE id = ? AND status = 'active'", userId).first();
+      if (!activeUser) { return json(403, { error: "This account is not active." }); }
       const duplicate = await db(env, "SELECT id FROM credentials WHERE id = ?", credential.id).first();
       const credentialCount = await db(env, "SELECT COUNT(*) AS total FROM credentials WHERE user_id = ?", userId).first();
       if (duplicate || (credentialCount.total >= MAX_PASSKEYS && attempt.purpose !== "recover")) {

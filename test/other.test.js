@@ -458,12 +458,17 @@ test("server: passkey-only access, private data, admin invites and retired assis
 
 test("server: global pending-challenge cap blocks another account", async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nse-challenge-cap-"));
+  const accountBInvite = "account-b-registration-invite";
   fs.writeFileSync(path.join(tmp, "auth.json"), JSON.stringify({
     credentials: [
       { id: "account-a-passkey", userId: "account-a", transports: [] },
       { id: "account-b-passkey", userId: "account-b", transports: [] }
     ],
-    invites: [],
+    invites: [{
+      hash: crypto.createHash("sha256").update(accountBInvite).digest("hex"),
+      userId: "account-b",
+      expiresAt: Date.now() + 60_000
+    }],
     users: [
       { id: "account-a", email: "account-a@example.test", displayName: "Account A", status: "active" },
       { id: "account-b", email: "account-b@example.test", displayName: "Account B", status: "active" }
@@ -475,7 +480,10 @@ test("server: global pending-challenge cap blocks another account", async () => 
   const origin = "http://127.0.0.1:" + port;
   const headers = { origin };
   try {
-    for (let attempt = 0; attempt < 100; attempt += 1) {
+    const availableRegistration = await request(port, "POST", "/auth/register/options",
+      JSON.stringify({ inviteToken: accountBInvite }), headers);
+    assert.equal(availableRegistration.status, 200, "the valid second-account invitation works below the process cap");
+    for (let attempt = 0; attempt < 99; attempt += 1) {
       const options = await request(port, "POST", "/auth/login/options",
         JSON.stringify({ email: "account-a@example.test" }), headers);
       assert.equal(options.status, 200, "the first account can fill the Node process-wide challenge map");
@@ -484,6 +492,10 @@ test("server: global pending-challenge cap blocks another account", async () => 
       JSON.stringify({ email: "account-b@example.test" }), headers);
     assert.equal(secondAccountOptions.status, 429, "the global Node cap blocks the second account");
     assert.deepEqual(JSON.parse(secondAccountOptions.body), { error: "Too many pending passkey attempts." });
+    const secondAccountRegistration = await request(port, "POST", "/auth/register/options",
+      JSON.stringify({ inviteToken: accountBInvite }), headers);
+    assert.equal(secondAccountRegistration.status, 429, "the same Node process cap also blocks registration options");
+    assert.deepEqual(JSON.parse(secondAccountRegistration.body), { error: "Too many pending passkey attempts." });
   } finally {
     server.close();
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -771,11 +783,57 @@ test("server: invitations, email claims, recovery and tenant isolation", async (
     assert.equal(missingResponse.status, 400);
     assert.deepEqual(JSON.parse(missingResponse.body), { error: "Missing passkey response." });
 
+    const registrationInvite = JSON.parse((await authPost("/auth/invites", {}, secondCookie)).body);
+    const inactiveRegistrationOptionsResponse = await authPost("/auth/register/options", { inviteToken: registrationInvite.token });
+    assert.equal(inactiveRegistrationOptionsResponse.status, 200);
+    const inactiveRegistrationOptions = JSON.parse(inactiveRegistrationOptionsResponse.body);
+    const recoveryEnrollmentToken = "deactivation-race-recovery-enrollment";
+    const recoveryGrantState = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    recoveryGrantState.emailTokens.push({
+      hash: crypto.createHash("sha256").update(recoveryEnrollmentToken).digest("hex"),
+      purpose: "recover-enroll", userId: secondUser, email: "two@example.test",
+      expiresAt: Date.now() + 60_000, createdAt: Date.now()
+    });
+    fs.writeFileSync(path.join(tmp, "auth.json"), JSON.stringify(recoveryGrantState));
+    const inactiveRecoveryOptionsResponse = await authPost("/auth/register/options", { recoveryToken: recoveryEnrollmentToken });
+    assert.equal(inactiveRecoveryOptionsResponse.status, 200);
+    const inactiveRecoveryOptions = JSON.parse(inactiveRecoveryOptionsResponse.body);
+    const registrationStateBeforeDeactivation = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    const secondUserCredentialsBeforeDeactivation = registrationStateBeforeDeactivation.credentials
+      .filter((credential) => credential.userId === secondUser).map((credential) => credential.id);
     const deactivationOptions = JSON.parse((await request(port, "POST", "/auth/login/options",
       JSON.stringify({ email: "two@example.test" }), originHeaders)).body);
     const deactivationState = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
     deactivationState.users.find((user) => user.email === "two@example.test").status = "pending";
     fs.writeFileSync(path.join(tmp, "auth.json"), JSON.stringify(deactivationState));
+    for (const [attempt, response, branch] of [
+      [inactiveRegistrationOptions, { id: "inactive-account-passkey", response: { transports: ["internal"] } }, "invite"],
+      [inactiveRecoveryOptions, { id: "inactive-recovery-passkey", response: { transports: ["internal"] } }, "recovery"]
+    ]) {
+      const inactiveRegistration = await authPost("/auth/register/verify", { attemptId: attempt.attemptId, response });
+      assert.equal(inactiveRegistration.status, 403, `${branch} registration is refused after deactivation`);
+      assert.deepEqual(JSON.parse(inactiveRegistration.body), { error: "This account is not active." });
+      assert.equal(inactiveRegistration.headers["set-cookie"], undefined, "inactive registration cannot issue a session");
+      const registrationStateAfterDeactivation = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+      assert.deepEqual(registrationStateAfterDeactivation.credentials.filter((credential) => credential.userId === secondUser)
+        .map((credential) => credential.id), secondUserCredentialsBeforeDeactivation);
+      if (branch === "invite") {
+        assert.ok(registrationStateAfterDeactivation.invites.some((invite) =>
+          invite.hash === crypto.createHash("sha256").update(registrationInvite.token).digest("hex") && invite.userId === secondUser),
+        "the stale registration does not consume its invitation");
+      } else {
+        assert.ok(registrationStateAfterDeactivation.emailTokens.some((item) =>
+          item.hash === crypto.createHash("sha256").update(recoveryEnrollmentToken).digest("hex") && item.userId === secondUser),
+        "the stale recovery registration does not consume its enrollment grant");
+      }
+    }
+    const restoredStatus = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    restoredStatus.users.find((user) => user.id === secondUser).status = "active";
+    fs.writeFileSync(path.join(tmp, "auth.json"), JSON.stringify(restoredStatus));
+    assert.equal((await request(port, "GET", "/auth/credentials", undefined, { cookie: secondCookie })).status, 200,
+      "failed recovery registration does not invalidate the account's existing session");
+    restoredStatus.users.find((user) => user.id === secondUser).status = "pending";
+    fs.writeFileSync(path.join(tmp, "auth.json"), JSON.stringify(restoredStatus));
     const deactivatedSignIn = await request(port, "POST", "/auth/login/verify", JSON.stringify({
       attemptId: deactivationOptions.attemptId, response: { id: "two-passkey" }
     }), originHeaders);
