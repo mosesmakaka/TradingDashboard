@@ -351,3 +351,9 @@ At `2a7ea37`, `node --experimental-test-coverage --test-coverage-include='centra
 ### Browser engine verification — 2026-12-10
 
 At `7f3cbbf`, the existing Playwright suite passed 5/5 using the pinned shared Playwright 1.65.1 dependencies. Chromium covered 320, 390, 768 and 1440 pixels. Mobile WebKit covered 390 pixels. The suite runs real engines against app assets with intercepted synthetic API responses. Coverage includes comparison, quote refresh preserving selected dates, responsive overflow, selected light and dark contrast checks, and mocked assistance. It does not establish a deployed login, live provider, or assistive technology result. A separate Chromium loopback smoke reached the login page, then loaded an authenticated Node dashboard using a test WebAuthn adapter. The portfolio, prices and health requests returned 200 without a page error, but the expected balance assertion timed out. Treat that as partial integration evidence and retain the rendering check as open.
+
+### Loopback balance correction and native build — 2026-12-10
+
+Chromium 159.0.8154.6 and WebKit 27.2 both reached the login route and then loaded the authenticated dashboard on the real loopback Node server with the test WebAuthn adapter. Both displayed KSh 5,200.00 from the saved 42-per-share quote, 100 shares and KSh 1,000 cash. Health and both data requests returned 200, no refresh request went out, and there were no page errors. The earlier smoke expected KSh 6,000.00 from the mocked automatic refresh fixture. That value is inapplicable to the provider-disabled local server. Real authenticator and deployment behavior remain separate checks.
+
+Xcode 26.5 built the Debug app for the iOS 26.5 simulator at source revision `7f3cbbf` with code signing disabled. A disposable simulator entered first-boot data migration. A successful build alone does not establish app launch or native interaction.
