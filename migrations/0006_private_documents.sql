@@ -1,3 +1,15 @@
+/*
+ * ZIIDIASSIST-PROJECT-NOTICE-START
+ * ZIIDIASSIST  |  TRADINGDASHBOARD
+ * Repository : https://github.com/mosesmakaka/TradingDashboard
+ * Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+ * File       : migrations/0006_private_documents.sql
+ * License    : Proprietary; see /LICENSE. This banner grants no license.
+ * Scope      : Original expression/design/code; third-party terms remain.
+ *              Architecture, methods, algorithms, and functional logic
+ *              are covered only where applicable law grants protection.
+ * ZIIDIASSIST-PROJECT-NOTICE-END
+ */
 -- Private user document layer (Agent 1 backend storage).
 -- Additive migration. Zero-billing target: Cloudflare D1 on the free tier plus a free
 -- object-store backend (Cloudflare Workers KV free tier or an S3-compatible free provider
