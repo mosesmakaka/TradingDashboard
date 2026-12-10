@@ -99,13 +99,19 @@ import Security
         let id = UUID()
         reloadID = id
         let stamp = generation
-        async let portfolio = request("/data/portfolio.json")
-        async let prices = request("/data/prices.json")
-        let pair = try await (portfolio, prices)
-        let model = try await Task.detached { try Dashboard.load(pair.0, pair.1) }.value
-        guard stamp == generation else { throw CancellationError() }
-        guard reloadID == id else { return }
-        dashboard = model
+        do {
+            async let portfolio = request("/data/portfolio.json")
+            async let prices = request("/data/prices.json")
+            let pair = try await (portfolio, prices)
+            let model = try await Task.detached { try Dashboard.load(pair.0, pair.1) }.value
+            guard stamp == generation else { throw CancellationError() }
+            guard reloadID == id else { return }
+            dashboard = model
+        } catch {
+            // A newer reload owns the UI outcome, even when this older request fails.
+            guard stamp == generation, reloadID == id else { return }
+            throw error
+        }
     }
 
     /// Request updated quotes and reload the saved dashboard.
