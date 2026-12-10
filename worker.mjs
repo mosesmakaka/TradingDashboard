@@ -675,6 +675,22 @@ async function routeAuth(request, env, url) {
       ]);
     } catch (error) {
       if (!/constraint/i.test(String(error?.cause || error))) { throw error; }
+      const duplicate = await db(env, "SELECT id FROM credentials WHERE id = ?", credential.id).first();
+      const credentialCount = await db(env, "SELECT COUNT(*) AS total FROM credentials WHERE user_id = ?", userId).first();
+      if (duplicate || (credentialCount.total >= MAX_PASSKEYS && attempt.purpose !== "recover")) {
+        return json(409, { error: "This registration has expired or the passkey is already registered. Start again." });
+      }
+      if (attempt.purpose === "invite") {
+        const invite = await db(env, "SELECT token_hash FROM invites WHERE token_hash = ? AND user_id = ? AND expires_at > ?",
+          attempt.invite_hash, userId, Date.now()).first();
+        if (!invite) { return json(403, { error: "The invitation is invalid or expired." }); }
+      }
+      if (attempt.purpose === "enroll" || attempt.purpose === "recover") {
+        const enrollmentPurpose = attempt.purpose === "recover" ? "recover-enroll" : "enroll";
+        const enrollment = await db(env, "SELECT token_hash FROM email_tokens WHERE token_hash = ? AND user_id = ? AND purpose = ? AND expires_at > ?",
+          attempt.invite_hash, userId, enrollmentPurpose, Date.now()).first();
+        if (!enrollment) { return json(403, { error: "The account verification or recovery has expired. Start again." }); }
+      }
       return json(409, { error: "This registration has expired or the passkey is already registered. Start again." });
     }
     const cookie = makeCookie(request, sessionToken, Math.floor(SESSION_TTL / 1000));

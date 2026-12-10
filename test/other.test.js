@@ -553,6 +553,26 @@ test("server: invitations, email claims, recovery and tenant isolation", async (
     const ownerPortfolio = JSON.parse((await request(port, "GET", "/data/portfolio.json", undefined, { cookie: ownerCookie })).body);
     assert.equal(ownerPortfolio.trades.length, 8, "the pre-existing owner data remains under the owner identity");
     assert.equal(JSON.parse((await request(port, "GET", "/data/portfolio.json", undefined, { cookie: secondCookie })).body).trades.length, 0);
+
+    const staleEmail = "stale-grant@example.test";
+    assert.equal((await request(port, "POST", "/auth/signup", JSON.stringify({
+      email: staleEmail, displayName: "Stale grant"
+    }), originHeaders)).status, 200);
+    const staleVerificationToken = decodeURIComponent(sent.at(-1).text.match(/#verify=([^\s]+)/)[1]);
+    const staleVerified = await request(port, "POST", "/auth/signup/verify", JSON.stringify({ token: staleVerificationToken }), originHeaders);
+    assert.equal(staleVerified.status, 200);
+    const staleEnrollmentToken = JSON.parse(staleVerified.body).enrollmentToken;
+    const staleOptions = JSON.parse((await request(port, "POST", "/auth/register/options",
+      JSON.stringify({ enrollmentToken: staleEnrollmentToken }), originHeaders)).body);
+    const staleState = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    staleState.emailTokens = staleState.emailTokens.filter((item) =>
+      item.hash !== crypto.createHash("sha256").update(staleEnrollmentToken).digest("hex"));
+    fs.writeFileSync(path.join(tmp, "auth.json"), JSON.stringify(staleState));
+    const staleRegistration = await request(port, "POST", "/auth/register/verify", JSON.stringify({
+      attemptId: staleOptions.attemptId,
+      response: { id: "expired-enrollment-passkey", response: { transports: ["internal"] } }
+    }), originHeaders);
+    assert.equal(staleRegistration.status, 403, "Node returns the account-specific expired-grant response");
   } finally { server.close(); }
 });
 

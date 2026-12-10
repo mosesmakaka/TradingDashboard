@@ -61,7 +61,8 @@ test("Worker verifies signup once, revokes owned credentials and logs out only t
           const statement = sqlite.prepare(sql);
           return {
             first: () => statement.get(...args) ?? null,
-            run: () => statement.run(...args)
+            run: () => statement.run(...args),
+            all: () => ({ results: statement.all(...args) })
           };
         }
       };
@@ -127,9 +128,19 @@ test("Worker verifies signup once, revokes owned credentials and logs out only t
   failBatchStatement = 0;
   const verified = await verifySignup();
   assert.equal(verified.status, 200);
-  assert.equal(typeof (await verified.json()).enrollmentToken, "string");
+  const signupEnrollmentToken = (await verified.json()).enrollmentToken;
+  assert.equal(typeof signupEnrollmentToken, "string");
   assert.equal((await verifySignup()).status, 400);
   assert.equal(sqlite.prepare("SELECT status FROM users WHERE email = ?").get(signup.email).status, "active");
+  const staleOptionsResponse = await signupRequest("/auth/register/options", { enrollmentToken: signupEnrollmentToken });
+  assert.equal(staleOptionsResponse.status, 200);
+  const { attemptId: staleAttemptId, options: staleOptions } = await staleOptionsResponse.json();
+  sqlite.prepare("DELETE FROM email_tokens WHERE token_hash = ?").run(hash(signupEnrollmentToken));
+  const staleRegistration = await signupRequest("/auth/register/verify", {
+    attemptId: staleAttemptId, response: syntheticRegistration(staleOptions.challenge, origin, "portfolio.example")
+  });
+  assert.equal(staleRegistration.status, 403, "a consumed enrollment grant keeps the account-specific error");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM credentials WHERE user_id = (SELECT id FROM users WHERE email = ?)").get(signup.email).total, 0);
 
   const recoveryRequest = email => signupRequest("/auth/recovery/request", { email });
   assert.equal((await recoveryRequest("unknown@example.test")).status, 200);
