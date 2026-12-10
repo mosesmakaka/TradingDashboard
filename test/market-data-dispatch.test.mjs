@@ -220,4 +220,43 @@ test("Worker quote refresh handles success and quota failure without persisting 
     const saved = sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get(user.id).value;
     assert.equal(saved, originalPrices.get(user.id), "quota failure must preserve every tenant's saved prices");
   }
+
+  const nodeCache = require("../scripts/node-market-cache").createNodeMarketCache(dataDir);
+  nodeCache.write(cacheBeforeQuota);
+  const nodePricesBeforeResponse = await originalFetch(origin + "/data/prices.json", { headers: { cookie } });
+  assert.equal(nodePricesBeforeResponse.status, 200);
+  const nodePricesBefore = await nodePricesBeforeResponse.json();
+  const workerCacheBeforeInvalid = sqlite.prepare("SELECT value FROM app_meta WHERE key = 'rapidapi_nse_quotes_v1'").get().value;
+  const archiveBeforeInvalid = sqlite.prepare("SELECT value FROM app_meta WHERE key = 'nse-day/2026-10-13'").get().value;
+  globalThis.fetch = async (url, init) => {
+    providerCalls.push({ url: String(url), headers: init.headers });
+    return Response.json({
+      success: true,
+      data: [{ ticker: "SCOM", price: null }],
+      meta: { lastUpdated: asOf },
+      timestamp: asOf
+    });
+  };
+  const providerCallsBeforeInvalid = providerCalls.length;
+  const nodeInvalidPayload = await post("/api/refresh", {}, cookie);
+  const workerInvalidPayload = await callRefresh("refresh-session-one");
+  assert.equal(providerCalls.length, providerCallsBeforeInvalid + 2, "both runtimes must request and validate the malformed upstream payload");
+  assert.equal(nodeInvalidPayload.status, 502);
+  assert.equal(workerInvalidPayload.status, 502);
+  const nodeInvalidBody = await nodeInvalidPayload.json();
+  const workerInvalidBody = await workerInvalidPayload.json();
+  assert.deepEqual(nodeInvalidBody, workerInvalidBody);
+  assert.match(nodeInvalidBody.error, /no usable NSE ticker and price pairs/i);
+  assert.deepEqual(nodeCache.read(), cacheBeforeQuota, "malformed HTTP 200 must not replace the stale Node cache");
+  assert.equal(sqlite.prepare("SELECT value FROM app_meta WHERE key = 'rapidapi_nse_quotes_v1'").get().value, workerCacheBeforeInvalid,
+    "malformed HTTP 200 must not replace the stale Worker cache");
+  assert.equal(sqlite.prepare("SELECT value FROM app_meta WHERE key = 'nse-day/2026-10-13'").get().value, archiveBeforeInvalid,
+    "malformed HTTP 200 must not replace the last good Worker archive");
+  for (const user of users) {
+    const saved = sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get(user.id).value;
+    assert.equal(saved, originalPrices.get(user.id), "malformed HTTP 200 must preserve every tenant's saved prices");
+  }
+  const nodePricesAfterResponse = await originalFetch(origin + "/data/prices.json", { headers: { cookie } });
+  assert.equal(nodePricesAfterResponse.status, 200);
+  assert.deepEqual(await nodePricesAfterResponse.json(), nodePricesBefore, "malformed HTTP 200 must preserve Node account prices");
 });

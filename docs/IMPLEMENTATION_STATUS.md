@@ -206,3 +206,6 @@ SQLite-backed Worker route checks now exercise iPhone APNs-device registration a
 
 
 **Additional P02 route evidence (2026-12-10):** The Worker order-revisions endpoint now has dispatcher coverage for two-tenant same-ID isolation, foreign-only empty results, missing/malformed ID errors and unchanged history. Focused monitor suite passes 13/13; full suite passes 249/249. Local SQLite evidence only; D1 deployment and native runtime remain unverified.
+
+
+**Additional P02 market-data evidence (2026-12-10):** Paired Node/Worker refresh dispatch rejects an HTTP-200 response with no valid quote rows and preserves stale caches, Worker archive and tenant prices; responses match at 502. The dispatch test passes and the full suite remains 249/249. Synthetic provider response/local stores only; live provider and deployed storage remain unverified.

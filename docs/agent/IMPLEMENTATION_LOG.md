@@ -156,3 +156,8 @@ Agent 1 added a Worker dispatcher regression for `POST /api/v1/monitor/rules`, w
 ## 2026-12-10 — iPhone order-revision history dispatch
 
 Agent 1 added migration-backed SQLite coverage for Worker `GET /api/v1/monitor/revisions?id=…`. Histories for the same order ID under two tenants prove only the authenticated account's responses are returned; a foreign-only order ID returns an empty list; missing/malformed IDs return 400; before/after snapshots prove no writes. Focused monitor suite passed 13/13 and full Node/Worker suite passed 249/249. Codex reviewer `/root/p02_next_coverage_review` identified the missing native dispatcher path and `/root/p02_parity_review` confirmed tenant isolation and response assertions. No simulator was run; deployed D1 and phone runtime remain unverified. P02 remains partial; P03 remains on hold.
+
+
+## 2026-12-10 — Invalid provider response preservation
+
+Agent 1 extended `test/market-data-dispatch.test.mjs` with a paired authenticated Node/Worker refresh case where RapidAPI returns HTTP 200 but its only quote row is unusable. Both APIs return the same 502 JSON; Node/Worker stale caches, Worker last-good archive, account prices and Node account-price response stay unchanged. Focused test passed 1/1; full suite passed 249/249. Codex reviewer `/root/p02_next_coverage_review` identified the gap; `/root/p02_parity_review` confirmed that both requests exercise normalization and that the Node cache, Worker cache/archive and tenant-store assertions are correctly scoped. Agent 1 added an explicit two-provider-call assertion afterward. No live market request, deployed D1 or simulator was used. P02 remains partial and P03 remains on hold.

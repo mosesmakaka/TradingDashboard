@@ -457,3 +457,8 @@ Extended the route-level Worker coverage in `test/order-monitor.test.mjs` for au
 ## 2026-12-10 — iPhone order-history revisions route
 
 Added a Worker dispatcher test for the native order-history caller `/api/v1/monitor/revisions?id=…`. It seeds identical order IDs with distinct revision histories for two tenants plus an order owned only by the other account. The caller receives only its own revisions; foreign-only IDs return an empty list; missing/malformed IDs return 400; a full SQLite snapshot confirms no history mutation. The focused monitor suite passes 13/13 and full Node/Worker suite passes 249/249. Independent Codex reviewer `/root/p02_parity_review` confirmed the tenant boundary, response, and no-mutation assertions. Local SQLite only; no deployed D1 or native runtime claim. No simulator was run; P02 remains partial and P03 remains on hold.
+
+
+## 2026-12-10 — Invalid market-refresh payload integrity
+
+Extended the paired Node/Worker `/api/refresh` dispatcher test for an upstream HTTP 200 containing no usable quote rows. Both runtimes return matching 502 JSON; expired-but-valid shared caches, the Worker last-good archive, all tenant price rows, and the Node account-price response remain unchanged. The focused paired dispatch test passes 1/1 and full suite passes 249/249. The gap was independently identified by Codex reviewer `/root/p02_next_coverage_review`; `/root/p02_parity_review` confirmed both requests reach validation and the persistence assertions match each runtime; Agent 1 added an explicit request-count assertion afterward. This uses synthetic provider data and local stores; live quote freshness and deployed persistence remain open. No simulator was run; P02 remains partial and P03 remains on hold.
