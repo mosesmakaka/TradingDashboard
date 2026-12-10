@@ -3,6 +3,7 @@ import { createHash, generateKeyPairSync, verify as verifySignature } from "node
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
+import { URL } from "node:url";
 import { deliver } from "../scripts/order-monitor.mjs";
 import { configured, sendPush } from "../scripts/order-push.mjs";
 
@@ -78,13 +79,13 @@ test("APNs delivery removes sent and invalid events but retains retryable events
   for (const migration of ["0001_initial", "0002_multi_user", "0003_order_monitor"]) {
     db.exec(readFileSync(new URL("../migrations/" + migration + ".sql", import.meta.url), "utf8"));
   }
-  const tokens = ["sent-device", "gone-device", "unregistered-device", "retry-device"];
-  const expires = Date.now() + 60_000;
+  const tokens = ["network-device", "sent-device", "gone-device", "unregistered-device", "retry-device"];
+  const expiryBase = Date.now() + 60_000;
   for (const [index, token] of tokens.entries()) {
     const credentialId = `push-key-${index}`;
     db.prepare("INSERT INTO credentials (id, public_key, counter, transports, label, created_at, device_type, backed_up, user_id) VALUES (?, 'fixture', 0, '[]', 'device', 'today', 'singleDevice', 0, 'legacy-owner')").run(credentialId);
     db.prepare("INSERT INTO monitor_devices (token, user_id, session_hash, credential_id, order_id) VALUES (?, 'legacy-owner', 'session', ?, '')").run(token, credentialId);
-    db.prepare("INSERT INTO monitor_delivery (token, event_key, payload, expires) VALUES (?, ?, ?, ?)").run(token, `event-${index}`, JSON.stringify({ aps: { alert: { title: "Alert" } } }), expires);
+    db.prepare("INSERT INTO monitor_delivery (token, event_key, payload, expires) VALUES (?, ?, ?, ?)").run(token, `event-${index}`, JSON.stringify({ aps: { alert: { title: "Alert" } } }), expiryBase + index * 1000);
   }
   const env = {
     APNS_KEY_P8: generateKeyPairSync("ec", { namedCurve: "prime256v1" }).privateKey.export({ type: "pkcs8", format: "pem" }),
@@ -108,22 +109,23 @@ test("APNs delivery removes sent and invalid events but retains retryable events
     ["retry-device", { status: 503, body: { reason: "ServiceUnavailable" } }]
   ]);
   const originalFetch = globalThis.fetch;
-  let requestCount = 0;
+  const requestedTokens = [];
   globalThis.fetch = async url => {
     const token = new URL(url).pathname.split("/").at(-1);
+    requestedTokens.push(token);
+    if (token === "network-device") throw new TypeError("synthetic transport offline");
     const outcome = outcomes.get(token);
     assert.ok(outcome, `unexpected APNs device token: ${token}`);
-    requestCount++;
     return { ok: outcome.status >= 200 && outcome.status < 300, status: outcome.status, async json() { return outcome.body; } };
   };
   t.after(() => { globalThis.fetch = originalFetch; });
 
   await deliver(env);
-  assert.equal(requestCount, 4, "delivery uses the mocked APNs fetch for the four eligible events");
+  assert.deepEqual(requestedTokens, tokens, "one transport failure must not stop later eligible deliveries");
   assert.deepEqual(db.prepare("SELECT token FROM monitor_devices ORDER BY token").all().map(row => row.token), [
-    "retry-device", "sent-device"
+    "network-device", "retry-device", "sent-device"
   ], "invalid tokens are removed while successful and retryable devices remain registered");
   assert.deepEqual(db.prepare("SELECT token, event_key FROM monitor_delivery ORDER BY token").all().map(row => [row.token, row.event_key]), [
-    ["retry-device", "event-3"]
-  ], "sent and invalid events are cleared, while a transient failure stays queued");
+    ["network-device", "event-0"], ["retry-device", "event-4"]
+  ], "transport and HTTP transient failures stay queued, while sent and invalid events clear");
 });

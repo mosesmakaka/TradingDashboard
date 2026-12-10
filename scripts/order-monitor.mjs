@@ -95,7 +95,12 @@ export async function deliver(env, limit = 40) {
     JOIN users u ON u.id=d.user_id JOIN credentials c ON c.id=d.credential_id AND c.user_id=d.user_id
     WHERE u.status='active' ORDER BY q.expires LIMIT ?`,limit));
   for(const item of items) {
-    const result=await sendPush(env,item);
+    let result;
+    try { result=await sendPush(env,item); }
+    catch(error) {
+      console.warn("Apple delivery failed; queued for retry",error?.name || "Error");
+      continue;
+    }
     if(result==="invalid") await stmt(env,"DELETE FROM monitor_devices WHERE token=?",item.token).run();
     if(result!=="retry") await stmt(env,"DELETE FROM monitor_delivery WHERE token=? AND event_key=? AND payload=?",item.token,item.event_key,item.payload).run();
   }
