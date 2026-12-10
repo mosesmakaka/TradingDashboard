@@ -209,3 +209,6 @@ SQLite-backed Worker route checks now exercise iPhone APNs-device registration a
 
 
 **Additional P02 market-data evidence (2026-12-10):** Paired Node/Worker refresh dispatch rejects an HTTP-200 response with no valid quote rows and preserves stale caches, Worker archive and tenant prices; responses match at 502. The dispatch test passes and the full suite remains 249/249. Synthetic provider response/local stores only; live provider and deployed storage remain unverified.
+
+
+**Additional P02 monitor evidence (2026-12-10):** Worker broker-order import dispatch now verifies cross-origin no-write rejection, same-origin persistence and reservation reporting, one scheduled delivery task, and no outbound APNs call when unconfigured. Focused monitor suite passes 14/14; full suite passes 250/250. Local synthetic evidence only; deployment and device behavior remain unverified.

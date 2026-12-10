@@ -161,3 +161,8 @@ Agent 1 added migration-backed SQLite coverage for Worker `GET /api/v1/monitor/r
 ## 2026-12-10 — Invalid provider response preservation
 
 Agent 1 extended `test/market-data-dispatch.test.mjs` with a paired authenticated Node/Worker refresh case where RapidAPI returns HTTP 200 but its only quote row is unusable. Both APIs return the same 502 JSON; Node/Worker stale caches, Worker last-good archive, account prices and Node account-price response stay unchanged. Focused test passed 1/1; full suite passed 249/249. Codex reviewer `/root/p02_next_coverage_review` identified the gap; `/root/p02_parity_review` confirmed that both requests exercise normalization and that the Node cache, Worker cache/archive and tenant-store assertions are correctly scoped. Agent 1 added an explicit two-provider-call assertion afterward. No live market request, deployed D1 or simulator was used. P02 remains partial and P03 remains on hold.
+
+
+## 2026-12-10 — Broker-order import dispatch
+
+Agent 1 added migration-backed Worker coverage for iPhone broker-order import. The cross-origin request returns 403 with no order/history writes or scheduled delivery. The same-origin request persists the order and a history row, reports the 25,000-minor-unit reservation, and registers exactly one `waitUntil` task. With APNs configuration absent, the task completes without any outbound fetch. Focused monitor suite passed 14/14; full suite passed 250/250. `/root/p02_next_coverage_review` identified the missing dispatch path and `/root/p02_parity_review` confirmed the rejection, persistence, scheduling and no-network assertions. This does not verify deployed D1 or iPhone runtime. No simulator was run; P02 remains partial and P03 on hold.

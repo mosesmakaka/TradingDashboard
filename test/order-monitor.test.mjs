@@ -403,6 +403,57 @@ test("Worker order revisions return only the authenticated tenant's history with
     "revision-history reads and invalid IDs must not mutate either tenant's journal");
 });
 
+test("Worker order import dispatch persists the report and schedules one delivery task",async t=>{
+  const {default:worker}=await import("../worker.mjs");
+  const token="monitor-order-import-dispatch-session";
+  const state=workerDeviceEnv(token,t);
+  state.sqlite.prepare("DELETE FROM monitor_revisions WHERE user_id=?").run(state.userId);
+  state.sqlite.prepare("DELETE FROM monitor_orders WHERE user_id=?").run(state.userId);
+  const env={DB:state.env.DB};
+  const scheduled=[];
+  const outboundCalls=[];
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async(...args)=>{outboundCalls.push(args[0]);throw new Error("Unexpected outbound push request in an unconfigured environment");};
+  t.after(()=>{globalThis.fetch=originalFetch;});
+  const order={id:"imported-order",ticker:"ABC",side:"buy",quantity:10,filled:0,reservedMinor:25000,
+    averagePriceMinor:0,feesMinor:0,status:"open",updatedAt:new Date().toISOString()};
+  const request=(origin)=>new Request("https://portfolio.example/api/v1/monitor/orders/import",{
+    method:"POST",headers:{cookie:"__Host-admin_session="+token,origin,"content-type":"application/json"},body:JSON.stringify({orders:[order]})
+  });
+  const denied=await worker.fetch(request("https://attacker.example"),env,{waitUntil(promise){scheduled.push(promise);}});
+  assert.equal(denied.status,403);
+  assert.deepEqual(await denied.json(),{error:"A same-origin POST is required."});
+  assert.equal(state.sqlite.prepare("SELECT COUNT(*) AS count FROM monitor_orders WHERE id=?").get(order.id).count,0,
+    "cross-origin import must not persist the broker report");
+  assert.equal(state.sqlite.prepare("SELECT COUNT(*) AS count FROM monitor_revisions WHERE id=?").get(order.id).count,0,
+    "cross-origin import must not create history");
+  assert.equal(scheduled.length,0,"denied import must not schedule delivery work");
+  const response=await worker.fetch(new Request("https://portfolio.example/api/v1/monitor/orders/import",{
+    method:"POST",headers:{cookie:"__Host-admin_session="+token,origin:"https://portfolio.example","content-type":"application/json"},body:JSON.stringify({orders:[order]})
+  }),env,{waitUntil(promise){scheduled.push(promise);}});
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{ok:true});
+  assert.equal(scheduled.length,1,"successful import must schedule exactly one delivery task");
+  await Promise.all(scheduled);
+  const saved=state.sqlite.prepare("SELECT user_id,stamp,body FROM monitor_orders WHERE id=?").get(order.id);
+  assert.equal(saved.user_id,state.userId);
+  assert.equal(saved.stamp,new Date(order.updatedAt).toISOString());
+  assert.equal(JSON.parse(saved.body).reservedMinor,25000);
+  const revisions=state.sqlite.prepare("SELECT user_id,id,stamp,body FROM monitor_revisions WHERE id=?").all(order.id);
+  assert.equal(revisions.length,1,"the inserted report must record one history revision");
+  assert.equal(revisions[0].user_id,state.userId);
+
+  const report=await worker.fetch(new Request("https://portfolio.example/api/v1/monitor",{
+    headers:{cookie:"__Host-admin_session="+token}
+  }),env);
+  assert.equal(report.status,200);
+  const body=await report.json();
+  assert.equal(body.pushConfigured,false,"the fixture must not enable Apple push");
+  assert.equal(body.reservedMinor,25000);
+  assert.deepEqual(body.orders,[JSON.parse(saved.body)]);
+  assert.deepEqual(outboundCalls,[],"delivery work must not call APNs without push configuration");
+});
+
 test("broker reports replay safely, preserve history, settle reservations and stay private",async t=>{
   const {call}=fixture(t);
   const submit=o=>call("/orders/import",{orders:[o]});
