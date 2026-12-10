@@ -24,6 +24,9 @@ struct ResearchLabShell: View {
     @State private var toDate = ""
     @State private var loading = false
     @State private var failure: String?
+    @State private var searchFailure: String?
+    @State private var searchLoading = false
+    @State private var searchRequestID = UUID()
     @Environment(\.privacyMode) private var privacyMode
 
     private let localResearchLab = ResearchTool(id: "research-lab", title: "Research Lab", subtitle: "Open the existing Alpha research and market-overview experience.", icon: "books.vertical", status: "Available · existing view", kind: "library", route: "ResearchLab", readOnly: true, noTradeAdvice: true, noPredictions: true, noUrgencyCues: true, noCelebrations: true)
@@ -70,7 +73,14 @@ struct ResearchLabShell: View {
     private var results: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Search results").font(.headline).padding(.horizontal, 16)
-            if filteredResults.isEmpty { Text("No dated evidence matches these filters.").foregroundStyle(.secondary).padding(.horizontal, 16) }
+            if searchLoading { Text("Searching evidence…").foregroundStyle(.secondary).padding(.horizontal, 16) }
+            else if let searchFailure {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(searchFailure).font(.subheadline).foregroundStyle(.secondary)
+                    Button("Try search again") { Task { await loadSearch() } }.disabled(searchLoading)
+                }.padding(.horizontal, 16)
+            }
+            else if filteredResults.isEmpty { Text("No dated evidence matches these filters.").foregroundStyle(.secondary).padding(.horizontal, 16) }
             ForEach(filteredResults) { result in ResearchDocumentResultRow(result: result).padding(.horizontal, 16) }
         }
     }
@@ -102,10 +112,20 @@ struct ResearchLabShell: View {
     }
 
     @MainActor private func loadSearch() async {
-        guard account.connected, !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { searchResults = []; return }
+        guard account.connected, !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { searchRequestID = UUID(); searchResults = []; searchFailure = nil; searchLoading = false; return }
+        let requestID = UUID(); searchRequestID = requestID
+        searchResults = []; searchFailure = nil; searchLoading = true; defer { if searchRequestID == requestID { searchLoading = false } }
         var components = URLComponents(); components.scheme = "http"; components.host = "localhost"; components.path = ResearchShellRoutes.documentSearchPath; components.queryItems = [URLQueryItem(name: "q", value: query), URLQueryItem(name: "status", value: statusFilter == "All" ? nil : statusFilter), URLQueryItem(name: "type", value: typeFilter == "All" ? nil : typeFilter), URLQueryItem(name: "source", value: sourceFilter.isEmpty ? nil : sourceFilter), URLQueryItem(name: "from", value: fromDate.isEmpty ? nil : fromDate), URLQueryItem(name: "to", value: toDate.isEmpty ? nil : toDate), URLQueryItem(name: "limit", value: "50")]
-        guard let query = components.percentEncodedQuery else { searchResults = []; return }
-        do { let data = try await account.request(ResearchShellRoutes.documentSearchPath + "?" + query); searchResults = try JSONDecoder().decode([SearchResult].self, from: data) } catch { if !Task.isCancelled { searchResults = [] } }
+        guard let encodedQuery = components.percentEncodedQuery else { searchResults = []; searchFailure = "Search could not be prepared. Try again."; return }
+        do {
+            let data = try await account.request(ResearchShellRoutes.documentSearchPath + "?" + encodedQuery)
+            let decoded = try JSONDecoder().decode([SearchResult].self, from: data)
+            guard !Task.isCancelled, searchRequestID == requestID else { return }
+            searchResults = decoded; searchFailure = nil
+        } catch {
+            guard !Task.isCancelled, searchRequestID == requestID else { return }
+            searchResults = []; searchFailure = "Document search is unavailable. Matching saved library evidence may still appear below. Check your connection and try again."
+        }
     }
 
     private func searchResult(from document: DocumentDeskSnapshot.Document) -> SearchResult {
