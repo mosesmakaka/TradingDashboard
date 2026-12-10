@@ -1,5 +1,9 @@
 # Evidence Reconciliation
 
+## Public research search tenant-isolation dispatch verification on 2026-12-10
+
+Extended `test/research-parity-dispatch.test.mjs` to cover authenticated `GET /api/v1/search/documents` through Node HTTP and Worker `fetch`. A synthetic adapter returns one public row and rows owned by the current and another user. Both dispatchers pass `userId: null`, return identical no-store responses containing only the public row, and return matching 401 JSON for anonymous callers. This tests the public-only boundary at the outer dispatchers; it does not exercise a configured vector index or establish iPhone call reachability. The focused test passes 1/1 and the full repository suite passes 242/242 with loopback access. No simulator was run.
+
 ## Isolated research validation dispatch verification on 2026-12-10
 
 Added `test/research-parity-dispatch.test.mjs` for a compiled-client route, `POST /api/v1/research/order-preview`. Both authenticated same-origin dispatchers receive identical valid fields plus an unexpected `accountId`; Node and Worker return the same `400 {error: "Unexpected input field."}`. The Worker D1 query recorder confirms that only session validation runs before rejection; a scoped Node filesystem spy confirms that the portfolio and price files are not synchronously read. The valid case seeds identical synthetic holdings and a dated quote, then compares the full response across Node and Worker: gross KES 40, fees KES 0.80, cash after KES 159.20, shares after -1, affordable true, inventory available false. Worker owner bootstrap fetches two fixture assets; D1 `INSERT OR IGNORE` retains the explicit matching account rows. Focused test passes 1/1 and the full suite passes 242/242. This is one synthetic preview/validation contract, not exhaustive per-tool error coverage or proof of execution quality or market-data correctness.

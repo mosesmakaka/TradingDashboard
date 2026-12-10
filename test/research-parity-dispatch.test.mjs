@@ -68,10 +68,12 @@ async function responseResult(response) {
 
 test("Node and Worker preserve research validation and successful order-preview responses", async t => {
   const directory = mkdtempSync(join(tmpdir(), "research-parity-dispatch-"));
+  let searchAdapter;
   const server = createServer({
     env: { AUTH_SETUP_TOKEN: "research-parity-setup-token-123456" },
     dataDir: directory,
-    webauthn: mockWebAuthn()
+    webauthn: mockWebAuthn(),
+    vectorAdapter: { searchDocuments: (...args) => searchAdapter.searchDocuments(...args) }
   });
   const port = await listen(server);
   const nodeOrigin = "http://127.0.0.1:" + port;
@@ -184,4 +186,35 @@ test("Node and Worker preserve research validation and successful order-preview 
     gross: 40, fees: 0.8, cashAfter: 159.2, sharesAfter: -1, affordable: true, inventoryAvailable: false
   });
   assert.deepEqual(assetPaths, ["/data/portfolio.json", "/data/prices.json"], "owner bootstrap reads seed assets but INSERT OR IGNORE preserves the paired D1 fixture");
+
+  const searchCalls = [];
+  searchAdapter = { async searchDocuments(query, userId, limit) {
+    searchCalls.push({ query, userId, limit });
+    return [
+      { documentId: "public-document", score: 0.9, snippet: "public evidence", metadata: { documentId: "public-document", userId: null, title: "Public evidence", sourceType: "nse_announcement", publishedAt: "2026-12-10", sourceUrl: "https://example.test/public", authority: "official-primary", licenseStatus: "public-page" } },
+      { documentId: "owner-private", score: 0.8, snippet: "owner evidence", metadata: { documentId: "owner-private", userId: "legacy-owner", title: "Owner evidence", sourceType: "user-upload", status: "curated" } },
+      { documentId: "other-private", score: 0.7, snippet: "other evidence", metadata: { documentId: "other-private", userId: "other-user", title: "Other evidence", sourceType: "user-upload", status: "curated" } }
+    ];
+  } };
+  const searchUrl = "/api/v1/search/documents?q=Kenya%20market&limit=5";
+  const [nodeSearch, workerSearch] = await Promise.all([
+    fetch(nodeOrigin + searchUrl, { headers: { cookie: nodeCookie } }),
+    worker.fetch(new Request(origin + searchUrl, { headers: { cookie: "__Host-admin_session=" + token } }), { ...env, VECTOR_ADAPTER: searchAdapter })
+  ]);
+  const [nodeSearchBody, workerSearchBody] = await Promise.all([nodeSearch.json(), workerSearch.json()]);
+  assert.equal(nodeSearch.status, 200);
+  assert.equal(workerSearch.status, 200);
+  assert.equal(nodeSearch.headers.get("cache-control"), "no-store");
+  assert.equal(workerSearch.headers.get("cache-control"), "no-store");
+  assert.deepEqual(workerSearchBody, nodeSearchBody);
+  assert.deepEqual(nodeSearchBody.map(row => row.documentId), ["public-document"], "public search must omit private rows, including the signed-in user's own rows");
+  assert.ok(nodeSearchBody.every(row => row.metadata.userId == null));
+  assert.deepEqual(searchCalls, [{ query: "Kenya market", userId: null, limit: 5 }, { query: "Kenya market", userId: null, limit: 5 }]);
+  const [nodeAnonymous, workerAnonymous] = await Promise.all([
+    fetch(nodeOrigin + searchUrl),
+    worker.fetch(new Request(origin + searchUrl), env)
+  ]);
+  assert.equal(nodeAnonymous.status, 401);
+  assert.equal(workerAnonymous.status, 401);
+  assert.deepEqual(await nodeAnonymous.json(), await workerAnonymous.json());
 });
