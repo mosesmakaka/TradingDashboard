@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
-import { readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -66,7 +66,7 @@ async function responseResult(response) {
   return { status: response.status, body: await response.json() };
 }
 
-test("Node and Worker reject unknown research input before loading tenant data", async t => {
+test("Node and Worker preserve research validation and successful order-preview responses", async t => {
   const directory = mkdtempSync(join(tmpdir(), "research-parity-dispatch-"));
   const server = createServer({
     env: { AUTH_SETUP_TOKEN: "research-parity-setup-token-123456" },
@@ -103,7 +103,17 @@ test("Node and Worker reject unknown research input before loading tenant data",
   sqlite.prepare("INSERT INTO sessions VALUES (?, ?, ?, ?)")
     .run(createHash("sha256").update(token).digest("hex"), "research-parity-key", Date.now() + 60_000, "legacy-owner");
   const queries = [];
-  const env = { DB: d1(sqlite, queries) };
+  const assetPaths = [];
+  const env = {
+    DB: d1(sqlite, queries),
+    ASSETS: { async fetch(request) {
+      const path = new URL(request.url).pathname;
+      assetPaths.push(path);
+      if (path === "/data/portfolio.json") { return Response.json({ account: { cash: 0, currency: "KES" }, trades: [] }); }
+      if (path === "/data/prices.json") { return Response.json({ stocks: {}, snapshots: [] }); }
+      assert.fail("Unexpected Worker asset request: " + path);
+    } }
+  };
 
   const tenantFileReads = [];
   const originalReadFileSync = fs.readFileSync;
@@ -135,4 +145,43 @@ test("Node and Worker reject unknown research input before loading tenant data",
   assert.deepEqual(queries, [
     "SELECT user_id, credential_id, expires_at FROM sessions WHERE token_hash = ? AND EXISTS (SELECT 1 FROM credentials c JOIN users u ON u.id=c.user_id WHERE u.status='active' AND c.id=sessions.credential_id AND c.user_id=sessions.user_id)"
   ], "validation must happen before tenant portfolio or price queries");
+
+  const portfolio = {
+    account: { cash: 120, currency: "KES" },
+    trades: [{ id: "synthetic-aaa-buy", ticker: "AAA", side: "buy", qty: 3, price: 10, total: 33, date: "2026-12-01" }],
+    orderBook: { ticker: "AAA", capturedAt: "synthetic", bids: [], offers: [] }
+  };
+  const prices = {
+    stocks: { AAA: { name: "Synthetic issuer" } },
+    snapshots: [{ date: "2026-12-10", source: "synthetic-test", quotes: { AAA: { price: 10, source: "synthetic-test" } } }]
+  };
+  writeFileSync(join(directory, "portfolio.json"), JSON.stringify(portfolio));
+  writeFileSync(join(directory, "prices.json"), JSON.stringify(prices));
+  sqlite.prepare("INSERT INTO user_dashboard_data (user_id, key, value) VALUES (?, ?, ?)")
+    .run("legacy-owner", "portfolio", JSON.stringify(portfolio));
+  sqlite.prepare("INSERT INTO user_dashboard_data (user_id, key, value) VALUES (?, ?, ?)")
+    .run("legacy-owner", "prices", JSON.stringify(prices));
+  assert.deepEqual(sqlite.prepare("SELECT key FROM user_dashboard_data WHERE user_id = ? ORDER BY key").all("legacy-owner").map(row => row.key), ["portfolio", "prices"]);
+
+  const validInput = { ticker: "AAA", side: "sell", quantity: 4, price: 10, feePct: 2 };
+  const [nodePreviewResponse, workerPreviewResponse] = await Promise.all([
+    fetch(nodeOrigin + endpoint, {
+      method: "POST",
+      headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: JSON.stringify(validInput)
+    }),
+    worker.fetch(new Request(origin + endpoint, {
+      method: "POST",
+      headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: JSON.stringify(validInput)
+    }), env)
+  ]);
+  const nodePreview = await responseResult(nodePreviewResponse);
+  const workerPreview = await responseResult(workerPreviewResponse);
+  assert.deepEqual(workerPreview, nodePreview, JSON.stringify({ queries, nodePreview, workerPreview }));
+  assert.equal(nodePreview.status, 200);
+  assert.deepEqual(nodePreview.body.result, {
+    gross: 40, fees: 0.8, cashAfter: 159.2, sharesAfter: -1, affordable: true, inventoryAvailable: false
+  });
+  assert.deepEqual(assetPaths, ["/data/portfolio.json", "/data/prices.json"], "owner bootstrap reads seed assets but INSERT OR IGNORE preserves the paired D1 fixture");
 });
