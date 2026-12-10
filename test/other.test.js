@@ -363,6 +363,9 @@ test("server: passkey-only access, private data, admin invites and retired assis
     assert.equal((await request(port, "POST", "/auth/credentials/revoke", JSON.stringify({ id: "affiliate-key" }), Object.assign({ cookie: adminCookie }, originHeaders))).status, 200);
     assert.equal((await request(port, "POST", "/auth/register/options", JSON.stringify({ inviteToken: invite.token }), originHeaders)).status, 403);
     assert.equal((await request(port, "GET", "/", undefined, { cookie: affiliateCookie })).status, 303);
+    const unknownCredential = await request(port, "POST", "/auth/credentials/revoke", JSON.stringify({ id: "unknown-key" }), { cookie: loginCookie, ...originHeaders });
+    assert.equal(unknownCredential.status, 404);
+    assert.deepEqual(JSON.parse(unknownCredential.body), { error: "Passkey not found." });
     assert.equal((await request(port, "POST", "/auth/credentials/revoke", JSON.stringify({ id: "admin-key" }), Object.assign({ cookie: loginCookie }, originHeaders))).status, 409);
     assert.equal((await request(port, "POST", "/auth/logout", "{}", Object.assign({ cookie: loginCookie }, originHeaders))).status, 200);
     assert.equal((await request(port, "GET", "/", undefined, { cookie: loginCookie })).status, 303);
@@ -388,6 +391,8 @@ test("server: new accounts are isolated from each other and the migrated owner p
     const verified = await request(port, "POST", "/auth/signup/verify", JSON.stringify({ token: rawToken }), originHeaders);
     assert.equal(verified.status, 200);
     const enrollmentToken = JSON.parse(verified.body).enrollmentToken;
+    const verificationReplay = await request(port, "POST", "/auth/signup/verify", JSON.stringify({ token: rawToken }), originHeaders);
+    assert.equal(verificationReplay.status, 400);
     const options = JSON.parse((await request(port, "POST", "/auth/register/options",
       JSON.stringify({ enrollmentToken }), originHeaders)).body);
     const registered = await request(port, "POST", "/auth/register/verify", JSON.stringify({
@@ -456,6 +461,9 @@ test("server: new accounts are isolated from each other and the migrated owner p
     const recoveryToken = decodeURIComponent(sent.at(-1).text.match(/#recover=([^\s]+)/)[1]);
     const recovery = JSON.parse((await request(port, "POST", "/auth/recovery/verify",
       JSON.stringify({ token: recoveryToken }), originHeaders)).body);
+    assert.equal(recovery.recovery, true);
+    assert.equal((await request(port, "POST", "/auth/recovery/verify",
+      JSON.stringify({ token: recoveryToken }), originHeaders)).status, 400);
     const recoveryOptions = JSON.parse((await request(port, "POST", "/auth/register/options",
       JSON.stringify({ recoveryToken: recovery.enrollmentToken }), originHeaders)).body);
     const replacement = await request(port, "POST", "/auth/register/verify", JSON.stringify({
