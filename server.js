@@ -411,7 +411,9 @@ function createServer(options) {
 
   function readTenantPortfolio(userId) {
     const file = path.join(initializeTenantData(userId), "portfolio.json");
-    return JSON.parse(fs.readFileSync(file, "utf8"));
+    const portfolio = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (mpesaImport.ensureImportGenerations(portfolio)) { writeTenantPortfolio(userId, portfolio); }
+    return portfolio;
   }
 
   function writeTenantPortfolio(userId, portfolio) {
@@ -1060,6 +1062,9 @@ function createServer(options) {
       const current = requireSession(req, res);
       if (!current) { return; }
       if (!hostAllowed(req)) { return sendJson(res, 403, { error: "Request not allowed." }); }
+      if (url.pathname === "/data/portfolio.json") {
+        return sendJson(res, 200, readTenantPortfolio(current.userId));
+      }
       return serveStatic(req, res, url.pathname, current.userId);
     } catch (e) {
       if (e.status) { return sendJson(res, e.status, { error: e.message }); }

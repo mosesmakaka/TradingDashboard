@@ -86,7 +86,19 @@ function sameTransaction(a, b) {
     && a.amountMinor === b.amountMinor && a.currency === b.currency;
 }
 
+function ensureImportGenerations(portfolio) {
+  let changed = false;
+  for (const record of Array.isArray(portfolio.mpesaImports) ? portfolio.mpesaImports : []) {
+    if (typeof record.importGenerationId !== "string" || !record.importGenerationId) {
+      record.importGenerationId = crypto.randomUUID();
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 function importTransactions(portfolio, transactions, importedAt) {
+  ensureImportGenerations(portfolio);
   const existing = Array.isArray(portfolio.mpesaImports) ? portfolio.mpesaImports : [];
   const byId = new Map(existing.map((item) => [item.id, item]));
   const fresh = [];
@@ -103,7 +115,7 @@ function importTransactions(portfolio, transactions, importedAt) {
   }
   if (existing.length + fresh.length > MAX_STORED) { throw failure("This account has reached the 2,000 imported-transaction limit.", 413); }
   portfolio.mpesaImports = existing.concat(fresh.map((item) => ({
-    ...item, importedAt, reconciliation: { status: "pending" }
+    ...item, importedAt, importGenerationId: crypto.randomUUID(), reconciliation: { status: "pending" }
   })));
   return { imported: fresh.length, duplicates: transactions.length - fresh.length };
 }
@@ -215,4 +227,4 @@ function deleteImports(portfolio) {
   return { deleted: records.length, reversedCashMinor: reversedCash, removedTrades: importedTradeIds.size };
 }
 
-module.exports = { parseCsv, sameTransaction, importTransactions, reconcile, deleteImports };
+module.exports = { parseCsv, sameTransaction, ensureImportGenerations, importTransactions, reconcile, deleteImports };

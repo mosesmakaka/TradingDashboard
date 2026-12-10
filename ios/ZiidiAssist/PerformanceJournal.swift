@@ -29,7 +29,7 @@ struct PerformanceJournal: View {
     fileprivate struct Entry: Decodable, Identifiable {
         let id, date: String
         let type: Kind
-        let ticker, receiptId, category, targetId: String?
+        let ticker, receiptId, receiptGenerationId, category, targetId: String?
         let cashMinor, amountMinor, numerator, denominator: Int?
         let holdings: [String: Int]?
     }
@@ -250,6 +250,7 @@ private struct JournalEntryForm: View {
                 case .classification:
                     guard let selectedReceipt, !category.isEmpty else { throw AppFailure("Select a cash receipt and category.") }
                     payload["receiptId"] = selectedReceipt.id
+                    if let generationId = selectedReceipt.importGenerationId { payload["receiptGenerationId"] = generationId }
                     payload["date"] = selectedReceipt.date
                     payload["category"] = category
                 case .split:

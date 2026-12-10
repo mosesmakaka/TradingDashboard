@@ -35,6 +35,11 @@ test("CSV parser validates the documented schema, values and duplicate IDs", () 
 test("reconciliation is explicit and deleting imports reverses their ledger effects", () => {
   const portfolio = { account: { cash: 0 }, trades: [] };
   mpesa.importTransactions(portfolio, mpesa.parseCsv(csv), "2026-10-13T00:00:00.000Z");
+  const firstCashGeneration = portfolio.mpesaImports.find(item => item.id === "txn-cash").importGenerationId;
+  const firstTradeGeneration = portfolio.mpesaImports.find(item => item.id === "txn-buy").importGenerationId;
+  assert.match(firstCashGeneration, /^[0-9a-f-]{36}$/i);
+  assert.match(firstTradeGeneration, /^[0-9a-f-]{36}$/i);
+  assert.notEqual(firstCashGeneration, firstTradeGeneration);
   assert.equal(portfolio.account.cash, 0);
   assert.equal(portfolio.trades.length, 0);
   assert.deepEqual(portfolio.mpesaImports.map((item) => item.reconciliation.status), ["pending", "pending"]);
@@ -47,10 +52,16 @@ test("reconciliation is explicit and deleting imports reverses their ledger effe
     id: "mpesa-txn-buy", date: "2026-10-12", ticker: "PORT", side: "buy", qty: 1, price: 100, total: 100
   }]);
   assert.throws(() => mpesa.reconcile(portfolio, [{ id: "txn-cash", action: "cash" }], {}), { status: 409 });
+  assert.deepEqual(mpesa.importTransactions(portfolio, mpesa.parseCsv(csv), "2026-10-14T00:00:00.000Z"), { imported: 0, duplicates: 2 });
+  assert.equal(portfolio.mpesaImports.find(item => item.id === "txn-cash").importGenerationId, firstCashGeneration,
+    "an exact duplicate retry keeps the original import generation");
   assert.deepEqual(mpesa.deleteImports(portfolio), { deleted: 2, reversedCashMinor: 5000, removedTrades: 1 });
   assert.equal(portfolio.account.cash, 0);
   assert.deepEqual(portfolio.trades, []);
   assert.equal(portfolio.mpesaImports, undefined);
+  mpesa.importTransactions(portfolio, mpesa.parseCsv(csv), "2026-10-15T00:00:00.000Z");
+  assert.notEqual(portfolio.mpesaImports.find(item => item.id === "txn-cash").importGenerationId, firstCashGeneration,
+    "a deletion followed by reimport creates a new generation");
 });
 
 test("trade reconciliation rejects sells above held shares and accepts cent-priced shares", () => {

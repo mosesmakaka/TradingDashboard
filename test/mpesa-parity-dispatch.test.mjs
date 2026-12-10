@@ -251,6 +251,22 @@ test("paired Node and Worker M-Pesa dispatches preserve response and mutation co
     assert.deepEqual(workerResult, nodeResult);
     return nodeResult;
   };
+  const classifyBoth = async (entry, nodeGenerationId, workerGenerationId) => {
+    const [nodeResult, workerResult] = await Promise.all([
+      nodeRequest(port, "/api/v1/ledger/entries", { ...entry, receiptGenerationId: nodeGenerationId }, nodeCookie),
+      workerRequest("/api/v1/ledger/entries", { ...entry, receiptGenerationId: workerGenerationId })
+    ]);
+    assert.equal(workerResult.status, nodeResult.status);
+    if (nodeResult.status >= 400) {
+      assert.deepEqual(workerResult.body, nodeResult.body);
+      return nodeResult;
+    }
+    assert.equal(workerResult.body.created, nodeResult.body.created);
+    assert.deepEqual({ ...workerResult.body.entry, receiptGenerationId: undefined }, {
+      ...nodeResult.body.entry, receiptGenerationId: undefined
+    });
+    return nodeResult;
+  };
   const openingEntry = { id: "f15-opening", type: "opening", date: "2026-10-10", cashMinor: 10000, holdings: {} };
   assert.equal((await appendBoth(openingEntry)).status, 201);
   const receipt = date => [
@@ -273,26 +289,83 @@ test("paired Node and Worker M-Pesa dispatches preserve response and mutation co
     assert.deepEqual({ reconciled: workerReconcile.body.reconciled, portfolio: stablePortfolio(workerReconcile.body.portfolio) }, {
       reconciled: nodeReconcile.body.reconciled, portfolio: stablePortfolio(nodeReconcile.body.portfolio)
     });
+    const nodeGenerationId = nodeReconcile.body.portfolio.mpesaImports.find(item => item.id === "reuse-id").importGenerationId;
+    const workerGenerationId = workerReconcile.body.portfolio.mpesaImports.find(item => item.id === "reuse-id").importGenerationId;
+    assert.match(nodeGenerationId, /^[0-9a-f-]{36}$/i);
+    assert.match(workerGenerationId, /^[0-9a-f-]{36}$/i);
+    return { nodeGenerationId, workerGenerationId };
   };
-  await importReceipt("2026-10-12");
-  assert.equal((await appendBoth({
+  const oldGeneration = await importReceipt("2026-10-12");
+  assert.equal((await classifyBoth({
     id: "f15-old-label", type: "classification", date: "2026-10-12", receiptId: "reuse-id", category: "dividend"
-  })).status, 201);
+  }, oldGeneration.nodeGenerationId, oldGeneration.workerGenerationId)).status, 201);
+  const [nodeOldReport, workerOldReport] = await Promise.all([
+    nodeGet("/api/v1/ledger/performance?from=2026-10-10&to=2026-10-20"),
+    workerGet("/api/v1/ledger/performance?from=2026-10-10&to=2026-10-20")
+  ]);
+  assert.deepEqual(workerOldReport, nodeOldReport);
+  assert.equal(nodeOldReport.body.dividendsMinor, 4000);
   const [nodeDelete, workerDelete] = await callBoth("/api/mpesa/delete", { confirm: true });
-  assert.deepEqual(workerDelete, nodeDelete);
+  assert.equal(workerDelete.status, nodeDelete.status);
+  assert.deepEqual({ deleted: workerDelete.body.deleted, reversedCashMinor: workerDelete.body.reversedCashMinor,
+    removedTrades: workerDelete.body.removedTrades, portfolio: stablePortfolio(workerDelete.body.portfolio) }, {
+    deleted: nodeDelete.body.deleted, reversedCashMinor: nodeDelete.body.reversedCashMinor,
+    removedTrades: nodeDelete.body.removedTrades, portfolio: stablePortfolio(nodeDelete.body.portfolio)
+  });
   assert.equal(nodeDelete.status, 200);
-  await importReceipt("2026-10-15");
+  const newGeneration = await importReceipt("2026-10-15");
+  assert.notEqual(newGeneration.nodeGenerationId, oldGeneration.nodeGenerationId);
+  assert.notEqual(newGeneration.workerGenerationId, oldGeneration.workerGenerationId);
+  const staleClientClassification = await classifyBoth({
+    id: "f15-stale-label", type: "classification", date: "2026-10-15", receiptId: "reuse-id", category: "deposit"
+  }, oldGeneration.nodeGenerationId, oldGeneration.workerGenerationId);
+  assert.equal(staleClientClassification.status, 409, "an old client generation cannot be rebound to the reimport");
+  const generationlessClassification = await callBoth("/api/v1/ledger/entries", {
+    id: "f15-generationless-label", type: "classification", date: "2026-10-15", receiptId: "reuse-id", category: "deposit"
+  });
+  assert.equal(generationlessClassification[0].status, 409, "clients that omit generation IDs fail closed after upgrade");
+  assert.deepEqual(generationlessClassification[1], generationlessClassification[0]);
   const [nodeStaleReport, workerStaleReport] = await Promise.all([
     nodeGet("/api/v1/ledger/performance?from=2026-10-10&to=2026-10-20"),
     workerGet("/api/v1/ledger/performance?from=2026-10-10&to=2026-10-20")
   ]);
   assert.deepEqual(workerStaleReport, nodeStaleReport);
   assert.equal(nodeStaleReport.status, 200);
-  assert.equal(nodeStaleReport.body.dividendsMinor, 4000, "stale dividend classification follows the reused ID to its new date");
-  assert.equal(nodeStaleReport.body.netExternalFlowMinor, 0, "the reimported deposit is not counted as an external flow");
-  const newClassification = await appendBoth({
+  assert.equal(nodeStaleReport.body.status, "receipt_classification_required", "a reimport requires a current-generation category");
+  assert.equal((await classifyBoth({
     id: "f15-new-label", type: "classification", date: "2026-10-15", receiptId: "reuse-id", category: "deposit"
-  });
-  assert.equal(newClassification.status, 409, "the stale classification blocks a corrected deposit classification");
-  assert.deepEqual(newClassification.body, { error: "Receipt already classified." });
+  }, newGeneration.nodeGenerationId, newGeneration.workerGenerationId)).status, 201);
+  const [nodeCorrectedReport, workerCorrectedReport] = await Promise.all([
+    nodeGet("/api/v1/ledger/performance?from=2026-10-10&to=2026-10-20"),
+    workerGet("/api/v1/ledger/performance?from=2026-10-10&to=2026-10-20")
+  ]);
+  assert.deepEqual(workerCorrectedReport, nodeCorrectedReport);
+  assert.equal(nodeCorrectedReport.body.status, "ok");
+  assert.equal(nodeCorrectedReport.body.dividendsMinor, 0);
+  assert.equal(nodeCorrectedReport.body.netExternalFlowMinor, 4000);
+  assert.equal(nodeCorrectedReport.body.gainMinor, 0);
+
+  const legacy = {
+    account: { name: "Legacy F-15 fixture", currency: "KES", cash: 140 },
+    trades: [],
+    mpesaImports: [{ id: "legacy-reuse", date: "2026-10-15", description: "Transfer in", amountMinor: 4000,
+      currency: "KES", importedAt: "2026-10-16T00:00:00.000Z", reconciliation: { status: "cash", appliedMinor: 4000 } }],
+    performanceLedger: [openingEntry, { id: "legacy-old-label", type: "classification", date: "2026-10-12",
+      receiptId: "legacy-reuse", category: "dividend" }]
+  };
+  writeFileSync(join(directory, "portfolio.json"), JSON.stringify(legacy));
+  sql.prepare("UPDATE user_dashboard_data SET value = ? WHERE user_id = 'legacy-owner' AND key = 'portfolio'").run(JSON.stringify(legacy));
+  const [nodeMigrated, workerMigrated] = await Promise.all([nodePortfolio(), workerPortfolio()]);
+  const nodeLegacyGeneration = nodeMigrated.mpesaImports[0].importGenerationId;
+  const workerLegacyGeneration = workerMigrated.mpesaImports[0].importGenerationId;
+  assert.match(nodeLegacyGeneration, /^[0-9a-f-]{36}$/i);
+  assert.match(workerLegacyGeneration, /^[0-9a-f-]{36}$/i);
+  assert.equal(nodeMigrated.performanceLedger[1].receiptGenerationId, undefined, "legacy journal records remain immutable");
+  assert.equal(workerMigrated.performanceLedger[1].receiptGenerationId, undefined, "legacy journal records remain immutable");
+  const [nodeLegacyReport, workerLegacyReport] = await Promise.all([
+    nodeGet("/api/v1/ledger/performance?from=2026-10-10&to=2026-10-20"),
+    workerGet("/api/v1/ledger/performance?from=2026-10-10&to=2026-10-20")
+  ]);
+  assert.deepEqual(workerLegacyReport, nodeLegacyReport);
+  assert.equal(nodeLegacyReport.body.status, "receipt_classification_required", "ambiguous legacy labels require explicit confirmation");
 });

@@ -244,6 +244,7 @@ async function ensureUserData(env, request, userId) {
 }
 
 async function getData(env, userId, key) {
+  if (key === "portfolio") { return (await getPortfolioRecord(env, userId)).portfolio; }
   const row = await db(env, "SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = ?", userId, key).first();
   if (!row) { throw new Error("The private " + key + " data is not initialized."); }
   return JSON.parse(row.value);
@@ -252,7 +253,12 @@ async function getData(env, userId, key) {
 async function getPortfolioRecord(env, userId) {
   const row = await db(env, "SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = ?", userId, "portfolio").first();
   if (!row) { throw new Error("The private portfolio data is not initialized."); }
-  return { raw: row.value, portfolio: JSON.parse(row.value) };
+  const portfolio = JSON.parse(row.value);
+  if (mpesaImport.ensureImportGenerations(portfolio)) {
+    await savePortfolio(env, userId, row.value, portfolio);
+    return { raw: JSON.stringify(portfolio), portfolio };
+  }
+  return { raw: row.value, portfolio };
 }
 
 async function savePortfolio(env, userId, previous, portfolio) {

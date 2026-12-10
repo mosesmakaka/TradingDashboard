@@ -430,26 +430,27 @@
     "evidence_classification": "VERIFIED-STATIC + VERIFIED-RUNTIME (synthetic domain calls and authenticated Node/Worker dispatch)",
     "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
     "source_references": [
-      "scripts/mpesa-import.js:188-215",
-      "scripts/performance-ledger.js:63-68",
-      "scripts/performance-ledger.js:99-104",
+      "scripts/mpesa-import.js: receipt generation assignment and legacy migration",
+      "scripts/performance-ledger.js: generation-matched classification",
       "test/mpesa-parity-dispatch.test.mjs",
+      "test/mpesa-import.test.js",
       "docs/engineering/investigations/TD-P02/ACCOUNT_DATA_LIFECYCLE.md"
     ],
-    "observed_behavior": "Statement deletion leaves historical classifications. A later cash receipt with the same ID inherits the old category through the report lookup, even when its date changes. A replacement label is blocked until the old classification is voided.",
-    "expected_behavior": "The report should require a classification valid for the current receipt after deletion or reimport, while preserving historical journal corrections.",
+    "observed_behavior": "Historical baseline: before generation-scoped matching, a deleted and same-ID reimported cash receipt inherited the prior classification. This was reproduced through synthetic authenticated Node and Worker routes. The isolated current source now assigns each imported receipt a generation ID and only applies a classification with the matching generation.",
+    "expected_behavior": "Reports must require classification for the current receipt generation after deletion/reimport while preserving immutable historical journal events.",
     "impact": {
       "financial": "Synthetic example reported 40% investment return from a receipt later classified as an external deposit. Correct classification gave 0%.",
       "security": null,
       "operational": null,
       "user": "A report can show performance using a stale receipt classification without an explicit missing-evidence state."
     },
-    "verification_status": "Reproduced using the real import, reconciliation and report modules against synthetic cash-only inputs, then through authenticated Node HTTP and Worker fetch routes. Both route paths report the later same-ID reimported deposit as the old dividend category and reject a corrected deposit classification with 409.",
+    "verification_status": "Historical defect reproduced in both runtimes. Current isolated source mitigates it: duplicate imports preserve their generation, delete/reimport creates a new generation, stale or generationless classification attempts for generation-aware receipts return 409, and paired Node/Worker reports require a new matching classification. A synthetic legacy portfolio also migrates current receipts without rewriting its old journal event. Focused local coverage passes; full-suite and final integration verification remain pending.",
     "recommended_mission": "Scoped financial integrity correction and regression verification",
     "limitations": [
-      "Requires deletion and reimport of a previously classified receipt ID.",
-      "The route test uses synthetic local tenant state and does not establish deployed behavior.",
-      "Correction semantics and migration for historical journal entries remain to be decided and implemented."
+      "The correction is present only in the isolated worktree; deployment and released-client compatibility are unverified.",
+      "Pre-upgrade journal classifications lack source-generation identity and therefore require explicit reclassification after migration; historical events are preserved.",
+      "The migration test uses synthetic local portfolio data and does not establish deployed storage behavior.",
+      "Users of older iOS clients that omit the new generation field fail closed with HTTP 409 for generation-aware receipts until updated."
     ]
   },
   {
@@ -833,7 +834,7 @@
       "ios/ZiidiAssist.xcodeproj/project.pbxproj",
       "docs/engineering/investigations/TD-P02/NATIVE_SOURCE_MEMBERSHIP_AND_WIRING.md"
     ],
-    "observed_behavior": "The unreferenced BacktestService buyAndHold method computes maxDrawdown as the global maximum of the supplied history minus its global minimum, regardless of time ordering, and measures the price range rather than the held position’s equity drawdown. With KSh 500 initial capital and prices [50, 100, 75], ten whole shares yield position equity [500, 1,000, 750]; peak-to-trough drawdown is KSh 250 or 25%, while the method reports the raw price spread KSh 50 and 50%. On an ordered price sequence [100, 80, 120, 110] with KSh 500 initial capital and five shares, the peak-to-later-trough decline is KSh 50 (8.3%), while the method reports KSh 40 and 33.3% by treating the earlier trough as if it followed the later peak. In movingAverageCrossover, tradeCount is the number of execution legs and winRate is sell-leg count divided by all legs, without comparing exit proceeds to entry cost. For fast=1, slow=2 and prices [1, 2, 4, 4, 1, 1], the completed round trip buys at 4 and sells at 1 (a loss), but the method reports two trades and a 50% win rate. Source membership and repository search found this service outside the configured iOS app target with no checked app caller.",
+    "observed_behavior": "The unreferenced BacktestService buyAndHold method computes maxDrawdown as the global maximum of the supplied history minus its global minimum, regardless of time ordering, and measures the price range rather than the held position\u2019s equity drawdown. With KSh 500 initial capital and prices [50, 100, 75], ten whole shares yield position equity [500, 1,000, 750]; peak-to-trough drawdown is KSh 250 or 25%, while the method reports the raw price spread KSh 50 and 50%. On an ordered price sequence [100, 80, 120, 110] with KSh 500 initial capital and five shares, the peak-to-later-trough decline is KSh 50 (8.3%), while the method reports KSh 40 and 33.3% by treating the earlier trough as if it followed the later peak. In movingAverageCrossover, tradeCount is the number of execution legs and winRate is sell-leg count divided by all legs, without comparing exit proceeds to entry cost. For fast=1, slow=2 and prices [1, 2, 4, 4, 1, 1], the completed round trip buys at 4 and sells at 1 (a loss), but the method reports two trades and a 50% win rate. Source membership and repository search found this service outside the configured iOS app target with no checked app caller.",
     "expected_behavior": "Before any backtest is exposed, drawdown should be calculated from the ordered position-equity curve using a documented peak-to-later-trough definition, and win rate should count profitable closed round trips rather than sell legs. Methodology should state its treatment of fees, dividends, splits, currency and available historical data.",
     "impact": {
       "financial": "If this dormant service were included or consumed, reported drawdown and win-rate metrics could materially misstate strategy risk and outcomes.",

@@ -24,7 +24,7 @@ struct Dashboard: Decodable {
     struct Point: Decodable, Identifiable { let date: String; let value: Double?; var id: String { date } }
     struct Step: Decodable { let label: String; let start, end, value: Double }
     struct Dividend: Decodable { let ticker, expectedPay: String; let net: Double }
-    struct Statement: Decodable, Identifiable { let id, date, description, status: String; let amountMinor: Int }
+    struct Statement: Decodable, Identifiable { let id, date, description, status: String; let amountMinor: Int; let importGenerationId: String? }
     let statements: [Statement]
     struct Item: Decodable { let title: String; let detail, status: String? }
     let fx: [String:Double]

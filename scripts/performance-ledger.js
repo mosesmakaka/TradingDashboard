@@ -7,7 +7,7 @@ const maximumEntries = 5000;
 const fields = {
   opening:["cashMinor","holdings"], checkpoint:["cashMinor","holdings"],
   deposit:["amountMinor"], withdrawal:["amountMinor"], dividend:["ticker","amountMinor"],
-  classification:["receiptId","category"], fee:["amountMinor"], tax:["amountMinor"], split:["ticker","numerator","denominator"], void:["targetId"]
+  classification:["receiptId","receiptGenerationId","category"], fee:["amountMinor"], tax:["amountMinor"], split:["ticker","numerator","denominator"], void:["targetId"]
 };
 function fail(message,status=400) { throw Object.assign(new Error(message),{status}); }
 function day(value) {
@@ -44,6 +44,10 @@ function normalize(raw) {
     } else if (key==="receiptId") {
       if (typeof v!=="string" || !v.length || v.length>128) fail("Invalid receipt ID.");
       entry[key]=v;
+    } else if (key==="receiptGenerationId") {
+      if (v===undefined || v===null || v==="") continue;
+      if (typeof v!=="string" || v.length>80) fail("Invalid receipt generation.");
+      entry[key]=v;
     } else if (key==="targetId") entry[key]=id(v);
     else entry[key]=integer(v,key==="cashMinor"?0:1,["numerator","denominator"].includes(key)?1e6:1e13);
   }
@@ -64,8 +68,12 @@ function append(portfolio,raw) {
   const current=active(entries);
   if (entry.type==="classification") {
     const receipt=(portfolio.mpesaImports || []).find(r=>r.id===entry.receiptId && r.reconciliation?.status==="cash");
-    if (!receipt || entry.date!==receipt.date || (receipt.reconciliation.appliedMinor>0)!==["deposit","dividend"].includes(entry.category)) fail("Category and date must match the reconciled cash receipt.",409);
-    if (current.some(e=>e.type==="classification" && e.receiptId===entry.receiptId)) fail("Receipt already classified.",409);
+    if (!receipt || entry.date!==receipt.date || (receipt.importGenerationId || "")!==(entry.receiptGenerationId || "")
+      || (receipt.reconciliation.appliedMinor>0)!==["deposit","dividend"].includes(entry.category)) {
+      fail("The receipt changed or the category and date do not match the reconciled cash receipt. Reload and try again.",409);
+    }
+    if (current.some(e=>e.type==="classification" && e.receiptId===entry.receiptId
+      && (e.receiptGenerationId || "")===(entry.receiptGenerationId || ""))) fail("Receipt already classified.",409);
   }
   if (entry.type==="void") {
     const target=current.find(e=>e.id===entry.targetId);
@@ -96,11 +104,16 @@ function performance(portfolio,prices,from,to) {
       calendar.get(e.date).push(e);
     }
   }
-  const classifications=new Map(entries.filter(e=>e.type==="classification").map(e=>[e.receiptId,e.category]));
+  const classificationKey=(receiptId,generationId)=>receiptId+"\u0000"+(generationId || "");
+  const classifications=new Map(entries.filter(e=>e.type==="classification")
+    .map(e=>[classificationKey(e.receiptId,e.receiptGenerationId),e.category]));
   for (const e of entries) if (!["opening","classification"].includes(e.type)) schedule(e);
   for (const t of portfolio.trades || []) schedule({...t,type:"trade"});
   for (const receipt of portfolio.mpesaImports || []) {
-    if (receipt.reconciliation?.status==="cash") schedule({type:classifications.get(receipt.id) || "unclassified",date:receipt.date,signedAmount:receipt.reconciliation.appliedMinor,id:receipt.id});
+    if (receipt.reconciliation?.status==="cash") schedule({
+      type:classifications.get(classificationKey(receipt.id,receipt.importGenerationId)) || "unclassified",
+      date:receipt.date,signedAmount:receipt.reconciliation.appliedMinor,id:receipt.id
+    });
   }
   // A statement covers all entries and executions through the close of its date.
   // Snapshots on intermediate dates are optional; both endpoints must price every holding.
