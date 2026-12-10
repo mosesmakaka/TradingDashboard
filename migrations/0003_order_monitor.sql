@@ -1,3 +1,15 @@
+/*
+ * ZIIDIASSIST-PROJECT-NOTICE-START
+ * ZIIDIASSIST  |  TRADINGDASHBOARD
+ * Repository : https://github.com/mosesmakaka/TradingDashboard
+ * Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+ * File       : migrations/0003_order_monitor.sql
+ * License    : Proprietary; see /LICENSE. This banner grants no license.
+ * Scope      : Original expression/design/code; third-party terms remain.
+ *              Architecture, methods, algorithms, and functional logic
+ *              are covered only where applicable law grants protection.
+ * ZIIDIASSIST-PROJECT-NOTICE-END
+ */
 CREATE TABLE IF NOT EXISTS monitor_rules (
  id TEXT NOT NULL,user_id TEXT NOT NULL,kind TEXT NOT NULL,ticker TEXT NOT NULL,threshold REAL NOT NULL,
  seen TEXT NOT NULL DEFAULT '',value REAL,peak REAL,triggered INTEGER NOT NULL DEFAULT 0,

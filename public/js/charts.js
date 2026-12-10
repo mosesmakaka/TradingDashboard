@@ -1,4 +1,16 @@
 /*
+ * ZIIDIASSIST-PROJECT-NOTICE-START
+ * ZIIDIASSIST  |  TRADINGDASHBOARD
+ * Repository : https://github.com/mosesmakaka/TradingDashboard
+ * Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+ * File       : public/js/charts.js
+ * License    : Proprietary; see /LICENSE. This banner grants no license.
+ * Scope      : Original expression/design/code; third-party terms remain.
+ *              Architecture, methods, algorithms, and functional logic
+ *              are covered only where applicable law grants protection.
+ * ZIIDIASSIST-PROJECT-NOTICE-END
+ */
+/*
  * charts.js: small SVG chart builders that return markup strings.
  * Colours come from CSS variables (see styles.css), so charts follow the light and dark themes.
  * Callers convert values into the display currency before drawing.

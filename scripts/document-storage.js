@@ -1,3 +1,15 @@
+/*
+ * ZIIDIASSIST-PROJECT-NOTICE-START
+ * ZIIDIASSIST  |  TRADINGDASHBOARD
+ * Repository : https://github.com/mosesmakaka/TradingDashboard
+ * Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+ * File       : scripts/document-storage.js
+ * License    : Proprietary; see /LICENSE. This banner grants no license.
+ * Scope      : Original expression/design/code; third-party terms remain.
+ *              Architecture, methods, algorithms, and functional logic
+ *              are covered only where applicable law grants protection.
+ * ZIIDIASSIST-PROJECT-NOTICE-END
+ */
 // Private document storage layer: backend storage abstraction, free-provider swap
 // and authenticated document handlers for the Ziidi Assist /api/v1 documents family.
 // Zero-billing constraint: backends are memory (local dev), KV (free Cloudflare tier)
