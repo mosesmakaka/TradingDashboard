@@ -7,6 +7,16 @@ private enum ResearchShellRoutes {
     static let documentSearchPath = "/api/v1/search/documents"
 }
 
+private struct ResearchSearchRequestKey: Equatable {
+    let accountGeneration: UUID
+    let query: String
+    let status: String
+    let type: String
+    let source: String
+    let fromDate: String
+    let toDate: String
+}
+
 /// Additive App Store-style Research Lab shell. Existing ResearchLab remains intact
 /// and is included as one library node; DocumentDeskStore output is consumed read-only.
 struct ResearchLabShell: View {
@@ -54,10 +64,41 @@ struct ResearchLabShell: View {
                 if let failure { Text(failure).font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 16).accessibilityLabel(failure) }
                 Text("Read-only research. Evidence and freshness are shown; no trade advice, predictions, urgency, or celebration.").font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 16)
             }.padding(.vertical, 16)
-        }.background(ZiidiStyle.canvas.ignoresSafeArea()).navigationTitle("Research Lab").searchable(text: $query, prompt: "Search documents, issuers, summaries").task(id: account.generation) { await load() }.refreshable { await load() }.task(id: query) { await loadSearch() }
+        }.background(ZiidiStyle.canvas.ignoresSafeArea()).navigationTitle("Research Lab").searchable(text: $query, prompt: "Search documents, issuers, summaries").task(id: account.generation) { await load() }.refreshable { await load(); await loadSearch() }.task(id: searchRequestKey) { await scheduleSearch() }
     }
 
     private var libraryTools: [ResearchTool] { tools.contains(where: { $0.id == "research-lab" }) ? tools : tools + [localResearchLab] }
+    private var searchRequestKey: ResearchSearchRequestKey {
+        ResearchSearchRequestKey(accountGeneration: account.generation, query: query, status: statusFilter, type: typeFilter, source: sourceFilter, fromDate: fromDate, toDate: toDate)
+    }
+
+    private var searchDateFilterError: String? {
+        guard validSearchDate(fromDate), validSearchDate(toDate) else { return "Enter dates as YYYY-MM-DD using a valid calendar date." }
+        guard fromDate.isEmpty || toDate.isEmpty || fromDate <= toDate else { return "From date must be on or before to date." }
+        return nil
+    }
+
+    private func validSearchDate(_ value: String) -> Bool {
+        guard !value.isEmpty else { return true }
+        guard value.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil else { return false }
+        let formatter = DateFormatter(); formatter.locale = Locale(identifier: "en_US_POSIX"); formatter.calendar = Calendar(identifier: .gregorian); formatter.timeZone = TimeZone(secondsFromGMT: 0); formatter.dateFormat = "yyyy-MM-dd"; formatter.isLenient = false
+        guard let date = formatter.date(from: value) else { return false }
+        return formatter.string(from: date) == value
+    }
+
+    @MainActor private func scheduleSearch() async {
+        let requestID = UUID(); searchRequestID = requestID
+        if searchDateFilterError != nil { searchResults = []; searchFailure = nil; searchLoading = false; return }
+        guard account.connected, !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            await loadSearch(requestID: requestID)
+            return
+        }
+        searchResults = []; searchFailure = nil; searchLoading = true
+        do { try await Task.sleep(nanoseconds: 250_000_000) }
+        catch { if searchRequestID == requestID { searchLoading = false }; return }
+        guard !Task.isCancelled, searchRequestID == requestID else { return }
+        await loadSearch(requestID: requestID)
+    }
 
     private var searchAndFilters: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -66,6 +107,7 @@ struct ResearchLabShell: View {
             Picker("Type", selection: $typeFilter) { ForEach(typeOptions, id: \.self) { Text($0).tag($0) } }.pickerStyle(.menu).padding(.horizontal, 16)
             TextField("Source", text: $sourceFilter).textFieldStyle(.roundedBorder).padding(.horizontal, 16).accessibilityLabel("Filter by source")
             HStack { TextField("From date", text: $fromDate).textFieldStyle(.roundedBorder).accessibilityLabel("From date"); TextField("To date", text: $toDate).textFieldStyle(.roundedBorder).accessibilityLabel("To date") }.padding(.horizontal, 16)
+            if let searchDateFilterError { Text(searchDateFilterError).font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 16) }
             if !sourceOptions.isEmpty { Text("Sources: " + sourceOptions.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary).padding(.horizontal, 16) }
         }
     }
@@ -80,7 +122,7 @@ struct ResearchLabShell: View {
                     Button("Try search again") { Task { await loadSearch() } }.disabled(searchLoading)
                 }.padding(.horizontal, 16)
             }
-            else if filteredResults.isEmpty { Text("No dated evidence matches these filters.").foregroundStyle(.secondary).padding(.horizontal, 16) }
+            else if searchDateFilterError == nil && filteredResults.isEmpty { Text("No dated evidence matches these filters.").foregroundStyle(.secondary).padding(.horizontal, 16) }
             ForEach(filteredResults) { result in ResearchDocumentResultRow(result: result).padding(.horizontal, 16) }
         }
     }
@@ -89,6 +131,7 @@ struct ResearchLabShell: View {
     private var sourceOptions: [String] { Set(allResults.compactMap { $0.metadata.sourceKey ?? $0.metadata.sourceUrl }.filter { !$0.isEmpty }).sorted() }
     private var allResults: [SearchResult] { searchResults + documentDeskResults }
     private var filteredResults: [SearchResult] {
+        guard searchDateFilterError == nil else { return [] }
         allResults.filter { result in
             let metadata = result.metadata; let source = [metadata.sourceKey, metadata.sourceType, metadata.sourceUrl, metadata.title].compactMap { $0 }.joined(separator: " "); let date = metadata.publishedAt ?? metadata.periodTo ?? metadata.periodFrom ?? ""
             if !query.isEmpty { let q = query.lowercased(); if !(metadata.title.lowercased().contains(q) || result.snippet.lowercased().contains(q) || source.lowercased().contains(q)) { return false } }
@@ -107,13 +150,14 @@ struct ResearchLabShell: View {
             async let libraryData = account.request(ResearchShellRoutes.researchLibraryPath)
             let editionResponse = try JSONDecoder().decode(ResearchEditionResponse.self, from: await editionData)
             let libraryResponse = try JSONDecoder().decode(ResearchLibraryResponse.self, from: await libraryData)
-            edition = editionResponse.hero; featured = editionResponse.featured; tools = libraryResponse.tools; failure = nil; await loadSearch()
+            edition = editionResponse.hero; featured = editionResponse.featured; tools = libraryResponse.tools; failure = nil
         } catch { if !Task.isCancelled { failure = "Research shell could not refresh; showing available local evidence." } }
     }
 
-    @MainActor private func loadSearch() async {
+    @MainActor private func loadSearch(requestID suppliedRequestID: UUID? = nil) async {
         guard account.connected, !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { searchRequestID = UUID(); searchResults = []; searchFailure = nil; searchLoading = false; return }
-        let requestID = UUID(); searchRequestID = requestID
+        guard searchDateFilterError == nil else { searchResults = []; searchFailure = nil; searchLoading = false; return }
+        let requestID = suppliedRequestID ?? UUID(); searchRequestID = requestID
         searchResults = []; searchFailure = nil; searchLoading = true; defer { if searchRequestID == requestID { searchLoading = false } }
         var components = URLComponents(); components.scheme = "http"; components.host = "localhost"; components.path = ResearchShellRoutes.documentSearchPath; components.queryItems = [URLQueryItem(name: "q", value: query), URLQueryItem(name: "status", value: statusFilter == "All" ? nil : statusFilter), URLQueryItem(name: "type", value: typeFilter == "All" ? nil : typeFilter), URLQueryItem(name: "source", value: sourceFilter.isEmpty ? nil : sourceFilter), URLQueryItem(name: "from", value: fromDate.isEmpty ? nil : fromDate), URLQueryItem(name: "to", value: toDate.isEmpty ? nil : toDate), URLQueryItem(name: "limit", value: "50")]
         guard let encodedQuery = components.percentEncodedQuery else { searchResults = []; searchFailure = "Search could not be prepared. Try again."; return }
