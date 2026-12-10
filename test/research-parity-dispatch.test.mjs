@@ -13,6 +13,7 @@ const { createServer } = serverModule;
 const token = "research-parity-dispatch-session";
 const origin = "https://portfolio.example";
 const endpoint = "/api/v1/research/order-preview";
+const positionSizeEndpoint = "/api/v1/research/position-size";
 const invalidInput = {
   ticker: "SCOM",
   side: "buy",
@@ -186,6 +187,53 @@ test("Node and Worker preserve research validation and successful order-preview 
     gross: 40, fees: 0.8, cashAfter: 159.2, sharesAfter: -1, affordable: true, inventoryAvailable: false
   });
   assert.deepEqual(assetPaths, ["/data/portfolio.json", "/data/prices.json"], "owner bootstrap reads seed assets but INSERT OR IGNORE preserves the paired D1 fixture");
+
+  const positionSizeInput = { entry: 20, stop: 18, riskBudget: 10, feePct: 1 };
+  const [nodeSizeResponse, workerSizeResponse] = await Promise.all([
+    fetch(nodeOrigin + positionSizeEndpoint, {
+      method: "POST",
+      headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: JSON.stringify(positionSizeInput)
+    }),
+    worker.fetch(new Request(origin + positionSizeEndpoint, {
+      method: "POST",
+      headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: JSON.stringify(positionSizeInput)
+    }), env)
+  ]);
+  const nodeSize = await responseResult(nodeSizeResponse);
+  const workerSize = await responseResult(workerSizeResponse);
+  assert.deepEqual(workerSize, nodeSize);
+  assert.equal(nodeSize.status, 200);
+  assert.deepEqual(nodeSize.body, {
+    version: 1, tool: "position-size", inputs: positionSizeInput, currency: "KES",
+    quoteDate: "2026-12-10", sources: ["synthetic-test"], cashAsOf: null,
+    result: { shares: 4, byCash: 5, byRisk: 4, entryCost: 80.8, modeledStopLoss: 9.52 }
+  });
+
+  const tenantReadsBeforeInvalidSize = tenantFileReads.length;
+  const assetReadsBeforeInvalidSize = assetPaths.length;
+  const workerQueriesBeforeInvalidSize = queries.length;
+  const invalidSizeInput = { ...positionSizeInput, stop: positionSizeInput.entry };
+  const [nodeInvalidSizeResponse, workerInvalidSizeResponse] = await Promise.all([
+    fetch(nodeOrigin + positionSizeEndpoint, {
+      method: "POST",
+      headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: JSON.stringify(invalidSizeInput)
+    }),
+    worker.fetch(new Request(origin + positionSizeEndpoint, {
+      method: "POST",
+      headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: JSON.stringify(invalidSizeInput)
+    }), env)
+  ]);
+  const nodeInvalidSize = await responseResult(nodeInvalidSizeResponse);
+  const workerInvalidSize = await responseResult(workerInvalidSizeResponse);
+  assert.deepEqual(workerInvalidSize, nodeInvalidSize);
+  assert.deepEqual(nodeInvalidSize, { status: 400, body: { error: "Stop must be below entry for a long position." } });
+  assert.equal(tenantFileReads.length, tenantReadsBeforeInvalidSize, "invalid sizing inputs must be rejected before Node reads tenant files");
+  assert.equal(assetPaths.length, assetReadsBeforeInvalidSize, "invalid sizing inputs must be rejected before Worker asset reads");
+  assert.ok(queries.slice(workerQueriesBeforeInvalidSize).every(query => query.includes("FROM sessions WHERE token_hash")), "invalid sizing inputs must be rejected before Worker tenant queries");
 
   const searchCalls = [];
   let filteredSearch = false;
