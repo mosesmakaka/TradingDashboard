@@ -241,6 +241,13 @@ test("Worker verifies signup once, revokes owned credentials and logs out only t
     assert.equal(response.status, 404);
     assert.deepEqual(await response.json(), { error: "Passkey not found." });
   }
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM credentials WHERE id = 'other-key' AND user_id = 'fixture-other'").get().total, 1,
+    "a cross-tenant revoke attempt must preserve the target credential");
+  const otherUserCredentials = await worker.fetch(new Request(origin + "/auth/credentials", {
+    headers: { cookie: "__Host-admin_session=other-key" }
+  }), { DB });
+  assert.equal(otherUserCredentials.status, 200);
+  assert.deepEqual((await otherUserCredentials.json()).credentials.map(item => item.id), ["other-key"]);
   assert.equal((await revoke("owned-main")).status, 409);
 
   session.run(hash("sibling-session"), "owned-main", Date.now() + 60_000, "legacy-owner");

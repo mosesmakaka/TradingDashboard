@@ -562,8 +562,17 @@ test("server: invitations, email claims, recovery and tenant isolation", async (
     assert.equal(firstStillPrivate.trades[0].id, "private-1");
     const secondKeys = JSON.parse((await request(port, "GET", "/auth/credentials", undefined, { cookie: secondCookie })).body);
     assert.deepEqual(secondKeys.credentials.map((credential) => credential.id), ["two-passkey"]);
-    assert.equal((await request(port, "POST", "/auth/credentials/revoke", JSON.stringify({ id: "one-passkey" }),
-      Object.assign({ cookie: secondCookie }, originHeaders))).status, 404);
+    const crossTenantRevoke = await request(port, "POST", "/auth/credentials/revoke", JSON.stringify({ id: "recovery-passkey" }),
+      Object.assign({ cookie: secondCookie }, originHeaders));
+    assert.equal(crossTenantRevoke.status, 404);
+    assert.deepEqual(JSON.parse(crossTenantRevoke.body), { error: "Passkey not found." });
+    assert.equal((await request(port, "GET", "/", undefined, { cookie: firstCookie })).status, 200,
+      "a cross-tenant revoke attempt must preserve the target account's existing session");
+    assert.deepEqual(JSON.parse((await request(port, "GET", "/auth/credentials", undefined, { cookie: firstCookie })).body)
+      .credentials.map((credential) => credential.id), ["recovery-passkey"],
+    "a cross-tenant revoke attempt must preserve the target account's credential");
+    assert.equal((await request(port, "GET", "/", undefined, { cookie: secondCookie })).status, 200,
+      "the requesting account's own session remains usable");
 
     const ownerOptions = JSON.parse((await request(port, "POST", "/auth/register/options",
       JSON.stringify({ setupToken: "setup-token-for-tenant-test-123456" }), originHeaders)).body);

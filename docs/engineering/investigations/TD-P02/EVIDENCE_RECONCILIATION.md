@@ -76,3 +76,8 @@ At commit `4b0c318`, the full Node/Worker suite passed **238/238** with local lo
 ## Financial journal parity follow-up on 2026-12-10
 
 The isolated worktree added `ledger-parity-dispatch.test.mjs` and reran the full Node 24 suite with loopback enabled: **239/239 passed**, including the Node HTTP/Worker `fetch` journal create, retry, conflict/no-mutation and untrusted-origin cases plus full performance-report comparisons for valid, missing-data and invalid-date states. The focused case passed 1/1. Independent review recalculated the synthetic Modified Dietz outputs and found the expected equity points, gain, weighted capital and return consistent. This closes only those named response/storage cases; it does not cover injected persistent-write failure or production D1.
+
+
+## Cross-tenant passkey revocation preservation on 2026-12-10
+
+The full 239/239 local suite was rerun after strengthening Node and Worker passkey-revocation assertions. Each runtime now proves that an authenticated account cannot revoke another account's credential: the response is the same 404 JSON, and the target account's existing session and credential listing remain usable. Worker assertions additionally check the target D1 credential row. The focused Node/Worker auth lifecycle files pass 18/18. All user accounts and credentials in these tests are synthetic.
