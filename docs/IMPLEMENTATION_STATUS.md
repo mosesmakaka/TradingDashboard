@@ -215,3 +215,6 @@ SQLite-backed Worker route checks now exercise iPhone APNs-device registration a
 
 
 **Additional P02 AI integrity evidence (2026-12-10):** The Central Intelligence answer route now tests deterministic cited fallback after a provider exception and after model output cites an unknown evidence ID. Focused tests pass 6/6; full suite passes 251/251. Synthetic model adapters only; live model quality/deployment remain unverified.
+
+
+**Additional P02 collective-intelligence evidence (2026-12-10):** Scheduled daily-brief helper tests cover all specialists failing (deterministic evidence-only fallback) and missing evidence (unavailable, no AI calls). Focused suite passes 7/7; full suite passes 252/252. Helper-level synthetic evidence only; scheduled collection, real model behavior and production remain unverified.

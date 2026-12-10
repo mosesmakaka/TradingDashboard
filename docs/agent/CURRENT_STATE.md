@@ -60,3 +60,6 @@ The founder also established a FIOS requirement for collaborative, adaptive mark
 
 
 **2026-12-10 continuation — research-answer fallback:** Added route-level Central Intelligence Worker coverage for a thrown synthetic model error and a response citing nonexistent evidence. Both paths return the exact deterministic public answer with valid citations and no provider detail leakage. Focused `central-feed.test.mjs` passes 6/6; full suite passes 251/251. Codex reviewer `/root/p02_next_coverage_review` identified the gap and `/root/p02_parity_review` confirmed the fallback assertions. No live model or simulator was used; P02 remains partial.
+
+
+**2026-12-10 continuation — scheduled brief fallback:** The exported `dailyBrief` helper now has all-specialists-fail and no-evidence tests. It returns deterministic evidence-only output when all three synthetic specialists throw, and unavailable/empty output without calls when evidence is absent. Focused `central-feed.test.mjs` passes 7/7; full suite passes 252/252. Independent reviewer `/root/p02_parity_review` confirmed the branches. This does not verify end-to-end scheduled edition persistence or real models. No simulator/live inference was used.

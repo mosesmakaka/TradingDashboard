@@ -143,3 +143,8 @@ A Worker dispatcher test now posts a synthetic broker order through `/api/v1/mon
 ## Central Intelligence model-failure answer fallback (2026-12-10)
 
 The Worker `POST /v1/answer` test now injects two synthetic AI failures: a rejected model promise with secret-like error details and a successful response whose only citation ID (999) is absent from the provided evidence. The endpoint returns the deterministic `answerQuestion` result exactly in both cases, with `sourced` status and its valid public citation; provider text/details and fabricated source identifiers are not returned. Focused `test/central-feed.test.mjs` passes 6/6; the full suite passes 251/251. Independent reviewer `/root/p02_parity_review` confirmed the route and fallback assertions. This is synthetic evidence and does not establish external inference behavior or live provider accuracy. No live model or simulator was used.
+
+
+## Scheduled intelligence brief when every specialist fails (2026-12-10)
+
+The scheduled `dailyBrief` helper is tested with three synthetic specialist exceptions and with an empty evidence set. With evidence, it returns an `evidence-only` deterministic brief citing only the supplied public source and leaks no error details/model branding. Without evidence, it returns `unavailable` and calls no specialist. Focused `test/central-feed.test.mjs` passes 7/7; full suite passes 252/252. Independent reviewer `/root/p02_parity_review` confirmed the fallback branch and assertions. This direct helper test does not run the full edition collector/save path or establish live model operations. No live inference or simulator was used.

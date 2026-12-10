@@ -472,3 +472,8 @@ Added a Worker dispatcher test for `/api/v1/monitor/orders/import`: cross-origin
 ## 2026-12-10 — Research-answer model-failure fallback
 
 The iPhone-facing Central Intelligence `/v1/answer` Worker route now has synthetic failure coverage for a thrown provider error and a model response that cites nonexistent evidence ID 999. The API returns exactly the deterministic cited answer in both cases, excludes provider error details and fabricated text/source IDs, and keeps the response no-store. Focused test passes 6/6; full suite passes 251/251. The gap was independently identified by Codex reviewer `/root/p02_next_coverage_review`; `/root/p02_parity_review` confirmed route/fallback assertions. This does not verify real model performance, costs, privacy terms or deployment. No live inference or simulator was used. P02 remains partial; P03 remains on hold.
+
+
+## 2026-12-10 — Scheduled intelligence-team degradation
+
+Added a `dailyBrief` test where all three synthetic specialists throw and a second case with no available evidence. The first returns deterministic `evidence-only` text and one valid supplied citation without leaking provider details or model names; the second returns `unavailable` without model calls. Focused suite passes 7/7; full suite passes 252/252. Independent reviewer `/root/p02_parity_review` confirmed both paths. This is helper-level evidence, not end-to-end scheduler persistence or live model verification. No simulator or live inference was used. P02 remains partial; P03 remains on hold.

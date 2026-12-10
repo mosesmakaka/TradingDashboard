@@ -171,3 +171,8 @@ Agent 1 added migration-backed Worker coverage for iPhone broker-order import. T
 ## 2026-12-10 — Central Intelligence answer fallback
 
 Agent 1 added route-level `/v1/answer` checks for a provider exception containing secret-like details and a model response with fabricated text/unrecognized citation ID. Each request returns the exact deterministic `answerQuestion` result with cited public evidence and no leaked model text/provider error. Focused test passed 6/6; full suite passed 251/251. `/root/p02_next_coverage_review` identified the gap; `/root/p02_parity_review` confirmed the implementation and test scope. No live inference or simulator was used. P02 remains partial; P03 remains on hold.
+
+
+## 2026-12-10 — Scheduled brief all-model fallback
+
+Agent 1 added direct `dailyBrief` helper coverage for all three synthetic specialists failing and for absent evidence. With evidence, fallback remains deterministic and evidence-only with a valid source citation; with no evidence, it is unavailable and specialists are skipped. Focused tests pass 7/7; full suite passes 252/252. `/root/p02_next_coverage_review` identified the gap and `/root/p02_parity_review` reviewed the fallback. No full collector run, live inference or simulator was used. P02 remains partial; P03 remains on hold.

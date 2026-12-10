@@ -84,6 +84,29 @@ test("one analyst panel per UTC day uses three roles and discards uncited model 
   assert.equal(seen.length, 4);
 });
 
+test("scheduled research brief retains only deterministic evidence when every specialist fails",async()=>{
+  const {dailyBrief}=await import("../central-intelligence/worker.mjs");
+  const evidence=[{id:1,headline:"KCB Group publishes earnings",publisher:"Desk",url:"https://example.org/kcb-results",evidence:"publisher headline"}];
+  const checkedAt="2026-11-26T10:00:00Z";
+  const edition={checkedAt,analysis:{narrative:"Deterministic market narrative."},market:{status:"provider-unconfigured"},desk:{followUps:[]}};
+  let modelCalls=0;
+  const env={CENTRAL_AI_ENABLED:"1",AI:{async run(){modelCalls++;throw new Error("synthetic specialist failure with private details");}},DB:{prepare(query){return {bind:()=>({
+    first:async()=>query.includes("INSERT")?{key:"daily-panel"}:{value:null},run:async()=>({meta:{changes:1}})
+  })};}}};
+  const brief=await dailyBrief(env,evidence,checkedAt,edition);
+  assert.equal(modelCalls,3,"all three specialist calls must be attempted");
+  assert.equal(brief.status,"evidence-only");
+  assert.equal(brief.generatedAt,checkedAt);
+  assert.equal(brief.thesis,edition.analysis.narrative);
+  assert.equal(brief.counterpoint,"Comparable public quote feed is unconfigured; price confirmation is unavailable.");
+  assert.deepEqual(brief.points,[{text:evidence[0].headline,citations:[evidence[0]]}]);
+  assert.doesNotMatch(JSON.stringify(brief),/private details|synthetic specialist failure|ai-assisted|GPT-OSS|Llama|Gemma/);
+  const unavailable=await dailyBrief(env,[],checkedAt,edition);
+  assert.equal(unavailable.status,"unavailable");
+  assert.deepEqual(unavailable.points,[]);
+  assert.equal(modelCalls,3,"no-evidence fallback must not invoke specialists");
+});
+
 test("remote assistant streams only a bounded question and returns cited server evidence", async () => {
   const { default: worker } = await import("../central-intelligence/worker.mjs");
   const edition = {
