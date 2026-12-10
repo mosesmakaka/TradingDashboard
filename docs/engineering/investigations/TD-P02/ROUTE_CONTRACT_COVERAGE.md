@@ -380,3 +380,19 @@ At revision `741f878`, eight additional synthetic Request checks verified feed s
 - [Swift performance ledger](../../../../ios/ZiidiAssist/MarketRecords.swift#L771) constructs the date query in Nairobi time and discards results or errors when the selected dates change during the request. Currency and status are required. The totals and series are optional; any supplied point requires date, cash and missing-quote fields, while equity is optional.
 
 The current source search reconciles the app-owned browser fetch calls and the Swift URLSession and URLRequest constructors for the checked revision. It includes the dynamically generated M-Pesa, auth, monitor, and research route families, plus the hosted mobile sign-in script. Client paths loaded through platform navigation, external media, deployed configuration, or code outside the searched trees are not runtime-verified by this inventory.
+
+### Paired Node and Worker response checks
+
+At `7f3cbbf`, the same request cases were sent to the real Node listener on loopback and to the Worker fetch handler with a D1 stand-in. The fixtures used temporary synthetic account data and an injected WebAuthn test adapter on Node. No account data or provider keys were used.
+
+| Cases | Node | Worker |
+|---|---|---|
+| Anonymous GET and HEAD /healthz | 200 | 200 |
+| Anonymous GET /api/health | 303 to login | 401 |
+| Anonymous GET portfolio and price JSON | 303 to login | 303 to login |
+| Session GET /api/health, portfolio JSON and research catalogue | 200 | 200 |
+| Session POST /data/portfolio.json | 405 | 200 |
+| Session GET unknown tenant data path | 404 | 404 |
+| Anonymous POST /api/mpesa/preview | 401 | 401 |
+
+All 11 expected status pairs were observed. Response JSON matched for the four successful GET pairs tested: liveness, authenticated health with providers disabled, authenticated portfolio and the research catalogue. The status differences are application findings, not test failures. Health capabilities can diverge when Worker AI is enabled. Worker and Node also differ in research shell dispatch order and M-Pesa origin-error wording and storage. Existing separate runtime tests cover selected calculation and import paths. This paired probe did not exercise every authenticated error, mutation, provider failure, or deployed binding.
