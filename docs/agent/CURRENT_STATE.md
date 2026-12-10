@@ -57,3 +57,6 @@ The founder also established a FIOS requirement for collaborative, adaptive mark
 
 
 **2026-12-10 continuation — broker-order import dispatch:** Worker coverage now proves cross-origin order import returns 403 without order/revision writes or delivery scheduling; same-origin import persists an order and one revision, returns the 25,000-minor-unit reservation in the report, and schedules one background task. With APNs disabled, the task makes no outbound request. Focused monitor suite passes 14/14 and full suite passes 250/250. Independent reviewer `/root/p02_parity_review` confirmed the added assertions. No simulator was run; deployed D1 and device behavior remain unverified.
+
+
+**2026-12-10 continuation — research-answer fallback:** Added route-level Central Intelligence Worker coverage for a thrown synthetic model error and a response citing nonexistent evidence. Both paths return the exact deterministic public answer with valid citations and no provider detail leakage. Focused `central-feed.test.mjs` passes 6/6; full suite passes 251/251. Codex reviewer `/root/p02_next_coverage_review` identified the gap and `/root/p02_parity_review` confirmed the fallback assertions. No live model or simulator was used; P02 remains partial.

@@ -166,3 +166,8 @@ Agent 1 extended `test/market-data-dispatch.test.mjs` with a paired authenticate
 ## 2026-12-10 — Broker-order import dispatch
 
 Agent 1 added migration-backed Worker coverage for iPhone broker-order import. The cross-origin request returns 403 with no order/history writes or scheduled delivery. The same-origin request persists the order and a history row, reports the 25,000-minor-unit reservation, and registers exactly one `waitUntil` task. With APNs configuration absent, the task completes without any outbound fetch. Focused monitor suite passed 14/14; full suite passed 250/250. `/root/p02_next_coverage_review` identified the missing dispatch path and `/root/p02_parity_review` confirmed the rejection, persistence, scheduling and no-network assertions. This does not verify deployed D1 or iPhone runtime. No simulator was run; P02 remains partial and P03 on hold.
+
+
+## 2026-12-10 — Central Intelligence answer fallback
+
+Agent 1 added route-level `/v1/answer` checks for a provider exception containing secret-like details and a model response with fabricated text/unrecognized citation ID. Each request returns the exact deterministic `answerQuestion` result with cited public evidence and no leaked model text/provider error. Focused test passed 6/6; full suite passed 251/251. `/root/p02_next_coverage_review` identified the gap; `/root/p02_parity_review` confirmed the implementation and test scope. No live inference or simulator was used. P02 remains partial; P03 remains on hold.

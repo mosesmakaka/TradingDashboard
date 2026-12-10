@@ -467,3 +467,8 @@ Extended the paired Node/Worker `/api/refresh` dispatcher test for an upstream H
 ## 2026-12-10 — Broker-order import caller and delivery scheduling
 
 Added a Worker dispatcher test for `/api/v1/monitor/orders/import`: cross-origin input gets 403 with no order/revision writes or scheduled work; same-origin input persists the order and one revision, and the report returns its 25,000-minor-unit reservation. Exactly one `waitUntil` delivery promise is scheduled. APNs config is absent and outbound fetch is instrumented, so the task completes without a network call. Focused monitor suite passes 14/14; full suite passes 250/250. Independent reviewer `/root/p02_parity_review` checked request origin, persistence, task scheduling and zero-network assertions. This is local SQLite/Worker dispatch evidence, not deployed D1/APNs or iPhone runtime. No simulator was run; P02 remains partial and P03 remains on hold.
+
+
+## 2026-12-10 — Research-answer model-failure fallback
+
+The iPhone-facing Central Intelligence `/v1/answer` Worker route now has synthetic failure coverage for a thrown provider error and a model response that cites nonexistent evidence ID 999. The API returns exactly the deterministic cited answer in both cases, excludes provider error details and fabricated text/source IDs, and keeps the response no-store. Focused test passes 6/6; full suite passes 251/251. The gap was independently identified by Codex reviewer `/root/p02_next_coverage_review`; `/root/p02_parity_review` confirmed route/fallback assertions. This does not verify real model performance, costs, privacy terms or deployment. No live inference or simulator was used. P02 remains partial; P03 remains on hold.

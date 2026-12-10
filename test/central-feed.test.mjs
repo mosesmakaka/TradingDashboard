@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { buildFeed, collectMarketSources, marketSources } from "../central-intelligence/feed.mjs";
+import { answerQuestion } from "../central-intelligence/questions.mjs";
 import { parseFeed, publishers } from "../central-intelligence/sources.mjs";
 
 test("feed picks issuer evidence and original media for the requested trading context", () => {
@@ -111,4 +112,36 @@ test("remote assistant streams only a bounded question and returns cited server 
   assert.equal(modelCalls, 1);
   assert.equal((await send({ question: "x".repeat(10_000) })).status, 413);
   assert.equal((await send({ question: "KCB earnings", ticker: "INVALID" })).status, 400);
+});
+
+test("research answer falls back to deterministic cited evidence when model output fails validation",async()=>{
+  const {default:worker}=await import("../central-intelligence/worker.mjs");
+  const edition={
+    checkedAt:"2026-11-26T10:00:00Z",market:{status:"provider-unconfigured"},companies:[],news:{feeds:[],articles:[
+      {title:"KCB Group publishes earnings",tickers:["KCB"],publisher:"Desk",url:"https://example.org/earnings"}
+    ]}
+  };
+  const question="What do KCB earnings show?";
+  const expected=answerQuestion(edition,question,"KCB");
+  assert.ok(expected.citations.length>0,"fixture must produce deterministic public evidence");
+  let modelCalls=0;
+  for(const respond of [
+    async()=>{throw new Error("synthetic provider token and stack details must stay private");},
+    async()=>({response:JSON.stringify({points:[{text:"A fabricated price forecast.",sourceIds:[999]}]})})
+  ]){
+    const env={CENTRAL_AI_ENABLED:"1",AI:{async run(){modelCalls++;return respond();}},DB:{prepare(query){return {bind:()=>({
+      first:async()=>query.includes("INSERT")?{key:"daily-budget"}:{value:JSON.stringify(edition)}
+    })};}}};
+    const response=await worker.fetch(new Request("https://central.example/v1/answer",{
+      method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({question,ticker:"KCB"})
+    }),env);
+    assert.equal(response.status,200);
+    assert.equal(response.headers.get("cache-control"),"no-store");
+    const result=await response.json();
+    assert.deepEqual(result,expected,"model failure or unverifiable source IDs must return the deterministic evidence answer");
+    assert.equal(result.status,"sourced");
+    assert.ok(result.citations.every(citation=>citation.url==="https://example.org/earnings"));
+    assert.doesNotMatch(JSON.stringify(result),/fabricated|provider token|stack details|999/);
+  }
+  assert.equal(modelCalls,2,"only the synthetic model adapter should be called");
 });
