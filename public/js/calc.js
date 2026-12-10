@@ -1,4 +1,16 @@
 /*
+ * ZIIDIASSIST-PROJECT-NOTICE-START
+ * ZIIDIASSIST  |  TRADINGDASHBOARD
+ * Repository : https://github.com/mosesmakaka/TradingDashboard
+ * Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+ * File       : public/js/calc.js
+ * License    : Proprietary; see /LICENSE. This banner grants no license.
+ * Scope      : Original expression/design/code; third-party terms remain.
+ *              Architecture, methods, algorithms, and functional logic
+ *              are covered only where applicable law grants protection.
+ * ZIIDIASSIST-PROJECT-NOTICE-END
+ */
+/*
  * calc.js: pure portfolio maths. No DOM access, so it runs in the browser and in Node tests.
  * Accounting method: average cost. Fees on buys are capitalised into cost; fees on sells
  * reduce proceeds. All money is in Kenyan shillings (KSh) until the UI converts it.

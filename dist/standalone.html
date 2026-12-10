@@ -1,6 +1,18 @@
 <!doctype html>
 <html lang="en">
 <head>
+<!--
+  ZIIDIASSIST-PROJECT-NOTICE-START
+  ZIIDIASSIST  |  TRADINGDASHBOARD
+  Repository : https://github.com/mosesmakaka/TradingDashboard
+  Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+  File       : dist/standalone.html
+  License    : Proprietary; see /LICENSE. This banner grants no license.
+  Scope      : Original expression/design/code; third-party terms remain.
+               Architecture, methods, algorithms, and functional logic
+               are covered only where applicable law grants protection.
+  ZIIDIASSIST-PROJECT-NOTICE-END
+-->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ziidi Assist · NSE portfolio dashboard</title>
@@ -13,6 +25,18 @@
 <link rel="icon" href="/icons/ziidi-mark.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <style>
+/*
+ * ZIIDIASSIST-PROJECT-NOTICE-START
+ * ZIIDIASSIST  |  TRADINGDASHBOARD
+ * Repository : https://github.com/mosesmakaka/TradingDashboard
+ * Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+ * File       : public/css/styles.css
+ * License    : Proprietary; see /LICENSE. This banner grants no license.
+ * Scope      : Original expression/design/code; third-party terms remain.
+ *              Architecture, methods, algorithms, and functional logic
+ *              are covered only where applicable law grants protection.
+ * ZIIDIASSIST-PROJECT-NOTICE-END
+ */
 /* Ziidi Assist visual system. Light and dark themes follow the system setting. */
 :root{
   --paper:#f1f4f1;--surface:#ffffff;--ink:#13201a;--muted:#5d6b63;--rule:#d8dfda;--tint:#e7ede9;
@@ -590,6 +614,18 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 <script type="application/json" id="inline-data">{"portfolio":{"account":{"name":"ZiiDi Trader","exchange":"Nairobi Securities Exchange (NSE)","currency":"KES","cash":2194.46,"cashAsOf":"2026-10-12","cashNote":"Cash balance confirmed by the account owner. It matches the two expired pending orders (1,020.37 + 1,174.09)."},"assumptions":{"exitFeePct":1.6,"withholdingTaxPct":5,"scenarioMonths":6,"includeDividends":true,"shocks":{"bear":{"PORT":-20,"KPLC":-15,"ABSA":-12,"KPC":-3,"UNGA":-20},"base":{"PORT":0,"KPLC":0,"ABSA":0,"KPC":0,"UNGA":0},"bull":{"PORT":15,"KPLC":15,"ABSA":10,"KPC":3,"UNGA":15}}},"trades":[{"id":"T1","date":"2026-04-30","ticker":"KPLC","side":"buy","qty":11,"price":17.8,"total":200.7},{"id":"T2","date":"2026-04-30","ticker":"KPC","side":"buy","qty":100,"price":9,"total":900},{"id":"T3","date":"2026-04-30","ticker":"KPLC","side":"buy","qty":8,"price":17.8,"total":146.51},{"id":"T4","date":"2026-09-14","ticker":"UNGA","side":"buy","qty":17,"price":43,"total":743.82},{"id":"T5","date":"2026-09-29","ticker":"PORT","side":"buy","qty":14,"price":120,"total":1706.86},{"id":"T6","date":"2026-09-29","ticker":"KPLC","side":"buy","qty":50,"price":23.35,"total":1186.78},{"id":"T7","date":"2026-09-29","ticker":"ABSA","side":"buy","qty":32,"price":33.1,"total":1076.88},{"id":"T8","date":"2026-09-30","ticker":"PORT","side":"buy","qty":25,"price":119,"total":3021.03}],"unfilledOrders":[{"ticker":"KPC","side":"buy","qty":112,"limit":8.96,"reserved":1020.37,"status":"Expired or cancelled (inferred): limit sat below the market"},{"ticker":"BKG","side":"buy","qty":21,"limit":55,"reserved":1174.09,"status":"Expired or cancelled (inferred): limit sat about 10% below the market"}],"unreconciled":[{"ticker":"NBV","side":"buy","qty":300,"total":382.55,"receiptDate":"2026-09-29","receiptTime":"1:05 PM","status":"Receipt exists, but no matching trade or holding"}],"openItems":[{"id":"nbv","status":"open","title":"Find out what happened to the NBV order","detail":"A receipt shows 300 NBV shares for KSh 382.55 on 29 Sep at 1:05 PM, but they are not in My Trades or the holdings. A receipt can be issued for an order that never filled, so check order history before contacting support. NBV last traded near KSh 1.37."},{"id":"pct","status":"open","title":"Work out why the app shows -4.35% on 30 Sep","detail":"Holdings were worth KSh 8,676.24 against KSh 8,982.58 paid: a loss of KSh 306.34 (3.41%). The app showed a loss of KSh 324.61 and -4.35%, and those two figures do not match each other either. It may use a different base or a daily change."},{"id":"absa","status":"open","title":"Check whether ABSA declared a 2026 interim dividend","detail":"Past interims went ex around 22 Sep. If one was declared this year, the 29 Sep purchase came after that date and would not qualify."},{"id":"pending","status":"resolved","title":"Pending KPC and BKG orders","detail":"Both limits sat below the market and the cash is back: the KSh 2,194.46 balance equals the two reserved amounts exactly."},{"id":"cash","status":"resolved","title":"Cash balance","detail":"Confirmed as KSh 2,194.46, so account value is holdings plus this cash."}],"appSnapshots":[{"time":"11:24 AM","value":5843.34,"returnPct":-2.65,"note":"PORT 28.3%, KPLC 26.7%, ABSA 17.8%, KPC 15.2%, UNGA 12.0%"},{"time":"12:31 PM","value":5744.61,"returnPct":-4.25,"note":""},{"time":"8:32 PM","value":8676.24,"returnPct":-4.35,"note":"Loss shown as KSh 324.61 at 30 Sep prices"}],"orderBook":{"ticker":"PORT","capturedAt":"11:47 AM (the day is not stated)","last":118,"bids":[[118,16],[115,8],[114.75,1],[112,920]],"offers":[[120,8420],[121,885],[122,3658],[122.75,987]]}},"prices":{"updated":"2026-10-12","source":"Mansa Markets (end-of-day). Not a live feed.","fx":{"kesPer":{"USD":129.63,"EUR":146.63},"asOf":"2026-10-09"},"index":{"name":"NSE All Share Index (NASI)","value":245.34,"ytdPct":32.1,"asOf":"2026-10-06"},"stocks":{"PORT":{"name":"E.A. Portland Cement","sector":"Construction & Allied","lo52":55,"hi52":125,"chg6m":45.63,"dividends":[{"ex":"2025-01-02","amount":1,"pay":"2025-03-31"}]},"KPLC":{"name":"Kenya Power & Lighting","sector":"Energy & Petroleum","lo52":11.35,"hi52":24.5,"chg6m":33.82,"dividends":[{"ex":"2026-02-24","amount":0.3,"pay":"2026-03-27"},{"ex":"2025-12-03","amount":0.8,"pay":"2026-01-30"},{"ex":"2025-03-03","amount":0.2,"pay":"2025-04-11"}]},"ABSA":{"name":"Absa Bank Kenya","sector":"Banking","lo52":21.75,"hi52":36,"chg6m":7.29,"dividends":[{"ex":"2026-05-04","amount":1.85,"pay":"2026-05-19"},{"ex":"2025-09-22","amount":0.2,"pay":"2025-10-15"},{"ex":"2025-05-02","amount":1.55,"pay":"2025-05-22"}]},"KPC":{"name":"Kenya Pipeline Company","sector":"Not classified","lo52":9,"hi52":9.94,"chg6m":-2.8,"dividends":[]},"UNGA":{"name":"Unga Group","sector":"Manufacturing & Allied","lo52":21.85,"hi52":46.4,"chg6m":34,"dividends":[]}},"snapshots":[{"date":"2026-09-30","label":"Your app, 8:32 PM","source":"ZiiDi screenshot","quotes":{"PORT":{"price":116.98},"KPLC":{"price":22.12},"ABSA":{"price":32.59},"KPC":{"price":8.89},"UNGA":{"price":38.58}}},{"date":"2026-10-06","label":"Close","source":"Mansa Markets NSE board","quotes":{"PORT":{"price":119.5,"change":2.5,"changePct":2.14,"asOf":"2026-10-06"},"KPLC":{"price":22.7,"change":-0.05,"changePct":-0.22,"asOf":"2026-10-06"},"ABSA":{"price":33,"change":-0.05,"changePct":-0.15,"asOf":"2026-10-06"},"KPC":{"price":9.02,"change":0,"changePct":0,"asOf":"2026-10-06"},"UNGA":{"price":38,"change":-1.25,"changePct":-3.18,"asOf":"2026-10-06"}}},{"date":"2026-10-09","label":"Close","source":"Mansa Markets stock pages","quotes":{"PORT":{"price":119,"change":1.5,"changePct":1.28,"asOf":"2026-10-09"},"KPLC":{"price":22.7,"asOf":"2026-10-06"},"ABSA":{"price":33.1,"change":0.05,"changePct":0.15,"asOf":"2026-10-09"},"KPC":{"price":9.04,"change":0.04,"changePct":0.44,"asOf":"2026-10-09"},"UNGA":{"price":39.25,"change":-0.55,"changePct":-1.38,"asOf":"2026-10-09"}}}],"watch":{"NBV":{"name":"Nairobi Business Ventures","price":1.37,"asOf":"2026-10-06"},"BKG":{"name":"BK Group","price":61,"asOf":"2026-10-06"}}}}</script>
 <script>
 /*
+ * ZIIDIASSIST-PROJECT-NOTICE-START
+ * ZIIDIASSIST  |  TRADINGDASHBOARD
+ * Repository : https://github.com/mosesmakaka/TradingDashboard
+ * Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+ * File       : public/js/calc.js
+ * License    : Proprietary; see /LICENSE. This banner grants no license.
+ * Scope      : Original expression/design/code; third-party terms remain.
+ *              Architecture, methods, algorithms, and functional logic
+ *              are covered only where applicable law grants protection.
+ * ZIIDIASSIST-PROJECT-NOTICE-END
+ */
+/*
  * calc.js: pure portfolio maths. No DOM access, so it runs in the browser and in Node tests.
  * Accounting method: average cost. Fees on buys are capitalised into cost; fees on sells
  * reduce proceeds. All money is in Kenyan shillings (KSh) until the UI converts it.
@@ -867,6 +903,18 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 </script>
 <script>
 /*
+ * ZIIDIASSIST-PROJECT-NOTICE-START
+ * ZIIDIASSIST  |  TRADINGDASHBOARD
+ * Repository : https://github.com/mosesmakaka/TradingDashboard
+ * Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+ * File       : public/js/insights.js
+ * License    : Proprietary; see /LICENSE. This banner grants no license.
+ * Scope      : Original expression/design/code; third-party terms remain.
+ *              Architecture, methods, algorithms, and functional logic
+ *              are covered only where applicable law grants protection.
+ * ZIIDIASSIST-PROJECT-NOTICE-END
+ */
+/*
  * insights.js: the analyst-notes engine.
  * Deterministic rules turn the numbers in calc.js into plain-language observations. Every note shows
  * its evidence and lists things to check. Nothing here calls a model, and nothing here says buy or sell.
@@ -1106,6 +1154,18 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 
 </script>
 <script>
+/*
+ * ZIIDIASSIST-PROJECT-NOTICE-START
+ * ZIIDIASSIST  |  TRADINGDASHBOARD
+ * Repository : https://github.com/mosesmakaka/TradingDashboard
+ * Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+ * File       : public/js/charts.js
+ * License    : Proprietary; see /LICENSE. This banner grants no license.
+ * Scope      : Original expression/design/code; third-party terms remain.
+ *              Architecture, methods, algorithms, and functional logic
+ *              are covered only where applicable law grants protection.
+ * ZIIDIASSIST-PROJECT-NOTICE-END
+ */
 /*
  * charts.js: small SVG chart builders that return markup strings.
  * Colours come from CSS variables (see styles.css), so charts follow the light and dark themes.
@@ -1350,6 +1410,18 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 </script>
 <script>
 /*
+ * ZIIDIASSIST-PROJECT-NOTICE-START
+ * ZIIDIASSIST  |  TRADINGDASHBOARD
+ * Repository : https://github.com/mosesmakaka/TradingDashboard
+ * Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+ * File       : public/js/market-history.js
+ * License    : Proprietary; see /LICENSE. This banner grants no license.
+ * Scope      : Original expression/design/code; third-party terms remain.
+ *              Architecture, methods, algorithms, and functional logic
+ *              are covered only where applicable law grants protection.
+ * ZIIDIASSIST-PROJECT-NOTICE-END
+ */
+/*
  * market-history.js: period selection and provenance for stored price history.
  */
 (function (root, factory) {
@@ -1438,6 +1510,18 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 
 </script>
 <script>
+/*
+ * ZIIDIASSIST-PROJECT-NOTICE-START
+ * ZIIDIASSIST  |  TRADINGDASHBOARD
+ * Repository : https://github.com/mosesmakaka/TradingDashboard
+ * Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+ * File       : public/js/ai.js
+ * License    : Proprietary; see /LICENSE. This banner grants no license.
+ * Scope      : Original expression/design/code; third-party terms remain.
+ *              Architecture, methods, algorithms, and functional logic
+ *              are covered only where applicable law grants protection.
+ * ZIIDIASSIST-PROJECT-NOTICE-END
+ */
 /*
  * ai.js: optional "Ask Claude" backend.
  * The dashboard is fully useful without it (the analyst notes are rule-based). When available, this lets
@@ -1541,6 +1625,18 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
 
 </script>
 <script>
+/*
+ * ZIIDIASSIST-PROJECT-NOTICE-START
+ * ZIIDIASSIST  |  TRADINGDASHBOARD
+ * Repository : https://github.com/mosesmakaka/TradingDashboard
+ * Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+ * File       : public/js/app.js
+ * License    : Proprietary; see /LICENSE. This banner grants no license.
+ * Scope      : Original expression/design/code; third-party terms remain.
+ *              Architecture, methods, algorithms, and functional logic
+ *              are covered only where applicable law grants protection.
+ * ZIIDIASSIST-PROJECT-NOTICE-END
+ */
 /*
  * app.js: loads the data, builds one model from it, and renders every section.
  * Data comes from data/portfolio.json and data/prices.json (or inline JSON in the standalone build).
