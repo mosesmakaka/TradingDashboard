@@ -12,6 +12,20 @@ Measured on 2026-12-02 at source revision `dc58a8582c053c630cd1f79a3b29b7f8d640e
 
 The larger input increased median value history and adapter time. The value history implementation filters and rebuilds positions for each date. Daily comparisons walk ordered trades once and price held symbols for each snapshot, but the observed upper tail was variable on this host. A single process run cannot distinguish scheduling, garbage collection and implementation costs. These timings describe the selected functions. Browser rendering, Swift and JavaScriptCore runtime, device startup, network latency, memory and production capacity remain unmeasured.
 
+## Follow-up diagnostic
+
+Repeated on 2026-12-09 with Node 24.22.3 on macOS x64, using the then-current shared worktree at `ccb2296` plus uncommitted contributor changes. The same script ran three sequential times; each run warmed each operation 10 times and collected 60 sequential samples. Each cell below is the median of the three run-level p50s / p95s, in milliseconds.
+
+| Operation | 8 symbols, 120 trades, 30 snapshots | 40 symbols, 1,200 trades, 90 snapshots |
+|---|---:|---:|
+| Positions | 0.032 / 0.090 | 0.178 / 0.576 |
+| Daily comparisons | 0.325 / 0.972 | 4.537 / 7.290 |
+| Value history | 0.953 / 2.745 | 16.337 / 27.084 |
+| iOS JavaScript adapter in Node VM | 2.413 / 5.017 | 28.363 / 35.887 |
+| Performance ledger | 0.727 / 2.063 | 8.036 / 12.970 |
+
+These are repeatable synthetic calculations on one development host, not a release benchmark. Run-to-run p95 values varied, particularly for large value history and adapter work. The previous row is from a different source revision, so differences are not evidence of a performance regression or improvement. No browser, Swift/JavaScriptCore, device, memory, battery, network, deployed-service or concurrent-user measurement was made.
+
 | Tracked artifact | Raw bytes | Local gzip bytes |
 |---|---:|---:|
 | `public/js/overview.js` | 230,658 | 71,305 |
