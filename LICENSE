@@ -8,9 +8,12 @@ architecture documents, diagrams, models, schemas, interface contracts,
 design rationale, specifications, designs, and implementations; product
 documentation; text, images, audio, video, interfaces, and other creative
 works; and any part, aspect, section, excerpt, transcript, adaptation,
-translation, or compilation of those works. This includes original expression
-that describes, depicts, or implements an architecture, subject to the limits
-below. No permission is granted by this repository to copy, reproduce, modify,
+translation, or compilation of those works. This includes the original
+expression of architectural logic as documented in component relationships,
+data and control-flow descriptions, design rationale, schemas, interface
+contracts, specifications, configurations, diagrams, and implementations, but
+only to the extent protected by applicable law and subject to the limits below.
+No permission is granted by this repository to copy, reproduce, modify,
 distribute, publish, sublicense, or make commercial use of that material. Any
 such permission must be stated in a separate written agreement signed and
 stamped by Moses Makaka. Unless that agreement expressly states a different
