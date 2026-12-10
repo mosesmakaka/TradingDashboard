@@ -1,6 +1,18 @@
 <!doctype html>
 <html lang="en">
 <head>
+<!--
+  ZIIDIASSIST-PROJECT-NOTICE-START
+  ZIIDIASSIST  |  TRADINGDASHBOARD
+  Repository : https://github.com/mosesmakaka/TradingDashboard
+  Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+  File       : dist/standalone.html
+  License    : Proprietary; see /LICENSE. This banner grants no license.
+  Scope      : Original expression/design/code; third-party terms remain.
+               Architecture, methods, algorithms, and functional logic
+               are covered only where applicable law grants protection.
+  ZIIDIASSIST-PROJECT-NOTICE-END
+-->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ziidi Assist · NSE portfolio dashboard</title>
@@ -13,6 +25,18 @@
 <link rel="icon" href="/icons/ziidi-mark.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icons/icon-192.png">
 <style>
+/*
+ * ZIIDIASSIST-PROJECT-NOTICE-START
+ * ZIIDIASSIST  |  TRADINGDASHBOARD
+ * Repository : https://github.com/mosesmakaka/TradingDashboard
+ * Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+ * File       : public/css/styles.css
+ * License    : Proprietary; see /LICENSE. This banner grants no license.
+ * Scope      : Original expression/design/code; third-party terms remain.
+ *              Architecture, methods, algorithms, and functional logic
+ *              are covered only where applicable law grants protection.
+ * ZIIDIASSIST-PROJECT-NOTICE-END
+ */
 /* Ziidi Assist visual system. Light and dark themes follow the system setting. */
 :root{
   --paper:#f1f4f1;--surface:#ffffff;--ink:#13201a;--muted:#5d6b63;--rule:#d8dfda;--tint:#e7ede9;
@@ -262,7 +286,7 @@ td.wrap{white-space:normal;text-align:left}
 .result{margin-top:10px;font-size:14px}
 details.assume{margin-top:14px}
 details.assume summary{cursor:pointer;font-weight:600;font-size:14px}
-.assume-grid{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;align-items:flex-end}
+.assume-grid{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;align-items:flex-end}.scenario-method{margin:14px 0;padding:14px 16px;border:1px solid var(--border-subtle);border-radius:12px;background:var(--surface-2);color:var(--text-secondary);font-size:13px}.scenario-method p{margin:0 0 7px;color:var(--text)}.scenario-method ul{margin:0;padding-left:20px}.scenario-method li+li{margin-top:5px}.chart-data{margin-top:12px;border-top:1px solid var(--border-subtle);padding-top:10px}.chart-data summary{cursor:pointer;color:var(--text-secondary);font-size:13px;font-weight:600}.chart-data[open] summary{margin-bottom:10px}.chart-data .tablewrap{margin-top:8px}.chart-data table{font-size:12px}
 .check-inline{display:flex;align-items:center;gap:8px;font-size:14px;min-height:42px}
 footer{margin-top:52px;color:var(--muted);font-size:13px;max-width:78ch}
 
@@ -450,6 +474,71 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,te
   .skip-link,.pwa-status{display:none!important}
 }
 
+
+/* Portfolio overview and holdings summary */
+.holdings-overview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 16px}
+.holding-metric{display:flex;flex-direction:column;align-items:flex-start;min-width:0;gap:5px;padding:15px 16px;border:1px solid var(--rule);border-radius:14px;background:linear-gradient(145deg,var(--surface),color-mix(in srgb,var(--surface) 92%,var(--brand-bg)))}
+.holding-metric>span{color:var(--muted);font-size:11px;font-weight:750;letter-spacing:.07em;text-transform:uppercase}
+.holding-metric>strong{max-width:100%;color:var(--ink);font-family:"Bricolage Grotesque",system-ui,sans-serif;font-size:clamp(17px,1.7vw,22px);font-weight:750;letter-spacing:-.025em;overflow-wrap:anywhere}
+.holding-metric>strong.pos{color:var(--gain)}.holding-metric>strong.neg{color:var(--loss)}
+.holding-metric>small{color:var(--muted);font-size:11.5px;line-height:1.4}
+.holding-metric .coverage-warning{color:var(--warning)}
+#clearHoldingSearch{min-height:42px;white-space:nowrap}
+#holdingCount{margin-left:auto;padding-bottom:9px;font-size:12px}
+.holdtable caption{padding:9px 12px;color:var(--muted);font-size:12px;text-align:left}
+.holdtable tbody tr:hover{background:color-mix(in srgb,var(--brand-bg) 35%,var(--surface))}
+.holdtable .tag{white-space:normal}
+@media(max-width:900px){.holdings-overview{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){
+  .holdings-overview{gap:8px}
+  .holding-metric{padding:12px;border-radius:12px}
+  .holding-metric>strong{font-size:17px}
+  #holdingCount{width:100%;margin:0;padding:0}
+  #clearHoldingSearch{flex:1}
+}
+
+
+/* Trade ledger review controls */
+.record-toolbar{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px;margin:0 0 12px}
+.record-filters{display:flex;flex:1 1 320px;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.record-filters .field{min-width:min(100%,190px);flex:1 1 170px}
+.record-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.record-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}
+.record-summary .stat{min-width:0;padding:12px;border:1px solid var(--border-subtle);border-radius:12px;background:var(--surface-2)}
+.record-summary .stat b{display:block;overflow-wrap:anywhere;font-size:clamp(14px,2vw,19px)}
+.record-summary .stat span{display:block;margin-top:4px;color:var(--text-secondary);font-size:12px}
+@media(max-width:680px){.record-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.record-toolbar{align-items:stretch}.record-actions{align-items:center}}
+
+
+/* Per-holding quote provenance */
+.quote-status{display:inline-flex;align-items:center;max-width:100%;padding:3px 7px;border:1px solid var(--rule);border-radius:7px;font-size:11px;font-weight:700;line-height:1.35;white-space:normal}
+.quote-status.status-current{color:var(--green);background:var(--green-bg);border-color:color-mix(in srgb,var(--green) 35%,var(--rule))}
+.quote-status.status-stale,.quote-status.status-estimated{color:var(--gold);background:var(--gold-bg);border-color:color-mix(in srgb,var(--gold) 40%,var(--rule))}
+.quote-status.status-unknown{color:var(--muted);background:var(--tint)}
+.holdtable td[data-label="Quote status"]{min-width:118px}
+@media(max-width:760px){.holdtable td[data-label="Quote status"]{min-width:0;justify-content:flex-start;text-align:left}}
+
+
+/* Statement reconciliation review */
+.mpesa-review-summary{margin:12px 0;padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:var(--tint);font-size:12px;font-weight:650;color:var(--muted)}
+.mpesa-review-summary.has-errors{color:var(--gold);border-color:color-mix(in srgb,var(--gold) 45%,var(--rule))}
+.mpesa-table td[hidden],.mpesa-table th[hidden]{display:none!important}
+.mpesa-state-pending{color:var(--gold)}.mpesa-state-cash,.mpesa-state-trade{color:var(--green)}.mpesa-state-ignored{color:var(--muted)}
+.mpesa-table select,.mpesa-table input{min-width:94px;max-width:140px}
+@media(max-width:760px){.mpesa-review-summary{position:relative;line-height:1.5}.mpesa-table select,.mpesa-table input{min-width:110px}}
+
+/*
+ * ZIIDIASSIST-PROJECT-NOTICE-START
+ * ZIIDIASSIST  |  TRADINGDASHBOARD
+ * Repository : https://github.com/mosesmakaka/TradingDashboard
+ * Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+ * File       : public/css/design-tokens.css
+ * License    : Proprietary; see /LICENSE. This banner grants no license.
+ * Scope      : Original expression/design/code; third-party terms remain.
+ *              Architecture, methods, algorithms, and functional logic
+ *              are covered only where applicable law grants protection.
+ * ZIIDIASSIST-PROJECT-NOTICE-END
+ */
 :root{
   color-scheme:light;
   --paper:#f3f6f5;
@@ -1059,6 +1148,403 @@ body[data-calm="true"] .chart-slice,
 body[data-calm="true"] .chart-dot{animation:none}
 body[data-calm="true"] .skeleton{animation:none}
 
+/*
+ * ZIIDIASSIST-PROJECT-NOTICE-START
+ * ZIIDIASSIST  |  TRADINGDASHBOARD
+ * Repository : https://github.com/mosesmakaka/TradingDashboard
+ * Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+ * File       : public/css/dashboard-redesign.css
+ * License    : Proprietary; see /LICENSE. This banner grants no license.
+ * Scope      : Original expression/design/code; third-party terms remain.
+ *              Architecture, methods, algorithms, and functional logic
+ *              are covered only where applicable law grants protection.
+ * ZIIDIASSIST-PROJECT-NOTICE-END
+ */
+/* Ziidi Assist — full visual redesign, based on the Overview and Holdings Figma screens. */
+:root{
+  --paper:#f4f7fa;
+  --surface:#ffffff;
+  --ink:#172d43;
+  --muted:#728397;
+  --rule:#e3eaf0;
+  --tint:#f2f6f9;
+  --brand:#2879b9;
+  --brand-bg:#eaf3fa;
+  --on-accent:#ffffff;
+  --blue:#2879b9;
+  --blue-bg:#eaf3fa;
+  --gain:#16724e;
+  --loss:#b43b42;
+  --warning:#9a6b16;
+  --radius-card:16px;
+}
+html{scroll-padding-top:108px}
+body{
+  min-width:320px;
+  background:var(--paper);
+  color:var(--ink);
+  font-family:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+h1,h2,h3{font-family:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+h2{font-size:clamp(22px,2vw,27px);letter-spacing:-.035em}
+h3{font-size:16px;letter-spacing:-.02em}
+a{color:var(--brand)}
+.skip-link{z-index:100}
+
+/* Fixed desktop workspace: navigation, utility bar, and a fluid content canvas. */
+.workspace{display:block;min-height:100vh}
+.sidebar{
+  position:fixed;inset:0 auto 0 0;z-index:40;
+  display:flex;flex-direction:column;
+  width:232px;min-height:100vh;overflow-y:auto;
+  padding:22px 18px 20px;
+  background:#10253b;color:#eaf2f8;
+  border-right:1px solid #1e3a55;
+}
+.sidebar-brand{
+  display:flex;align-items:center;gap:11px;
+  min-height:50px;margin:0 4px 34px;
+  color:#fff;text-decoration:none;
+}
+.sidebar-brand-mark{
+  display:grid;place-items:center;flex:none;
+  width:40px;height:40px;border-radius:12px;
+  background:#2879b9;color:#fff;
+  font-size:23px;font-weight:800;line-height:1;
+  box-shadow:0 7px 18px rgb(0 0 0 / .16);
+}
+.sidebar-brand strong{display:block;font-size:17px;line-height:1.2;letter-spacing:-.035em}
+.sidebar-brand small{display:block;margin-top:3px;color:#9fb4c8;font-size:9px;font-weight:700;letter-spacing:.12em}
+.sidebar .nav{
+  position:static;display:flex;flex:1;flex-direction:column;gap:19px;
+  margin:0;padding:0;overflow:visible;
+  background:transparent;border:0;
+}
+.nav-group{display:grid;gap:5px}
+.nav-caption{
+  display:block;margin:0 9px 4px;
+  color:#7890a8;font-size:9px;font-weight:800;letter-spacing:.14em;
+}
+.sidebar .nav a{
+  display:flex;align-items:center;gap:11px;
+  min-height:40px;width:100%;padding:0 10px;
+  border:1px solid transparent;border-radius:9px;
+  background:transparent;color:#c5d2de;
+  font-size:12px;font-weight:550;text-decoration:none;
+  transition:background .16s ease,border-color .16s ease,color .16s ease;
+}
+.sidebar .nav a svg,.sidebar .nav-more svg{
+  width:18px;height:18px;flex:none;fill:none;stroke:currentColor;
+  stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;
+}
+.sidebar .nav a:hover{background:#173650;color:#fff}
+.sidebar .nav a.on,.sidebar .nav a[aria-current="location"]{
+  border-color:#4d9ae0;background:#1b3c5a;color:#fff;
+}
+.sidebar .nav a.on svg,.sidebar .nav a[aria-current="location"] svg{color:#9bcbff}
+.sidebar .nav-more{
+  display:flex;align-items:center;gap:11px;
+  width:100%;min-height:40px;margin-top:4px;padding:0 10px;
+  border:1px solid transparent;border-radius:9px;
+  background:transparent;color:#c5d2de;text-align:left;
+  font:inherit;font-size:12px;font-weight:550;cursor:pointer;
+}
+.sidebar .nav-more:hover{background:#173650;color:#fff}
+.appbar{
+  position:fixed;top:0;right:0;left:232px;z-index:35;
+  display:flex;align-items:center;justify-content:flex-end;gap:14px;
+  width:auto;max-width:none;height:84px;margin:0;padding:13px 28px;
+  border-bottom:1px solid #e5ebf0;background:rgb(255 255 255 / .96);
+  box-shadow:0 4px 18px rgb(18 40 56 / .035);
+  backdrop-filter:blur(14px);
+}
+.appbar .brand{display:none}
+.appbar .brand-row{display:contents}
+.appbar .account-controls{order:2;display:flex;align-items:center;gap:7px}
+.appbar .account-controls .btn{min-height:36px;padding:0 11px;font-size:12px}
+.appbar .bar-actions{
+  order:1;display:flex;align-items:center;justify-content:flex-end;
+  gap:12px;margin:0;min-width:0;padding:0;border:0;background:transparent;box-shadow:none;
+}
+.snapshot-controls{display:flex;align-items:center;gap:9px;min-width:0}
+.snapshot-controls .chip{min-height:30px;padding:0 11px;border-radius:8px;background:#eaf3fa;color:#2879b9;font-size:11px;font-weight:700;white-space:nowrap}
+.snapshot-time{max-width:220px;font-size:10px;line-height:1.35}
+.display-controls{display:flex;align-items:center;gap:7px}
+.display-controls .field{display:flex;align-items:center;gap:7px;white-space:nowrap;font-size:11px}
+.display-controls select{min-height:36px;width:auto;padding:5px 27px 5px 9px;border-color:#e1e8ee;border-radius:8px;background:#fff;font-size:12px}
+.display-controls .btn,.appbar .btn{min-height:36px;padding:0 11px;border-radius:8px;font-size:11px}
+.appbar .btn:not(.ghost){background:#2879b9;border-color:#2879b9}
+.appbar .btn.ghost{border-color:#e1e8ee;background:#fff;color:#3b5369}
+.refresh-status{max-width:160px;font-size:10px}
+.shell{
+  width:auto;max-width:none;min-width:0;
+  margin:0 0 0 232px;padding:112px clamp(22px,3vw,42px) 72px;
+}
+.page-intro{margin:0 0 16px}
+.page-intro .eyebrow{
+  margin:0 0 7px;color:#728397;font-size:9px;font-weight:800;letter-spacing:.14em;
+}
+.page-intro h2{margin:0;color:#172d43;font-size:23px;line-height:1.25}
+.page-intro p{margin-top:4px;color:#728397;font-size:12px}
+.pwa-status{margin:0 0 12px;border-radius:12px;box-shadow:0 5px 16px rgb(20 41 61 / .04)}
+.snapshot-provenance{margin:0 0 8px}
+.snapshot-provenance>summary{font-size:11px}
+#summary{margin-top:14px}
+section{margin-top:42px}
+.sec-head{margin-bottom:17px;padding:0}
+.sec-head::before{display:none}
+.sec-head h2{font-size:22px}
+.sec-head p{max-width:78ch;margin-top:5px;font-size:12px;line-height:1.55}
+
+/* Portfolio overview: dark account-value panel and bright history surface. */
+.hero{grid-template-columns:minmax(300px,.72fr) minmax(0,1.28fr);gap:14px;align-items:stretch}
+.hero-main,.hero-chart{
+  min-width:0;min-height:266px;padding:20px;
+  border:1px solid #e3eaf0;border-radius:16px;
+}
+.hero-main{
+  position:relative;isolation:isolate;overflow:hidden;
+  display:flex;flex-direction:column;justify-content:flex-start;gap:10px;
+  color:#fff;background:#173a5b;border-color:#234f75;
+  box-shadow:0 12px 26px rgb(17 48 75 / .14);
+}
+.hero-main::after{
+  position:absolute;z-index:-1;right:-86px;bottom:-130px;
+  width:260px;height:260px;border:1px solid rgb(226 242 255 / .16);
+  border-radius:50%;box-shadow:0 0 0 24px rgb(226 242 255 / .04),0 0 0 52px rgb(226 242 255 / .025);
+  content:"";pointer-events:none;
+}
+.hero-main>*{position:relative;z-index:1}
+.hero-main .sub:first-child{color:#b7d0e5;font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.hero-main .big{margin-top:1px;color:#fff;font-size:clamp(31px,3.1vw,42px);font-weight:750;letter-spacing:-.045em;line-height:1.12;white-space:normal;overflow-wrap:anywhere}
+.hero-main .hero-split,.hero-main #heroSince{color:#d6e5f1;font-size:10px;line-height:1.45}
+.hero-main .hero-pl{margin-top:0;font-size:12px;font-weight:700}
+.hero-main .hero-pl.pos{color:#a8f0cf}
+.hero-main .hero-pl.neg{color:#ffc0b8}
+.hero-chart{
+  display:flex;flex-direction:column;justify-content:flex-start;
+  background:#fff;border-color:#e3eaf0;
+  box-shadow:0 5px 16px rgb(20 41 61 / .045);
+}
+.chart-toolbar{gap:8px}
+.chart-title{color:#172d43;font-size:13px;font-weight:750}
+.chart-meta{font-size:10px}
+.history-range-controls{display:flex;gap:3px;padding:3px;border-radius:9px;background:#f2f6f9}
+.range-btn{min-height:25px;padding:0 9px;border:0;border-radius:6px;background:transparent;color:#728397;font-size:10px;font-weight:700}
+.range-btn[aria-pressed="true"]{background:#fff;color:#2879b9;box-shadow:0 1px 4px rgb(20 41 61 / .1)}
+.hero-chart .chart{margin-top:8px}
+.chart svg{overflow:visible}
+.pulse-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+.pulse-card{
+  min-height:124px;padding:14px 15px;border:1px solid #e3eaf0;border-radius:13px;
+  background:#fff;box-shadow:0 3px 12px rgb(20 41 61 / .035);
+}
+.pulse-label{font-size:9px;letter-spacing:.09em;color:#728397}
+.pulse-value{margin-top:7px;font-size:20px;line-height:1.25;color:#172d43}
+.pulse-note{min-height:2.7em;margin-top:5px;font-size:10px;color:#728397}
+.pulse-link{font-size:10px;color:#2879b9}
+.pulse-meter,.return-gauge{height:5px;margin-top:10px}
+.secondary-metrics{margin-top:10px}
+.kpis>div{border:1px solid #e3eaf0;border-radius:12px;background:#fff;box-shadow:none}
+.kpis dt{font-size:11px}
+.kpis dd{font-size:19px}
+.panel{
+  padding:19px;border:1px solid #e3eaf0;border-radius:15px;
+  background:#fff;box-shadow:0 4px 16px rgb(20 41 61 / .035);
+}
+.panel:hover{border-color:#d6e4ef;box-shadow:0 7px 22px rgb(20 41 61 / .055)}
+.grid{gap:14px}
+.note-card{border-radius:13px;background:#fff}
+.note-card h3{font-size:15px}
+.note-card p{font-size:12px;line-height:1.55}
+.lede{font-size:14px}
+.tablewrap{border:1px solid #e3eaf0;border-radius:12px;background:#fff}
+table{font-size:12px}
+th{background:#f4f7fa;color:#728397;font-size:10px;font-weight:750;letter-spacing:.02em}
+th,td{padding:11px 12px}
+.holdtable th,.holdtable td{padding:11px 9px}
+.stk b{font-size:14px}
+.stk .sub{font-size:10px}
+.holdings-overview{gap:9px;margin-bottom:14px}
+.holding-metric{padding:13px 14px;border-color:#e3eaf0;border-radius:12px;background:#fff;box-shadow:0 3px 12px rgb(20 41 61 / .025)}
+.holding-metric>span{font-size:9px}
+.holding-metric>strong{font-size:19px}
+.holding-metric>small{font-size:10px}
+.hold-controls,.watch-controls{gap:10px;margin-bottom:13px}
+.hold-controls .field,.watch-controls .field{font-size:10px}
+.hold-controls input,.watch-controls input,.hold-controls select,.watch-controls select,
+select,input[type=number],input[type=date],textarea{
+  border-color:#dfe7ed;border-radius:9px;background:#fff;color:#172d43;
+}
+.btn{min-height:38px;border-radius:9px;background:#2879b9;border-color:#2879b9;font-size:12px}
+.btn.ghost{background:#fff;border-color:#dfe7ed;color:#38536a}
+.btn:hover:not(:disabled){filter:brightness(.97);transform:translateY(-1px)}
+.chip{border-radius:8px}
+.banner{border-left-color:#d6a13c;border-radius:0 10px 10px 0}
+.note-card{box-shadow:0 3px 12px rgb(20 41 61 / .03)}
+#ask{margin-top:14px}
+#ask textarea{width:100%}
+footer{padding-top:18px;border-top:1px solid #e3eaf0;font-size:11px}
+
+/* Keep the redesigned chrome coherent with the existing light/dark preference. */
+:root[data-theme="dark"]{
+  --paper:#0d1722;--surface:#152333;--ink:#eaf2f8;--muted:#9eb0c0;--rule:#2b4053;--tint:#1c3042;
+  --brand:#6db5ef;--brand-bg:#203b54;--blue:#8cc8f5;--blue-bg:#203b54;
+}
+:root[data-theme="dark"] body{background:var(--paper);color:var(--ink)}
+:root[data-theme="dark"] .appbar{background:rgb(17 32 47 / .96);border-color:#2b4053}
+:root[data-theme="dark"] .sidebar{background:#0a1b2b;border-color:#20384d}
+:root[data-theme="dark"] .page-intro h2,:root[data-theme="dark"] .chart-title{color:#eaf2f8}
+:root[data-theme="dark"] .hero-chart,:root[data-theme="dark"] .panel,:root[data-theme="dark"] .pulse-card,
+:root[data-theme="dark"] .holding-metric,:root[data-theme="dark"] .tablewrap{background:#152333;border-color:#2b4053}
+:root[data-theme="dark"] .hero-main{background:#173a5b;border-color:#234f75}
+:root[data-theme="dark"] .display-controls select,:root[data-theme="dark"] .display-controls .btn.ghost,
+:root[data-theme="dark"] .btn.ghost,:root[data-theme="dark"] select,:root[data-theme="dark"] input,
+:root[data-theme="dark"] textarea{background:#152333;color:#eaf2f8;border-color:#385067}
+:root[data-theme="dark"] th{background:#1c3042;color:#a9bac9}
+:root[data-theme="dark"] .range-btn[aria-pressed="true"]{background:#203b54;color:#a9d8ff}
+:root[data-theme="dark"] .pulse-value{color:#eaf2f8}
+:root[data-theme="dark"] .page-intro p,:root[data-theme="dark"] .sec-head p,:root[data-theme="dark"] .pulse-note{color:#9eb0c0}
+
+@media(min-width:1500px){.shell{padding-right:48px;padding-left:48px}}
+@media(max-width:1100px) and (min-width:761px){
+  .sidebar{width:208px;padding-right:14px;padding-left:14px}
+  .appbar{left:208px;padding-right:18px;padding-left:18px}
+  .shell{margin-left:208px;padding-right:22px;padding-left:22px}
+  .hero{grid-template-columns:minmax(270px,.8fr) minmax(0,1.2fr)}
+  .pulse-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .appbar .bar-actions{gap:7px}
+  .snapshot-time{display:none}
+}
+@media(max-width:760px){
+  html{scroll-padding-top:155px;scroll-padding-bottom:88px}
+  .workspace{min-height:100vh}
+  .sidebar{
+    inset:auto 0 0;z-index:60;display:block;
+    width:100%;min-height:0;height:72px;overflow:visible;
+    padding:5px 8px max(5px,env(safe-area-inset-bottom,0px));
+    border-top:1px solid #dfe7ed;border-right:0;background:#fff;
+    box-shadow:0 -7px 24px rgb(17 39 57 / .09);
+  }
+  .sidebar-brand{display:none}
+  .sidebar .nav{
+    display:flex;flex-direction:row;align-items:stretch;justify-content:space-around;
+    gap:2px;height:100%;margin:0;padding:0;
+  }
+  .nav-group{display:contents}
+  .nav-caption{display:none}
+  .sidebar .nav a:not([data-mobile="primary"]){display:none}
+  .sidebar .nav a{
+    display:flex;flex:1;flex-direction:column;justify-content:center;gap:3px;
+    min-width:0;min-height:0;padding:5px 2px;border:0;border-radius:9px;
+    color:#6e8193;font-size:9px;font-weight:650;text-align:center;
+  }
+  .sidebar .nav a svg{width:18px;height:18px}
+  .sidebar .nav a.on,.sidebar .nav a[aria-current="location"]{background:#eaf3fa;color:#2879b9}
+  .sidebar .nav-more{
+    display:flex;flex:1;flex-direction:column;justify-content:center;gap:3px;
+    min-width:0;min-height:0;margin:0;padding:5px 2px;border:0;
+    color:#6e8193;font-size:9px;font-weight:650;text-align:center;
+  }
+  .sidebar .nav-more svg{width:18px;height:18px}
+  .appbar{
+    position:sticky;top:0;left:auto;right:auto;
+    display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;
+    width:100%;height:auto;min-height:0;padding:10px 13px;
+    border-bottom:1px solid #e5ebf0;background:rgb(255 255 255 / .97);
+  }
+  .appbar .brand-row{display:contents}
+  .appbar .account-controls{display:flex;gap:5px}
+  .appbar .account-controls .btn{min-height:32px;padding:0 9px;font-size:10px}
+  .appbar .bar-actions{
+    order:0;display:flex;flex:1 1 100%;flex-wrap:wrap;justify-content:space-between;
+    gap:8px;width:100%;margin:0;
+  }
+  .snapshot-controls{flex:1 1 100%;justify-content:flex-start}
+  .snapshot-time{display:block;max-width:none}
+  .display-controls{display:flex;flex:1 1 100%;flex-wrap:wrap;justify-content:flex-start;gap:6px}
+  .display-controls .field{flex:0 0 auto}
+  .display-controls .btn{flex:1 1 auto}
+  .display-controls select{min-height:34px}
+  .shell{width:100%;margin:0;padding:19px 14px 100px}
+  .page-intro{margin-bottom:14px}
+  .page-intro h2{font-size:21px}
+  #summary{margin-top:12px}
+  section{margin-top:34px}
+  .hero{grid-template-columns:minmax(0,1fr);gap:10px}
+  .hero-main{min-height:220px;padding:18px}
+  .hero-main .big{font-size:clamp(32px,9vw,42px)}
+  .hero-chart{min-height:220px;padding:15px}
+  .chart-toolbar{align-items:flex-start}
+  .chart-toolbar .chart-title{font-size:12px}
+  .history-range-controls{width:100%;justify-content:space-between}
+  .range-btn{flex:1}
+  .pulse-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .pulse-card{min-height:140px;padding:12px}
+  .pulse-value{font-size:18px}
+  .panel{padding:15px;border-radius:13px}
+  .grid{gap:10px}
+  .holdings-overview{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hold-controls{align-items:stretch}
+  .hold-controls .field{min-width:100%}
+  #holdingCount{margin:0;padding:0}
+  .pwa-status{align-items:flex-start;flex-direction:column}
+  .pwa-actions{width:100%}
+  .pwa-actions .btn{flex:1}
+  .nav a{white-space:normal}
+}
+@media(max-width:420px){
+  .appbar{padding:9px 10px}
+  .display-controls{gap:5px}
+  .display-controls .field{font-size:10px}
+  .display-controls .btn{padding:0 8px;font-size:10px}
+  .snapshot-time{font-size:9px}
+  .pulse-card{min-height:148px;padding:10px}
+  .pulse-label{font-size:8px}
+  .pulse-value{font-size:17px}
+  .pulse-note{font-size:10px}
+  .hero-main .hero-split{font-size:10px}
+  .shell{padding-right:12px;padding-left:12px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
+  .hero-main::after{display:none}
+}
+@media print{
+  .sidebar,.appbar{display:none!important}
+  .shell{margin:0;padding:0}
+  .page-intro{display:block}
+}
+@media(prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#0d1722;--surface:#152333;--ink:#eaf2f8;--muted:#9eb0c0;--rule:#2b4053;--tint:#1c3042;
+    --brand:#6db5ef;--brand-bg:#203b54;--blue:#8cc8f5;--blue-bg:#203b54;
+  }
+  :root:not([data-theme="light"]) body{background:var(--paper);color:var(--ink)}
+  :root:not([data-theme="light"]) .appbar{background:rgb(17 32 47 / .96);border-color:#2b4053}
+  :root:not([data-theme="light"]) .sidebar{background:#0a1b2b;border-color:#20384d}
+  :root:not([data-theme="light"]) .page-intro h2,
+  :root:not([data-theme="light"]) .chart-title{color:#eaf2f8}
+  :root:not([data-theme="light"]) .hero-chart,
+  :root:not([data-theme="light"]) .panel,
+  :root:not([data-theme="light"]) .pulse-card,
+  :root:not([data-theme="light"]) .holding-metric,
+  :root:not([data-theme="light"]) .tablewrap{background:#152333;border-color:#2b4053}
+  :root:not([data-theme="light"]) .hero-main{background:#173a5b;border-color:#234f75}
+  :root:not([data-theme="light"]) .display-controls select,
+  :root:not([data-theme="light"]) .display-controls .btn.ghost,
+  :root:not([data-theme="light"]) .btn.ghost,
+  :root:not([data-theme="light"]) select,
+  :root:not([data-theme="light"]) input,
+  :root:not([data-theme="light"]) textarea{background:#152333;color:#eaf2f8;border-color:#385067}
+  :root:not([data-theme="light"]) th{background:#1c3042;color:#a9bac9}
+  :root:not([data-theme="light"]) .range-btn[aria-pressed="true"]{background:#203b54;color:#a9d8ff}
+  :root:not([data-theme="light"]) .pulse-value{color:#eaf2f8}
+  :root:not([data-theme="light"]) .page-intro p,
+  :root:not([data-theme="light"]) .sec-head p,
+  :root:not([data-theme="light"]) .pulse-note{color:#9eb0c0}
+}
+
 </style>
 </head>
 <body>
@@ -1101,6 +1587,10 @@ body[data-calm="true"] .skeleton{animation:none}
 
 <div class="workspace">
   <aside class="sidebar" aria-label="Dashboard navigation">
+    <a class="sidebar-brand" href="#summary" aria-label="Ziidi Assist overview">
+      <span class="sidebar-brand-mark" aria-hidden="true">Z</span>
+      <span><strong>Ziidi Assist</strong><small>NSE PORTFOLIO</small></span>
+    </a>
     <nav class="nav" aria-label="Sections">
       <div class="nav-group">
         <span class="nav-caption">OVERVIEW</span>
@@ -1124,7 +1614,7 @@ body[data-calm="true"] .skeleton{animation:none}
         <a href="#records" data-mobile="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8m-8 4h8m-8 4h8m-8 4h5M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/></svg><span>Records</span></a>
         <a href="#mpesa"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>M-Pesa import</span></a>
       </div>
-      <button type="button" class="nav-more" id="navMore" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg><span>More</span></button>
+      <button type="button" class="nav-more" id="navMore" aria-haspopup="dialog" aria-controls="commandDialog" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg><span>More</span></button>
     </nav>
   </aside>
   <div class="shell">
@@ -1150,6 +1640,11 @@ body[data-calm="true"] .skeleton{animation:none}
 
   <main id="app" tabindex="-1" aria-label="Portfolio dashboard" aria-busy="true" hidden>
     <h1 class="sr-only">Portfolio dashboard</h1>
+    <header class="page-intro">
+      <p class="eyebrow">PORTFOLIO / OVERVIEW</p>
+      <h2>Portfolio overview</h2>
+      <p>A clear view of your holdings, performance and market-data freshness.</p>
+    </header>
     <section id="summary">
       <div class="hero">
         <div class="hero-main">
@@ -1239,18 +1734,18 @@ body[data-calm="true"] .skeleton{animation:none}
     <section id="performance">
       <header class="sec-head"><h2>Performance</h2><p>What you paid, what it is worth, and where the difference comes from.</p></header>
       <div class="grid">
-        <div class="panel span-7"><h3>Where the loss comes from</h3><p class="sub" id="wfSub"></p><div class="chart" id="chWaterfall"></div></div>
-        <div class="panel span-5"><h3>Gain or loss by stock</h3><p class="sub">Against what you paid, fees included</p><div id="plBars"></div></div>
-        <div class="panel span-12"><h3>When the money went in</h3><p class="sub">Total paid for all buys, including fees, by date</p><div class="chart" id="chDeploy"></div></div>
+        <div class="panel span-7"><h3>What changed your portfolio value</h3><p class="sub" id="wfSub"></p><div class="chart" id="chWaterfall"></div><details class="chart-data"><summary>View contribution data as a table</summary><div id="waterfallData"></div></details></div>
+        <div class="panel span-5"><h3>Gain or loss by stock</h3><p class="sub">Against what you paid, fees included</p><div id="plBars"></div><details class="chart-data"><summary>View stock performance as a table</summary><div id="plBarsData"></div></details></div>
+        <div class="panel span-12"><h3>When the money went in</h3><p class="sub">Total paid for all buys, including fees, by date</p><div class="chart" id="chDeploy"></div><details class="chart-data"><summary>View contributions by date as a table</summary><div id="deployData"></div></details></div>
       </div>
     </section>
 
     <section id="allocation">
       <header class="sec-head"><h2>Allocation</h2><p>How the account is split between stocks, sectors and cash.</p></header>
       <div class="grid">
-        <div class="panel span-5 donut-panel"><h3>Account split</h3><div class="donut-wrap"><div id="chDonut"></div><div class="legend" id="legend"></div></div></div>
-        <div class="panel span-7"><h3>Sector exposure</h3><p class="sub">Share of the whole account</p><div id="sectors"></div></div>
-        <div class="panel span-12"><h3>Concentration</h3><div class="conc" id="conc"></div></div>
+        <div class="panel span-5 donut-panel"><h3>Account split</h3><p class="sub">Share positions and cash as a proportion of total account value</p><div class="donut-wrap"><div id="chDonut"></div><div class="legend" id="legend"></div></div><details class="chart-data"><summary>View account allocation as a table</summary><div id="allocationData"></div></details></div>
+        <div class="panel span-7"><h3>Sector exposure</h3><p class="sub">Share of the whole account, including cash as its own category</p><div id="sectors"></div><details class="chart-data"><summary>View sector exposure as a table</summary><div id="sectorData"></div></details></div>
+        <div class="panel span-12"><h3>Concentration</h3><p class="sub">Measures how much the share portfolio depends on a small number of positions. Cash is excluded from holdings concentration.</p><div class="conc" id="conc"></div><details class="chart-data"><summary>How to interpret these measures</summary><div class="concentration-guide"><p><strong>Largest position:</strong> the biggest holding as a share of all share holdings; the account percentage also reflects cash.</p><p><strong>Top two:</strong> combined share of the two largest holdings. A higher figure means more of the share portfolio sits in fewer names.</p><p><strong>Effective positions:</strong> an intuitive equivalent number of equally sized holdings, derived from the concentration index. It is not the literal number of stocks held.</p><p><strong>Herfindahl index:</strong> sum of squared holding weights on a 0–10,000 scale. It is 10,000 for one holding and falls as holdings become more evenly distributed.</p></div></details></div>
       </div>
     </section>
 
@@ -1267,11 +1762,30 @@ body[data-calm="true"] .skeleton{animation:none}
     </section>
 
     <section id="holdings">
-      <header class="sec-head"><h2>Holdings</h2><p>Average cost includes the fees you paid. The strip shows where the selected quote sits inside its 52-week range.</p></header>
+      <header class="sec-head"><h2>Holdings</h2><p>Average cost includes recorded buy fees. Quote status shows whether each price matches the latest saved snapshot, is older, or is an estimate based on your last recorded trade.</p></header>
+      <div class="holdings-overview" id="holdingsOverview" aria-label="Holdings summary">
+        <article class="holding-metric">
+          <span>Market value</span><strong class="num" id="holdingsMarketValue">—</strong>
+          <small id="holdingsMarketNote">Share positions only</small>
+        </article>
+        <article class="holding-metric">
+          <span>Recorded cost</span><strong class="num" id="holdingsCost">—</strong>
+          <small>Includes recorded buy fees</small>
+        </article>
+        <article class="holding-metric">
+          <span>Gain or loss</span><strong class="num" id="holdingsReturn">—</strong>
+          <small id="holdingsReturnNote">Against recorded cost</small>
+        </article>
+        <article class="holding-metric">
+          <span>Price coverage</span><strong class="num" id="holdingsCoverage">—</strong>
+          <small id="holdingsCoverageNote">Based on saved quote data</small>
+        </article>
+      </div>
       <div class="hold-controls">
-        <label class="field grow">Filter holdings<input id="holdingSearch" type="search" autocomplete="off" placeholder="Ticker or company name"></label>
-        <label class="field">Sort by<select id="holdingSort"><option value="value">Market value</option><option value="pl">Gain or loss</option><option value="weight">Portfolio weight</option><option value="ticker">Ticker</option></select></label>
-        <span class="sub" id="holdingCount" aria-live="polite"></span>
+        <label class="field grow">Find a holding<input id="holdingSearch" type="search" autocomplete="off" placeholder="Search by ticker or company name" aria-controls="holdTable"></label>
+        <button type="button" class="btn ghost" id="clearHoldingSearch" hidden>Clear filter</button>
+        <label class="field">Sort by<select id="holdingSort" aria-label="Sort holdings"><option value="value">Market value</option><option value="pl">Gain or loss</option><option value="weight">Portfolio weight</option><option value="ticker">Ticker</option></select></label>
+        <span class="sub" id="holdingCount" role="status" aria-live="polite"></span>
       </div>
       <div class="tablewrap"><table class="holdtable" id="holdTable"></table></div>
     </section>
@@ -1281,15 +1795,15 @@ body[data-calm="true"] .skeleton{animation:none}
       <div class="grid">
         <div class="panel span-12">
           <h3>Six-month scenarios</h3><p class="sub" id="scSub"></p>
-          <div class="chart" id="chScen"></div>
+          <div class="chart" id="chScen"></div><details class="chart-data"><summary>View scenario path by month as a table</summary><div id="scenarioPathData"></div></details>
           <div class="legend-inline">
             <span><i style="background:var(--red)"></i>Bear</span><span><i style="background:var(--blue)"></i>Base</span><span><i style="background:var(--green)"></i>Bull</span><span><i style="background:var(--gold)"></i>What you paid</span>
           </div>
           <div class="tablewrap" style="margin-top:14px"><table id="scTable" style="min-width:0"></table></div>
           <details class="assume"><summary>Change the scenario assumptions</summary>
-            <p class="sub" style="margin:8px 0">Six-month price change per stock, in percent. Saved on this device.</p>
+            <p class="sub" style="margin:8px 0">End-point price change per stock over the full scenario period, in percent. The model applies each change gradually and linearly each month. Saved on this device.</p>
             <div class="tablewrap"><table class="inputs" id="shockTable" style="min-width:0"></table></div>
-            <div class="assume-grid">
+            <div class="scenario-method"><p><strong>How this stress test works</strong></p><ul><li>Each stock moves in a straight line from its current saved quote to the percentage change you set at the end of the scenario period.</li><li>Cash stays unchanged; it is not exposed to stock-price shocks.</li><li>Expected dividends are based on the prior-year dividend record and your current share count. They are estimates, not declared or guaranteed payments.</li><li>With dividends enabled, estimated withholding tax is applied to those payments. The exit fee is applied only in the after-exit-fee comparison.</li><li>These scenarios do not model volatility, trading during the period, inflation, taxes beyond the selected withholding assumption, or changes in dividend policy.</li></ul></div><div class="assume-grid">
               <label class="field">Exit fee when you sell (%)<input type="number" id="exitFee" inputmode="decimal" step="0.1" min="0" max="10"></label>
               <label class="field">Dividend withholding tax (%)<input type="number" id="wht" inputmode="decimal" step="0.5" min="0" max="30"></label>
               <label class="check-inline"><input type="checkbox" id="divOn"> Count expected dividends</label>
@@ -1323,7 +1837,8 @@ body[data-calm="true"] .skeleton{animation:none}
       <div class="grid">
         <div class="span-12">
           <h3 class="blockh">Trade ledger</h3>
-          <div class="record-actions"><button type="button" class="btn ghost" id="exportTrades">Export trades CSV</button><span class="sub" id="exportStatus" role="status" aria-live="polite"></span></div>
+          <div class="record-toolbar"><div class="record-filters"><label class="field">Find a ticker<input id="ledgerSearch" type="search" placeholder="e.g. SCOM" autocomplete="off"></label><label class="field">Trade type<select id="ledgerSide"><option value="all">All trades</option><option value="buy">Buys</option><option value="sell">Sells</option></select></label></div><div class="record-actions"><button type="button" class="btn ghost" id="exportTrades">Export all trades CSV</button><span class="sub" id="exportStatus" role="status" aria-live="polite"></span></div></div>
+          <div class="record-summary" id="ledgerSummary" aria-live="polite"></div>
           <div class="tablewrap"><table id="ledger"></table></div>
         </div>
         <div class="panel span-12" id="mpesa">
@@ -1405,6 +1920,18 @@ body[data-calm="true"] .skeleton{animation:none}
 
 <script type="application/json" id="inline-data">{"portfolio":{"account":{"name":"ZiiDi Trader","exchange":"Nairobi Securities Exchange (NSE)","currency":"KES","cash":2194.46,"cashAsOf":"2026-10-12","cashNote":"Cash balance confirmed by the account owner. It matches the two expired pending orders (1,020.37 + 1,174.09)."},"assumptions":{"exitFeePct":1.6,"withholdingTaxPct":5,"scenarioMonths":6,"includeDividends":true,"shocks":{"bear":{"PORT":-20,"KPLC":-15,"ABSA":-12,"KPC":-3,"UNGA":-20},"base":{"PORT":0,"KPLC":0,"ABSA":0,"KPC":0,"UNGA":0},"bull":{"PORT":15,"KPLC":15,"ABSA":10,"KPC":3,"UNGA":15}}},"trades":[{"id":"T1","date":"2026-04-30","ticker":"KPLC","side":"buy","qty":11,"price":17.8,"total":200.7},{"id":"T2","date":"2026-04-30","ticker":"KPC","side":"buy","qty":100,"price":9,"total":915.35},{"id":"T3","date":"2026-04-30","ticker":"KPLC","side":"buy","qty":8,"price":17.8,"total":146.51},{"id":"T4","date":"2026-09-14","ticker":"UNGA","side":"buy","qty":17,"price":43,"total":743.85},{"id":"T5","date":"2026-09-29","ticker":"PORT","side":"buy","qty":14,"price":120,"total":1706.86},{"id":"T6","date":"2026-09-29","ticker":"KPLC","side":"buy","qty":50,"price":23.35,"total":1186.64},{"id":"T7","date":"2026-09-29","ticker":"ABSA","side":"buy","qty":32,"price":33.1,"total":1076.8},{"id":"T8","date":"2026-09-30","ticker":"PORT","side":"buy","qty":25,"price":119,"total":3020.94}],"unfilledOrders":[{"ticker":"KPC","side":"buy","qty":112,"limit":8.96,"reserved":1020.37,"status":"Expired or cancelled (inferred): limit sat below the market"},{"ticker":"BKG","side":"buy","qty":21,"limit":55,"reserved":1174.09,"status":"Expired or cancelled (inferred): limit sat about 10% below the market"}],"unreconciled":[{"ticker":"NBV","side":"buy","qty":300,"total":382.55,"receiptDate":"2026-09-29","receiptTime":"1:05 PM","status":"Receipt exists, but no matching trade or holding"}],"openItems":[{"id":"nbv","status":"open","title":"Find out what happened to the NBV order","detail":"A receipt shows 300 NBV shares for KSh 382.55 on 29 Sep at 1:05 PM, but they are not in My Trades or the holdings. A receipt can be issued for an order that never filled, so check order history before contacting support. NBV last traded near KSh 1.37."},{"id":"pct","status":"open","title":"Work out why the app shows -4.35% on 30 Sep","detail":"Holdings were worth KSh 8,676.24 against KSh 8,982.58 paid: a loss of KSh 306.34 (3.41%). The app showed a loss of KSh 324.61 and -4.35%, and those two figures do not match each other either. It may use a different base or a daily change."},{"id":"absa","status":"open","title":"Check whether ABSA declared a 2026 interim dividend","detail":"Past interims went ex around 22 Sep. If one was declared this year, the 29 Sep purchase came after that date and would not qualify."},{"id":"pending","status":"resolved","title":"Pending KPC and BKG orders","detail":"Both limits sat below the market and the cash is back: the KSh 2,194.46 balance equals the two reserved amounts exactly."},{"id":"cash","status":"resolved","title":"Cash balance","detail":"Confirmed as KSh 2,194.46, so account value is holdings plus this cash."}],"appSnapshots":[{"time":"11:24 AM","value":5843.34,"returnPct":-2.65,"note":"PORT 28.3%, KPLC 26.7%, ABSA 17.8%, KPC 15.2%, UNGA 12.0%"},{"time":"12:31 PM","value":5744.61,"returnPct":-4.25,"note":""},{"time":"8:32 PM","value":8676.24,"returnPct":-4.35,"note":"Loss shown as KSh 324.61 at 30 Sep prices"},{"time":"12:18 PM, 2 Nov 2026","value":8739.7,"returnPct":-2.87,"note":"Value lost KSh 257.95; ZiiDi Trader screenshot."}],"orderBook":{"ticker":"PORT","capturedAt":"11:47 AM (the day is not stated)","last":118,"bids":[[118,16],[115,8],[114.75,1],[112,920]],"offers":[[120,8420],[121,885],[122,3658],[122.75,987]]}},"prices":{"updated":"2026-11-02","source":"Mansa Markets (end-of-day). Not a live feed.","fx":{"kesPer":{"USD":129.63,"EUR":146.63},"asOf":"2026-10-09"},"index":{"name":"NSE All Share Index (NASI)","value":245.34,"ytdPct":32.1,"asOf":"2026-10-06"},"stocks":{"PORT":{"name":"E.A. Portland Cement","sector":"Construction & Allied","lo52":55,"hi52":125,"chg6m":45.63,"dividends":[{"ex":"2025-01-02","amount":1,"pay":"2025-03-31"}]},"KPLC":{"name":"Kenya Power & Lighting","sector":"Energy & Petroleum","lo52":11.35,"hi52":24.5,"chg6m":33.82,"dividends":[{"ex":"2026-02-24","amount":0.3,"pay":"2026-03-27"},{"ex":"2025-12-03","amount":0.8,"pay":"2026-01-30"},{"ex":"2025-03-03","amount":0.2,"pay":"2025-04-11"}]},"ABSA":{"name":"Absa Bank Kenya","sector":"Banking","lo52":21.75,"hi52":36,"chg6m":7.29,"dividends":[{"ex":"2026-05-04","amount":1.85,"pay":"2026-05-19"},{"ex":"2025-09-22","amount":0.2,"pay":"2025-10-15"},{"ex":"2025-05-02","amount":1.55,"pay":"2025-05-22"}]},"KPC":{"name":"Kenya Pipeline Company","sector":"Not classified","lo52":9,"hi52":9.94,"chg6m":-2.8,"dividends":[]},"UNGA":{"name":"Unga Group","sector":"Manufacturing & Allied","lo52":21.85,"hi52":46.4,"chg6m":34,"dividends":[]}},"snapshots":[{"date":"2026-09-30","label":"Your app, 8:32 PM","source":"ZiiDi screenshot","quotes":{"PORT":{"price":116.98},"KPLC":{"price":22.12},"ABSA":{"price":32.59},"KPC":{"price":8.89},"UNGA":{"price":38.58}}},{"date":"2026-10-06","label":"Close","source":"Mansa Markets NSE board","quotes":{"PORT":{"price":119.5,"change":2.5,"changePct":2.14,"asOf":"2026-10-06"},"KPLC":{"price":22.7,"change":-0.05,"changePct":-0.22,"asOf":"2026-10-06"},"ABSA":{"price":33,"change":-0.05,"changePct":-0.15,"asOf":"2026-10-06"},"KPC":{"price":9.02,"change":0,"changePct":0,"asOf":"2026-10-06"},"UNGA":{"price":38,"change":-1.25,"changePct":-3.18,"asOf":"2026-10-06"}}},{"date":"2026-10-09","label":"Close","source":"Mansa Markets stock pages","quotes":{"PORT":{"price":119,"change":1.5,"changePct":1.28,"asOf":"2026-10-09"},"KPLC":{"price":22.7,"asOf":"2026-10-06"},"ABSA":{"price":33.1,"change":0.05,"changePct":0.15,"asOf":"2026-10-09"},"KPC":{"price":9.04,"change":0.04,"changePct":0.44,"asOf":"2026-10-09"},"UNGA":{"price":39.25,"change":-0.55,"changePct":-1.38,"asOf":"2026-10-09"}}},{"date":"2026-11-02","label":"Your app, 12:18 PM","source":"ZiiDi Trader screenshots","quotes":{"PORT":{"price":112.2602564103,"asOf":"2026-11-02"},"KPLC":{"price":21.6463768116,"asOf":"2026-11-02"},"ABSA":{"price":29.3453125,"asOf":"2026-11-02"},"KPC":{"price":13.28,"asOf":"2026-11-02"},"UNGA":{"price":35.3470588235,"asOf":"2026-11-02"}}}],"watch":{"NBV":{"name":"Nairobi Business Ventures","price":1.37,"asOf":"2026-10-06"},"BKG":{"name":"BK Group","price":61,"asOf":"2026-10-06"}}}}</script>
 <script>
+/*
+ * ZIIDIASSIST-PROJECT-NOTICE-START
+ * ZIIDIASSIST  |  TRADINGDASHBOARD
+ * Repository : https://github.com/mosesmakaka/TradingDashboard
+ * Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+ * File       : public/js/calc.js
+ * License    : Proprietary; see /LICENSE. This banner grants no license.
+ * Scope      : Original expression/design/code; third-party terms remain.
+ *              Architecture, methods, algorithms, and functional logic
+ *              are covered only where applicable law grants protection.
+ * ZIIDIASSIST-PROJECT-NOTICE-END
+ */
 /*
  * calc.js: pure portfolio maths. No DOM access, so it runs in the browser and in Node tests.
  * Accounting method: average cost. Fees on buys are capitalised into cost; fees on sells
@@ -1686,6 +2213,18 @@ body[data-calm="true"] .skeleton{animation:none}
 </script>
 <script>
 /*
+ * ZIIDIASSIST-PROJECT-NOTICE-START
+ * ZIIDIASSIST  |  TRADINGDASHBOARD
+ * Repository : https://github.com/mosesmakaka/TradingDashboard
+ * Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+ * File       : public/js/insights.js
+ * License    : Proprietary; see /LICENSE. This banner grants no license.
+ * Scope      : Original expression/design/code; third-party terms remain.
+ *              Architecture, methods, algorithms, and functional logic
+ *              are covered only where applicable law grants protection.
+ * ZIIDIASSIST-PROJECT-NOTICE-END
+ */
+/*
  * insights.js: the analyst-notes engine.
  * Deterministic rules turn the numbers in calc.js into plain-language observations. Every note shows
  * its evidence and lists things to check. Nothing here calls a model, and nothing here says buy or sell.
@@ -1944,6 +2483,18 @@ body[data-calm="true"] .skeleton{animation:none}
 </script>
 <script>
 /*
+ * ZIIDIASSIST-PROJECT-NOTICE-START
+ * ZIIDIASSIST  |  TRADINGDASHBOARD
+ * Repository : https://github.com/mosesmakaka/TradingDashboard
+ * Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+ * File       : public/js/charts.js
+ * License    : Proprietary; see /LICENSE. This banner grants no license.
+ * Scope      : Original expression/design/code; third-party terms remain.
+ *              Architecture, methods, algorithms, and functional logic
+ *              are covered only where applicable law grants protection.
+ * ZIIDIASSIST-PROJECT-NOTICE-END
+ */
+/*
  * charts.js: small SVG chart builders that return markup strings.
  * Colours come from CSS variables (see styles.css), so charts follow the light and dark themes.
  * Callers convert values into the display currency before drawing.
@@ -2187,6 +2738,18 @@ body[data-calm="true"] .skeleton{animation:none}
 </script>
 <script>
 /*
+ * ZIIDIASSIST-PROJECT-NOTICE-START
+ * ZIIDIASSIST  |  TRADINGDASHBOARD
+ * Repository : https://github.com/mosesmakaka/TradingDashboard
+ * Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+ * File       : public/js/market-history.js
+ * License    : Proprietary; see /LICENSE. This banner grants no license.
+ * Scope      : Original expression/design/code; third-party terms remain.
+ *              Architecture, methods, algorithms, and functional logic
+ *              are covered only where applicable law grants protection.
+ * ZIIDIASSIST-PROJECT-NOTICE-END
+ */
+/*
  * market-history.js: snapshot history and provenance for stored price history.
  */
 (function (root, factory) {
@@ -2278,6 +2841,18 @@ body[data-calm="true"] .skeleton{animation:none}
 
 </script>
 <script>
+/*
+ * ZIIDIASSIST-PROJECT-NOTICE-START
+ * ZIIDIASSIST  |  TRADINGDASHBOARD
+ * Repository : https://github.com/mosesmakaka/TradingDashboard
+ * Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+ * File       : public/js/ai.js
+ * License    : Proprietary; see /LICENSE. This banner grants no license.
+ * Scope      : Original expression/design/code; third-party terms remain.
+ *              Architecture, methods, algorithms, and functional logic
+ *              are covered only where applicable law grants protection.
+ * ZIIDIASSIST-PROJECT-NOTICE-END
+ */
 /*
  * ai.js: optional "Ask Claude" backend.
  * The dashboard is fully useful without it (the analyst notes are rule-based). When available, this lets
@@ -2380,6 +2955,18 @@ body[data-calm="true"] .skeleton{animation:none}
 
 </script>
 <script>
+/*
+ * ZIIDIASSIST-PROJECT-NOTICE-START
+ * ZIIDIASSIST  |  TRADINGDASHBOARD
+ * Repository : https://github.com/mosesmakaka/TradingDashboard
+ * Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+ * File       : public/js/app.js
+ * License    : Proprietary; see /LICENSE. This banner grants no license.
+ * Scope      : Original expression/design/code; third-party terms remain.
+ *              Architecture, methods, algorithms, and functional logic
+ *              are covered only where applicable law grants protection.
+ * ZIIDIASSIST-PROJECT-NOTICE-END
+ */
 /*
  * app.js: loads the data, builds one model from it, and renders every section.
  * Data comes from data/portfolio.json and data/prices.json (or inline JSON in the standalone build).
@@ -2797,28 +3384,48 @@ body[data-calm="true"] .skeleton{animation:none}
   }
 
   function renderWaterfall() {
-    var m = model, host = $("#chWaterfall"), steps = calc.waterfall(m.rows, m.summary).map(function (s) {
+    var m = model, host = $("#chWaterfall"), rawSteps = calc.waterfall(m.rows, m.summary);
+    var steps = rawSteps.map(function (s) {
       return { label: s.label, kind: s.kind, start: conv(s.start), end: conv(s.end), value: conv(s.value) };
     });
     if (!m.rows.length && !m.summary.fees) {
       host.innerHTML = '<p class="sub">No holdings or fees are recorded yet.</p>';
+      $("#waterfallData").innerHTML = '<p class="sub">No contribution data is available yet.</p>';
       return;
     }
     $("#wfSub").textContent = "Net " + money(m.summary.pl, { plus: true }) + ": fees first, then each stock's price move before fees";
     host.innerHTML = charts.waterfall({ w: width(host), h: 270, steps: steps, fmt: function (v) { return numFmt(v, true, 2); }, aria: "Bridge from fees and each stock's price move to the net gain or loss" });
+    $("#waterfallData").innerHTML = '<div class="tablewrap"><table><caption class="sr-only">Portfolio value change contributions</caption><thead><tr><th scope="col" class="left">Contribution</th><th scope="col">Change</th><th scope="col">Running total</th></tr></thead><tbody>' +
+      rawSteps.map(function (step) {
+        return '<tr><th scope="row" class="left">' + esc(step.label) + '</th><td class="num ' + cls(step.value) + '">' + money(step.value, { plus: true }) + '</td><td class="num">' + money(step.end) + '</td></tr>';
+      }).join("") + '</tbody></table></div>';
   }
 
   function renderPlBars() {
     var rows = model.rows, max = Math.max.apply(null, rows.map(function (r) { return Math.abs(r.pl); }).concat([1]));
-    $("#plBars").innerHTML = rows.map(function (r) {
+    $("#plBars").innerHTML = rows.length ? rows.map(function (r) {
       var w = Math.abs(r.pl) / max * 50;
-      return '<div class="plrow"><b>' + r.ticker + '</b><div class="plbar"><i class="' + (r.pl < 0 ? "n" : "p") + '" style="' + (r.pl < 0 ? "right" : "left") + ":50%;width:" + w + '%"></i></div><span class="plval num ' + cls(r.pl) + '">' + money(r.pl, { plus: true }) + " (" + pct(r.plPct) + ")</span></div>";
-    }).join("");
+      return '<div class="plrow"><b>' + esc(r.ticker) + '</b><div class="plbar" aria-hidden="true"><i class="' + (r.pl < 0 ? "n" : "p") + '" style="' + (r.pl < 0 ? "right" : "left") + ":50%;width:" + w + '%"></i></div><span class="plval num ' + cls(r.pl) + '">' + money(r.pl, { plus: true }) + " (" + pct(r.plPct) + ")</span></div>";
+    }).join("") : '<p class="sub">No stock performance to compare yet.</p>';
+    $("#plBarsData").innerHTML = rows.length
+      ? '<div class="tablewrap"><table><caption class="sr-only">Gain or loss by stock against recorded cost</caption><thead><tr><th scope="col" class="left">Stock</th><th scope="col">Gain or loss</th><th scope="col">Return</th></tr></thead><tbody>' +
+        rows.slice().sort(function (a, b) { return b.pl - a.pl; }).map(function (r) {
+          return '<tr><th scope="row" class="left">' + esc(r.ticker) + '</th><td class="num ' + cls(r.pl) + '">' + money(r.pl, { plus: true }) + '</td><td class="num ' + cls(r.plPct) + '">' + pct(r.plPct) + '</td></tr>';
+        }).join("") + '</tbody></table></div>'
+      : '<p class="sub">No stock performance to compare yet.</p>';
   }
 
   function renderDeploy() {
     var host = $("#chDeploy"), steps = calc.cumulativeBuys(D.portfolio.trades);
-    if (!steps.length) { host.innerHTML = '<p class="sub">The contribution history will appear after trades are recorded.</p>'; return; }
+    if (!steps.length) {
+      host.innerHTML = '<p class="sub">The contribution history will appear after trades are recorded.</p>';
+      $("#deployData").innerHTML = '<p class="sub">No buy contributions are recorded yet.</p>';
+      return;
+    }
+    $("#deployData").innerHTML = '<div class="tablewrap"><table><caption class="sr-only">Cumulative amount paid for shares by date</caption><thead><tr><th scope="col" class="left">Date</th><th scope="col">Paid on date</th><th scope="col">Cumulative paid</th></tr></thead><tbody>' +
+      steps.map(function (step) {
+        return '<tr><th scope="row" class="left">' + longDate(step.date) + '</th><td class="num">' + money(step.added) + '</td><td class="num">' + money(step.cum) + '</td></tr>';
+      }).join("") + '</tbody></table></div>';
     var first = steps[0].date, last = steps[steps.length - 1].date, asOf = model.asOf;
     var x0 = calc.dayNumber(first) - 3, x1 = calc.dayNumber(asOf > last ? asOf : last) + 3;
     var total = steps[steps.length - 1].cum, d = state.cur === "KES" ? 0 : 1;
@@ -2845,30 +3452,44 @@ body[data-calm="true"] .skeleton{animation:none}
     var m = model, s = m.summary, slices = m.rows.map(function (r) { return { label: r.ticker, value: r.val, color: tcol(r.ticker) }; });
     if (!m.rows.length && !s.cash) {
       $("#chDonut").innerHTML = '<p class="sub empty-state">Allocation will appear when this account has holdings or cash.</p>';
-      $("#legend").innerHTML = ""; $("#sectors").innerHTML = '<p class="sub">No sector exposure is recorded yet.</p>';
+      $("#legend").innerHTML = "";
+      $("#allocationData").innerHTML = '<p class="sub">No account allocation is recorded yet.</p>';
+      $("#sectors").innerHTML = '<p class="sub">No sector exposure is recorded yet.</p>';
+      $("#sectorData").innerHTML = '<p class="sub">No sector data is available yet.</p>';
       $("#conc").innerHTML = '<p class="sub">Concentration metrics need at least one holding.</p>';
       return;
     }
     slices.push({ label: "Cash", value: s.cash, color: "var(--t-cash)" });
     $("#chDonut").innerHTML = charts.donut({ size: 220, slices: slices, center: [money(s.account, { d: 0 }), "account"], aria: "Account split between stocks and cash" });
     $("#legend").innerHTML = slices.map(function (x) {
-      return '<div><i class="dot" style="background:' + x.color + '"></i><span>' + x.label + ' <span class="sub num">' + money(x.value) + '</span></span><b class="num">' + nf(x.value / s.account * 100, 1) + "%</b></div>";
+      return '<div><i class="dot" style="background:' + x.color + '"></i><span>' + esc(x.label) + ' <span class="sub num">' + money(x.value) + '</span></span><b class="num">' + nf(s.account > 0 ? x.value / s.account * 100 : 0, 1) + "%</b></div>";
     }).join("");
+    var allocationRows = slices.map(function (x) {
+      return '<tr><th scope="row" class="left">' + esc(x.label) + '</th><td class="num">' + money(x.value) + '</td><td class="num">' + nf(s.account > 0 ? x.value / s.account * 100 : 0, 1) + '%</td></tr>';
+    }).join("");
+    $("#allocationData").innerHTML = '<div class="tablewrap"><table><caption class="sr-only">Account allocation by holding and cash</caption><thead><tr><th scope="col" class="left">Asset</th><th scope="col">Value</th><th scope="col">Account weight</th></tr></thead><tbody>' + allocationRows +
+      '<tr><th scope="row" class="left">Total account</th><td class="num">' + money(s.account) + '</td><td class="num">' + (s.account > 0 ? '100.0%' : '—') + '</td></tr></tbody></table></div>';
     var sec = calc.sectorExposure(m.rows, m.stocks, s.cash);
     $("#sectors").innerHTML = sec.map(function (x) {
-      var p = x.value / s.account * 100;
-      return '<div class="hbar"><span>' + esc(x.sector) + '</span><div class="track"><i class="' + (x.sector === "Cash" ? "cash" : "") + '" style="width:' + p + '%"></i></div><span class="num">' + nf(p, 1) + "%</span></div>";
-    }).join("");
+      var p = s.account > 0 ? x.value / s.account * 100 : 0;
+      return '<div class="hbar"><span>' + esc(x.sector) + '</span><div class="track" aria-hidden="true"><i class="' + (x.sector === "Cash" ? "cash" : "") + '" style="width:' + p + '%"></i></div><span class="num">' + nf(p, 1) + "%</span></div>";
+    }).join("") || '<p class="sub">No sector exposure is recorded yet.</p>';
+    $("#sectorData").innerHTML = sec.length
+      ? '<div class="tablewrap"><table><caption class="sr-only">Sector exposure as a share of total account value</caption><thead><tr><th scope="col" class="left">Sector</th><th scope="col">Value</th><th scope="col">Account weight</th></tr></thead><tbody>' +
+        sec.map(function (x) {
+          return '<tr><th scope="row" class="left">' + esc(x.sector) + '</th><td class="num">' + money(x.value) + '</td><td class="num">' + nf(s.account > 0 ? x.value / s.account * 100 : 0, 1) + '%</td></tr>';
+        }).join("") + '</tbody></table></div>'
+      : '<p class="sub">No sector data is available yet.</p>';
     var c = m.conc, top = c.top;
     if (!top) { $("#conc").innerHTML = '<p class="sub">No stock holdings are recorded. Cash is shown separately.</p>'; return; }
     var two = m.rows.length > 1 ? m.rows[0].weight + m.rows[1].weight : 100;
     var hhi = c.hhi * 10000, equal = 10000 / m.rows.length;
     $("#conc").innerHTML = [
-      [top.ticker + ": " + nf(top.weight, 1) + "%", "of your holdings, and " + nf(top.val / s.account * 100, 1) + "% of the whole account"],
-      [nf(two, 1) + "%", "in the two largest positions"],
-      [nf(c.effective, 1) + " of " + m.rows.length, "effective positions: the portfolio acts like this many equal-sized holdings"],
-      [nf(hhi, 0), "Herfindahl index of holdings (" + nf(equal, 0) + " if all " + m.rows.length + " were equal, 10,000 if you held one)"]
-    ].map(function (x) { return '<div class="stat"><b class="num">' + x[0] + "</b><span>" + x[1] + "</span></div>"; }).join("");
+      [top.ticker + ": " + nf(top.weight, 1) + "%", "of share holdings; " + nf(s.account > 0 ? top.val / s.account * 100 : 0, 1) + "% of the whole account"],
+      [nf(two, 1) + "%", "of share holdings in the two largest positions"],
+      [nf(c.effective, 1) + " of " + m.rows.length, "effective positions, equivalent to this many equal-sized holdings"],
+      [nf(hhi, 0), "Herfindahl index of holdings; " + nf(equal, 0) + " is the equal-weight reference for this number of stocks"]
+    ].map(function (x) { return '<div class="stat"><b class="num">' + esc(x[0]) + "</b><span>" + x[1] + "</span></div>"; }).join("");
   }
 
   function renderHoldings() {
@@ -2884,14 +3505,35 @@ body[data-calm="true"] .skeleton{animation:none}
       if (state.holdingSort === "ticker") { return av < bv ? -1 : (av > bv ? 1 : 0); }
       return bv - av;
     });
-    $("#holdingCount").textContent = "Showing " + rows.length + " of " + m.rows.length + " holdings";
+    var pricedCount = m.rows.filter(function (row) { return !row.estimated; }).length;
+    var rowCount = m.rows.length;
+    var staleCount = m.stale.length;
+    $("#holdingsMarketValue").textContent = money(s.holdings);
+    $("#holdingsMarketNote").textContent = "Shares only · " + money(s.cash) + " cash shown in account value";
+    $("#holdingsCost").textContent = money(s.cost);
+    $("#holdingsReturn").textContent = money(s.pl, { plus: true });
+    $("#holdingsReturn").className = "num " + cls(s.pl);
+    $("#holdingsReturnNote").textContent = pct(s.plPct) + " against recorded cost";
+    $("#holdingsCoverage").textContent = rowCount ? pricedCount + " / " + rowCount : "—";
+    $("#holdingsCoverage").className = "num" + (pricedCount < rowCount || staleCount ? " coverage-warning" : "");
+    $("#holdingsCoverageNote").textContent = !rowCount
+      ? "No stock positions recorded"
+      : (rowCount - pricedCount) + " estimated · " + staleCount + " older quote" + (staleCount === 1 ? "" : "s") + (m.asOf ? " · snapshot " + dFull(m.asOf) : "");
+    $("#holdingCount").textContent = query
+      ? "Showing " + rows.length + " of " + rowCount + " holdings"
+      : rowCount + " holding" + (rowCount === 1 ? "" : "s");
+    $("#clearHoldingSearch").hidden = !query;
     var body = rows.map(function (r) {
       var st = m.stocks[r.ticker] || {}, hasRange = Number.isFinite(st.lo52) && Number.isFinite(st.hi52) && st.hi52 > st.lo52;
       var pos = calc.rangePosition(r.px, st.lo52, st.hi52);
       var chg = r.change === null ? "" : ' <span class="' + cls(r.change) + '" title="Provider-reported change per share">(' + numFmt(r.change, true, 2) + (r.changePct === null ? "" : " · " + pct(r.changePct)) + ")</span>";
-      var tag = r.estimated
-        ? '<span class="tag" title="The market API did not return a quote; this is the last recorded trade price">Estimated · no quote</span>'
-        : (r.quoteDate && r.quoteDate !== m.asOf) ? '<span class="tag">' + dLabel(r.quoteDate) + "</span>" : "";
+      var quoteStatus = r.estimated
+        ? '<span class="quote-status status-estimated" title="No market quote is available; the displayed price falls back to the last recorded trade price">Estimated · last trade</span>'
+        : !r.quoteDate
+          ? '<span class="quote-status status-unknown" title="A price is available, but its quote date is not recorded">Date unavailable</span>'
+          : r.quoteDate !== m.asOf
+            ? '<span class="quote-status status-stale" title="This quote date differs from the latest available portfolio snapshot">' + esc(dLabel(r.quoteDate)) + ' · older</span>'
+            : '<span class="quote-status status-current" title="Quote date matches the latest available portfolio snapshot">Snapshot date</span>';
       var m6 = typeof st.chg6m === "number" ? '<span class="' + cls(st.chg6m) + '">' + pct(st.chg6m) + "</span>" : "n/a";
       var range = !hasRange
         ? '<span class="rng num" title="No valid saved 52-week range is available">n/a</span>'
@@ -2902,7 +3544,8 @@ body[data-calm="true"] .skeleton{animation:none}
         '<td class="stk" data-label="Stock"><b>' + r.ticker + '</b><span class="sub">' + esc(st.name || "") + "</span></td>" +
         '<td class="num" data-label="Shares">' + nf(r.shares, 0) + "</td>" +
         '<td class="num" data-label="Average cost (KSh)">' + nf(r.avg, 2) + "</td>" +
-        '<td class="num" data-label="Price (KSh)"><span>' + nf(r.px, 2) + chg + tag + "</span></td>" +
+        '<td class="num" data-label="Price (KSh)"><span>' + nf(r.px, 2) + chg + "</span></td>" +
+        '<td data-label="Quote status">' + quoteStatus + "</td>" +
         '<td class="num" data-label="Value (' + cn + ')">' + numFmt(conv(r.val), false, 2) + "</td>" +
         '<td class="num" data-label="Share of holdings"><span><span class="wbar" style="width:' + (r.weight / maxW * 36) + 'px"></span>' + nf(r.weight, 1) + "%</span></td>" +
         '<td class="num ' + cls(r.pl) + '" data-label="Gain or loss (' + cn + ')">' + numFmt(conv(r.pl), true, 2) + "</td>" +
@@ -2910,9 +3553,10 @@ body[data-calm="true"] .skeleton{animation:none}
         '<td data-label="52-week range">' + range + "</td>" +
         '<td class="num" data-label="Six months">' + m6 + "</td></tr>";
     }).join("");
-    var total = query || !m.rows.length ? "" : '<tr><td class="stk" data-label="Stock"><b>Total shares</b></td><td class="num" data-label="Shares">' + nf(calc.sum(m.rows, function (r) { return r.shares; }), 0) + '</td><td data-label="Average cost"></td><td data-label="Price"></td><td class="num" data-label="Value (' + cn + ')"><b>' + numFmt(conv(s.holdings), false, 2) + '</b></td><td class="num" data-label="Share">100%</td><td class="num ' + cls(s.pl) + '" data-label="Gain or loss"><b>' + numFmt(conv(s.pl), true, 2) + '</b></td><td class="num ' + cls(s.pl) + '" data-label="Return"><b>' + pct(s.plPct) + "</b></td><td></td><td></td></tr>";
+    var total = query || !m.rows.length ? "" : '<tr><td class="stk" data-label="Stock"><b>Total shares</b></td><td class="num" data-label="Shares">' + nf(calc.sum(m.rows, function (r) { return r.shares; }), 0) + '</td><td data-label="Average cost"></td><td data-label="Price"></td><td class="num" data-label="Value (' + cn + ')"><b>' + numFmt(conv(s.holdings), false, 2) + '</b></td><td data-label="Quote status">Mixed</td><td class="num" data-label="Share">100%</td><td class="num ' + cls(s.pl) + '" data-label="Gain or loss"><b>' + numFmt(conv(s.pl), true, 2) + '</b></td><td class="num ' + cls(s.pl) + '" data-label="Return"><b>' + pct(s.plPct) + "</b></td><td></td><td></td></tr>";
     var empty = query ? "No holdings match this filter." : "No holdings are recorded yet.";
-    $("#holdTable").innerHTML = "<thead><tr><th>Stock</th><th>Shares</th><th>Avg cost (KSh)</th><th>Price (KSh)</th><th>Value (" + cn + ")</th><th>Share</th><th>Gain or loss (" + cn + ")</th><th>Return</th><th>52-week range (KSh)</th><th>6 months</th></tr></thead><tbody>" + (body || '<tr><td colspan="10" class="wrap">' + empty + "</td></tr>") + total + "</tbody>";
+    $("#holdTable").setAttribute("aria-label", "Portfolio holdings and quote details");
+    $("#holdTable").innerHTML = "<caption class=\"sr-only\">Portfolio holdings with share quantity, average cost, saved price, market value, weight, return and reference range</caption><thead><tr><th scope=\"col\">Stock</th><th scope=\"col\">Shares</th><th scope=\"col\">Avg cost (KSh)</th><th scope=\"col\">Price (KSh)</th><th scope=\"col\">Quote status</th><th scope=\"col\">Value (" + cn + ")</th><th scope=\"col\">Share</th><th scope=\"col\">Gain or loss (" + cn + ")</th><th scope=\"col\">Return</th><th scope=\"col\">52-week range (KSh)</th><th scope=\"col\">6 months</th></tr></thead><tbody>" + (body || '<tr><td colspan="11" class="wrap">' + empty + "</td></tr>") + total + "</tbody>";
   }
 
   function renderWatchlist() {
@@ -2958,27 +3602,24 @@ body[data-calm="true"] .skeleton{animation:none}
     if (!m.rows.length) {
       host.innerHTML = '<p class="sub">Scenarios need at least one holding. Cash remains unchanged by stock-price assumptions.</p>';
       $("#scSub").textContent = "No holdings are available for this scenario.";
-      $("#scTable").innerHTML = "";
-      return;
-    }
-    function mk(path, color) { return { pts: path.map(function (p) { return { x: p.month, y: conv(p.total), t: calc.addMonths(m.asOf, p.month) + ": " + money(p.total) }; }), color: color }; }
-    var bear = mk(m.scen.bear, "var(--red)"), base = mk(m.scen.base, "var(--blue)"), bull = mk(m.scen.bull, "var(--green)");
-    var costLine = { pts: [{ x: 0, y: conv(s.cost) }, { x: mo, y: conv(s.cost) }], color: "var(--gold)", dash: true, w: 2 };
-    var lo = Math.min(conv(m.scen.bear[mo].total), conv(s.cost)) * 0.985, hi = Math.max(conv(m.scen.bull[mo].total), conv(s.cost)) * 1.015;
-    var ticks = []; for (var i = 0; i <= mo; i++) { var iso = calc.addMonths(m.asOf, i); ticks.push({ x: i, l: MON[+iso.slice(5, 7) - 1], a: i === 0 ? "start" : (i === mo ? "end" : "middle") }); }
-    host.innerHTML = charts.line({ w: width(host), h: 270, ml: 58, x0: 0, x1: mo, yMin: lo, yMax: hi, xTicks: ticks, series: [bear, base, bull, costLine], band: [0, 2], aria: "Value of shares under bear, base and bull scenarios against what you paid" });
-    $("#scSub").textContent = "From " + dLabel(m.asOf) + " to " + dLabel(calc.addMonths(m.asOf, mo)) + ". Each stock moves in a straight line to its end figure. Value of shares plus dividends" + (state.divOn ? " (expected dividends counted)" : " (dividends not counted)") + ".";
-    function cell(k, fn, c) { var e = m.scen[k][mo]; return '<td class="num ' + (c ? cls(c(e)) : "") + '">' + fn(e) + "</td>"; }
-    function row(label, fn, c) { return "<tr><td>" + label + "</td>" + ["bear", "base", "bull"].map(function (k) { return cell(k, fn, c); }).join("") + "</tr>"; }
-    $("#scTable").innerHTML = "<thead><tr><th>On " + dLabel(calc.addMonths(m.asOf, mo)) + "</th><th class=\"sc-bear\">Bear</th><th class=\"sc-base\">Base</th><th class=\"sc-bull\">Bull</th></tr></thead><tbody>" +
+      $("#scTable").innerHTML = "<caption class=\"sr-only\">Six-month scenario outcomes at " + dLabel(calc.addMonths(m.asOf, mo)) + "</caption><thead><tr><th scope=\"col\">On " + dLabel(calc.addMonths(m.asOf, mo)) + "</th><th scope=\"col\" class=\"sc-bear\">Bear</th><th scope=\"col\" class=\"sc-base\">Base</th><th scope=\"col\" class=\"sc-bull\">Bull</th></tr></thead><tbody>" +
       row("Value of shares", function (e) { return money(e.holdings); }) +
       row("Dividends, after tax", function (e) { return money(e.dividends); }) +
       row("Cash", function (e) { return money(s.cash); }) +
       row("<b>Account value</b>", function (e) { return "<b>" + money(e.account) + "</b>"; }) +
-      row("Account against today", function (e) { return money(e.account - s.account, { plus: true }) + " (" + pct((e.account / s.account - 1) * 100) + ")"; }, function (e) { return e.account - s.account; }) +
-      row("Shares against what you paid", function (e) { return money(e.total - s.cost, { plus: true }) + " (" + pct((e.total / s.cost - 1) * 100) + ")"; }, function (e) { return e.total - s.cost; }) +
+      row("Account against today", function (e) { return money(e.account - s.account, { plus: true }) + " (" + pct(s.account ? (e.account / s.account - 1) * 100 : 0) + ")"; }, function (e) { return e.account - s.account; }) +
+      row("Shares against what you paid", function (e) { return money(e.total - s.cost, { plus: true }) + " (" + pct(s.cost ? (e.total / s.cost - 1) * 100 : 0) + ")"; }, function (e) { return e.total - s.cost; }) +
       row("Same, after exit fee", function (e) { return money(e.holdings * net + e.dividends - s.cost, { plus: true }); }, function (e) { return e.holdings * net + e.dividends - s.cost; }) +
       "</tbody>";
+    var pathRows = [];
+    for (var month = 0; month <= mo; month++) {
+      var date = calc.addMonths(m.asOf, month), cases = ["bear", "base", "bull"];
+      pathRows.push('<tr><th scope="row" class="left">' + esc(dLabel(date)) + '</th>' + cases.map(function (k) {
+        var point = m.scen[k][month];
+        return '<td class="num">' + money(point.total) + '</td><td class="num">' + money(point.account) + '</td>';
+      }).join("") + '</tr>');
+    }
+    $("#scenarioPathData").innerHTML = '<div class="tablewrap"><table><caption class="sr-only">Monthly scenario values: share value plus dividends and total account value</caption><thead><tr><th scope="col" rowspan="2" class="left">Month</th><th scope="colgroup" colspan="2" class="sc-bear">Bear</th><th scope="colgroup" colspan="2" class="sc-base">Base</th><th scope="colgroup" colspan="2" class="sc-bull">Bull</th></tr><tr><th scope="col">Shares + dividends</th><th scope="col">Account</th><th scope="col">Shares + dividends</th><th scope="col">Account</th><th scope="col">Shares + dividends</th><th scope="col">Account</th></tr></thead><tbody>' + pathRows.join("") + '</tbody></table></div>';
   }
 
   function renderShockTable() {
@@ -3063,12 +3704,29 @@ body[data-calm="true"] .skeleton{animation:none}
     var m = model, P = D.portfolio, X = D.prices, px = {};
     $("#exportTrades").disabled = !P.trades.length;
     m.rows.forEach(function (r) { px[r.ticker] = r.px; });
-    var body = m.fees.rows.slice().reverse().map(function (r) {
+    var query = ($("#ledgerSearch").value || "").trim().toUpperCase();
+    var side = $("#ledgerSide").value || "all";
+    var allRows = m.fees.rows.slice().reverse();
+    var rows = allRows.filter(function (r) {
+      return (!query || r.ticker.toUpperCase().indexOf(query) >= 0)
+        && (side === "all" || r.side === side);
+    });
+    var filteredGross = calc.sum(rows, function (r) { return r.gross; });
+    var filteredFees = calc.sum(rows, function (r) { return r.fee; });
+    var buys = rows.filter(function (r) { return r.side === "buy"; }).length;
+    var sells = rows.length - buys;
+    $("#ledgerSummary").innerHTML = [
+      [rows.length + " of " + allRows.length, "trades shown"],
+      [buys + " buys · " + sells + " sells", "within this view"],
+      [money(filteredGross), "gross order value"],
+      [money(filteredFees), "recorded fees"]
+    ].map(function (item) { return '<div class="stat"><b class="num">' + item[0] + '</b><span>' + item[1] + '</span></div>'; }).join("");
+    var body = rows.map(function (r) {
       var worth = r.side === "buy" && px[r.ticker] !== undefined ? r.qty * px[r.ticker] : null, pl = worth === null ? null : worth - r.total;
-      return "<tr><td>" + dLabel(r.date) + " " + r.date.slice(0, 4) + "</td><td class=\"left\"><b>" + r.ticker + "</b></td><td class=\"left\">" + r.side + "</td><td class=\"num\">" + r.qty + "</td><td class=\"num\">" + nf(r.price, 2) + "</td><td class=\"num\">" + nf(r.fee, 2) + "</td><td class=\"num\">" + nf(r.feePct, 2) + "%</td><td class=\"num\">" + nf(r.total, 2) + "</td><td class=\"num\">" + (worth === null ? "" : nf(worth, 2)) + "</td><td class=\"num " + (pl === null ? "" : cls(pl)) + "\">" + (pl === null ? "" : numFmt(pl, true, 2)) + "</td><td class=\"num " + (pl === null ? "" : cls(pl)) + "\">" + (pl === null ? "" : pct((worth / r.total - 1) * 100)) + "</td></tr>";
+      return "<tr><td>" + dLabel(r.date) + " " + r.date.slice(0, 4) + "</td><td class=\"left\"><b>" + esc(r.ticker) + "</b></td><td class=\"left\">" + esc(r.side) + "</td><td class=\"num\">" + r.qty + "</td><td class=\"num\">" + nf(r.price, 2) + "</td><td class=\"num\">" + nf(r.fee, 2) + "</td><td class=\"num\">" + nf(r.feePct, 2) + "%</td><td class=\"num\">" + nf(r.total, 2) + "</td><td class=\"num\">" + (worth === null ? "" : nf(worth, 2)) + "</td><td class=\"num " + (pl === null ? "" : cls(pl)) + "\">" + (pl === null ? "" : numFmt(pl, true, 2)) + "</td><td class=\"num " + (pl === null ? "" : cls(pl)) + "\">" + (pl === null ? "" : pct((worth / r.total - 1) * 100)) + "</td></tr>";
     }).join("");
     var tg = m.fees.totalGross, tf = m.fees.totalFees;
-    $("#ledger").innerHTML = "<thead><tr><th>Date</th><th class=\"left\">Stock</th><th class=\"left\">Side</th><th>Shares</th><th>Price</th><th>Fee</th><th>Fee %</th><th>Paid (KSh)</th><th>Worth now</th><th>Gain or loss</th><th>Return</th></tr></thead><tbody>" + (body || '<tr><td colspan="11" class="wrap">No trades recorded yet.</td></tr>') + "</tbody>" + (body ? '<tfoot><tr><td colspan="5">All orders</td><td class="num">' + nf(tf, 2) + '</td><td class="num">' + nf(tg ? tf / tg * 100 : 0, 2) + '%</td><td class="num">' + nf(m.summary.cost, 2) + '</td><td class="num">' + nf(m.summary.holdings, 2) + '</td><td class="num ' + cls(m.summary.pl) + '">' + numFmt(m.summary.pl, true, 2) + '</td><td class="num ' + cls(m.summary.pl) + '">' + pct(m.summary.plPct) + "</td></tr></tfoot>" : "");
+    $("#ledger").innerHTML = "<caption class=\"sr-only\">Recorded stock trades, filtered by ticker and trade type</caption><thead><tr><th scope=\"col\">Date</th><th scope=\"col\" class=\"left\">Stock</th><th scope=\"col\" class=\"left\">Side</th><th scope=\"col\">Shares</th><th scope=\"col\">Price</th><th scope=\"col\">Fee</th><th scope=\"col\">Fee %</th><th scope=\"col\">Paid (KSh)</th><th scope=\"col\">Worth now</th><th scope=\"col\">Gain or loss</th><th scope=\"col\">Return</th></tr></thead><tbody>" + (body || '<tr><td colspan="11" class="wrap">' + (allRows.length ? "No trades match these filters." : "No trades recorded yet.") + '</td></tr>') + "</tbody>" + (rows.length ? '<tfoot><tr><td colspan="5">Filtered orders</td><td class="num">' + nf(filteredFees, 2) + '</td><td class="num">' + nf(filteredGross ? filteredFees / filteredGross * 100 : 0, 2) + '%</td><td class="num">' + nf(filteredGross, 2) + '</td><td colspan="3"></td></tr></tfoot>' : "");
 
     var cal = m.calendar;
     $("#calSub").textContent = "Dates and amounts repeat last year's pattern from the stock pages, applied to the shares you hold. None of this has been declared. Withholding tax of " + nf(state.wht, 0) + "% is deducted.";
@@ -3130,13 +3788,13 @@ body[data-calm="true"] .skeleton{animation:none}
     }).join("");
     $("#mpesaPending").innerHTML = pending.length ? "<h4>Review before reconciling</h4>" +
       '<p class="mpesa-help">Cash adjustments add the signed amount to your current cash balance. Stock trades use the ticker, side, quantity and price you enter here; the statement amount is used as total paid/received. Buys must be statement debits and sells credits, and sells cannot exceed shares held on that date. A stock-trade mapping adds a trade but leaves current cash unchanged. Select Ignore to retain a row without changing the ledger.</p>' +
-      '<div class="tablewrap"><table class="mpesa-table"><thead><tr><th>Date</th><th class="left">Transaction ID</th><th class="left">Description</th><th>Amount (KES)</th><th>Mapping</th><th>Ticker</th><th>Side</th><th>Shares</th><th>Price (KES)</th></tr></thead><tbody>' +
+      '<div class="mpesa-review-summary" id="mpesaReviewSummary" aria-live="polite"></div><div class="tablewrap"><table class="mpesa-table"><thead><tr><th>Date</th><th class="left">Transaction ID</th><th class="left">Description</th><th>Amount (KES)</th><th>Mapping</th><th data-mpesa-trade-head hidden>Ticker</th><th data-mpesa-trade-head hidden>Side</th><th data-mpesa-trade-head hidden>Shares</th><th data-mpesa-trade-head hidden>Price (KES)</th></tr></thead><tbody>' +
       pending.map(function (item) {
-        return "<tr><td>" + esc(item.date) + '</td><td class="left">' + esc(item.id) + '</td><td class="left wrap">' + esc(item.description) + '</td><td class="num">' + money(item.amountMinor / 100) + '</td><td><select data-mpesa-action data-mpesa-id="' + esc(item.id) + '"><option value="pending">Leave for later</option><option value="cash">Cash adjustment</option><option value="trade">Stock trade</option><option value="ignore">Ignore</option></select></td>' +
-          '<td><select data-mpesa-ticker data-mpesa-id="' + esc(item.id) + '">' + tickerOptions + '</select></td>' +
-          '<td><select data-mpesa-side data-mpesa-id="' + esc(item.id) + '"><option value="buy">Buy</option><option value="sell">Sell</option></select></td>' +
-          '<td><input type="number" min="1" max="1000000" step="1" data-mpesa-qty data-mpesa-id="' + esc(item.id) + '" aria-label="Shares for ' + esc(item.id) + '"></td>' +
-          '<td><input type="number" min="0.01" step="0.01" data-mpesa-price data-mpesa-id="' + esc(item.id) + '" aria-label="Price for ' + esc(item.id) + '"></td></tr>';
+        return "<tr><td>" + esc(item.date) + '</td><td class="left">' + esc(item.id) + '</td><td class="left wrap">' + esc(item.description) + '</td><td class="num" data-mpesa-amount data-amount-minor="' + item.amountMinor + '">' + money(item.amountMinor / 100) + '</td><td><select data-mpesa-action data-mpesa-id="' + esc(item.id) + '"><option value="pending">Leave for later</option><option value="cash">Cash adjustment</option><option value="trade">Stock trade</option><option value="ignore">Ignore</option></select></td>' +
+          '<td data-mpesa-trade-only hidden><select data-mpesa-ticker data-mpesa-id="' + esc(item.id) + '" aria-label="Ticker for ' + esc(item.id) + '">' + tickerOptions + '</select></td>' +
+          '<td data-mpesa-trade-only hidden><select data-mpesa-side data-mpesa-id="' + esc(item.id) + '" aria-label="Trade side for ' + esc(item.id) + '"><option value="buy">Buy</option><option value="sell">Sell</option></select></td>' +
+          '<td data-mpesa-trade-only hidden><input type="number" min="1" max="1000000" step="1" data-mpesa-qty data-mpesa-id="' + esc(item.id) + '" aria-label="Shares for ' + esc(item.id) + '" placeholder="Whole shares"></td>' +
+          '<td data-mpesa-trade-only hidden><input type="number" min="0.01" step="0.01" data-mpesa-price data-mpesa-id="' + esc(item.id) + '" aria-label="Price for ' + esc(item.id) + '" placeholder="Price per share"></td></tr>';
       }).join("") + "</tbody></table></div>" +
       '<label class="check-inline mpesa-consent"><input type="checkbox" id="mpesaReconcileConsent"> I reviewed these mappings and authorize the selected changes to my cash or trade ledger.</label>'
       : "";
@@ -3148,8 +3806,10 @@ body[data-calm="true"] .skeleton{animation:none}
       '<div class="tablewrap"><table class="mpesa-table"><thead><tr><th>Date</th><th class="left">Transaction ID</th><th class="left">Description</th><th>Amount (KES)</th><th>Status</th><th>Imported</th></tr></thead><tbody>' +
       records.slice().reverse().map(function (item) {
         var stateName = item.reconciliation && item.reconciliation.status || "pending";
-        return "<tr><td>" + esc(item.date) + '</td><td class="left">' + esc(item.id) + '</td><td class="left wrap">' + esc(item.description) + '</td><td class="num">' + money(item.amountMinor / 100) + '</td><td><span class="mpesa-state">' + esc(stateName) + "</span></td><td>" + esc((item.importedAt || "").slice(0, 10)) + "</td></tr>";
+        var stateLabels = { pending: "Awaiting review", cash: "Cash applied", trade: "Trade recorded", ignored: "Ignored" };
+        return "<tr><td>" + esc(item.date) + '</td><td class="left">' + esc(item.id) + '</td><td class="left wrap">' + esc(item.description) + '</td><td class="num">' + money(item.amountMinor / 100) + '</td><td><span class="mpesa-state">' + esc(stateLabels[stateName] || stateName) + "</span></td><td>" + esc((item.importedAt || "").slice(0, 10)) + "</td></tr>";
       }).join("") + "</tbody></table></div>" : '<p class="mpesa-help">No statement transactions have been imported.</p>';
+    updateMpesaApplyButton();
   }
 
   async function mpesaRequest(path, payload) {
@@ -3166,9 +3826,37 @@ body[data-calm="true"] .skeleton{animation:none}
 
   function updateMpesaApplyButton() {
     var consent = $("#mpesaReconcileConsent"), button = $("#mpesaApplyBtn");
-    if (!consent || !button) { return; }
-    button.disabled = !consent.checked
-      || !Array.prototype.some.call(document.querySelectorAll("[data-mpesa-action]"), function (select) { return select.value !== "pending"; });
+    var actions = Array.prototype.slice.call(document.querySelectorAll("[data-mpesa-action]"));
+    if (!button) { return; }
+    var counts = { cash: 0, trade: 0, ignore: 0 }, invalidTrades = 0, selected = 0;
+    var showTradeColumns = actions.some(function (select) { return select.value === "trade"; });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-mpesa-trade-head]"), function (cell) { cell.hidden = !showTradeColumns; });
+    actions.forEach(function (select) {
+      var row = select.closest("tr"), action = select.value;
+      if (action !== "pending") { selected++; if (counts[action] !== undefined) { counts[action]++; } }
+      var tradeFields = row ? row.querySelectorAll("[data-mpesa-trade-only]") : [];
+      Array.prototype.forEach.call(tradeFields, function (cell) { cell.hidden = action !== "trade"; });
+      if (action === "trade" && row) {
+        var qty = Number(row.querySelector("[data-mpesa-qty]").value);
+        var price = Number(row.querySelector("[data-mpesa-price]").value);
+        var side = row.querySelector("[data-mpesa-side]").value;
+        var amount = Number(row.querySelector("[data-mpesa-amount]").getAttribute("data-amount-minor")) || 0;
+        var valid = !!row.querySelector("[data-mpesa-ticker]").value
+          && Number.isSafeInteger(qty) && qty >= 1 && qty <= 1000000
+          && Number.isFinite(price) && price > 0 && price <= 100000000
+          && Math.abs(price * 100 - Math.round(price * 100)) < 1e-7
+          && ((side === "buy" && amount < 0) || (side === "sell" && amount > 0))
+          && (side === "buy" ? Math.abs(amount) >= Math.round(qty * price * 100) : Math.abs(amount) <= Math.round(qty * price * 100));
+        if (!valid) { invalidTrades++; }
+      }
+    });
+    var summary = $("#mpesaReviewSummary");
+    if (summary) {
+      summary.textContent = selected + " selected · " + counts.cash + " cash · " + counts.trade + " trades · " + counts.ignore + " ignore"
+        + (invalidTrades ? " · " + invalidTrades + " trade mapping" + (invalidTrades === 1 ? "" : "s") + " need details" : "");
+      summary.classList.toggle("has-errors", invalidTrades > 0);
+    }
+    button.disabled = !consent || !consent.checked || selected === 0 || invalidTrades > 0;
   }
 
   function renderAskPanel() {
@@ -3318,6 +4006,12 @@ body[data-calm="true"] .skeleton{animation:none}
     $("#themeMode").value = state.theme; $("#densityMode").value = state.density; $("#colorblindMode").checked = state.colorblind;
     $("#motionMode").value = state.motion; $("#calmMode").checked = state.calmMode;
     $("#holdingSearch").addEventListener("input", function (e) { state.holdingSearch = e.target.value; renderHoldings(); });
+    $("#clearHoldingSearch").addEventListener("click", function () {
+      state.holdingSearch = "";
+      $("#holdingSearch").value = "";
+      renderHoldings();
+      $("#holdingSearch").focus();
+    });
     $("#holdingSort").value = state.holdingSort;
     $("#holdingSort").addEventListener("change", function (e) { state.holdingSort = e.target.value; save(); renderHoldings(); });
     $("#instrumentSearch").addEventListener("input", function (e) { state.instrumentSearch = e.target.value; renderWatchlist(); });
@@ -3351,17 +4045,22 @@ body[data-calm="true"] .skeleton{animation:none}
         if (target) { setTimeout(function () { target.scrollIntoView(); target.focus(); }, 0); }
       } else if (e.target.closest && e.target.closest("a")) { $("#commandDialog").close(); }
     });
-    $("#navMore").addEventListener("click", function () {
-      if (!$("#commandDialog").open) { $("#commandDialog").showModal(); }
+    function openCommandDialog() {
+      var dialog = $("#commandDialog");
+      if (!dialog.open) { dialog.showModal(); }
+      $("#navMore").setAttribute("aria-expanded", "true");
       $("#commandSearch").value = "";
       $("#commandSearch").dispatchEvent(new Event("input"));
       $("#commandSearch").focus();
+    }
+    $("#commandDialog").addEventListener("close", function () {
+      $("#navMore").setAttribute("aria-expanded", "false");
     });
+    $("#navMore").addEventListener("click", openCommandDialog);
     document.addEventListener("keydown", function (e) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault(); if (!$("#commandDialog").open) { $("#commandDialog").showModal(); }
-        $("#commandSearch").value = ""; $("#commandSearch").dispatchEvent(new Event("input"));
-        $("#commandSearch").focus();
+        e.preventDefault();
+        openCommandDialog();
       }
       if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) {
         e.preventDefault(); document.getElementById("holdingSearch").focus();
@@ -3379,10 +4078,14 @@ body[data-calm="true"] .skeleton{animation:none}
     $("#sellN").addEventListener("input", function (e) { var v = Math.floor(+e.target.value); state.sellN = v > 0 ? v : null; save(); renderSell(); });
     $("#todo").addEventListener("change", function (e) { var id = e.target.getAttribute("data-id"); if (id) { state.checks[id] = e.target.checked; save(); } });
     $("#printBtn").addEventListener("click", function () { try { window.print(); } catch (err) { /* blocked */ } });
+    $("#ledgerSearch").addEventListener("input", renderRecords);
+    $("#ledgerSide").addEventListener("change", renderRecords);
     $("#exportTrades").addEventListener("click", function () {
       function cell(value) { return '"' + String(value === undefined || value === null ? "" : value).replace(/"/g, '""') + '"'; }
-      var rows = [["trade_id", "date", "ticker", "side", "shares", "price_kes", "total_kes"]]
-        .concat(D.portfolio.trades.map(function (t) { return [t.id, t.date, t.ticker, t.side || "buy", t.qty, t.price, t.total]; }));
+      var rows = [["trade_id", "date", "ticker", "side", "shares", "price_kes", "gross_kes", "fee_kes", "fee_percent", "total_paid_or_received_kes"]]
+        .concat(model.fees.rows.map(function (t) {
+          return [t.id, t.date, t.ticker, t.side, t.qty, t.price, t.gross, t.fee, t.feePct, t.total];
+        }));
       var csv = rows.map(function (row) { return row.map(cell).join(","); }).join("\r\n");
       var url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
       var link = document.createElement("a");
@@ -3446,7 +4149,7 @@ body[data-calm="true"] .skeleton{animation:none}
       }
     });
     $("#mpesaPending").addEventListener("change", function (event) {
-      if (event.target.matches("[data-mpesa-action], #mpesaReconcileConsent")) { updateMpesaApplyButton(); }
+      if (event.target.matches("[data-mpesa-action], [data-mpesa-ticker], [data-mpesa-side], [data-mpesa-qty], [data-mpesa-price], #mpesaReconcileConsent")) { updateMpesaApplyButton(); }
     });
     $("#mpesaApplyBtn").addEventListener("click", async function () {
       var decisions = [];
@@ -3462,7 +4165,7 @@ body[data-calm="true"] .skeleton{animation:none}
         }
         decisions.push(decision);
       });
-      if (!decisions.length || !$("#mpesaReconcileConsent").checked) { return; }
+      if (!decisions.length || !$("#mpesaReconcileConsent").checked || $("#mpesaApplyBtn").disabled) { return; }
       if (!window.confirm("Apply these reviewed cash, trade and ignore mappings to your portfolio?")) { return; }
       var btn = $("#mpesaApplyBtn"); btn.disabled = true;
       try {
