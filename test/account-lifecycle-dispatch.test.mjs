@@ -25,7 +25,7 @@ function cbor(value) {
   throw new Error("Unsupported synthetic attestation value");
 }
 
-function syntheticRegistration(challenge, origin, rpId, existingCredentialId = "") {
+function syntheticRegistration(challenge, origin, rpId, existingCredentialId = "", flags = 0x45) {
   const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   const jwk = publicKey.export({ format: "jwk" });
   const credentialId = existingCredentialId ? Buffer.from(existingCredentialId, "base64url") : randomBytes(24);
@@ -33,7 +33,7 @@ function syntheticRegistration(challenge, origin, rpId, existingCredentialId = "
     [1, 2], [3, -7], [-1, 1], [-2, Buffer.from(jwk.x, "base64url")], [-3, Buffer.from(jwk.y, "base64url")]
   ]));
   const authData = Buffer.concat([
-    createHash("sha256").update(rpId).digest(), Buffer.from([0x45]), Buffer.from([0, 0, 0, 0]),
+    createHash("sha256").update(rpId).digest(), Buffer.from([flags]), Buffer.from([0, 0, 0, 0]),
     Buffer.alloc(16), Buffer.from([credentialId.length >> 8, credentialId.length & 255]), credentialId, coseKey
   ]);
   const clientDataJSON = Buffer.from(JSON.stringify({ type: "webauthn.create", challenge, origin, crossOrigin: false }));
@@ -194,6 +194,29 @@ test("Worker verifies signup once, revokes owned credentials and logs out only t
   });
   assert.equal(staleRegistration.status, 403, "a consumed enrollment grant keeps the account-specific error");
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM credentials WHERE user_id = (SELECT id FROM users WHERE email = ?)").get(signup.email).total, 0);
+
+  const unverifiedEnrollmentToken = "worker-unverified-registration-enrollment";
+  const unverifiedUserId = sqlite.prepare("SELECT id FROM users WHERE email = ?").get(signup.email).id;
+  sqlite.prepare("INSERT INTO email_tokens (token_hash, purpose, user_id, email, expires_at, created_at) VALUES (?, 'enroll', ?, ?, ?, ?)")
+    .run(hash(unverifiedEnrollmentToken), unverifiedUserId, signup.email, Date.now() + 60_000, Date.now());
+  const unverifiedOptionsResponse = await signupRequest("/auth/register/options", { enrollmentToken: unverifiedEnrollmentToken });
+  assert.equal(unverifiedOptionsResponse.status, 200);
+  const unverifiedOptions = await unverifiedOptionsResponse.json();
+  const unverifiedCredential = syntheticRegistration(unverifiedOptions.options.challenge, origin, "portfolio.example", "", 0x41);
+  const unverifiedRegistrationResponse = await signupRequest("/auth/register/verify", {
+    attemptId: unverifiedOptions.attemptId, response: unverifiedCredential
+  });
+  assert.equal(unverifiedRegistrationResponse.status, 400);
+  assert.deepEqual(await unverifiedRegistrationResponse.json(), { error: "Passkey registration could not be verified." });
+  assert.equal(unverifiedRegistrationResponse.headers.get("set-cookie"), null);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM credentials WHERE id = ? AND user_id = ?")
+    .get(unverifiedCredential.id, unverifiedUserId).total, 0);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM sessions WHERE user_id = ?").get(unverifiedUserId).total, 0);
+  const unverifiedRetry = await signupRequest("/auth/register/verify", {
+    attemptId: unverifiedOptions.attemptId, response: unverifiedCredential
+  });
+  assert.equal(unverifiedRetry.status, 400, "failed registration consumes its one-time challenge");
+  assert.deepEqual(await unverifiedRetry.json(), { error: "The passkey registration expired. Start again." });
 
   const missingResponseOptions = await request("/auth/login/options", { discoverable: true });
   assert.equal(missingResponseOptions.status, 200);
