@@ -3,16 +3,21 @@ copyright holder.
 
 TradingDashboard and project material owned by the copyright holder are
 proprietary. This includes, where owned by the copyright holder, the software
-and source code; the copyrightable expression in architecture documents,
-diagrams, designs, and implementations; product documentation; text, images,
-audio, video, interfaces, and other creative works; and any part, aspect,
-section, excerpt, transcript, adaptation, translation, or compilation of those
-works. No permission is granted by this repository to copy, reproduce, modify,
+and source code; the copyrightable expression in technical and product
+architecture documents, diagrams, models, schemas, interface contracts,
+design rationale, specifications, designs, and implementations; product
+documentation; text, images, audio, video, interfaces, and other creative
+works; and any part, aspect, section, excerpt, transcript, adaptation,
+translation, or compilation of those works. This includes original expression
+that describes, depicts, or implements an architecture, subject to the limits
+below. No permission is granted by this repository to copy, reproduce, modify,
 distribute, publish, sublicense, or make commercial use of that material. Any
 such permission must be stated in a separate written agreement signed and
-stamped by Moses Makaka. Any permission for commercial exploitation must
-expressly state the consideration, including whether all proceeds are payable
-to Moses Makaka. This notice does not itself create a right to receive proceeds.
+stamped by Moses Makaka. Unless that agreement expressly states a different
+allocation, all proceeds from commercial use authorized by such an agreement
+are payable to Moses Makaka, subject to mandatory applicable law. This notice
+does not itself authorize use or create a contract with a person who has not
+agreed to its terms.
 
 Copyright in a description or implementation does not by itself grant an
 exclusive right over an underlying idea, system, method, process, algorithm, or
