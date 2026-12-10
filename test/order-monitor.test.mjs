@@ -6,9 +6,12 @@ import {readFileSync} from "node:fs";
 import {route,latestDay,evaluate,monitorTick,observation} from "../scripts/order-monitor.mjs";
 function fixture(t) {
   const db=new DatabaseSync(":memory:"); t.after(()=>db.close());
-  db.exec(readFileSync(new URL("../migrations/0003_order_monitor.sql",import.meta.url),"utf8"));
-  db.exec(readFileSync(new URL("../migrations/0005_research_alerts.sql",import.meta.url),"utf8"));
-  db.exec("CREATE TABLE users (id TEXT PRIMARY KEY, status TEXT NOT NULL); INSERT INTO users VALUES ('one','active'),('two','active');");
+  for(const name of ["0001_initial","0002_multi_user","0003_order_monitor","0004_investor_documents","0005_research_alerts",
+    "0006_private_documents","0007_email_send_limits_expiry","0008_purge_monitor_delivery_on_status_change"]){
+    db.exec(readFileSync(new URL("../migrations/"+name+".sql",import.meta.url),"utf8"));
+  }
+  db.prepare("INSERT INTO users (id,display_name,status,created_at) VALUES (?,?,?,?)").run("one","One","active","2026-12-10");
+  db.prepare("INSERT INTO users (id,display_name,status,created_at) VALUES (?,?,?,?)").run("two","Two","active","2026-12-10");
   const env={DB:{prepare(sql){return {bind(...args){const q=db.prepare(sql);return {
     all:()=>({results:q.all(...args)}),first:()=>q.get(...args),run:()=>({meta:q.run(...args)})
   }}}},batch(statements){db.exec("BEGIN");try{const r=statements.map(s=>s.run());db.exec("COMMIT");return r;}catch(e){db.exec("ROLLBACK");throw e;}}}};
@@ -88,7 +91,8 @@ function workerDeviceEnv(token,t) {
   const orderId="owned-order";
   const sqlite=new DatabaseSync(":memory:");
   t.after(()=>sqlite.close());
-  for(const name of ["0001_initial","0002_multi_user","0003_order_monitor","0005_research_alerts"]){
+  for(const name of ["0001_initial","0002_multi_user","0003_order_monitor","0004_investor_documents","0005_research_alerts",
+    "0006_private_documents","0007_email_send_limits_expiry","0008_purge_monitor_delivery_on_status_change"]){
     sqlite.exec(readFileSync(new URL("../migrations/"+name+".sql",import.meta.url),"utf8"));
   }
   sqlite.prepare("INSERT INTO users (id,display_name,status,created_at) VALUES (?,?,?,?)").run(userId,"Current","active","2026-12-10");
@@ -469,9 +473,28 @@ test("broker reports replay safely, preserve history, settle reservations and st
   assert.deepEqual((await call("",null,"two")).orders,[]);
 });
 const day=(date,price)=>latestDay({snapshots:[{date,source:"test",quotes:{ABC:{price}}}]});
+test("account status transitions purge only that account's queued monitor deliveries",async t=>{
+  const {db}=fixture(t);
+  db.prepare("INSERT INTO monitor_devices VALUES (?,?,?,?,?)").run("device-one","one","session-one","credential-one","");
+  db.prepare("INSERT INTO monitor_devices VALUES (?,?,?,?,?)").run("device-two","two","session-two","credential-two","");
+  db.prepare("INSERT INTO monitor_delivery VALUES (?,?,?,?)").run("device-one","rule/one","{\"account\":\"one\"}",Date.now()+60_000);
+  db.prepare("INSERT INTO monitor_delivery VALUES (?,?,?,?)").run("device-two","rule/two","{\"account\":\"two\"}",Date.now()+60_000);
+
+  db.prepare("UPDATE users SET status='disabled' WHERE id='one'").run();
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM monitor_delivery WHERE token='device-one'").get().count,0,
+    "deactivation must purge queued private alerts");
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM monitor_delivery WHERE token='device-two'").get().count,1,
+    "deactivation must preserve other tenants' queued alerts");
+
+  db.prepare("INSERT INTO monitor_delivery VALUES (?,?,?,?)").run("device-one","stale-before-reactivation","{\"account\":\"one\"}",Date.now()+60_000);
+  db.prepare("UPDATE users SET status='active' WHERE id='one'").run();
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM monitor_delivery WHERE token='device-one'").get().count,0,
+    "reactivation must purge any legacy delivery queued while the account was inactive");
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM monitor_delivery WHERE token='device-two'").get().count,1);
+});
 test("scheduled and direct monitor evaluation skip disabled accounts and resume on reactivation",async t=>{
   const {env,db}=fixture(t);
-  db.prepare("INSERT INTO users (id,status) VALUES (?,?)").run("inactive","disabled");
+  db.prepare("INSERT INTO users (id,display_name,status,created_at) VALUES (?,?,?,?)").run("inactive","Inactive","disabled","2026-12-10");
   const rule=db.prepare("INSERT INTO monitor_rules (user_id,id,kind,ticker,threshold,seen,value,peak,triggered) VALUES (?,?,?,?,?,?,?,?,?)");
   for(const user of ["one","inactive"]) rule.run(user,"crossing","above","ABC",10,"2025-01-01T00:00:00.000Z",9,9,0);
 
