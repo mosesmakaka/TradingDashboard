@@ -225,7 +225,15 @@ test("Worker verifies signup once, revokes owned credentials and logs out only t
   assert.equal(recoveryData.recovery, true);
   assert.equal(typeof recoveryData.enrollmentToken, "string");
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE user_id = (SELECT id FROM users WHERE email = ?) AND purpose = 'recover-enroll'").get(signup.email).total, 1);
-  assert.equal((await verifyRecovery()).status, 400);
+  const replayRecovery = await verifyRecovery();
+  assert.equal(replayRecovery.status, 400);
+  assert.deepEqual(await replayRecovery.json(), { error: "The recovery link is invalid or expired." });
+  const expiredRecoveryToken = "expired-worker-recovery-token";
+  sqlite.prepare("INSERT INTO email_tokens (token_hash, purpose, user_id, email, expires_at, created_at) VALUES (?, 'recover', (SELECT id FROM users WHERE email = ?), ?, ?, ?)")
+    .run(hash(expiredRecoveryToken), signup.email, signup.email, Date.now() - 1, Date.now());
+  const expiredRecovery = await signupRequest("/auth/recovery/verify", { token: expiredRecoveryToken });
+  assert.equal(expiredRecovery.status, 400);
+  assert.deepEqual(await expiredRecovery.json(), { error: "The recovery link is invalid or expired." });
 
   const revoke = id => request("/auth/credentials/revoke", { id });
   failBatchStatement = 2;

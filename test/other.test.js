@@ -519,11 +519,25 @@ test("server: invitations, email claims, recovery and tenant isolation", async (
     assert.equal((await request(port, "POST", "/auth/recovery/request",
       JSON.stringify({ email: "one@example.test" }), originHeaders)).status, 200);
     const recoveryToken = decodeURIComponent(sent.at(-1).text.match(/#recover=([^\s]+)/)[1]);
-    const recovery = JSON.parse((await request(port, "POST", "/auth/recovery/verify",
-      JSON.stringify({ token: recoveryToken }), originHeaders)).body);
+    const exchangeRecovery = () => request(port, "POST", "/auth/recovery/verify", JSON.stringify({ token: recoveryToken }), originHeaders);
+    const recoveryRace = await Promise.all([exchangeRecovery(), exchangeRecovery()]);
+    assert.deepEqual(recoveryRace.map(response => response.status).sort((a, b) => a - b), [200, 400]);
+    const recovery = JSON.parse(recoveryRace.find(response => response.status === 200).body);
     assert.equal(recovery.recovery, true);
-    assert.equal((await request(port, "POST", "/auth/recovery/verify",
-      JSON.stringify({ token: recoveryToken }), originHeaders)).status, 400);
+    assert.equal(typeof recovery.enrollmentToken, "string");
+    const replayRecovery = await exchangeRecovery();
+    assert.equal(replayRecovery.status, 400);
+    assert.deepEqual(JSON.parse(replayRecovery.body), { error: "The recovery link is invalid or expired." });
+    const expiredRecoveryToken = "expired-recovery-route-token";
+    const expiredRecoveryState = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    expiredRecoveryState.emailTokens.push({
+      hash: crypto.createHash("sha256").update(expiredRecoveryToken).digest("hex"),
+      purpose: "recover", userId: firstUser, email: "one@example.test", expiresAt: Date.now() - 1, createdAt: Date.now()
+    });
+    fs.writeFileSync(path.join(tmp, "auth.json"), JSON.stringify(expiredRecoveryState));
+    const expiredRecovery = await request(port, "POST", "/auth/recovery/verify", JSON.stringify({ token: expiredRecoveryToken }), originHeaders);
+    assert.equal(expiredRecovery.status, 400);
+    assert.deepEqual(JSON.parse(expiredRecovery.body), { error: "The recovery link is invalid or expired." });
     const recoveryOptions = JSON.parse((await request(port, "POST", "/auth/register/options",
       JSON.stringify({ recoveryToken: recovery.enrollmentToken }), originHeaders)).body);
     const replacement = await request(port, "POST", "/auth/register/verify", JSON.stringify({

@@ -325,6 +325,23 @@ test("paired Node and Worker M-Pesa dispatches preserve response and mutation co
   });
   assert.equal(generationlessClassification[0].status, 409, "clients that omit generation IDs fail closed after upgrade");
   assert.deepEqual(generationlessClassification[1], generationlessClassification[0]);
+  const ledgerBeforeMalformedGeneration = await nodeGet("/api/v1/ledger/entries");
+  const workerLedgerBeforeMalformedGeneration = await workerGet("/api/v1/ledger/entries");
+  for (const [label, invalidGeneration] of [["numeric", 7], ["overlong", "x".repeat(81)]]) {
+    const malformed = await callBoth("/api/v1/ledger/entries", {
+      id: "f15-malformed-" + label, type: "classification", date: "2026-10-15", receiptId: "reuse-id",
+      receiptGenerationId: invalidGeneration, category: "deposit"
+    });
+    assert.equal(malformed[0].status, 400);
+    assert.deepEqual(malformed[1], malformed[0]);
+    assert.deepEqual(malformed[0].body, { error: "Invalid receipt generation." });
+  }
+  const ledgerAfterMalformedGeneration = await nodeGet("/api/v1/ledger/entries");
+  const workerLedgerAfterMalformedGeneration = await workerGet("/api/v1/ledger/entries");
+  assert.deepEqual(ledgerAfterMalformedGeneration, ledgerBeforeMalformedGeneration,
+    "invalid generation payloads must not mutate the Node journal");
+  assert.deepEqual(workerLedgerAfterMalformedGeneration, workerLedgerBeforeMalformedGeneration,
+    "invalid generation payloads must not mutate the Worker journal");
   const [nodeStaleReport, workerStaleReport] = await Promise.all([
     nodeGet("/api/v1/ledger/performance?from=2026-10-10&to=2026-10-20"),
     workerGet("/api/v1/ledger/performance?from=2026-10-10&to=2026-10-20")
