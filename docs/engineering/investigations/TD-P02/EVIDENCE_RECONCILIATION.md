@@ -1,5 +1,11 @@
 # Evidence Reconciliation
 
+## Isolated private-document lifecycle verification on 2026-12-10
+
+In `/Users/moses/.codex/worktrees/td-p02-verified/TradingDashboard`, the focused `node --test test/private-document-parity-dispatch.test.mjs test/document-storage.test.mjs` run passed 7/7 with local loopback permission. The first Worker-dispatch attempt showed that KV stored the ciphertext but the D1 metadata table remained empty. Inspection confirmed that the shared handler constructed D1 statements for insert/delete but did not call `.run()`. The handler now awaits `.run()` and fails explicitly when the database adapter lacks a write method. Paired synthetic Node/Worker requests then passed for upload, tenant-scoped listing/retrieval, a foreign user's denied delete while preserving the owner's metadata and encrypted bytes, owner deletion, and anonymous rejection. The Node dispatcher also now awaits its asynchronous storage-adapter factory.
+
+The complete loopback-enabled repository suite passed **240/240**, with zero failures, skips or cancellations. A preceding no-loopback attempt failed in ten HTTP tests before their assertions with `listen EPERM`; the authorized loopback rerun passed. Independent Codex reviewer `/root/private_doc_review` confirmed the `.run()` contract, async factory fix and paired test scope; it emphasized that storage and metadata remain non-atomic and deployed D1/object storage are not verified. These tests use synthetic ciphertext, a local Node server and in-memory SQLite/D1/KV adapters. No simulator was run. Native upload views remain disconnected and uploads remain disabled; no deployed persistence claim follows from this result.
+
 ## Purpose
 
 P02 found recorded checks that differ from checks available in the investigation shell. This note preserves both results with their environment and evidence class; neither result silently replaces the other.

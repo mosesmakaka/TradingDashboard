@@ -947,7 +947,7 @@ function createServer(options) {
             body: req.method === "POST" ? await readJson(req, MAX_PRIVATE_DOCUMENT_BYTES) : null,
             session: current,
             db: privateDocumentDb,
-            storage: privateDocumentStorage
+            storage: await privateDocumentStorage
           });
           return sendJson(res, result.status, result.body);
         }

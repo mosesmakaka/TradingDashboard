@@ -228,10 +228,11 @@
       "operational": "The checked-in upload view cannot currently be reached through the Xcode target; its missing types would require resolution before integration.",
       "user": "No active user impact while uploads remain disabled; capability claims should remain prototype/disabled."
     },
-    "verification_status": "static project-membership and symbol-search observation",
+    "verification_status": "static project-membership and symbol-search observation; paired synthetic Node/Worker dispatch regression confirms the Node storage Promise is awaited and D1 write statements execute through .run(); deployed services remain unverified",
     "recommended_mission": "P03 architecture review; later private-document integration mission only if the founder reopens the feature",
     "limitations": [
       "No Xcode build completed; project-membership evidence is static.",
+      "Node/Worker lifecycle checks use local synthetic storage and in-memory SQLite/D1; they do not establish deployed persistence. Object storage and metadata mutations are not atomic.",
       "Private uploads are intentionally disabled by current user choice."
     ]
   },

@@ -186,6 +186,11 @@ function createPrivateDocumentHandlers({ db, storage }) {
     const result = await db(sql, ...values).first();
     return result || null;
   }
+  async function runWrite(sql, ...values) {
+    const statement = db(sql, ...values);
+    if (typeof statement?.run !== "function") { throw new Error("Private document database adapter does not support writes."); }
+    return statement.run();
+  }
   return {
     async store({ userId, body }) {
       const consent = body?.consent;
@@ -199,7 +204,7 @@ function createPrivateDocumentHandlers({ db, storage }) {
       const encryptionKeyId = String(body?.encryptionKeyId || "local-key");
       const metadata = { documentId: storageId, userId, sourceType, uploadedAt: new Date().toISOString(), status: "uploaded", encryptionKeyId };
       await storage.store(userId, storageId, encryptedBytes, metadata);
-      await db("INSERT INTO documents (id, user_id, source_type, title, status, encryption_key_id, uploaded_at, source_url, size_bytes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      await runWrite("INSERT INTO documents (id, user_id, source_type, title, status, encryption_key_id, uploaded_at, source_url, size_bytes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         storageId, userId, sourceType, String(body?.title || ""), "uploaded", encryptionKeyId, new Date().toISOString(), String(body?.sourceUrl || ""), encryptedBytes.length);
       return { status: 201, body: { documentId: storageId, encryptionKeyId, status: "uploaded" } };
     },
@@ -220,8 +225,8 @@ function createPrivateDocumentHandlers({ db, storage }) {
       const row = await oneRow("SELECT id FROM documents WHERE user_id = ? AND id = ?", userId, documentId);
       if (!row) { throw notFound(); }
       await storage.remove(userId, documentId);
-      await db("DELETE FROM documents WHERE user_id = ? AND id = ?", userId, documentId);
-      await db("DELETE FROM private_document_facts WHERE user_id = ? AND document_id = ?", userId, documentId);
+      await runWrite("DELETE FROM documents WHERE user_id = ? AND id = ?", userId, documentId);
+      await runWrite("DELETE FROM private_document_facts WHERE user_id = ? AND document_id = ?", userId, documentId);
       return { status: 200, body: { ok: true } };
     }
   };

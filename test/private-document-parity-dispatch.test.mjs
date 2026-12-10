@@ -1,0 +1,209 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import serverModule from "../server.js";
+import worker from "../worker.mjs";
+
+const { createServer } = serverModule;
+const publicOrigin = "https://portfolio.example";
+const documentId = "private-cross-tenant-fixture";
+const encryptedBytes = Buffer.from("synthetic-encrypted-statement-bytes").toString("base64");
+const upload = {
+  documentId,
+  sourceType: "broker_statement",
+  encryptedBytes,
+  consent: true,
+  title: "Synthetic encrypted fixture"
+};
+
+function listen(server) {
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const port = server.address().port;
+      server.setAllowedHosts(["127.0.0.1:" + port]);
+      resolve(port);
+    });
+  });
+}
+
+function createWorkerEnvironment(t) {
+  const sqlite = new DatabaseSync(":memory:");
+  const statements = [];
+  t.after(() => sqlite.close());
+  for (const migration of ["0001_initial", "0002_multi_user", "0003_order_monitor", "0004_investor_documents", "0005_research_alerts", "0006_private_documents"]) {
+    sqlite.exec(readFileSync(new URL("../migrations/" + migration + ".sql", import.meta.url), "utf8"));
+  }
+  sqlite.exec("INSERT INTO users (id, display_name, status, created_at) VALUES ('private-user-b', 'Private fixture B', 'active', '2026-12-10')");
+  const insertCredential = sqlite.prepare("INSERT INTO credentials VALUES (?, 'fixture', 0, '[]', 'Private fixture', '2026-12-10', 'singleDevice', 0, ?)");
+  insertCredential.run("private-key-a", "legacy-owner");
+  insertCredential.run("private-key-b", "private-user-b");
+  const insertSession = sqlite.prepare("INSERT INTO sessions VALUES (?, ?, ?, ?)");
+  const hash = value => createHash("sha256").update(value).digest("hex");
+  insertSession.run(hash("private-session-a"), "private-key-a", Date.now() + 60_000, "legacy-owner");
+  insertSession.run(hash("private-session-b"), "private-key-b", Date.now() + 60_000, "private-user-b");
+
+  const DB = {
+    prepare(query) {
+      return { bind(...values) {
+        const statement = sqlite.prepare(query);
+        return {
+          first: () => statement.get(...values) ?? null,
+          all: () => ({ results: statement.all(...values) }),
+          run: () => {
+            statements.push({ query, values });
+            const result = statement.run(...values);
+            return { meta: { changes: result.changes } };
+          }
+        };
+      } };
+    }
+  };
+  const kv = new Map();
+  const DOCUMENTS_KV = {
+    async put(key, value) { kv.set(key, value); },
+    async get(key) { return kv.get(key) ?? null; },
+    async delete(key) { kv.delete(key); }
+  };
+  return { DB, DOCUMENTS_KV, kv, sqlite, statements };
+}
+
+async function responseResult(response) {
+  return { status: response.status, body: await response.json() };
+}
+
+test("paired Node and Worker private-document deletion preserves tenant ownership", async t => {
+  const directory = mkdtempSync(join(tmpdir(), "private-document-parity-"));
+  const sentEmails = [];
+  let credentialSequence = 0;
+  const server = createServer({
+    env: { AUTH_SETUP_TOKEN: "private-document-parity-setup-token-123456" },
+    dataDir: directory,
+    emailSender: async message => { sentEmails.push(message); },
+    webauthn: {
+      generateRegistrationOptions: async () => ({ challenge: "private-document-parity-" + (++credentialSequence) }),
+      verifyRegistrationResponse: async ({ response }) => ({
+        verified: true,
+        registrationInfo: {
+          credential: { id: response.id, publicKey: Buffer.from("synthetic-key"), counter: 0, transports: [] },
+          userVerified: true, credentialDeviceType: "singleDevice", credentialBackedUp: false
+        }
+      })
+    }
+  });
+  const port = await listen(server);
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve));
+    rmSync(directory, { recursive: true, force: true });
+  });
+  const nodeOrigin = `http://127.0.0.1:${port}`;
+  const nodeFetch = (path, method, body, cookie) => fetch(nodeOrigin + path, {
+      method,
+      headers: {
+        origin: nodeOrigin,
+        ...(cookie ? { cookie } : {}),
+        ...(body !== undefined ? { "content-type": "application/json" } : {})
+      },
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {})
+    });
+  const nodeCall = async (path, method, body, cookie) => {
+    const response = await nodeFetch(path, method, body, cookie);
+    return responseResult(response);
+  };
+
+  const setupOptionsResponse = await nodeFetch("/auth/register/options", "POST", {
+    setupToken: "private-document-parity-setup-token-123456"
+  });
+  assert.equal(setupOptionsResponse.status, 200);
+  const setupOptions = await setupOptionsResponse.json();
+  const nodeOwnerRegistration = await nodeFetch("/auth/register/verify", "POST", {
+    attemptId: setupOptions.attemptId, response: { id: "private-key-a" }
+  });
+  assert.equal(nodeOwnerRegistration.status, 200);
+  const ownerCookie = nodeOwnerRegistration.headers.get("set-cookie").split(";")[0];
+
+  const signupResponse = await fetch(nodeOrigin + "/auth/signup", {
+    method: "POST",
+    headers: { origin: nodeOrigin, "content-type": "application/json" },
+    body: JSON.stringify({ email: "private-user-b@example.test", displayName: "Private User B" })
+  });
+  assert.equal(signupResponse.status, 200);
+  const verificationToken = decodeURIComponent(sentEmails.at(-1).text.match(/#verify=([^\s]+)/)[1]);
+  const verified = await fetch(nodeOrigin + "/auth/signup/verify", {
+    method: "POST", headers: { origin: nodeOrigin, "content-type": "application/json" },
+    body: JSON.stringify({ token: verificationToken })
+  }).then(response => response.json());
+  const enrollment = await fetch(nodeOrigin + "/auth/register/options", {
+    method: "POST", headers: { origin: nodeOrigin, "content-type": "application/json" },
+    body: JSON.stringify({ enrollmentToken: verified.enrollmentToken })
+  }).then(response => response.json());
+  const nodeUserBResponse = await fetch(nodeOrigin + "/auth/register/verify", {
+    method: "POST", headers: { origin: nodeOrigin, "content-type": "application/json" },
+    body: JSON.stringify({ attemptId: enrollment.attemptId, response: { id: "private-key-b" } })
+  });
+  assert.equal(nodeUserBResponse.status, 200);
+  const nodeUserBCookie = nodeUserBResponse.headers.get("set-cookie").split(";")[0];
+
+  const nodeOwnerUploadResponse = await nodeCall("/api/v1/private/documents", "POST", upload, ownerCookie);
+  const workerFixture = createWorkerEnvironment(t);
+  const env = workerFixture;
+  const workerCall = async (path, method, body, token) => {
+    const response = await worker.fetch(new Request(publicOrigin + path, {
+      method,
+      headers: {
+        ...(token ? { cookie: "__Host-admin_session=" + token } : {}),
+        ...(method === "POST" ? { origin: publicOrigin, "content-type": "application/json" } : {})
+      },
+      ...(method === "POST" ? { body: JSON.stringify(body) } : {})
+    }), env);
+    return responseResult(response);
+  };
+  const workerOwnerUpload = await workerCall("/api/v1/private/documents", "POST", upload, "private-session-a");
+  assert.equal(nodeOwnerUploadResponse.status, 201);
+  assert.deepEqual(workerOwnerUpload, nodeOwnerUploadResponse);
+  assert.equal(workerFixture.sqlite.prepare("SELECT COUNT(*) AS total FROM documents").get().total, 1,
+    JSON.stringify({ upload: workerOwnerUpload, kvSize: workerFixture.kv.size, rows: workerFixture.sqlite.prepare("SELECT * FROM documents").all(), statements: workerFixture.statements }));
+  const workerList = await workerCall("/api/v1/private/documents", "GET", undefined, "private-session-a");
+  assert.equal(workerList.status, 200);
+  assert.equal(workerList.body.count, 1, JSON.stringify(workerList));
+
+  const detailPath = "/api/v1/private/documents/" + documentId;
+  const nodeDenied = await nodeCall(detailPath, "DELETE", undefined, nodeUserBCookie);
+  const workerDenied = await workerCall(detailPath, "DELETE", undefined, "private-session-b");
+  assert.equal(nodeDenied.status, 404);
+  assert.deepEqual(workerDenied, nodeDenied);
+
+  const [nodeStillOwned, workerStillOwned] = await Promise.all([
+    nodeCall(detailPath, "GET", undefined, ownerCookie),
+    workerCall(detailPath, "GET", undefined, "private-session-a")
+  ]);
+  assert.equal(nodeStillOwned.status, 200);
+  assert.equal(workerStillOwned.status, 200, JSON.stringify(workerStillOwned));
+  assert.equal(workerStillOwned.body.document.documentId, documentId);
+  assert.equal(workerStillOwned.body.document.sourceType, nodeStillOwned.body.document.sourceType);
+  assert.equal(workerStillOwned.body.document.status, nodeStillOwned.body.document.status);
+  assert.equal(nodeStillOwned.body.encryptedBytes, encryptedBytes);
+  assert.equal(workerStillOwned.body.encryptedBytes, encryptedBytes);
+  assert.equal(workerFixture.kv.size, 1, "a foreign delete must preserve the owner's encrypted KV object");
+
+  const [nodeDeleted, workerDeleted] = await Promise.all([
+    nodeCall(detailPath, "DELETE", undefined, ownerCookie),
+    workerCall(detailPath, "DELETE", undefined, "private-session-a")
+  ]);
+  assert.deepEqual(nodeDeleted, { status: 200, body: { ok: true } });
+  assert.deepEqual(workerDeleted, nodeDeleted);
+  assert.deepEqual(await nodeCall(detailPath, "GET", undefined, ownerCookie), { status: 404, body: { error: "The private document was not found." } });
+  assert.deepEqual(await workerCall(detailPath, "GET", undefined, "private-session-a"), { status: 404, body: { error: "The private document was not found." } });
+  assert.equal(workerFixture.kv.size, 0, "owner deletion removes the encrypted KV object");
+
+  const [nodeAnonymous, workerAnonymous] = await Promise.all([
+    nodeCall(detailPath, "DELETE", undefined, null),
+    workerCall(detailPath, "DELETE", undefined, null)
+  ]);
+  assert.equal(nodeAnonymous.status, 401);
+  assert.deepEqual(workerAnonymous, nodeAnonymous);
+});
