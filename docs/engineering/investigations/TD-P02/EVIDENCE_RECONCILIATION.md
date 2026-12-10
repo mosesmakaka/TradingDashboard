@@ -75,4 +75,4 @@ At commit `4b0c318`, the full Node/Worker suite passed **238/238** with local lo
 
 ## Financial journal parity follow-up on 2026-12-10
 
-The isolated worktree added `ledger-parity-dispatch.test.mjs` and reran the full Node 24 suite with loopback enabled: **239/239 passed**, including the new Node HTTP/Worker `fetch` create, retry, conflict/no-mutation and untrusted-origin cases. The focused case passed 1/1. This closes only those named response/storage cases; it does not cover injected persistent-write failure or production D1.
+The isolated worktree added `ledger-parity-dispatch.test.mjs` and reran the full Node 24 suite with loopback enabled: **239/239 passed**, including the Node HTTP/Worker `fetch` journal create, retry, conflict/no-mutation and untrusted-origin cases plus full performance-report comparisons for valid, missing-data and invalid-date states. The focused case passed 1/1. Independent review recalculated the synthetic Modified Dietz outputs and found the expected equity points, gain, weighted capital and return consistent. This closes only those named response/storage cases; it does not cover injected persistent-write failure or production D1.

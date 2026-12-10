@@ -13,7 +13,22 @@ const { createServer } = serverModule;
 const appOrigin = "https://portfolio.example";
 const sessionToken = "ledger-parity-worker-session";
 const initialPortfolio = { account: { name: "Ledger parity", currency: "KES", cash: 0 }, trades: [] };
-const initialPrices = { stocks: {}, snapshots: [] };
+const quote = (date, absa, kcb) => ({
+  date,
+  source: "Synthetic ledger parity fixture",
+  quotes: {
+    ABSA: { price: absa, asOf: date },
+    KCB: { price: kcb, asOf: date }
+  }
+});
+const initialPrices = {
+  stocks: {},
+  snapshots: [
+    quote("2026-10-01", 10, 20),
+    quote("2026-10-06", 11, 21),
+    quote("2026-10-11", 12, 19)
+  ]
+};
 const migrationDir = join(dirname(fileURLToPath(import.meta.url)), "..", "migrations");
 const opening = {
   id: "opening-ledger-parity", type: "opening", date: "2026-10-01",
@@ -44,17 +59,20 @@ function createWorkerDB(t) {
     .run(hash(sessionToken), "ledger-parity-credential", Date.now() + 60_000);
   return {
     prepare(query) {
-      return { bind(...values) {
-        const statement = sql.prepare(query);
-        return {
-          first: () => statement.get(...values) ?? null,
-          all: () => ({ results: statement.all(...values) }),
-          run: () => {
-            const result = statement.run(...values);
-            return { meta: { changes: result.changes } };
-          }
-        };
-      } };
+      return {
+        all: () => ({ results: sql.prepare(query).all() }),
+        bind(...values) {
+          const statement = sql.prepare(query);
+          return {
+            first: () => statement.get(...values) ?? null,
+            all: () => ({ results: statement.all(...values) }),
+            run: () => {
+              const result = statement.run(...values);
+              return { meta: { changes: result.changes } };
+            }
+          };
+        }
+      };
     }
   };
 }
@@ -138,10 +156,17 @@ test("paired Node and Worker ledger writes preserve response and persistence con
   };
 
   const path = "/api/v1/ledger/entries";
+  const performancePath = "/api/v1/ledger/performance?from=2026-10-01&to=2026-10-11";
   const [nodeEmpty, workerEmpty] = await Promise.all([nodeCall(path), workerCall(path)]);
   assert.equal(nodeEmpty.status, 200);
   assert.deepEqual(workerEmpty, nodeEmpty);
   assert.deepEqual(nodeEmpty.body.entries, []);
+  const [nodeNoOpening, workerNoOpening] = await Promise.all([
+    nodeCall(performancePath), workerCall(performancePath)
+  ]);
+  assert.equal(nodeNoOpening.status, 200);
+  assert.deepEqual(workerNoOpening, nodeNoOpening);
+  assert.equal(nodeNoOpening.body.status, "opening_statement_required");
 
   const [nodeCreate, workerCreate] = await Promise.all([
     nodeCall(path, "POST", opening), workerCall(path, "POST", opening)
@@ -175,4 +200,46 @@ test("paired Node and Worker ledger writes preserve response and persistence con
   assert.deepEqual(workerDenied, nodeDenied);
   assert.deepEqual((await nodeCall(path)).body.entries, [opening]);
   assert.deepEqual((await workerCall(path)).body.entries, [opening]);
+
+  const deposit = { id: "mid-period-deposit", type: "deposit", date: "2026-10-06", amountMinor: 5000 };
+  const [nodeDeposit, workerDeposit] = await Promise.all([
+    nodeCall(path, "POST", deposit), workerCall(path, "POST", deposit)
+  ]);
+  assert.equal(nodeDeposit.status, 201);
+  assert.deepEqual(workerDeposit, nodeDeposit);
+  const [nodeReport, workerReport] = await Promise.all([
+    nodeCall(performancePath), workerCall(performancePath)
+  ]);
+  assert.equal(nodeReport.status, 200);
+  assert.deepEqual(workerReport, nodeReport);
+  assert.equal(nodeReport.body.status, "ok");
+  assert.equal(nodeReport.body.gainMinor, 1900);
+  assert.equal(nodeReport.body.netExternalFlowMinor, 5000);
+  assert.equal(nodeReport.body.returnPct, 100 * 1900 / 149500);
+  assert.deepEqual(nodeReport.body.points.map(point => [point.date, point.cashMinor, point.equityMinor]), [
+    ["2026-10-01", 125000, 147000],
+    ["2026-10-06", 130000, 153700],
+    ["2026-10-11", 130000, 153900]
+  ]);
+
+  const [nodeMissingMark, workerMissingMark] = await Promise.all([
+    nodeCall("/api/v1/ledger/performance?from=2026-10-02&to=2026-10-11"),
+    workerCall("/api/v1/ledger/performance?from=2026-10-02&to=2026-10-11")
+  ]);
+  assert.equal(nodeMissingMark.status, 200);
+  assert.deepEqual(workerMissingMark, nodeMissingMark);
+  assert.equal(nodeMissingMark.body.status, "missing_endpoint_quotes");
+  assert.equal(nodeMissingMark.body.gainMinor, null);
+  assert.equal(nodeMissingMark.body.returnPct, null);
+
+  for (const invalidPath of [
+    "/api/v1/ledger/performance?from=2026-02-30&to=2026-10-11",
+    "/api/v1/ledger/performance?from=2026-10-11&to=2026-10-01"
+  ]) {
+    const [nodeInvalid, workerInvalid] = await Promise.all([
+      nodeCall(invalidPath), workerCall(invalidPath)
+    ]);
+    assert.equal(nodeInvalid.status, 400);
+    assert.deepEqual(workerInvalid, nodeInvalid);
+  }
 });
