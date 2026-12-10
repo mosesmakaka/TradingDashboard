@@ -48,6 +48,17 @@ function deterministicTeamBrief(edition, evidence, checkedAt) {
   };
 }
 
+function unsupportedFinancialClaim(point) {
+  const text = point.text.replace(/\b(?:not|never)\s+(?:a\s+)?(?:strong\s+)?(?:buy|sell)(?:\s+now)?\b/gi, "");
+  if (/\b(?:buy now|sell now|strong buy|strong sell|price (?:targets?|forecasts?|predictions?)|target price|(?:i|we|you|one)\s+(?:would|should|could|might|may|recommend)\s+(?:to\s+)?(?:buy|sell|purchase|buying|selling|purchasing)|recommend(?:ed|s)?\s+(?:to\s+)?(?:buy|sell|purchase|buying|selling|purchasing)|consider\s+(?:buying|selling|purchasing)|will\s+(?:reach|hit|trade at|rise to|fall to|climb to|drop to)|(?:could|may|might|likely|expected|projected)\s+(?:to\s+)?(?:rise|fall|gain|decline|reach|hit|trade at|climb|drop)|predict(?:ed|ion)?\s+(?:a\s+)?price|forecast(?:ed|s)?\s+(?:a\s+)?price)\b/i.test(text)) return true;
+  const amounts = [...point.text.matchAll(/\b(?:KES|KSh)\s*([\d,]+(?:\.\d+)?)\b/gi)].map(match => Number(match[1].replace(/,/g, "")));
+  if (!amounts.length) return false;
+  const citedText = point.citations.map(item => [item.title, item.excerpt].filter(Boolean).join(" ")).join(" ");
+  const citedAmounts = new Set([...citedText.matchAll(/\b(?:KES|KSh)\s*([\d,]+(?:\.\d+)?)\b/gi)]
+    .map(match => Number(match[1].replace(/,/g, ""))).filter(Number.isFinite));
+  return amounts.some(amount => !Number.isFinite(amount) || !citedAmounts.has(amount));
+}
+
 async function runSpecialist(env, model, evidence, contextSummary) {
   const response = await env.AI.run(model.id, {
     messages: [
@@ -156,7 +167,7 @@ export async function answerWithTeam(env, edition, answer, question, suppliedTic
     const text = extractText(primaryResult.value);
     if (typeof text !== "string" || text.length > 4000) return answer;
     const points = validateBrief(JSON.parse(text.trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/gi, "")), evidence);
-    if (!points) return answer;
+    if (!points || points.some(unsupportedFinancialClaim)) return answer;
 
     let counterpoint = null;
     if (riskResult.status === "fulfilled" && riskResult.value) {
@@ -164,7 +175,7 @@ export async function answerWithTeam(env, edition, answer, question, suppliedTic
       if (typeof riskText === "string" && riskText.length <= 2000) {
         try {
           const riskPoints = validateBrief(JSON.parse(riskText.trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/gi, "")), evidence);
-          counterpoint = riskPoints?.[0]?.text ?? null;
+          if (riskPoints?.length && !riskPoints.some(unsupportedFinancialClaim)) counterpoint = riskPoints[0].text;
         } catch { /* ignore malformed counterpoint */ }
       }
     }

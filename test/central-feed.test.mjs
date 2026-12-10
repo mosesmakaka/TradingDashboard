@@ -182,7 +182,7 @@ test("answer route loads bounded archived evidence only for temporal questions",
   assert.deepEqual(queries, ["SELECT value FROM app_meta WHERE key = ?"], "non-temporal questions must not read the archive");
 });
 
-test("research answer falls back to deterministic cited evidence when model output fails validation",async()=>{
+test("research answer falls back when model fails, cites unknown IDs, or invents a target",async()=>{
   const {default:worker}=await import("../central-intelligence/worker.mjs");
   const edition={
     checkedAt:"2026-11-26T10:00:00Z",market:{status:"provider-unconfigured"},companies:[],news:{feeds:[],articles:[
@@ -195,7 +195,9 @@ test("research answer falls back to deterministic cited evidence when model outp
   let modelCalls=0;
   for(const respond of [
     async()=>{throw new Error("synthetic provider token and stack details must stay private");},
-    async()=>({response:JSON.stringify({points:[{text:"A fabricated price forecast.",sourceIds:[999]}]})})
+    async()=>({response:JSON.stringify({points:[{text:"A fabricated price forecast.",sourceIds:[999]}]})}),
+    async()=>({response:JSON.stringify({points:[{text:"KCB will reach KES 999; buy now.",sourceIds:[1]}]})}),
+    async()=>({response:JSON.stringify({points:[{text:"KCB earnings were KES 999.",sourceIds:[1]}]})})
   ]){
     const env={CENTRAL_AI_ENABLED:"1",AI:{async run(){modelCalls++;return respond();}},DB:{prepare(query){return {bind:()=>({
       first:async()=>query.includes("INSERT")?{key:"daily-budget"}:{value:JSON.stringify(edition)}
@@ -206,10 +208,71 @@ test("research answer falls back to deterministic cited evidence when model outp
     assert.equal(response.status,200);
     assert.equal(response.headers.get("cache-control"),"no-store");
     const result=await response.json();
-    assert.deepEqual(result,expected,"model failure or unverifiable source IDs must return the deterministic evidence answer");
+    assert.deepEqual(result,expected,"model failure, invalid source IDs, recommendation/target language or an unsupported KES amount must return the deterministic evidence answer");
     assert.equal(result.status,"sourced");
     assert.ok(result.citations.every(citation=>citation.url==="https://example.org/earnings"));
-    assert.doesNotMatch(JSON.stringify(result),/fabricated|provider token|stack details|999/);
+    assert.doesNotMatch(JSON.stringify(result),/fabricated|provider token|stack details|999|buy now/);
   }
-  assert.equal(modelCalls,2,"only the synthetic model adapter should be called");
+  assert.equal(modelCalls,4,"only the synthetic model adapter should be called");
+});
+
+test("answer route omits a validly cited counterpoint with an unsupported financial claim", async () => {
+  const { default: worker } = await import("../central-intelligence/worker.mjs");
+  const edition = {
+    checkedAt: "2026-11-26T10:00:00Z", market: { status: "provider-unconfigured" }, companies: [],
+    news: { feeds: [], articles: [
+      { title: "KCB Group announces earnings", tickers: ["KCB"], publisher: "Desk", url: "https://example.org/earnings-one", excerpt: "The issuer published quarterly results." },
+      { title: "KCB Group quarterly results", tickers: ["KCB"], publisher: "Wire", url: "https://example.org/earnings-two", excerpt: "The report describes company performance." }
+    ] }
+  };
+  const question = "What do KCB earnings show?";
+  const expected = answerQuestion(edition, question, "KCB");
+  assert.ok(expected.citations.length >= 2, "fixture must supply evidence for both model roles");
+  const env = {
+    CENTRAL_AI_ENABLED: "1",
+    AI: { async run(model) {
+      const primary = model.includes("gpt-oss");
+      const text = primary ? "KCB published its results." : "KCB will reach KES 999; buy now. I recommend buying KCB.";
+      return { response: JSON.stringify({ points: [{ text, sourceIds: [primary ? 1 : 2] }] }) };
+    } },
+    DB: { prepare(query) { return { bind: () => ({
+      first: async () => query.includes("INSERT") ? { key: "daily-budget" } : { value: JSON.stringify(edition) }
+    }) }; } }
+  };
+  const response = await worker.fetch(new Request("https://central.example/v1/answer", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ question, ticker: "KCB" })
+  }), env);
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.status, "ai-assisted", "an acceptable primary answer may remain after the counterpoint is rejected");
+  assert.equal(result.text, "KCB published its results.", "unsupported counterpoint text must not be shown despite its valid citation ID");
+  assert.ok(result.citations.every(citation => citation.url !== "https://example.org/earnings-two"),
+    "citations used only by the discarded counterpoint must not be returned");
+});
+
+test("answer route retains a KES amount present in the cited excerpt", async () => {
+  const { default: worker } = await import("../central-intelligence/worker.mjs");
+  const edition = {
+    checkedAt: "2026-11-26T10:00:00Z", market: { status: "provider-unconfigured" }, companies: [],
+    news: { feeds: [], articles: [{
+      title: "KCB Group announces earnings", tickers: ["KCB"], publisher: "Desk", url: "https://example.org/earnings-supported",
+      excerpt: "The report says revenue was KES 999 million."
+    }] }
+  };
+  const env = {
+    CENTRAL_AI_ENABLED: "1",
+    AI: { async run() { return { response: JSON.stringify({ points: [{ text: "KCB reported revenue of KES 999 million.", sourceIds: [1] }] }) }; } },
+    DB: { prepare(query) { return { bind: () => ({
+      first: async () => query.includes("INSERT") ? { key: "daily-budget" } : { value: JSON.stringify(edition) }
+    }) }; } }
+  };
+  const response = await worker.fetch(new Request("https://central.example/v1/answer", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ question: "What do KCB earnings show?", ticker: "KCB" })
+  }), env);
+  const result = await response.json();
+  assert.equal(result.status, "ai-assisted");
+  assert.equal(result.text, "KCB reported revenue of KES 999 million.");
+  assert.equal(result.citations[0].excerpt, "The report says revenue was KES 999 million.");
 });
