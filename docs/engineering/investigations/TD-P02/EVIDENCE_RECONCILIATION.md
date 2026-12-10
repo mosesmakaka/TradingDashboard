@@ -68,3 +68,11 @@ The source commit is recorded as `dc58a8582c053c630cd1f79a3b29b7f8d640e71c`. The
 ## Reconciliation decision
 
 P02 labels each result by date, toolchain and execution state. No historical check is used as proof of the current production deployment; no local environment failure is attributed to source without a source-level defect; and no missing dependency or sandbox socket denial is described as an assertion failure. The temporary npm 12 install completed but skipped three lifecycle scripts under its install-script policy; the subsequent npm 11 install was interrupted before completion. Neither package manifest changed.
+
+## Isolated P02 worktree verification on 2026-12-10
+
+At commit `4b0c318`, the full Node/Worker suite passed **238/238** with local loopback enabled and dependencies linked temporarily from the shared checkout; the temporary `node_modules` symlink was removed after verification. The focused Document Desk suite passed **8/8**, and `swiftc -frontend -parse ios/ZiidiAssist/DocumentDesk.swift` passed. A generic iOS `xcodebuild` attempt failed during asset compilation because Xcode reported no available `iphonesimulator` runtimes after CoreSimulator services became unavailable. No simulator was launched and no complete app build or device run was established. These results superseded the earlier 232-case Node totals at that checkpoint; the later 239/239 journal-parity run below supersedes them as the latest recorded suite run. Neither closes exhaustive route-by-route response coverage or native runtime acceptance.
+
+## Financial journal parity follow-up on 2026-12-10
+
+The isolated worktree added `ledger-parity-dispatch.test.mjs` and reran the full Node 24 suite with loopback enabled: **239/239 passed**, including the new Node HTTP/Worker `fetch` create, retry, conflict/no-mutation and untrusted-origin cases. The focused case passed 1/1. This closes only those named response/storage cases; it does not cover injected persistent-write failure or production D1.
