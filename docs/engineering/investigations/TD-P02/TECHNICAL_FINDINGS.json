@@ -507,7 +507,7 @@
   },
   {
     "finding_id": "F-18",
-    "title": "Interrupted Worker signup can activate an account before its enrollment grant is saved",
+    "title": "Resolved locally: interrupted Worker signup could strand an account before enrollment",
     "subsystem": "Account enrollment reliability",
     "severity": "S2",
     "confidence": "high",
@@ -517,9 +517,10 @@
       "worker.mjs:390-392",
       "worker.mjs:415-427",
       "worker.mjs:446-480",
-      "server.js:494-511"
+      "server.js:494-511",
+      "test/account-lifecycle-dispatch.test.mjs"
     ],
-    "observed_behavior": "Separate Worker writes consume the link and activate the account before saving an enrollment grant. Injected failure at the grant insert returned 500, and retrying the same link returned 400.",
+    "observed_behavior": "At source revision dc58a858, separate Worker writes consumed the signup link and activated the account before saving an enrollment grant. Injected failure at the grant insert returned 500, and retrying the same link returned 400.",
     "expected_behavior": "After a transient storage failure the user should be able to resume verified enrollment, or the prior transition should roll back.",
     "impact": {
       "financial": null,
@@ -527,11 +528,11 @@
       "operational": "An interrupted enrollment requires a separate recovery or support path.",
       "user": "The original sign-up link cannot resume enrollment after this failure."
     },
-    "verification_status": "Synthetic Request exercised the real Worker handler with a D1 stand-in. The mobile handoff test separately passed.",
-    "recommended_mission": "Scoped account lifecycle reliability correction and D1 failure-path verification",
+    "verification_status": "The original behavior was reproduced with a synthetic Request and D1 stand-in. Resolved in isolated branch commit 78be7ac: signup verification, recovery exchange, invitation acceptance and email-claim verification now use guarded D1 batches for their linked state changes. Injected failures verify rollback/retry; concurrency cases verify single-use grants; Node parity is checked. Full local suite passed 235/235. Deployed D1 behavior remains unverified.",
+    "recommended_mission": "Confirm the atomic transitions against deployed D1 in a separately authorized verification scope",
     "limitations": [
-      "The failure was injected locally. Production frequency is unknown.",
-      "The separate recovery route may restore access. Its end-to-end operation was not exercised."
+      "Failure and concurrency cases use local D1-compatible SQLite fixtures; production frequency and deployed D1 behavior are unknown.",
+      "Passkey replacement uses a synthetic WebAuthn attestation; physical authenticator and real email behavior were not exercised."
     ]
   },
   {
