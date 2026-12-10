@@ -7,7 +7,7 @@ import {route,latestDay,evaluate,monitorTick,observation} from "../scripts/order
 function fixture(t) {
   const db=new DatabaseSync(":memory:"); t.after(()=>db.close());
   for(const name of ["0001_initial","0002_multi_user","0003_order_monitor","0004_investor_documents","0005_research_alerts",
-    "0006_private_documents","0007_email_send_limits_expiry","0008_purge_monitor_delivery_on_status_change"]){
+    "0006_private_documents","0007_email_send_limits_expiry","0008_purge_monitor_delivery_on_status_change","0009_monitor_delivery_expiry"]){
     db.exec(readFileSync(new URL("../migrations/"+name+".sql",import.meta.url),"utf8"));
   }
   db.prepare("INSERT INTO users (id,display_name,status,created_at) VALUES (?,?,?,?)").run("one","One","active","2026-12-10");
@@ -92,7 +92,7 @@ function workerDeviceEnv(token,t) {
   const sqlite=new DatabaseSync(":memory:");
   t.after(()=>sqlite.close());
   for(const name of ["0001_initial","0002_multi_user","0003_order_monitor","0004_investor_documents","0005_research_alerts",
-    "0006_private_documents","0007_email_send_limits_expiry","0008_purge_monitor_delivery_on_status_change"]){
+    "0006_private_documents","0007_email_send_limits_expiry","0008_purge_monitor_delivery_on_status_change","0009_monitor_delivery_expiry"]){
     sqlite.exec(readFileSync(new URL("../migrations/"+name+".sql",import.meta.url),"utf8"));
   }
   sqlite.prepare("INSERT INTO users (id,display_name,status,created_at) VALUES (?,?,?,?)").run(userId,"Current","active","2026-12-10");

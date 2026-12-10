@@ -76,7 +76,8 @@ test("APNs sender signs requests, selects alert/activity headers and classifies 
 test("APNs delivery removes sent and invalid events but retains retryable events", async t => {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
-  for (const migration of ["0001_initial", "0002_multi_user", "0003_order_monitor"]) {
+  for (const migration of ["0001_initial", "0002_multi_user", "0003_order_monitor", "0004_investor_documents", "0005_research_alerts",
+    "0006_private_documents", "0007_email_send_limits_expiry", "0008_purge_monitor_delivery_on_status_change", "0009_monitor_delivery_expiry"]) {
     db.exec(readFileSync(new URL("../migrations/" + migration + ".sql", import.meta.url), "utf8"));
   }
   const tokens = ["network-device", "sent-device", "gone-device", "unregistered-device", "retry-device"];

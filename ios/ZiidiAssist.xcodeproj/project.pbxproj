@@ -50,6 +50,7 @@
 		A40000000000000000000002 /* ResearchEditionCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A40000000000000000000006 /* ResearchEditionCard.swift */; };
 		A40000000000000000000003 /* FeaturedCarousel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A40000000000000000000007 /* FeaturedCarousel.swift */; };
 		A40000000000000000000004 /* ResearchLibraryGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = A40000000000000000000008 /* ResearchLibraryGrid.swift */; };
+		A4000000000000000000000A /* ResearchSourceMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = A40000000000000000000009 /* ResearchSourceMetadata.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -103,6 +104,7 @@
 		A40000000000000000000006 /* ResearchEditionCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResearchEditionCard.swift; sourceTree = "<group>"; };
 		A40000000000000000000007 /* FeaturedCarousel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeaturedCarousel.swift; sourceTree = "<group>"; };
 		A40000000000000000000008 /* ResearchLibraryGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResearchLibraryGrid.swift; sourceTree = "<group>"; };
+		A40000000000000000000009 /* ResearchSourceMetadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResearchSourceMetadata.swift; sourceTree = "<group>"; };
 		A471C0000000000000000001 /* KenyaRatesCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KenyaRatesCard.swift; sourceTree = "<group>"; };
 		A61000000000000000000001 /* MarketLabVisuals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketLabVisuals.swift; sourceTree = "<group>"; };
 		A20000000000000000000001 /* PortfolioEvidence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortfolioEvidence.swift; sourceTree = "<group>"; };
@@ -152,6 +154,7 @@
 				A40000000000000000000006 /* ResearchEditionCard.swift */,
 				A40000000000000000000007 /* FeaturedCarousel.swift */,
 				A40000000000000000000008 /* ResearchLibraryGrid.swift */,
+				A40000000000000000000009 /* ResearchSourceMetadata.swift */,
 				A471C0000000000000000001 /* KenyaRatesCard.swift */,
 				A61000000000000000000001 /* MarketLabVisuals.swift */,
 				A20000000000000000000001 /* PortfolioEvidence.swift */,
@@ -289,6 +292,7 @@
 				A40000000000000000000002 /* ResearchEditionCard.swift in Sources */,
 				A40000000000000000000003 /* FeaturedCarousel.swift in Sources */,
 				A40000000000000000000004 /* ResearchLibraryGrid.swift in Sources */,
+				A4000000000000000000000A /* ResearchSourceMetadata.swift in Sources */,
 				A471C0000000000000000002 /* KenyaRatesCard.swift in Sources */,
 				A61000000000000000000002 /* MarketLabVisuals.swift in Sources */,
 				A20000000000000000000002 /* PortfolioEvidence.swift in Sources */,

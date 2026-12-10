@@ -1,6 +1,7 @@
 import calc from "../public/js/calc.js";
 import market from "./research/market.js";
 import { sendPush, configured } from "./order-push.mjs";
+import { pruneExpiredMonitorDeliveries } from "./monitor-delivery-cleanup.mjs";
 
 const base="/api/v1/monitor";
 const fail=(message,status=400)=>{throw Object.assign(new Error(message),{status});};
@@ -95,8 +96,9 @@ export async function monitorTick(env,day) {
 }
 export const latestDay=prices=>market.sessions(prices.snapshots).at(-1);
 export async function deliver(env, limit = 40) {
+  try { await pruneExpiredMonitorDeliveries(env.DB); }
+  catch { console.warn("Expired monitor delivery cleanup deferred"); }
   if(!configured(env)) return;
-  await stmt(env,"DELETE FROM monitor_delivery WHERE expires<=?",Date.now()).run();
   const items=await rows(stmt(env,`SELECT q.*,d.order_id FROM monitor_delivery q JOIN monitor_devices d ON d.token=q.token
     JOIN users u ON u.id=d.user_id JOIN credentials c ON c.id=d.credential_id AND c.user_id=d.user_id
     WHERE u.status='active' ORDER BY q.expires LIMIT ?`,limit));

@@ -97,6 +97,8 @@ struct DocumentDeskSnapshot: Codable {
     }
 }
 
+extension DocumentDeskSnapshot.Source: ResearchSourceRecord {}
+
 struct DocumentDeskComparisonRow: Codable, Identifiable {
     let metric: String
     let unit: String

@@ -21,7 +21,7 @@ The snapshot used read-only account, Worker, schedule, D1, R2, observability and
 
 ### Later source-level scheduled maintenance addition
 
-The main Worker's existing five-minute cron now also runs an indexed, bounded cleanup of email-rate-limit hashes whose one-hour windows have expired. This does not add Worker invocations to the schedule counts above; it adds up to 288 D1 cleanup statements per day, each selecting/deleting at most 500 expired rows. Actual D1 rows read/written depend on the expired backlog, and deployed cron execution/migration state remain unverified. These additional D1 operations are not included in the hypothetical user-activity estimates below.
+The main Worker's existing five-minute cron now runs indexed, bounded cleanup of email-rate-limit hashes whose one-hour windows have expired. The `monitor.deliver()` path also prunes expired notification rows in bounded batches, including when APNs is unconfigured; it runs on the five-minute schedule and on event-driven order-import delivery calls. The scheduled Worker invocation counts above do not change, but the five-minute path now performs up to 576 cleanup statements per day across these two tables; each statement deletes at most 500 rows. Actual D1 rows read/written depend on the expired backlog and extra event-driven delivery calls. Migrations `0007` and `0009` add the lookup indexes. Deployed cron execution, migration state, backlog and index-storage impact remain unverified. These additional D1 operations are not included in the hypothetical user-activity estimates below.
 
 ## Work the configuration schedules
 
