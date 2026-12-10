@@ -137,6 +137,51 @@ test("remote assistant streams only a bounded question and returns cited server 
   assert.equal((await send({ question: "KCB earnings", ticker: "INVALID" })).status, 400);
 });
 
+test("answer route loads bounded archived evidence only for temporal questions", async () => {
+  const { default: worker } = await import("../central-intelligence/worker.mjs");
+  const edition = {
+    checkedAt: "2026-12-10T10:00:00Z", market: { status: "provider-unconfigured" }, companies: [],
+    news: { feeds: [], articles: [] }
+  };
+  const archive = [{ asOf: "2026-12-03T13:00:00Z", catalysts: [{
+    ticker: "KCB", headline: "KCB Group quarterly results", sourceURL: "https://example.org/archive/kcb-results"
+  }] }];
+  const queries = [];
+  const env = { DB: { prepare(query) {
+    queries.push(query);
+    const all = async () => {
+      assert.match(query, /SELECT summary FROM research_days ORDER BY day DESC LIMIT 14/);
+      return { results: archive.map(item => ({ summary: JSON.stringify(item) })) };
+    };
+    return { all, bind: (...values) => ({
+      first: async () => {
+        assert.deepEqual(values, ["central-edition-v1"]);
+        return { value: JSON.stringify(edition) };
+      },
+      all
+    }) };
+  } } };
+  const send = question => worker.fetch(new Request("https://central.example/v1/answer", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ question, ticker: "KCB" })
+  }), env);
+
+  const temporalResponse = await send("What is on the KCB timeline from last week?");
+  assert.equal(temporalResponse.status, 200);
+  const temporal = await temporalResponse.json();
+  assert.equal(temporal.status, "sourced");
+  assert.equal(temporal.citations[0].url, "https://example.org/archive/kcb-results");
+  assert.equal(temporal.citations[0].title, "KCB Group quarterly results");
+  assert.equal(temporal.citations[0].observedAt, "2026-12-03T13:00:00Z");
+  assert.equal(temporal.citations[0].dateBasis, "archived edition");
+  assert.equal(temporal.citations[0].evidenceType, "archive");
+  assert.deepEqual(queries, ["SELECT value FROM app_meta WHERE key = ?", "SELECT summary FROM research_days ORDER BY day DESC LIMIT 14"]);
+
+  queries.length = 0;
+  const currentResponse = await send("What happened to KCB?");
+  assert.equal(currentResponse.status, 200);
+  assert.deepEqual(queries, ["SELECT value FROM app_meta WHERE key = ?"], "non-temporal questions must not read the archive");
+});
+
 test("research answer falls back to deterministic cited evidence when model output fails validation",async()=>{
   const {default:worker}=await import("../central-intelligence/worker.mjs");
   const edition={
