@@ -13,7 +13,7 @@ The compiled `Connection.swift` defines `startQuoteMonitoring()` and `stopQuoteM
 ## Async UI work and remaining race risk
 
 - Most view-owned loads use SwiftUI `.task` or `.refreshable`, allowing structured cancellation to propagate through `URLSession.data(for:)` calls.
-- Some screens wrap work in an unstructured `Task` from inside `.task` or `onChange`. In particular, Document Desk can launch `store.load` this way. `DocumentDeskStore.load` has no in-flight guard, and it fetches each detail serially after the list request. A manual refresh or account-state change can overlap work; an older completion could publish after a newer one. This is a plausible duplicate-work/stale-snapshot risk from static source, not a reproduced user-visible defect.
+- Some screens still wrap work in an unstructured `Task` from inside `.task` or `onChange`. Document Desk now awaits `store.load` from `.task(id: account.connected)` and consumes list facts directly instead of serial detail requests. Its separate Today card also keys its task to connection state. The store still has no explicit request-generation guard for overlapping manual refreshes; cancellation and stale-snapshot behavior remain source/runtime follow-up, not a reproduced user-visible defect.
 - Shared `IssuerIntelligence` coalesces refresh calls and only replaces an edition with an equal/newer `checkedAt`; `NewsDesk` owns its cache in an actor. The central research transport rejects redirects, limits response size, applies timeouts and uses ephemeral sessions.
 - ActivityKit token observation is started from a `Task` that iterates `pushTokenUpdates`. Source review did not establish its lifetime across every account reset or activity termination path; no push-token/device flow was exercised.
 

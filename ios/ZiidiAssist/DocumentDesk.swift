@@ -64,6 +64,7 @@ struct DocumentDeskSnapshot: Codable {
         let notice: String
         let asOf: String
         let generatedAt: String
+        let sources: [Source]
         let documents: [Document]
     }
     struct BriefingResponse: Decodable {
@@ -182,6 +183,11 @@ struct DocumentDeskComparison: Codable {
     }
 }
 
+enum DocumentDeskBriefingScope: String {
+    case today
+    case portfolio
+}
+
 extension Double {
     var rounded2: Double { self.rounded() }
 }
@@ -192,7 +198,11 @@ extension Double {
     @Published var isLoading = false
     @Published var notice: String?
 
-    func load(account: AccountConnection? = nil, force: Bool = false) async {
+    func load(
+        account: AccountConnection? = nil,
+        force: Bool = false,
+        briefingScope: DocumentDeskBriefingScope = .today
+    ) async {
         if snapshot.documents.isEmpty { snapshot = DocumentDeskSnapshot.bundled() }
         guard force, let account, account.connected else { return }
         self.account = account
@@ -202,20 +212,12 @@ extension Double {
             guard let listData = try? await account.request("/api/v1/documents?limit=50"),
                   let list = try? JSONDecoder().decode(DocumentDeskSnapshot.DocumentsResponse.self, from: listData)
             else { throw AppFailure("The document desk could not load documents.") }
-            var documents: [DocumentDeskSnapshot.Document] = []
-            for document in list.documents {
-                let detailData = try? await account.request("/api/v1/documents/" + document.id)
-                let detailed = try? detailData.flatMap {
-                    try JSONDecoder().decode(DocumentDeskSnapshot.Document.self, from: $0)
-                }
-                documents.append(detailed ?? document)
-            }
-            guard let briefingData = try? await account.request("/api/v1/briefings?scope=today"),
+            guard let briefingData = try? await account.request("/api/v1/briefings?scope=" + briefingScope.rawValue),
                   let briefing = try? JSONDecoder().decode(DocumentDeskSnapshot.BriefingResponse.self, from: briefingData).briefing
             else { throw AppFailure("The compiled briefing could not load.") }
             snapshot = DocumentDeskSnapshot(
                 version: 1, status: list.status, generatedAt: list.generatedAt, asOf: briefing.asOf,
-                notice: list.notice, sources: snapshot.sources, documents: documents, briefings: [briefing]
+                notice: list.notice, sources: list.sources, documents: list.documents, briefings: [briefing]
             )
             notice = nil
         } catch {
@@ -319,10 +321,10 @@ struct DocumentDeskScreen: View {
         .background(ZiidiStyle.canvas.ignoresSafeArea())
         .navigationTitle("Document Desk")
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable { await store.load(account: account, force: true) }
-        .task {
+        .refreshable { await store.load(account: account, force: true, briefingScope: .portfolio) }
+        .task(id: account?.connected) {
             guard account?.connected == true else { return }
-            Task { await store.load(account: account, force: true) }
+            await store.load(account: account, force: true, briefingScope: .portfolio)
         }
     }
 
@@ -610,11 +612,8 @@ struct TodayCompiledCard: View {
         }
         .buttonStyle(.glass)
         .accessibilityElement(children: .combine)
-        .task {
+        .task(id: account.connected) {
             if account.connected { await store.load(account: account, force: true) }
-        }
-        .onChange(of: account.connected) { _, isConnected in
-            if isConnected { Task { await store.load(account: account, force: true) } }
         }
     }
     private func parsedDate(_ value: String) -> String? {

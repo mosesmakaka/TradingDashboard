@@ -457,7 +457,7 @@
     "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
     "source_references": [
       "ios/ZiidiAssist/DocumentDesk.swift:201-220",
-      "ios/ZiidiAssist/DocumentDesk.swift:307-314",
+      "ios/ZiidiAssist/DocumentDesk.swift:309-315",
       "ios/ZiidiAssist/MarketRecords.swift:297-300",
       "scripts/document-desk.js:248-266",
       "public/data/document-desk.json"
@@ -470,7 +470,8 @@
       "operational": null,
       "user": "The connected desk can show an empty briefing message after a successful refresh even when curated Portfolio material exists."
     },
-    "verification_status": "Traced reachable Swift source and executed the fixture handler for both scopes. Device rendering was not tested.",
+    "verification_status": "The audited source loaded Today while the Desk selected Portfolio. The current isolated worktree parameterizes the briefing scope, uses Portfolio on the Desk and Today on the Today card, and consumes complete list facts without detail refetches. `document-desk.test.mjs` verifies list/detail fact equivalence and `swiftc -frontend -parse` parses the changed file. Device rendering and runtime were not tested.",
+    "current_worktree_note": "Mitigated in the isolated source: one list request and one view-specific briefing request replace the prior up-to-52-request path. Do not mark runtime acceptance complete until an iPhone build/render check is performed.",
     "recommended_mission": "Scoped iPhone Document Desk contract correction",
     "limitations": [
       "The bundled fixture is synthetic.",

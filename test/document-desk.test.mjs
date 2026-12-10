@@ -25,6 +25,23 @@ test("document list supports ticker and type filters", () => {
   assert.ok(result.body.documents[0].facts.length > 0);
 });
 
+test("document list includes the complete facts and sources required by the native snapshot", () => {
+  const data = documentDesk.normalizeFixture(fixture);
+  const list = documentDesk.handle({
+    path: "/api/v1/documents", method: "GET", data,
+    url: new URL("http://localhost/api/v1/documents?limit=50")
+  }).body;
+  assert.ok(list.sources.length > 0);
+  assert.equal(list.documents.length, data.documents.length);
+  for (const summary of list.documents) {
+    const detail = documentDesk.handle({
+      path: "/api/v1/documents/" + summary.id, method: "GET", data,
+      url: new URL("http://localhost/api/v1/documents/" + summary.id)
+    }).body.document;
+    assert.deepEqual(summary.facts, detail.facts, "list facts should match the detail route for " + summary.id);
+  }
+});
+
 test("deterministic comparison uses matching units and periods", () => {
   const data = documentDesk.normalizeFixture(fixture);
   const result = documentDesk.compareDocuments(data, "sample-nse-result-2025", "sample-nse-result-2024");
