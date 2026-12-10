@@ -370,6 +370,39 @@ test("Worker rule dispatch persists new rules, evaluates armed rules idempotentl
     "conflicting ID reuse must preserve the event journal");
 });
 
+test("Worker order revisions return only the authenticated tenant's history without writes",async t=>{
+  const {default:worker}=await import("../worker.mjs");
+  const token="monitor-revision-history-session";
+  const state=workerDeviceEnv(token,t);
+  const insert=state.sqlite.prepare("INSERT INTO monitor_revisions (user_id,id,stamp,body) VALUES (?,?,?,?)");
+  const current=[
+    {id:"shared-order",ticker:"ABC",side:"buy",quantity:4,filled:0,status:"open",updatedAt:"2026-12-09T10:00:00Z"},
+    {id:"shared-order",ticker:"ABC",side:"buy",quantity:4,filled:2,status:"partial",updatedAt:"2026-12-10T10:00:00Z"}
+  ];
+  const previous={id:"shared-order",ticker:"XYZ",side:"sell",quantity:8,filled:8,status:"filled",updatedAt:"2026-12-10T11:00:00Z"};
+  for(const order of current)insert.run(state.userId,order.id,order.updatedAt,JSON.stringify(order));
+  insert.run("monitor-device-previous-user",previous.id,previous.updatedAt,JSON.stringify(previous));
+  insert.run("monitor-device-previous-user","foreign-only","2026-12-10T12:00:00Z",JSON.stringify({...previous,id:"foreign-only"}));
+  const before=state.sqlite.prepare("SELECT user_id,id,stamp,body FROM monitor_revisions ORDER BY user_id,id,stamp").all().map(row=>({...row}));
+  const get=id=>worker.fetch(new Request("https://portfolio.example/api/v1/monitor/revisions"+(id===null?"":"?id="+encodeURIComponent(id)),{
+    headers:{cookie:"__Host-admin_session="+token}
+  }),state.env);
+
+  const own=await get("shared-order");
+  assert.equal(own.status,200);
+  assert.deepEqual(await own.json(),{revisions:current});
+  const foreign=await get("foreign-only");
+  assert.equal(foreign.status,200);
+  assert.deepEqual(await foreign.json(),{revisions:[]},"another tenant's existing order ID must appear absent");
+  for(const id of [null,"bad/id"]){
+    const invalid=await get(id);
+    assert.equal(invalid.status,400);
+    assert.deepEqual(await invalid.json(),{error:"Invalid order ID."});
+  }
+  assert.deepEqual(state.sqlite.prepare("SELECT user_id,id,stamp,body FROM monitor_revisions ORDER BY user_id,id,stamp").all().map(row=>({...row})),before,
+    "revision-history reads and invalid IDs must not mutate either tenant's journal");
+});
+
 test("broker reports replay safely, preserve history, settle reservations and stay private",async t=>{
   const {call}=fixture(t);
   const submit=o=>call("/orders/import",{orders:[o]});
