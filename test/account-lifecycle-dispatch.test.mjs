@@ -49,12 +49,12 @@ function syntheticRegistration(challenge, origin, rpId, existingCredentialId = "
   return response;
 }
 
-function syntheticAuthentication(challenge, origin, rpId, credentialId, privateKey, counter = 1, userHandle = null) {
+function syntheticAuthentication(challenge, origin, rpId, credentialId, privateKey, counter = 1, userHandle = null, flags = 0x05) {
   const clientDataJSON = Buffer.from(JSON.stringify({ type: "webauthn.get", challenge, origin, crossOrigin: false }));
   const counterBytes = Buffer.alloc(4);
   counterBytes.writeUInt32BE(counter);
   const authenticatorData = Buffer.concat([
-    createHash("sha256").update(rpId).digest(), Buffer.from([0x05]), counterBytes
+    createHash("sha256").update(rpId).digest(), Buffer.from([flags]), counterBytes
   ]);
   const signed = Buffer.concat([authenticatorData, createHash("sha256").update(clientDataJSON).digest()]);
   return {
@@ -480,6 +480,31 @@ test("Worker email invitation creates one account and one enrollment", async t =
   });
   assert.equal(activeLogin.status, 200, "active accounts receive a session through the guarded insert");
   const activeLoginCookie = activeLogin.headers.get("set-cookie").match(/__Host-admin_session=([^;]+)/)[1];
+
+  const rejectedLoginOptions = await post("/auth/login/options", { email: claimEmail });
+  assert.equal(rejectedLoginOptions.status, 200);
+  const rejectedLoginAttempt = await rejectedLoginOptions.json();
+  const counterBeforeRejectedLogin = sqlite.prepare("SELECT counter FROM credentials WHERE id = ? AND user_id = ?").get(response.id, user.id).counter;
+  const sessionsBeforeRejectedLogin = sqlite.prepare("SELECT COUNT(*) AS total FROM sessions WHERE user_id = ?").get(user.id).total;
+  const rejectedLogin = await post("/auth/login/verify", {
+    attemptId: rejectedLoginAttempt.attemptId,
+    response: syntheticAuthentication(rejectedLoginAttempt.options.challenge, origin, "portfolio.example",
+      response.id, response.testPrivateKey, counterBeforeRejectedLogin + 1, null, 0x01)
+  });
+  assert.equal(rejectedLogin.status, 401, "a cryptographically valid assertion without user verification is rejected");
+  assert.deepEqual(await rejectedLogin.json(), { error: "Passkey sign-in could not be verified." });
+  assert.equal(rejectedLogin.headers.get("set-cookie"), null, "rejected sign-in must not issue a session cookie");
+  assert.equal(sqlite.prepare("SELECT counter FROM credentials WHERE id = ? AND user_id = ?").get(response.id, user.id).counter,
+    counterBeforeRejectedLogin, "rejected sign-in must not advance the credential counter");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM sessions WHERE user_id = ?").get(user.id).total,
+    sessionsBeforeRejectedLogin, "rejected sign-in must not create a session");
+  const rejectedLoginRetry = await post("/auth/login/verify", {
+    attemptId: rejectedLoginAttempt.attemptId,
+    response: syntheticAuthentication(rejectedLoginAttempt.options.challenge, origin, "portfolio.example",
+      response.id, response.testPrivateKey, counterBeforeRejectedLogin + 1, null, 0x01)
+  });
+  assert.equal(rejectedLoginRetry.status, 400, "failed Worker sign-in consumes its challenge");
+  assert.deepEqual(await rejectedLoginRetry.json(), { error: "The sign-in attempt expired. Try again." });
 
   const deactivationOptions = await post("/auth/login/options", { email: claimEmail });
   assert.equal(deactivationOptions.status, 200);
