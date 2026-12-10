@@ -8,6 +8,7 @@ import {
 import { portfolioEvidence, generateAnswer } from "./scripts/portfolio-assistant.mjs";
 import { mobileAuth } from "./scripts/mobile-auth.mjs";
 import * as monitor from "./scripts/order-monitor.mjs";
+import { pruneExpiredEmailLimits } from "./scripts/email-quota-cleanup.mjs";
 import ledger from "./scripts/performance-ledger.js";
 import research from "./scripts/research/index.js";
 import marketData from "./scripts/market-data.js";
@@ -909,6 +910,8 @@ export default {
       return;
     }
     if (event.cron === "*/5 * * * *") {
+      try { await pruneExpiredEmailLimits(env.DB); }
+      catch { console.warn("Email quota cleanup deferred"); }
       try { await syncResearchAlerts(env); }
       catch { console.warn("Research alert collection deferred"); }
       await monitor.deliver(env, 10);

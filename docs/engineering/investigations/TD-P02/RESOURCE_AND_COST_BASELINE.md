@@ -19,6 +19,10 @@ The authenticated Cloudflare connection exposed one account matching the project
 
 The snapshot used read-only account, Worker, schedule, D1, R2, observability and billing endpoints. It did not read Worker source content, secret values, D1 user rows, or alter any resource. It was limited to the currently connected Cloudflare account.
 
+### Later source-level scheduled maintenance addition
+
+The main Worker's existing five-minute cron now also runs an indexed, bounded cleanup of email-rate-limit hashes whose one-hour windows have expired. This does not add Worker invocations to the schedule counts above; it adds up to 288 D1 cleanup statements per day, each selecting/deleting at most 500 expired rows. Actual D1 rows read/written depend on the expired backlog, and deployed cron execution/migration state remain unverified. These additional D1 operations are not included in the hypothetical user-activity estimates below.
+
 ## Work the configuration schedules
 
 | Activity | Nominal cadence | What affects the work done |
