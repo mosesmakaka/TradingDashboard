@@ -207,7 +207,7 @@ function request(port, method, urlPath, body, headers) {
   });
 }
 
-function mockWebAuthn() {
+function mockWebAuthn(overrides = {}) {
   let sequence = 0;
   return {
     generateRegistrationOptions: async () => ({ challenge: "registration-" + (++sequence) }),
@@ -224,7 +224,8 @@ function mockWebAuthn() {
     verifyAuthenticationResponse: async ({ response }) => ({
       verified: true,
       authenticationInfo: { credentialID: response.id, newCounter: 1, userVerified: true }
-    })
+    }),
+    ...overrides
   };
 }
 
@@ -285,6 +286,30 @@ test("server: passkey-only access, private data, admin invites and retired assis
     assert.equal((await request(port, "POST", "/auth/register/options", JSON.stringify({ setupToken }))).status, 403);
     const badSetup = await request(port, "POST", "/auth/register/options", JSON.stringify({ setupToken: "wrong" }), originHeaders);
     assert.equal(badSetup.status, 403);
+
+    const invalidRegistrationServer = createServer({
+      env: { AUTH_SETUP_TOKEN: setupToken }, dataDir: path.join(tmp, "invalid-registration"),
+      webauthn: mockWebAuthn({ verifyRegistrationResponse: async () => ({
+        verified: true, registrationInfo: { credential: { id: "rejected-key", publicKey: Buffer.from("key"), counter: 0 }, userVerified: false }
+      }) })
+    });
+    const invalidRegistrationPort = await listen(invalidRegistrationServer);
+    try {
+      const invalidHeaders = { origin: "http://127.0.0.1:" + invalidRegistrationPort };
+      const invalidOptions = JSON.parse((await request(invalidRegistrationPort, "POST", "/auth/register/options",
+        JSON.stringify({ setupToken }), invalidHeaders)).body);
+      const rejected = await request(invalidRegistrationPort, "POST", "/auth/register/verify", JSON.stringify({
+        attemptId: invalidOptions.attemptId, response: { id: "rejected-key", response: { transports: [] } }
+      }), invalidHeaders);
+      assert.equal(rejected.status, 400, "registration without user verification is rejected");
+      assert.deepEqual(JSON.parse(rejected.body), { error: "Passkey registration could not be verified." });
+      const retry = await request(invalidRegistrationPort, "POST", "/auth/register/verify", JSON.stringify({
+        attemptId: invalidOptions.attemptId, response: { id: "rejected-key", response: { transports: [] } }
+      }), invalidHeaders);
+      assert.equal(retry.status, 400, "a failed registration ceremony consumes its challenge");
+      assert.deepEqual(JSON.parse(retry.body), { error: "The passkey registration expired. Start again." });
+      assert.equal(JSON.parse((await request(invalidRegistrationPort, "GET", "/auth/status")).body).hasCredentials, false);
+    } finally { invalidRegistrationServer.close(); }
 
     const options = JSON.parse((await request(port, "POST", "/auth/register/options", JSON.stringify({ setupToken }), originHeaders)).body);
     const registered = await request(port, "POST", "/auth/register/verify", JSON.stringify({
