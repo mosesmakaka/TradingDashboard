@@ -13,7 +13,7 @@
   var D = { portfolio: null, prices: null };
   var state = { cur: "KES", exitFee: 1.6, wht: 5, divOn: true, shocks: null, checks: {}, sellN: null, theme: "system", density: "comfortable", colorblind: false, motion: "system", calmMode: false, watchlist: null, holdingSearch: "", holdingSort: "value", instrumentSearch: "", historyRange: "all" };
   var backend = { refresh: false };
-  var installPrompt = null, swRegistration = null, activateOnUpdate = false, pwaDismissed = false, motionObserver = null, motionPreference = null, motionPreferenceListener = null;
+  var installPrompt = null, swRegistration = null, pwaUpdateController = null, pwaDismissed = false, motionObserver = null, motionPreference = null, motionPreferenceListener = null;
   var model = null, lastQuestion = "", askingModel = false;
   var mpesaDraftCsv = "";
   var mpesaDraft = null;
@@ -49,9 +49,8 @@
     renderPwaStatus();
   });
   $("#updateBtn").addEventListener("click", function () {
-    if (!swRegistration || !swRegistration.waiting) { return; }
-    activateOnUpdate = true;
-    swRegistration.waiting.postMessage({ type: "SKIP_WAITING" });
+    if (!pwaUpdateController) { return; }
+    pwaUpdateController.apply(swRegistration);
   });
   $("#dismissPwaBtn").addEventListener("click", function () {
     pwaDismissed = true;
@@ -980,9 +979,7 @@
 
   async function registerPwa(hasInline) {
     if (hasInline || !window.isSecureContext || !("serviceWorker" in navigator)) { return; }
-    navigator.serviceWorker.addEventListener("controllerchange", function () {
-      if (activateOnUpdate) { window.location.reload(); }
-    });
+    pwaUpdateController = NSE.createPwaUpdateController(navigator.serviceWorker, function () { window.location.reload(); });
     try {
       swRegistration = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
       function showWaitingUpdate() { renderPwaStatus(); }

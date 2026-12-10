@@ -68,6 +68,7 @@ function serviceWorkerHarness() {
   const networkCalls = [];
   const cacheWrites = [];
   const cacheDeletions = [];
+  let skipWaitingCalls = 0;
   let networkFails = false;
   const origin = "https://ziidi.example";
 
@@ -112,7 +113,7 @@ function serviceWorkerHarness() {
   const self = {
     location: new URL(origin + "/sw.js"),
     clients: { claim: async () => {} },
-    skipWaiting() {},
+    skipWaiting() { skipWaitingCalls++; },
     addEventListener(name, handler) { handlers.set(name, handler); }
   };
   const mockFetch = async (request) => {
@@ -127,6 +128,8 @@ function serviceWorkerHarness() {
 
   return {
     handlers, stored, networkCalls, cacheWrites, cacheDeletions, origin,
+    async message(data) { handlers.get("message")({ data }); },
+    get skipWaitingCalls() { return skipWaitingCalls; },
     setNetworkFails(value) { networkFails = value; },
     async install() {
       let task;
@@ -149,6 +152,43 @@ function serviceWorkerHarness() {
     }
   };
 }
+
+test("PWA update activation waits for a new controller before one reload", () => {
+  const handlers = new Map();
+  const messages = [];
+  let reloads = 0;
+  const window = { NSE: {} };
+  vm.runInNewContext(readPublic("js/pwa-update.js"), { window }, { filename: "public/js/pwa-update.js" });
+  const serviceWorker = { addEventListener(name, handler) { handlers.set(name, handler); } };
+  const controller = window.NSE.createPwaUpdateController(serviceWorker, () => { reloads++; });
+  const waiting = { postMessage(message) { messages.push(message); } };
+  assert.equal(controller.apply(null), false, "click without a registration does nothing");
+  assert.equal(controller.apply({ waiting: null }), false, "click without a waiting worker does nothing");
+  handlers.get("controllerchange")();
+  assert.equal(reloads, 0, "an unrelated controller change does not reload the page");
+  assert.equal(controller.apply({ waiting }), true);
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].type, "SKIP_WAITING");
+  assert.equal(reloads, 0, "the page waits for controllerchange after requesting activation");
+  handlers.get("controllerchange")();
+  assert.equal(reloads, 1);
+  handlers.get("controllerchange")();
+  assert.equal(reloads, 1, "one activation triggers at most one reload");
+  const app = readPublic("js/app.js");
+  assert.match(app, /pwaUpdateController\.apply\(swRegistration\)/, "the update button delegates to the tested controller");
+  assert.match(app, /NSE\.createPwaUpdateController\(navigator\.serviceWorker, function \(\) \{ window\.location\.reload\(\); \}\)/,
+    "the app reload callback is wired to controllerchange");
+});
+
+test("service worker accepts only the explicit skip-waiting message", async () => {
+  const sw = serviceWorkerHarness();
+  await sw.message({ type: "UNRELATED" });
+  assert.equal(sw.skipWaitingCalls, 0);
+  await sw.message({ type: "SKIP_WAITING" });
+  assert.equal(sw.skipWaitingCalls, 1);
+  await sw.message({ type: "SKIP_WAITING" });
+  assert.equal(sw.skipWaitingCalls, 2);
+});
 
 test("service worker caches only the generic local shell and bypasses private routes", async () => {
   const sw = serviceWorkerHarness();
