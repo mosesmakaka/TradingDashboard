@@ -269,7 +269,9 @@ test("server: passkey-only access, private data, admin invites and retired assis
     assert.equal((await request(port, "GET", "/manage")).status, 303);
     assert.equal((await request(port, "GET", "/healthz")).status, 200);
     assert.equal((await request(port, "GET", "/data/portfolio.json")).status, 303);
-    assert.equal((await request(port, "GET", "/api/health")).status, 303);
+    const anonymousHealth = await request(port, "GET", "/api/health");
+    assert.equal(anonymousHealth.status, 401);
+    assert.deepEqual(JSON.parse(anonymousHealth.body), { error: "Sign in with a passkey to continue." });
     const status = JSON.parse((await request(port, "GET", "/auth/status")).body);
     assert.deepEqual(status, { hasCredentials: false, setupAvailable: true, emailAvailable: false });
     const denied = await request(port, "POST", "/auth/register/options", JSON.stringify({ setupToken }), { origin: "https://evil.example" });
@@ -548,6 +550,20 @@ test("worker: data routes select only the tenant bound to the session", async ()
     DB.data.set(user.id + ":portfolio", { value: JSON.stringify(user.portfolio) });
     DB.data.set(user.id + ":prices", { value: JSON.stringify({ snapshots: [{ date: "2026-10-13", quotes: {} }], stocks: {}, watch: {} }) });
   }
+  const methodsEnv = { DB };
+  for (const file of ["portfolio.json", "prices.json"]) {
+    const url = "https://portfolio.example/data/" + file;
+    const cookie = "__Host-admin_session=session-one";
+    const anonymousHead = await worker.fetch(new Request(url, { method: "HEAD" }), methodsEnv);
+    assert.equal(anonymousHead.status, 303);
+    const head = await worker.fetch(new Request(url, { method: "HEAD", headers: { cookie } }), methodsEnv);
+    assert.equal(head.status, 200);
+    assert.match(head.headers.get("content-type"), /^application\/json/);
+    assert.equal(await head.text(), "");
+    const post = await worker.fetch(new Request(url, { method: "POST", headers: { cookie } }), methodsEnv);
+    assert.equal(post.status, 405);
+    assert.deepEqual(await post.json(), { error: "Method not allowed." });
+  }
   const firstPricesBeforeRefresh = JSON.parse(DB.data.get("user-one:prices").value);
   const freshToken = "session-three";
   DB.sessions.set(crypto.createHash("sha256").update(freshToken).digest("hex"), {
@@ -717,7 +733,9 @@ test("server: unauthenticated assistance requests require a session", async () =
   try {
     const r = await request(port, "POST", "/api/insights", JSON.stringify({ question: "hi", context: "{}" }));
     assert.equal(r.status, 401);
-    assert.equal((await request(port, "GET", "/api/health")).status, 303);
+    const anonymousHealth = await request(port, "GET", "/api/health");
+    assert.equal(anonymousHealth.status, 401);
+    assert.deepEqual(JSON.parse(anonymousHealth.body), { error: "Sign in with a passkey to continue." });
     assert.equal((await request(port, "POST", "/auth/signup",
       JSON.stringify({ email: "new@example.test", displayName: "New user" }), { origin })).status, 503);
     assert.equal((await request(port, "POST", "/auth/recovery/request",

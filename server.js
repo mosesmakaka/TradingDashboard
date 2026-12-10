@@ -920,8 +920,8 @@ function createServer(options) {
         return await handleAuth(req, res, url);
       }
       if (url.pathname.startsWith("/api/")) {
-        const current = requireSession(req, res);
-        if (!current) { return; }
+        const current = getSession(req);
+        if (!current) { return sendJson(res, 401, { error: "Sign in with a passkey to continue." }); }
         if (!hostAllowed(req)) { return sendJson(res, 403, { error: "Request not allowed." }); }
         if (url.pathname === "/api/health" && req.method === "GET") {
           const marketStatus = marketData.status(env);

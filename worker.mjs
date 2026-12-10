@@ -972,9 +972,15 @@ export default {
         return withSecurityHeaders(request, json(404, { error: "Unknown endpoint." }));
       }
       if (url.pathname === "/data/portfolio.json" || url.pathname === "/data/prices.json") {
+        if (request.method !== "GET" && request.method !== "HEAD") {
+          return withSecurityHeaders(request, json(405, { error: "Method not allowed." }));
+        }
         const current = await requireSession(env, request);
         if (!current) { return withSecurityHeaders(request, loginRedirect()); }
         await ensureUserData(env, request, current.userId);
+        if (request.method === "HEAD") {
+          return withSecurityHeaders(request, new Response(null, { headers: { "content-type": "application/json; charset=utf-8" } }));
+        }
         const key = url.pathname.endsWith("portfolio.json") ? "portfolio" : "prices";
         const data = await getData(env, current.userId, key);
         return withSecurityHeaders(request, json(200, key === "prices" ? await marketData.withMarketHistory(env, data) : data));
