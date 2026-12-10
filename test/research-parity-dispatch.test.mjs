@@ -193,6 +193,35 @@ test("Node and Worker preserve research validation and successful order-preview 
   });
   assert.deepEqual(assetPaths, ["/data/portfolio.json", "/data/prices.json"], "owner bootstrap reads seed assets but INSERT OR IGNORE preserves the paired D1 fixture");
 
+  const tenantPortfolioBeforeBuyPreview = readFileSync(join(directory, "portfolio.json"), "utf8");
+  const workerPortfolioBeforeBuyPreview = sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value;
+  const buyPreviewInput = { ticker: "AAA", side: "buy", quantity: 20, price: 10, feePct: 2 };
+  const [nodeBuyPreviewResponse, workerBuyPreviewResponse] = await Promise.all([
+    fetch(nodeOrigin + endpoint, {
+      method: "POST",
+      headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: JSON.stringify(buyPreviewInput)
+    }),
+    worker.fetch(new Request(origin + endpoint, {
+      method: "POST",
+      headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: JSON.stringify(buyPreviewInput)
+    }), env)
+  ]);
+  const nodeBuyPreview = await responseResult(nodeBuyPreviewResponse);
+  const workerBuyPreview = await responseResult(workerBuyPreviewResponse);
+  assert.deepEqual(workerBuyPreview, nodeBuyPreview, JSON.stringify({ nodeBuyPreview, workerBuyPreview }));
+  assert.equal(nodeBuyPreview.status, 200);
+  assert.deepEqual(nodeBuyPreview.body, {
+    version: 1, tool: "order-preview", inputs: buyPreviewInput, currency: "KES",
+    quoteDate: "2026-12-10", sources: ["synthetic-test"], cashAsOf: null,
+    result: { gross: 200, fees: 4, cashAfter: -84, sharesAfter: 23, affordable: false, inventoryAvailable: true }
+  });
+  assert.equal(readFileSync(join(directory, "portfolio.json"), "utf8"), tenantPortfolioBeforeBuyPreview,
+    "buy preview must not persist simulated cash or shares to Node tenant data");
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value,
+    workerPortfolioBeforeBuyPreview, "buy preview must not persist simulated cash or shares to Worker tenant data");
+
   const positionSizeInput = { entry: 20, stop: 18, riskBudget: 10, feePct: 1 };
   const [nodeSizeResponse, workerSizeResponse] = await Promise.all([
     fetch(nodeOrigin + positionSizeEndpoint, {
