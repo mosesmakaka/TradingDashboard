@@ -399,8 +399,10 @@ struct DocumentDeskSourcesScreen: View {
                             Text(source.url).font(.caption).foregroundStyle(.tertiary)
                             Text("Authority: " + source.authority + " · Licence: " + source.licenseStatus)
                                 .font(.caption).foregroundStyle(.secondary)
-                            if let url = URL(string: source.url) {
+                            if let url = documentDeskHTTPSURL(source.url) {
                                 Link("Open source", destination: url)
+                            } else {
+                                Text("Source unavailable").font(.footnote).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -477,7 +479,7 @@ struct DocumentDetailView: View {
         }
     }
     private var sourceLink: some View {
-        if let url = URL(string: document.sourceUrl) {
+        if let url = documentDeskHTTPSURL(document.sourceUrl) {
             return AnyView(Link("Source document", destination: url))
         } else {
             return AnyView(Text("Source unavailable"))
