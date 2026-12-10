@@ -404,3 +404,7 @@ Following the paired baseline, Node now returns 401 JSON for an anonymous reques
 ### F-11 research routing remediation
 
 Worker now evaluates the research shell before the broader research calculation branch, matching Node. Existing integration tests verify HTTP 200 on the library and the read-only position-size alias in both runtimes, including the account-scoped result. POST calculations continue through the existing calculation handler. The full Node suite passed 232/232 with the temporarily linked dependencies and local loopback access. The earlier 404 and 405 evidence above describes the pre-fix Worker.
+
+### Worker HEAD parity for authentication reads
+
+The Worker now accepts HEAD for public /auth/status and session-gated /auth/credentials, matching Node on successful reads. The security response wrapper preserves the status and headers while omitting the HEAD body. The authorized credentials check uses the session tenant. The existing Worker access suite now checks both response types with JSON and no-store headers and empty bodies. The full suite passed 232/232. Anonymous credentials admission still differs between Node navigation redirects and Worker JSON errors.

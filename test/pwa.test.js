@@ -195,7 +195,13 @@ test("Worker exposes only generic PWA assets without a session", async () => {
           if (sql.includes("FROM sessions WHERE token_hash")) {
             return sessions.get(this.values[0]) || null;
           }
+          if (sql.includes("COUNT(*) AS total FROM credentials")) return { total: 0 };
           throw new Error("Unexpected query in PWA auth test: " + sql);
+        },
+        async all() {
+          assert.match(sql, /FROM credentials WHERE user_id/);
+          assert.deepEqual(this.values, ["tenant-one"]);
+          return { results: [] };
         }
       };
     }
@@ -228,6 +234,16 @@ test("Worker exposes only generic PWA assets without a session", async () => {
   sessions.set(crypto.createHash("sha256").update(token).digest("hex"), {
     user_id: "tenant-one", credential_id: "key-one", expires_at: Date.now() + 60000
   });
+  for (const [pathname, headers] of [
+    ["/auth/status", {}],
+    ["/auth/credentials", { cookie: "__Host-admin_session=" + token }]
+  ]) {
+    const head = await worker.fetch(new Request("https://ziidi.example" + pathname, { method: "HEAD", headers }), env);
+    assert.equal(head.status, 200);
+    assert.match(head.headers.get("content-type"), /application\/json/);
+    assert.equal(head.headers.get("cache-control"), "no-store");
+    assert.equal(await head.text(), "");
+  }
   const signedIn = await worker.fetch(new Request("https://ziidi.example/sw.js", {
     headers: { cookie: "__Host-admin_session=" + token }
   }), env);

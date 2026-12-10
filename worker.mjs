@@ -83,7 +83,7 @@ function secureHeaders(request, headers = {}) {
 
 function withSecurityHeaders(request, response) {
   const headers = secureHeaders(request, response.headers);
-  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  return new Response(request.method === "HEAD" ? null : response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
 function cookieValue(request, name) {
@@ -358,7 +358,7 @@ async function routeAuth(request, env, url) {
   const path = url.pathname;
   if (path.startsWith("/auth/mobile/")) return mobileAuth(request, env, url, { db, json, token, digest, session, bodyJson, createSession });
   const setupToken = env.AUTH_SETUP_TOKEN || "";
-  if (path === "/auth/status" && request.method === "GET") {
+  if (path === "/auth/status" && (request.method === "GET" || request.method === "HEAD")) {
     const row = await db(env, "SELECT COUNT(*) AS total FROM credentials WHERE user_id = ?", OWNER_ID).first();
     return json(200, { hasCredentials: row.total > 0, emailAvailable: hasEmailDelivery(env), setupAvailable: !!setupToken && row.total === 0 });
   }
@@ -681,7 +681,7 @@ async function routeAuth(request, env, url) {
 
   const current = await requireSession(env, request);
   if (!current) { return json(401, { error: "Sign in with a passkey to continue." }); }
-  if (path === "/auth/credentials" && request.method === "GET") {
+  if (path === "/auth/credentials" && (request.method === "GET" || request.method === "HEAD")) {
     const rows = await db(env, "SELECT id, label, created_at, device_type, backed_up FROM credentials WHERE user_id = ? ORDER BY created_at",
       current.userId).all();
     return json(200, { emailAvailable: hasEmailDelivery(env), credentials: (rows.results || []).map((row) => ({
