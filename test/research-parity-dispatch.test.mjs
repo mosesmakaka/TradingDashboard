@@ -188,13 +188,19 @@ test("Node and Worker preserve research validation and successful order-preview 
   assert.deepEqual(assetPaths, ["/data/portfolio.json", "/data/prices.json"], "owner bootstrap reads seed assets but INSERT OR IGNORE preserves the paired D1 fixture");
 
   const searchCalls = [];
+  let filteredSearch = false;
   searchAdapter = { async searchDocuments(query, userId, limit) {
     searchCalls.push({ query, userId, limit });
-    return [
+    const rows = filteredSearch ? [
+      { documentId: "higher-ranked-other-source", score: 0.95, snippet: "other evidence", metadata: { documentId: "higher-ranked-other-source", userId: null, title: "Market observation", sourceType: "nse_announcement", publishedAt: "2026-12-10" } },
+      { documentId: "matching-source", score: 0.8, snippet: "KNBS evidence", metadata: { documentId: "matching-source", userId: null, title: "KNBS consumer prices", sourceType: "statistics_release", sourceKey: "KNBS", publishedAt: "2026-12-09" } },
+      { documentId: "private-matching-source", score: 0.7, snippet: "private", metadata: { documentId: "private-matching-source", userId: "legacy-owner", title: "KNBS private upload", sourceType: "statistics_release", sourceKey: "KNBS", publishedAt: "2026-12-09" } }
+    ] : [
       { documentId: "public-document", score: 0.9, snippet: "public evidence", metadata: { documentId: "public-document", userId: null, title: "Public evidence", sourceType: "nse_announcement", publishedAt: "2026-12-10", sourceUrl: "https://example.test/public", authority: "official-primary", licenseStatus: "public-page" } },
       { documentId: "owner-private", score: 0.8, snippet: "owner evidence", metadata: { documentId: "owner-private", userId: "legacy-owner", title: "Owner evidence", sourceType: "user-upload", status: "curated" } },
       { documentId: "other-private", score: 0.7, snippet: "other evidence", metadata: { documentId: "other-private", userId: "other-user", title: "Other evidence", sourceType: "user-upload", status: "curated" } }
     ];
+    return rows.slice(0, limit);
   } };
   const searchUrl = "/api/v1/search/documents?q=Kenya%20market&limit=5";
   const [nodeSearch, workerSearch] = await Promise.all([
@@ -210,6 +216,19 @@ test("Node and Worker preserve research validation and successful order-preview 
   assert.deepEqual(nodeSearchBody.map(row => row.documentId), ["public-document"], "public search must omit private rows, including the signed-in user's own rows");
   assert.ok(nodeSearchBody.every(row => row.metadata.userId == null));
   assert.deepEqual(searchCalls, [{ query: "Kenya market", userId: null, limit: 5 }, { query: "Kenya market", userId: null, limit: 5 }]);
+  filteredSearch = true;
+  const filteredSearchUrl = "/api/v1/search/documents?q=Kenya%20market&source=KNBS&limit=1";
+  const [nodeFilteredSearch, workerFilteredSearch] = await Promise.all([
+    fetch(nodeOrigin + filteredSearchUrl, { headers: { cookie: nodeCookie } }),
+    worker.fetch(new Request(origin + filteredSearchUrl, { headers: { cookie: "__Host-admin_session=" + token } }), { ...env, VECTOR_ADAPTER: searchAdapter })
+  ]);
+  const [nodeFilteredBody, workerFilteredBody] = await Promise.all([nodeFilteredSearch.json(), workerFilteredSearch.json()]);
+  assert.equal(nodeFilteredSearch.status, 200);
+  assert.equal(workerFilteredSearch.status, 200);
+  assert.deepEqual(workerFilteredBody, nodeFilteredBody);
+  assert.deepEqual(nodeFilteredBody.map(row => row.documentId), ["matching-source"], "metadata filters must search beyond higher-ranked nonmatches and omit private documents");
+  assert.deepEqual(searchCalls.slice(-2), [{ query: "Kenya market", userId: null, limit: 100 }, { query: "Kenya market", userId: null, limit: 100 }]);
+  filteredSearch = false;
   const invalidRangeUrl = "/api/v1/search/documents?q=Kenya%20market&from=not-a-date&to=2026-12-10";
   const [nodeInvalidRange, workerInvalidRange] = await Promise.all([
     fetch(nodeOrigin + invalidRangeUrl, { headers: { cookie: nodeCookie } }),
@@ -218,7 +237,7 @@ test("Node and Worker preserve research validation and successful order-preview 
   assert.equal(nodeInvalidRange.status, 400);
   assert.equal(workerInvalidRange.status, 400);
   assert.deepEqual(await nodeInvalidRange.json(), await workerInvalidRange.json());
-  assert.deepEqual(searchCalls.length, 2, "invalid date filters must be rejected before either vector adapter is called");
+  assert.deepEqual(searchCalls.length, 4, "invalid date filters must be rejected before either vector adapter is called");
   const [nodeReadOnlyMethod, workerReadOnlyMethod] = await Promise.all([
     fetch(nodeOrigin + searchUrl, { method: "POST", headers: { cookie: nodeCookie } }),
     worker.fetch(new Request(origin + searchUrl, { method: "POST", headers: { cookie: "__Host-admin_session=" + token } }), { ...env, VECTOR_ADAPTER: searchAdapter })
@@ -226,7 +245,7 @@ test("Node and Worker preserve research validation and successful order-preview 
   assert.equal(nodeReadOnlyMethod.status, 405);
   assert.equal(workerReadOnlyMethod.status, 405);
   assert.deepEqual(await nodeReadOnlyMethod.json(), await workerReadOnlyMethod.json());
-  assert.deepEqual(searchCalls.length, 2, "unsupported methods must not reach either vector adapter");
+  assert.deepEqual(searchCalls.length, 4, "unsupported methods must not reach either vector adapter");
   const [nodeAnonymous, workerAnonymous] = await Promise.all([
     fetch(nodeOrigin + searchUrl),
     worker.fetch(new Request(origin + searchUrl), env)
