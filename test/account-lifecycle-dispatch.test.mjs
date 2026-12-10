@@ -556,6 +556,31 @@ test("Worker email invitation creates one account and one enrollment", async t =
   assert.equal(mismatchedHandleRetry.status, 400, "failed discoverable login consumes its challenge");
   assert.deepEqual(await mismatchedHandleRetry.json(), { error: "The sign-in attempt expired. Try again." });
 
+  const missingHandleOptions = await post("/auth/login/options", { discoverable: true });
+  assert.equal(missingHandleOptions.status, 200);
+  const missingHandleAttempt = await missingHandleOptions.json();
+  const counterBeforeMissingHandle = sqlite.prepare("SELECT counter FROM credentials WHERE id = ? AND user_id = ?").get(response.id, user.id).counter;
+  const sessionsBeforeMissingHandle = sqlite.prepare("SELECT COUNT(*) AS total FROM sessions").get().total;
+  const missingHandleLogin = await post("/auth/login/verify", {
+    attemptId: missingHandleAttempt.attemptId,
+    response: syntheticAuthentication(missingHandleAttempt.options.challenge, origin, "portfolio.example",
+      response.id, response.testPrivateKey, counterBeforeMissingHandle + 1)
+  });
+  assert.equal(missingHandleLogin.status, 401, "discoverable login rejects a credential without its account handle");
+  assert.deepEqual(await missingHandleLogin.json(), { error: "Use account-specific sign-in for this passkey." });
+  assert.equal(missingHandleLogin.headers.get("set-cookie"), null, "missing userHandle must not issue a session cookie");
+  assert.equal(sqlite.prepare("SELECT counter FROM credentials WHERE id = ? AND user_id = ?").get(response.id, user.id).counter,
+    counterBeforeMissingHandle, "missing userHandle must not advance the credential counter");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM sessions").get().total,
+    sessionsBeforeMissingHandle, "missing userHandle must not create a session");
+  const missingHandleRetry = await post("/auth/login/verify", {
+    attemptId: missingHandleAttempt.attemptId,
+    response: syntheticAuthentication(missingHandleAttempt.options.challenge, origin, "portfolio.example",
+      response.id, response.testPrivateKey, counterBeforeMissingHandle + 1)
+  });
+  assert.equal(missingHandleRetry.status, 400, "failed discoverable login without a handle consumes its challenge");
+  assert.deepEqual(await missingHandleRetry.json(), { error: "The sign-in attempt expired. Try again." });
+
   const deactivationOptions = await post("/auth/login/options", { email: claimEmail });
   assert.equal(deactivationOptions.status, 200);
   const deactivationAttempt = await deactivationOptions.json();
