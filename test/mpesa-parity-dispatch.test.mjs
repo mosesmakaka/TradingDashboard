@@ -22,7 +22,7 @@ const portfolio = {
     { id: "existing-sale", date: "2026-10-13", ticker: "PORT", side: "sell", qty: 2, price: 60, total: 120 }
   ]
 };
-const prices = { stocks: { PORT: { name: "Port" } } };
+const prices = { stocks: { PORT: { name: "Port" } }, snapshots: [] };
 
 function webauthnMock() {
   return {
@@ -111,7 +111,9 @@ test("paired Node and Worker M-Pesa dispatches preserve response and mutation co
     .run(hash(workerSession), "mpesa-parity-key", Date.now() + 60_000);
   const DB = {
     prepare(query) {
-      return { bind(...values) {
+      return {
+        all: () => ({ results: sql.prepare(query).all() }),
+        bind(...values) {
         const statement = sql.prepare(query);
         return {
           first: () => statement.get(...values) ?? null,
@@ -149,6 +151,16 @@ test("paired Node and Worker M-Pesa dispatches preserve response and mutation co
   const workerPortfolio = async () => worker.fetch(new Request(originWorker + "/data/portfolio.json", {
     headers: { cookie: "__Host-admin_session=" + workerSession }
   }), env).then(r => r.json());
+  const nodeGet = async path => {
+    const response = await fetch(`http://127.0.0.1:${port}${path}`, { headers: { cookie: nodeCookie } });
+    return { status: response.status, body: await response.json() };
+  };
+  const workerGet = async path => {
+    const response = await worker.fetch(new Request(originWorker + path, {
+      headers: { cookie: "__Host-admin_session=" + workerSession }
+    }), env);
+    return { status: response.status, body: await response.json() };
+  };
   const callBoth = async (path, body) => Promise.all([
     nodeRequest(port, path, body, nodeCookie),
     workerRequest(path, body)
@@ -228,4 +240,59 @@ test("paired Node and Worker M-Pesa dispatches preserve response and mutation co
   assert.equal(nodeOriginError.status, 403);
   assert.equal(workerOriginError.status, 403);
   assert.notDeepEqual(nodeOriginError.body, workerOriginError.body, "documented origin-error wording is runtime-specific");
+
+  // Isolate F-15 from the earlier fixture: a deleted receipt's journal classification survives
+  // and is attached to a later import that reuses the same provider transaction ID.
+  const clean = { account: { name: "F-15 fixture", currency: "KES", cash: 100 }, trades: [], performanceLedger: [] };
+  writeFileSync(join(directory, "portfolio.json"), JSON.stringify(clean));
+  sql.prepare("UPDATE user_dashboard_data SET value = ? WHERE user_id = 'legacy-owner' AND key = 'portfolio'").run(JSON.stringify(clean));
+  const appendBoth = async entry => {
+    const [nodeResult, workerResult] = await callBoth("/api/v1/ledger/entries", entry);
+    assert.deepEqual(workerResult, nodeResult);
+    return nodeResult;
+  };
+  const openingEntry = { id: "f15-opening", type: "opening", date: "2026-10-10", cashMinor: 10000, holdings: {} };
+  assert.equal((await appendBoth(openingEntry)).status, 201);
+  const receipt = date => [
+    "transaction_id,date,description,amount,currency",
+    `reuse-id,${date},Transfer in,40.00,KES`
+  ].join("\n");
+  const importReceipt = async date => {
+    const [nodeResult, workerResult] = await callBoth("/api/mpesa/import", { csv: receipt(date), consent: true });
+    assert.equal(nodeResult.status, 200);
+    assert.equal(workerResult.status, nodeResult.status);
+    assert.deepEqual({ imported: workerResult.body.imported, duplicates: workerResult.body.duplicates }, {
+      imported: nodeResult.body.imported, duplicates: nodeResult.body.duplicates
+    });
+    assert.deepEqual(stablePortfolio(workerResult.body.portfolio), stablePortfolio(nodeResult.body.portfolio));
+    const [nodeReconcile, workerReconcile] = await callBoth("/api/mpesa/reconcile", {
+      confirm: true, decisions: [{ id: "reuse-id", action: "cash" }]
+    });
+    assert.equal(nodeReconcile.status, 200);
+    assert.equal(workerReconcile.status, nodeReconcile.status);
+    assert.deepEqual({ reconciled: workerReconcile.body.reconciled, portfolio: stablePortfolio(workerReconcile.body.portfolio) }, {
+      reconciled: nodeReconcile.body.reconciled, portfolio: stablePortfolio(nodeReconcile.body.portfolio)
+    });
+  };
+  await importReceipt("2026-10-12");
+  assert.equal((await appendBoth({
+    id: "f15-old-label", type: "classification", date: "2026-10-12", receiptId: "reuse-id", category: "dividend"
+  })).status, 201);
+  const [nodeDelete, workerDelete] = await callBoth("/api/mpesa/delete", { confirm: true });
+  assert.deepEqual(workerDelete, nodeDelete);
+  assert.equal(nodeDelete.status, 200);
+  await importReceipt("2026-10-15");
+  const [nodeStaleReport, workerStaleReport] = await Promise.all([
+    nodeGet("/api/v1/ledger/performance?from=2026-10-10&to=2026-10-20"),
+    workerGet("/api/v1/ledger/performance?from=2026-10-10&to=2026-10-20")
+  ]);
+  assert.deepEqual(workerStaleReport, nodeStaleReport);
+  assert.equal(nodeStaleReport.status, 200);
+  assert.equal(nodeStaleReport.body.dividendsMinor, 4000, "stale dividend classification follows the reused ID to its new date");
+  assert.equal(nodeStaleReport.body.netExternalFlowMinor, 0, "the reimported deposit is not counted as an external flow");
+  const newClassification = await appendBoth({
+    id: "f15-new-label", type: "classification", date: "2026-10-15", receiptId: "reuse-id", category: "deposit"
+  });
+  assert.equal(newClassification.status, 409, "the stale classification blocks a corrected deposit classification");
+  assert.deepEqual(newClassification.body, { error: "Receipt already classified." });
 });

@@ -427,12 +427,13 @@
     "subsystem": "Financial integrity and data lifecycle",
     "severity": "S1",
     "confidence": "high",
-    "evidence_classification": "VERIFIED-STATIC + VERIFIED-RUNTIME (synthetic domain calls)",
+    "evidence_classification": "VERIFIED-STATIC + VERIFIED-RUNTIME (synthetic domain calls and authenticated Node/Worker dispatch)",
     "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
     "source_references": [
       "scripts/mpesa-import.js:188-215",
       "scripts/performance-ledger.js:63-68",
       "scripts/performance-ledger.js:99-104",
+      "test/mpesa-parity-dispatch.test.mjs",
       "docs/engineering/investigations/TD-P02/ACCOUNT_DATA_LIFECYCLE.md"
     ],
     "observed_behavior": "Statement deletion leaves historical classifications. A later cash receipt with the same ID inherits the old category through the report lookup, even when its date changes. A replacement label is blocked until the old classification is voided.",
@@ -443,11 +444,12 @@
       "operational": null,
       "user": "A report can show performance using a stale receipt classification without an explicit missing-evidence state."
     },
-    "verification_status": "Reproduced using the real import, reconciliation and report modules against synthetic cash-only inputs.",
+    "verification_status": "Reproduced using the real import, reconciliation and report modules against synthetic cash-only inputs, then through authenticated Node HTTP and Worker fetch routes. Both route paths report the later same-ID reimported deposit as the old dividend category and reject a corrected deposit classification with 409.",
     "recommended_mission": "Scoped financial integrity correction and regression verification",
     "limitations": [
       "Requires deletion and reimport of a previously classified receipt ID.",
-      "No production data or endpoint was used."
+      "The route test uses synthetic local tenant state and does not establish deployed behavior.",
+      "Correction semantics and migration for historical journal entries remain to be decided and implemented."
     ]
   },
   {

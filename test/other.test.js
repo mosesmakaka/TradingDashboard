@@ -311,6 +311,35 @@ test("server: passkey-only access, private data, admin invites and retired assis
       assert.equal(JSON.parse((await request(invalidRegistrationPort, "GET", "/auth/status")).body).hasCredentials, false);
     } finally { invalidRegistrationServer.close(); }
 
+    const invalidLoginServer = createServer({
+      env: { AUTH_SETUP_TOKEN: setupToken }, dataDir: path.join(tmp, "invalid-login"),
+      webauthn: mockWebAuthn({ verifyAuthenticationResponse: async () => ({
+        verified: true, authenticationInfo: { credentialID: "login-key", newCounter: 1, userVerified: false }
+      }) })
+    });
+    const invalidLoginPort = await listen(invalidLoginServer);
+    try {
+      const invalidHeaders = { origin: "http://127.0.0.1:" + invalidLoginPort };
+      const setupOptions = JSON.parse((await request(invalidLoginPort, "POST", "/auth/register/options",
+        JSON.stringify({ setupToken }), invalidHeaders)).body);
+      const setupResult = await request(invalidLoginPort, "POST", "/auth/register/verify", JSON.stringify({
+        attemptId: setupOptions.attemptId, response: { id: "login-key", response: { transports: [] } }
+      }), invalidHeaders);
+      assert.equal(setupResult.status, 200);
+      const loginOptions = JSON.parse((await request(invalidLoginPort, "POST", "/auth/login/options", "{}", invalidHeaders)).body);
+      const rejected = await request(invalidLoginPort, "POST", "/auth/login/verify", JSON.stringify({
+        attemptId: loginOptions.attemptId, response: { id: "login-key" }
+      }), invalidHeaders);
+      assert.equal(rejected.status, 401, "sign-in without user verification is rejected");
+      assert.deepEqual(JSON.parse(rejected.body), { error: "Passkey sign-in could not be verified." });
+      assert.equal(rejected.headers["set-cookie"], undefined, "rejected sign-in must not issue a session cookie");
+      const retry = await request(invalidLoginPort, "POST", "/auth/login/verify", JSON.stringify({
+        attemptId: loginOptions.attemptId, response: { id: "login-key" }
+      }), invalidHeaders);
+      assert.equal(retry.status, 400, "a failed sign-in ceremony consumes its challenge");
+      assert.deepEqual(JSON.parse(retry.body), { error: "The sign-in attempt expired. Try again." });
+    } finally { invalidLoginServer.close(); }
+
     const options = JSON.parse((await request(port, "POST", "/auth/register/options", JSON.stringify({ setupToken }), originHeaders)).body);
     const registered = await request(port, "POST", "/auth/register/verify", JSON.stringify({
       attemptId: options.attemptId, label: "Admin device",
