@@ -486,18 +486,18 @@
   },
   {
     "finding_id": "F-17",
-    "title": "APNs transport errors stop the remaining notification batch",
+    "title": "Resolved locally: APNs transport errors stop the remaining notification batch",
     "subsystem": "Outbound notification reliability",
     "severity": "S3",
     "confidence": "high",
     "evidence_classification": "VERIFIED-STATIC + VERIFIED-RUNTIME (mock APNs transport)",
-    "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
+    "source_commit": "4f26f1c",
     "source_references": [
       "scripts/order-monitor.mjs:91-101",
       "scripts/order-push.mjs:15-26",
       "worker.mjs:774-778"
     ],
-    "observed_behavior": "A rejected fetch on the first synthetic queue item caused deliver() to reject before the second item was attempted. An HTTP 429 left the first item queued and let the second item complete.",
+    "observed_behavior": "At source revision dc58a858, a rejected fetch on the first synthetic queue item caused deliver() to reject before the second item was attempted. In commit 4f26f1c, deliver() catches sendPush exceptions per item, logs only the error name, retains that delivery for retry, and proceeds to later queue items. HTTP retry responses continue to retain their delivery, while success clears the item and an invalid-token response also removes the device.",
     "expected_behavior": "A retryable transport failure for one item should allow independent queue items to be considered within the delivery budget.",
     "impact": {
       "financial": null,
@@ -505,11 +505,11 @@
       "operational": "Later queue items are deferred to a subsequent invocation. Repeated early failures may delay delivery until expiry.",
       "user": "Price or order alerts may arrive late during transport failures."
     },
-    "verification_status": "Reproduced with two synthetic queue items, a throwaway signing key and a mocked transport.",
+    "verification_status": "Original failure reproduced with mock transport; locally mitigated by commit 4f26f1c. The mocked APNs/SQLite test verifies a thrown transport error leaves its item queued and registered while subsequent success and invalid-token items are processed. Full Node/Worker suite passes 255/255. No Apple service or device was used.",
     "recommended_mission": "Scoped notification queue reliability review",
     "limitations": [
       "Production APNs enablement and queue health were not verified.",
-      "No notification was sent."
+      "No notification was sent. A response lost after APNs accepts a push can produce duplicate presentation on retry (at-least-once delivery)."
     ]
   },
   {
