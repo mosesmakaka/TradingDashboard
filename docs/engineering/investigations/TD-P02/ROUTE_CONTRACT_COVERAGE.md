@@ -46,7 +46,7 @@ This table inventories the routed authentication surface and principal request f
 
 | Method and route | Principal request contract | Session and runtime notes |
 |---|---|---|
-| `GET` (Node also `HEAD`) `/auth/status` | No body; returns credential, email-delivery and initial-setup availability flags. | Public. Worker does not implement `HEAD` explicitly; Worker counts owner credentials in D1, while Node reads file-backed state. |
+| `GET`, `HEAD` `/auth/status` | No body; returns credential, email-delivery and initial-setup availability flags. | Public. HEAD is bodyless on both runtimes. Worker counts owner credentials in D1, while Node reads file-backed state. |
 | `POST /auth/signup` | `{email, displayName}`; sends a verification link when configured. | Public with same-origin check and rate limits. |
 | `POST /auth/signup/verify`, `/auth/invites/accept`, `/auth/recovery/verify`, `/auth/email/claim/verify` | `{token}`; successful signup, invite and recovery steps return a short-lived `{enrollmentToken}`; claim verification returns its route-specific success result. | Public one-time token flows. Node and Worker consume/issue state through different adapters. |
 | `POST /auth/recovery/request` | `{email}`; returns a generic success shape when accepted and sends an email when eligible. | Public same-origin POST; delivery binding, rate limits and account state affect outcomes. |
@@ -56,7 +56,7 @@ This table inventories the routed authentication surface and principal request f
 | `POST /auth/login/options` | `{email?}` or `{discoverable: true}`. | Public same-origin POST; returns a one-time attempt ID and WebAuthn request options. |
 | `POST /auth/login/verify` | `{attemptId, response}`; success sets a session cookie. | Public same-origin POST; the Worker also validates active user and credential state in D1. |
 | `POST /auth/logout` | No body required. | Route is in the public POST allowlist, but an active session is required to revoke it. Worker additionally clears monitor device/delivery state linked to that session. |
-| `GET` (Node also `HEAD`) `/auth/credentials` | No body; returns `emailAvailable` and the caller's credential inventory. | Authenticated. Worker does not implement `HEAD` explicitly. |
+| `GET`, `HEAD` `/auth/credentials` | No body; returns `emailAvailable` and the caller's credential inventory. | Authenticated. HEAD is bodyless on both runtimes. |
 | `POST /auth/credentials/revoke` | `{id}`. | Authenticated same-origin POST; revokes only a credential owned by the session user, subject to the handler's remaining-credential checks. |
 | `POST /auth/invites`, `/auth/invites/email` | First issues a short-lived invitation; second accepts `{email}` and sends it. | Authenticated same-origin POSTs. |
 | Worker-only `/auth/mobile/client.js`, `/auth/mobile/authorize` | `GET` script; authorization page takes `challenge` and `state` query values. | No Node mount. Authorize validates token shape before rendering. |

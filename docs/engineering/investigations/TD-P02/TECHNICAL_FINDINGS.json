@@ -321,7 +321,7 @@
       "operational": "Worker library and GET calculation contracts diverge from Node.",
       "user": "No user-facing break established. Current native navigation instantiates ResearchLab and no ResearchLabShell initializer call was found."
     },
-    "verification_status": "A synthetic authenticated Worker request returned 404 for library and 405 for a known calculation GET. The direct shell library handler returned 200. No live endpoint was used.",
+    "verification_status": "Baseline Worker requests returned 404 for the library and 405 for a known calculation GET. Remediated in 54950a0: existing integration tests verify 200 for the library and the read-only position-size alias in both runtimes. Deployment parity remains unverified.",
     "recommended_mission": "P03 route ownership review, followed by scoped parity verification if these GET contracts are retained",
     "limitations": [
       "Deployment revision and additional consumers were not established.",
