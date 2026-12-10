@@ -1,3 +1,15 @@
+/*
+ * ZIIDIASSIST-PROJECT-NOTICE-START
+ * ZIIDIASSIST  |  TRADINGDASHBOARD
+ * Repository : https://github.com/mosesmakaka/TradingDashboard
+ * Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+ * File       : public/css/styles.css
+ * License    : Proprietary; see /LICENSE. This banner grants no license.
+ * Scope      : Original expression/design/code; third-party terms remain.
+ *              Architecture, methods, algorithms, and functional logic
+ *              are covered only where applicable law grants protection.
+ * ZIIDIASSIST-PROJECT-NOTICE-END
+ */
 /* NSE Portfolio Dashboard: styles. Light and dark themes follow the system setting. */
 :root{
   --paper:#f1f4f1;--surface:#ffffff;--ink:#13201a;--muted:#5d6b63;--rule:#d8dfda;--tint:#e7ede9;
