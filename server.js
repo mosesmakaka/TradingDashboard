@@ -607,14 +607,14 @@ function createServer(options) {
       const index = latest.emailTokens.findIndex((item) => item.hash === digestToken(body.token) && item.purpose === "claim-email" && item.expiresAt > Date.now());
       if (index < 0) { return sendJson(res, 400, { error: "The email claim is invalid or expired." }); }
       const action = latest.emailTokens.splice(index, 1)[0];
-      if (latest.users.some((user) => user.email === action.email && user.id !== action.userId)) {
-        return sendJson(res, 409, { error: "This email address is already linked to another account." });
-      }
       const user = latest.users.find((item) => item.id === action.userId);
       if (!user) { return sendJson(res, 400, { error: "The email claim is invalid or expired." }); }
+      if (user.status !== "active") { return sendJson(res, 403, { error: "This account is not active." }); }
+      if (latest.users.some((item) => item.email === action.email && item.id !== action.userId)) {
+        return sendJson(res, 409, { error: "This email address is already linked to another account." });
+      }
       user.email = action.email;
       user.emailVerifiedAt = new Date().toISOString();
-      user.status = "active";
       writeState(latest);
       return sendJson(res, 200, { ok: true });
     }

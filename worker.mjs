@@ -607,8 +607,9 @@ async function routeAuth(request, env, url) {
     let updated;
     try {
       const results = await env.DB.batch([
-        db(env, `UPDATE users SET email = ?, email_verified_at = ?, status = 'active'
-          WHERE id = ? AND EXISTS (SELECT 1 FROM email_tokens WHERE token_hash = ? AND purpose = 'claim-email' AND expires_at > ?)
+        db(env, `UPDATE users SET email = ?, email_verified_at = ?
+          WHERE id = ? AND status = 'active'
+            AND EXISTS (SELECT 1 FROM email_tokens WHERE token_hash = ? AND purpose = 'claim-email' AND expires_at > ?)
             AND NOT EXISTS (SELECT 1 FROM users WHERE email = ? AND id != ?)`,
         claim.email, verifiedAt, claim.user_id, tokenHash, now, claim.email, claim.user_id),
         db(env, `DELETE FROM email_tokens
@@ -618,11 +619,15 @@ async function routeAuth(request, env, url) {
       ]);
       updated = Number(results?.[0]?.meta?.changes ?? results?.[0]?.changes ?? 0);
     } catch (error) {
+      const activeUser = await db(env, "SELECT id FROM users WHERE id = ? AND status = 'active'", claim.user_id).first();
+      if (!activeUser) { return json(403, { error: "This account is not active." }); }
       const used = await db(env, "SELECT id FROM users WHERE email = ? AND id != ?", claim.email, claim.user_id).first();
       if (used) { return json(409, { error: "This email address is already linked to another account." }); }
       throw error;
     }
     if (updated !== 1) {
+      const activeUser = await db(env, "SELECT id FROM users WHERE id = ? AND status = 'active'", claim.user_id).first();
+      if (!activeUser) { return json(403, { error: "This account is not active." }); }
       const used = await db(env, "SELECT id FROM users WHERE email = ? AND id != ?", claim.email, claim.user_id).first();
       return used
         ? json(409, { error: "This email address is already linked to another account." })

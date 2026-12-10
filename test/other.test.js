@@ -683,6 +683,39 @@ test("server: invitations, email claims, recovery and tenant isolation", async (
     assert.equal(claimedUser.email, claimEmail);
     assert.equal(typeof claimedUser.emailVerifiedAt, "string");
 
+    const disabledClaimEmail = "disabled-claim@example.test";
+    assert.equal((await authPost("/auth/email/claim", { email: disabledClaimEmail }, invitedCookie)).status, 200);
+    const disabledClaimToken = decodeURIComponent(sent.at(-1).text.match(/#claim=([^\s]+)/)[1]);
+    const beforeDisabledClaim = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    const userBeforeDisabledClaim = beforeDisabledClaim.users.find((user) => user.id === invitedUser.id);
+    const credentialsBeforeDisabledClaim = beforeDisabledClaim.credentials
+      .filter((credential) => credential.userId === invitedUser.id).map((credential) => credential.id);
+    const conflictingOwner = beforeDisabledClaim.users.find((user) => user.id === "legacy-owner");
+    const previousOwnerEmail = conflictingOwner.email;
+    conflictingOwner.email = disabledClaimEmail;
+    userBeforeDisabledClaim.status = "disabled";
+    fs.writeFileSync(path.join(tmp, "auth.json"), JSON.stringify(beforeDisabledClaim));
+    const rejectedDisabledClaim = await authPost("/auth/email/claim/verify", { token: disabledClaimToken });
+    assert.equal(rejectedDisabledClaim.status, 403);
+    assert.deepEqual(JSON.parse(rejectedDisabledClaim.body), { error: "This account is not active." });
+    assert.equal(rejectedDisabledClaim.headers["set-cookie"], undefined);
+    const afterDisabledClaim = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    const userAfterDisabledClaim = afterDisabledClaim.users.find((user) => user.id === invitedUser.id);
+    assert.equal(userAfterDisabledClaim.email, claimEmail, "the claim cannot replace email on a disabled account");
+    assert.equal(userAfterDisabledClaim.status, "disabled", "the claim cannot reactivate a disabled account");
+    assert.equal(afterDisabledClaim.users.find((user) => user.id === "legacy-owner").email, disabledClaimEmail,
+      "the competing account keeps the address claimed after link issuance");
+    assert.deepEqual(afterDisabledClaim.credentials.filter((credential) => credential.userId === invitedUser.id)
+      .map((credential) => credential.id), credentialsBeforeDisabledClaim);
+    assert.ok(afterDisabledClaim.emailTokens.some((item) =>
+      item.hash === crypto.createHash("sha256").update(disabledClaimToken).digest("hex") && item.userId === invitedUser.id),
+    "a disabled-account claim remains available if an administrator later restores the account");
+    userAfterDisabledClaim.status = "active";
+    afterDisabledClaim.users.find((user) => user.id === "legacy-owner").email = previousOwnerEmail;
+    fs.writeFileSync(path.join(tmp, "auth.json"), JSON.stringify(afterDisabledClaim));
+    assert.equal((await request(port, "GET", "/auth/credentials", undefined, { cookie: invitedCookie })).status, 200,
+      "email claim verification does not invalidate the existing session");
+
     const additionalDeviceInvite = JSON.parse((await authPost("/auth/invites", {}, invitedCookie)).body);
     const duplicateOptions = JSON.parse((await authPost("/auth/register/options", { inviteToken: additionalDeviceInvite.token })).body);
     const duplicateRegistration = await authPost("/auth/register/verify", {

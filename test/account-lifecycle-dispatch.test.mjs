@@ -625,6 +625,34 @@ test("Worker email invitation creates one account and one enrollment", async t =
   assert.equal((await verifyClaim()).status, 400, "the email claim is single-use");
   assert.equal(sqlite.prepare("SELECT email FROM users WHERE id = ?").get(user.id).email, claimEmail);
 
+  const disabledClaimEmail = "disabled-claim@example.test";
+  assert.equal((await post("/auth/email/claim", { email: disabledClaimEmail }, memberCookie)).status, 200);
+  assert.equal(emails.length, 5);
+  const disabledClaimToken = decodeURIComponent(emails[4].text.split("#claim=")[1]);
+  const claimSnapshot = () => ({
+    user: sqlite.prepare("SELECT email, status, email_verified_at FROM users WHERE id = ?").get(user.id),
+    credentials: sqlite.prepare("SELECT id, user_id FROM credentials WHERE user_id = ? ORDER BY id").all(user.id),
+    sessions: sqlite.prepare("SELECT token_hash, credential_id, user_id FROM sessions WHERE user_id = ? ORDER BY token_hash").all(user.id),
+    claim: sqlite.prepare("SELECT token_hash, purpose, user_id, email FROM email_tokens WHERE token_hash = ?")
+      .get(digestToken(disabledClaimToken))
+  });
+  const beforeDisabledClaim = claimSnapshot();
+  sqlite.prepare("UPDATE users SET email = ? WHERE id = 'legacy-owner'").run(disabledClaimEmail);
+  sqlite.prepare("UPDATE users SET status = 'disabled' WHERE id = ?").run(user.id);
+  const disabledSnapshot = claimSnapshot();
+  const rejectedDisabledClaim = await post("/auth/email/claim/verify", { token: disabledClaimToken });
+  assert.equal(rejectedDisabledClaim.status, 403);
+  assert.deepEqual(await rejectedDisabledClaim.json(), { error: "This account is not active." });
+  assert.equal(rejectedDisabledClaim.headers.get("set-cookie"), null);
+  assert.deepEqual(claimSnapshot(), disabledSnapshot, "email claim does not change email, credentials, sessions, or token on a disabled account");
+  assert.equal(disabledSnapshot.user.email, claimEmail);
+  assert.equal(disabledSnapshot.user.status, "disabled", "claim verification cannot reactivate a disabled account");
+  assert.equal(sqlite.prepare("SELECT email FROM users WHERE id = 'legacy-owner'").get().email, disabledClaimEmail,
+    "the competing account keeps the address claimed after link issuance");
+  assert.equal(disabledSnapshot.claim.email, disabledClaimEmail, "the claim stays available if the account is later restored");
+  sqlite.prepare("UPDATE users SET email = 'owner@example.test' WHERE id = 'legacy-owner'").run();
+  sqlite.prepare("UPDATE users SET status = 'active' WHERE id = ?").run(user.id);
+
   const activeLoginOptions = await post("/auth/login/options", { email: claimEmail });
   assert.equal(activeLoginOptions.status, 200);
   const activeLoginAttempt = await activeLoginOptions.json();
