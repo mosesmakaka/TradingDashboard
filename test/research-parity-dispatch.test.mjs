@@ -164,6 +164,11 @@ test("Node and Worker preserve research validation and successful order-preview 
     .run("legacy-owner", "portfolio", JSON.stringify(portfolio));
   sqlite.prepare("INSERT INTO user_dashboard_data (user_id, key, value) VALUES (?, ?, ?)")
     .run("legacy-owner", "prices", JSON.stringify(prices));
+  const storePrices = value => {
+    writeFileSync(join(directory, "prices.json"), JSON.stringify(value));
+    sqlite.prepare("UPDATE user_dashboard_data SET value = ? WHERE user_id = ? AND key = 'prices'")
+      .run(JSON.stringify(value), "legacy-owner");
+  };
   assert.deepEqual(sqlite.prepare("SELECT key FROM user_dashboard_data WHERE user_id = ? ORDER BY key").all("legacy-owner").map(row => row.key), ["portfolio", "prices"]);
 
   const validInput = { ticker: "AAA", side: "sell", quantity: 4, price: 10, feePct: 2 };
@@ -331,6 +336,75 @@ test("Node and Worker preserve research validation and successful order-preview 
   assert.equal(nodeUnavailableBook.body.result.status, "book_unavailable");
   assert.deepEqual(readFileSync(join(directory, "portfolio.json"), "utf8"), nodePortfolioBeforeBookFill);
   assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value, workerPortfolioBeforeBookFill);
+
+  const correlationInput = { ticker: "AAA", benchmark: "BBB", periods: 5 };
+  const correlationPortfolioBefore = readFileSync(join(directory, "portfolio.json"), "utf8");
+  const correlationD1PortfolioBefore = sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value;
+  const snapshotsWithInsufficientPairs = Array.from({ length: 6 }, (_, index) => ({
+    date: "2026-12-" + String(index + 5).padStart(2, "0"), source: "synthetic-correlation",
+    quotes: {
+      AAA: { price: 10 + index, source: "synthetic-correlation" },
+      ...(index < 5 ? { BBB: { price: 5 + index, source: "synthetic-correlation" } } : {})
+    }
+  }));
+  storePrices({ ...prices, snapshots: snapshotsWithInsufficientPairs });
+  const [nodeInsufficientCorrelationResponse, workerInsufficientCorrelationResponse] = await Promise.all([
+    fetch(nodeOrigin + "/api/v1/research/correlation", {
+      method: "POST",
+      headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: JSON.stringify(correlationInput)
+    }),
+    worker.fetch(new Request(origin + "/api/v1/research/correlation", {
+      method: "POST",
+      headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: JSON.stringify(correlationInput)
+    }), env)
+  ]);
+  const nodeInsufficientCorrelation = await responseResult(nodeInsufficientCorrelationResponse);
+  const workerInsufficientCorrelation = await responseResult(workerInsufficientCorrelationResponse);
+  assert.deepEqual(workerInsufficientCorrelation, nodeInsufficientCorrelation);
+  assert.equal(nodeInsufficientCorrelation.status, 200);
+  assert.deepEqual(nodeInsufficientCorrelation.body, {
+    version: 1, tool: "correlation", inputs: correlationInput, currency: "KES",
+    quoteDate: "2026-12-10", sources: ["synthetic-correlation"], cashAsOf: null,
+    result: { from: "2026-12-05", requestedIntervals: 5, observedIntervals: 5,
+      pricedObservations: 6, status: "insufficient_pairs", pairs: 4 }
+  });
+  assert.equal(Object.hasOwn(nodeInsufficientCorrelation.body.result, "correlation"), false, "insufficient pairs must not expose a coefficient");
+
+  const constantSnapshots = Array.from({ length: 6 }, (_, index) => ({
+    date: "2026-12-" + String(index + 5).padStart(2, "0"), source: "synthetic-correlation",
+    quotes: {
+      AAA: { price: 25, source: "synthetic-correlation" },
+      BBB: { price: 10 + index, source: "synthetic-correlation" }
+    }
+  }));
+  storePrices({ ...prices, snapshots: constantSnapshots });
+  const [nodeConstantCorrelationResponse, workerConstantCorrelationResponse] = await Promise.all([
+    fetch(nodeOrigin + "/api/v1/research/correlation", {
+      method: "POST",
+      headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: JSON.stringify(correlationInput)
+    }),
+    worker.fetch(new Request(origin + "/api/v1/research/correlation", {
+      method: "POST",
+      headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: JSON.stringify(correlationInput)
+    }), env)
+  ]);
+  const nodeConstantCorrelation = await responseResult(nodeConstantCorrelationResponse);
+  const workerConstantCorrelation = await responseResult(workerConstantCorrelationResponse);
+  assert.deepEqual(workerConstantCorrelation, nodeConstantCorrelation);
+  assert.equal(nodeConstantCorrelation.status, 200);
+  assert.equal(nodeConstantCorrelation.body.quoteDate, "2026-12-10");
+  assert.deepEqual(nodeConstantCorrelation.body.sources, ["synthetic-correlation"]);
+  assert.deepEqual(nodeConstantCorrelation.body.result, {
+    from: "2026-12-05", requestedIntervals: 5, observedIntervals: 5, pricedObservations: 6,
+    status: "constant_series", pairs: 5, correlation: null
+  });
+  assert.equal(readFileSync(join(directory, "portfolio.json"), "utf8"), correlationPortfolioBefore);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value, correlationD1PortfolioBefore);
+  storePrices(prices);
 
   const searchCalls = [];
   let filteredSearch = false;
