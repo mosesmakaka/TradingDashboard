@@ -301,3 +301,15 @@ This pass narrows the endpoint inventory gap but does not close it: exact payloa
 ### Central Intelligence public sources contract
 
 [`GET /v1/sources`](../../../../central-intelligence/worker.mjs#L299) reads the stored edition and ignores query parameters. The dispatcher returns 404 with `error` for unsupported methods and 503 with the shared unavailable response if no edition exists. A 200 response contains `service`, `checkedAt`, `market`, `issuer`, and `publishers`. Market entries come from `edition.marketNotes` or, if nullish, the configured market sources marked unavailable with empty document arrays. Issuer rows expose ticker, issuer, source URL, status and last success time. Publisher rows expose publisher, status and last success time. The success response is publicly cacheable and errors are served with `no-store`. This path reads stored evidence metadata without synchronously fetching provider data.
+
+### Central Intelligence inbox, deals and events
+
+These routes read the stored edition. The shared dispatcher returns 404 for unsupported methods and 503 when no edition exists. Successful responses are publicly cacheable. Each success includes `service` and the edition's `checkedAt`.
+
+| Route | Request and response |
+|---|---|
+| [GET /v1/inbox](../../../../central-intelligence/worker.mjs#L305) | Returns `alerts` from the saved desk. Missing desk or alerts yields an empty array with HTTP 200. Query parameters do not scope the response. |
+| [GET /v1/deals](../../../../central-intelligence/worker.mjs#L343) | Returns `signals` filtered by exact type `deal`. Preserves input order and fields, with no route-specific query filter or pagination. |
+| [GET /v1/events](../../../../central-intelligence/worker.mjs#L310) | Optional case-sensitive roster ticker or alias, exact type (`deal`, `corporate action`, or `results`), and decimal limit from 1 to 30 (default 15, leading zeros rejected). Invalid filters return 400 with `error`. Success returns `matches` before limiting and `events` after limiting. |
+
+The [events implementation](../../../../central-intelligence/events.mjs#L39) uses the 14-day window ending at the edition timestamp, deduplicates by ticker and URL, and groups evidence using a three-day anchor window plus subject and figure comparisons. Each group reports distinct source count and issuer evidence separately. Publisher dates and issuer first-indexed dates retain their separate date bases. These are findings from the checked source.
