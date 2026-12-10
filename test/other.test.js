@@ -376,7 +376,12 @@ test("server: passkey-only access, private data, admin invites and retired assis
     const cacheMode = fs.statSync(path.join(tmp, "market-cache.json")).mode & 0o777;
     if (process.platform !== "win32") { assert.equal(cacheMode, 0o600); }
     assert.equal((await request(port, "GET", "/..%2fserver.js", undefined, { cookie: adminCookie })).status, 403);
-    assert.equal((await request(port, "GET", "/data/portfolio.json", undefined, { cookie: adminCookie })).status, 200);
+    const portfolioResponse = await request(port, "GET", "/data/portfolio.json", undefined, { cookie: adminCookie });
+    assert.equal(portfolioResponse.status, 200);
+    const portfolioHead = await request(port, "HEAD", "/data/portfolio.json", undefined, { cookie: adminCookie });
+    assert.equal(portfolioHead.status, 200);
+    assert.equal(portfolioHead.body, "");
+    assert.equal(Number(portfolioHead.headers["content-length"]), Buffer.byteLength(portfolioResponse.body));
     assert.equal((await request(port, "GET", "/data/auth.json", undefined, { cookie: adminCookie })).status, 404);
     const unauthenticated = await request(port, "POST", "/api/insights", JSON.stringify({ question: "hi", context: "{}" }), originHeaders);
     assert.equal(unauthenticated.status, 401);

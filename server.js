@@ -171,14 +171,17 @@ function createServer(options) {
     fs.chmodSync(authFile, 0o600);
   }
 
-  function sendJson(res, status, body, headers) {
-    res.writeHead(status, Object.assign({
+  function sendJson(res, status, body, headers, headOnly = false) {
+    const serialized = JSON.stringify(body);
+    const responseHeaders = Object.assign({
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store",
       "x-content-type-options": "nosniff",
       "referrer-policy": "no-referrer"
-    }, headers || {}));
-    res.end(JSON.stringify(body));
+    }, headers || {});
+    if (headOnly) { responseHeaders["content-length"] = Buffer.byteLength(serialized); }
+    res.writeHead(status, responseHeaders);
+    res.end(headOnly ? undefined : serialized);
   }
 
   function readBody(req, limit) {
@@ -1063,7 +1066,7 @@ function createServer(options) {
       if (!current) { return; }
       if (!hostAllowed(req)) { return sendJson(res, 403, { error: "Request not allowed." }); }
       if (url.pathname === "/data/portfolio.json") {
-        return sendJson(res, 200, readTenantPortfolio(current.userId));
+        return sendJson(res, 200, readTenantPortfolio(current.userId), undefined, req.method === "HEAD");
       }
       return serveStatic(req, res, url.pathname, current.userId);
     } catch (e) {
