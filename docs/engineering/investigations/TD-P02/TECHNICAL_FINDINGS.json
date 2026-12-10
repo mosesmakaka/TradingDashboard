@@ -149,20 +149,20 @@
   },
   {
     "finding_id": "F-06",
-    "title": "Worker passkey challenge creation has no visible per-client rate bound",
+    "title": "Worker discoverable passkey challenges and cross-account volume lack an application-level rate bound",
     "subsystem": "Authentication and availability",
     "severity": "S2",
     "confidence": "medium",
     "evidence_classification": "VERIFIED-STATIC; external edge controls UNVERIFIED",
     "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
     "source_references": [
-      "worker.mjs:297-315",
+      "worker.mjs:319-333",
       "worker.mjs:620-650",
-      "server.js:293-307",
-      "server.js:723-740",
-      "worker.mjs:345-355"
+      "server.js:313-321",
+      "server.js:742-765",
+      "worker.mjs:760-782"
     ],
-    "observed_behavior": "Worker login-options generates and persists a D1 challenge for each allowed request. `makeChallenge` deletes expired rows but has no in-code count or per-IP/account quota; email quotas do not cover login challenge endpoints. The Node implementation has a 100-pending challenge cap. No Cloudflare rate-limiting rule or deployment-level anti-automation policy was checked.",
+    "observed_behavior": "Worker account-specific login-options atomically caps unexpired `purpose='login'` challenges at 100 per user using the existing user/expiry index; the conditional insert rejects the 101st outstanding attempt with the same 429 error as Node. Expiry cleanup and single-use challenge consumption free slots. The cap is not global or per-client: discoverable challenges use an empty user ID and remain uncapped, and requests across many accounts remain possible. Node has a process-local 100-pending challenge cap. No Cloudflare rate-limiting rule or deployed anti-automation policy was checked.",
     "expected_behavior": "Unauthenticated challenge endpoints should have an explicit, reviewed abuse boundary appropriate to the deployed provider quotas and service availability requirements.",
     "impact": {
       "financial": "Potential D1/Worker quota consumption; actual charge exposure depends on account plan and external limits.",
@@ -170,10 +170,12 @@
       "operational": "Challenge-table write volume could exhaust capacity or impair sign-in under abusive traffic.",
       "user": "Potential sign-in degradation during a request flood."
     },
-    "verification_status": "static missing-control observation only; no load or abuse test performed",
+    "verification_status": "account-specific mitigation verified by migration-backed synthetic route regression, including cap, expiry, consumption, user isolation and concurrent admission; the local SQLite query plan selects the existing user/expiry index; deployed D1 plan, discoverable/global and edge controls remain unverified; no attack traffic or load test performed",
     "recommended_mission": "P03 security/operations analysis; verify existing edge controls before prioritizing remediation",
     "limitations": [
       "Cloudflare edge protections, WAF rules and account plan were inaccessible.",
+      "Discoverable-login challenges are deliberately not capped by the per-account control because they share an empty user identifier.",
+      "The per-account ceiling does not bound aggregate challenge creation across accounts.",
       "No attack traffic or load test was run."
     ]
   },

@@ -529,6 +529,61 @@ test("Worker email invitation creates one account and one enrollment", async t =
   assert.equal(activeLogin.status, 200, "active accounts receive a session through the guarded insert");
   const activeLoginCookie = activeLogin.headers.get("set-cookie").match(/__Host-admin_session=([^;]+)/)[1];
 
+  const maxPendingAccountLoginChallenges = 100;
+  const challengeCapQueryPlan = sqlite.prepare(`EXPLAIN QUERY PLAN
+    SELECT COUNT(*) FROM challenges WHERE user_id = ? AND purpose = 'login' AND expires_at > ?`).all(user.id, Date.now());
+  assert.ok(challengeCapQueryPlan.some(step => step.detail?.includes("challenges_user_expiry")),
+    "the account challenge count uses the existing user/expiry index");
+  sqlite.prepare("DELETE FROM challenges WHERE user_id = ? AND purpose = 'login'").run(user.id);
+  const seedLoginChallenge = sqlite.prepare(`INSERT INTO challenges
+    (id, kind, challenge, expires_at, origin, rp_id, purpose, invite_hash, user_id)
+    VALUES (?, 'authentication', ?, ?, ?, ?, 'login', '', ?)`);
+  const seededChallenge = randomBytes(32).toString("base64url");
+  for (let index = 0; index < maxPendingAccountLoginChallenges; index += 1) {
+    const challengeId = index === 0 ? "account-login-slot-consume" : `account-login-slot-${index}`;
+    const challenge = index === 0 ? seededChallenge : randomBytes(32).toString("base64url");
+    seedLoginChallenge.run(challengeId, challenge, Date.now() + 5 * 60 * 1000, origin, "portfolio.example", user.id);
+  }
+  const cappedLoginOptions = await post("/auth/login/options", { email: claimEmail });
+  assert.equal(cappedLoginOptions.status, 429, "the Worker refuses account-specific options at the outstanding-challenge cap");
+  assert.deepEqual(await cappedLoginOptions.json(), { error: "Too many pending passkey attempts." });
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM challenges WHERE user_id = ? AND purpose = 'login' AND expires_at > ?")
+    .get(user.id, Date.now()).total, maxPendingAccountLoginChallenges, "rejected options do not add a D1 challenge row");
+
+  const challengeCounter = sqlite.prepare("SELECT counter FROM credentials WHERE id = ? AND user_id = ?").get(response.id, user.id).counter;
+  const consumedCappedChallenge = await post("/auth/login/verify", {
+    attemptId: "account-login-slot-consume",
+    response: syntheticAuthentication(seededChallenge, origin, "portfolio.example", response.id, response.testPrivateKey, challengeCounter + 1)
+  });
+  assert.equal(consumedCappedChallenge.status, 200, "a valid login consumes an outstanding challenge slot");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM challenges WHERE user_id = ? AND purpose = 'login' AND expires_at > ?")
+    .get(user.id, Date.now()).total, maxPendingAccountLoginChallenges - 1);
+  assert.equal((await post("/auth/login/options", { email: claimEmail })).status, 200,
+    "consuming an outstanding challenge admits another login attempt");
+
+  sqlite.prepare("UPDATE challenges SET expires_at = ? WHERE id = ?").run(Date.now() - 1, "account-login-slot-1");
+  assert.equal((await post("/auth/login/options", { email: claimEmail })).status, 200,
+    "expired challenges free their account-specific slots");
+
+  const otherAccountEmail = "owner-fixture@example.test";
+  sqlite.prepare("UPDATE users SET email = ? WHERE id = 'legacy-owner'").run(otherAccountEmail);
+  assert.equal((await post("/auth/login/options", { email: otherAccountEmail })).status, 200,
+    "a full account-specific challenge set does not block another user from the same origin");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM challenges WHERE user_id = 'legacy-owner' AND purpose = 'login'").get().total, 1);
+
+  const discoverableAtAccountCap = await post("/auth/login/options", { discoverable: true });
+  assert.equal(discoverableAtAccountCap.status, 200, "account-specific limits do not impose a shared discoverable-login cap");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM challenges WHERE user_id = '' AND purpose = 'discover'").get().total, 1);
+
+  const freedChallengeId = sqlite.prepare("SELECT id FROM challenges WHERE user_id = ? AND purpose = 'login' LIMIT 1").get(user.id).id;
+  sqlite.prepare("DELETE FROM challenges WHERE id = ?").run(freedChallengeId);
+  const concurrentLoginOptions = await Promise.all(Array.from({ length: 5 }, () => post("/auth/login/options", { email: claimEmail })));
+  assert.deepEqual(concurrentLoginOptions.map(result => result.status).sort((a, b) => a - b), [200, 429, 429, 429, 429],
+    "the conditional insert keeps concurrent requests within the outstanding account cap");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM challenges WHERE user_id = ? AND purpose = 'login' AND expires_at > ?")
+    .get(user.id, Date.now()).total, maxPendingAccountLoginChallenges);
+  sqlite.prepare("DELETE FROM challenges WHERE user_id = ? AND purpose = 'login'").run(user.id);
+
   const rejectedLoginOptions = await post("/auth/login/options", { email: claimEmail });
   assert.equal(rejectedLoginOptions.status, 200);
   const rejectedLoginAttempt = await rejectedLoginOptions.json();
@@ -609,10 +664,12 @@ test("Worker email invitation creates one account and one enrollment", async t =
   const deactivationOptions = await post("/auth/login/options", { email: claimEmail });
   assert.equal(deactivationOptions.status, 200);
   const deactivationAttempt = await deactivationOptions.json();
+  const counterBeforeDeactivation = sqlite.prepare("SELECT counter FROM credentials WHERE id = ? AND user_id = ?").get(response.id, user.id).counter;
   sqlite.prepare("UPDATE users SET status = 'pending' WHERE id = ?").run(user.id);
   const deactivatedSignIn = await post("/auth/login/verify", {
     attemptId: deactivationAttempt.attemptId,
-    response: syntheticAuthentication(deactivationAttempt.options.challenge, origin, "portfolio.example", response.id, response.testPrivateKey, 2)
+    response: syntheticAuthentication(deactivationAttempt.options.challenge, origin, "portfolio.example", response.id, response.testPrivateKey,
+      counterBeforeDeactivation + 1)
   });
   assert.equal(deactivatedSignIn.status, 401);
   assert.deepEqual(await deactivatedSignIn.json(), { error: "This account is unavailable." });
@@ -622,7 +679,7 @@ test("Worker email invitation creates one account and one enrollment", async t =
   const deactivatedDiscoverableSignIn = await post("/auth/login/verify", {
     attemptId: discoverableAttempt.attemptId,
     response: syntheticAuthentication(discoverableAttempt.options.challenge, origin, "portfolio.example",
-      response.id, response.testPrivateKey, 2, Buffer.from(user.id).toString("base64url"))
+      response.id, response.testPrivateKey, counterBeforeDeactivation + 1, Buffer.from(user.id).toString("base64url"))
   });
   assert.equal(deactivatedDiscoverableSignIn.status, 401);
   assert.deepEqual(await deactivatedDiscoverableSignIn.json(), { error: "This account is unavailable." });

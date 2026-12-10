@@ -431,6 +431,18 @@ test("server: passkey-only access, private data, admin invites and retired assis
     const loginCookie = login.headers["set-cookie"][0].split(";")[0];
     assert.match(loginCookie, /^admin_session=/);
 
+    let nodeChallengeCapResponse;
+    for (let attempt = 0; attempt < 101 && !nodeChallengeCapResponse; attempt += 1) {
+      const optionsResponse = await request(port, "POST", "/auth/login/options", "{}", originHeaders);
+      if (optionsResponse.status === 429) {
+        nodeChallengeCapResponse = optionsResponse;
+      } else {
+        assert.equal(optionsResponse.status, 200, "Node accepts login options until its pending-challenge cap");
+      }
+    }
+    assert.ok(nodeChallengeCapResponse, "Node eventually rejects challenge creation at its 100-entry cap");
+    assert.deepEqual(JSON.parse(nodeChallengeCapResponse.body), { error: "Too many pending passkey attempts." });
+
     assert.equal((await request(port, "POST", "/auth/credentials/revoke", JSON.stringify({ id: "affiliate-key" }), Object.assign({ cookie: adminCookie }, originHeaders))).status, 200);
     assert.equal((await request(port, "POST", "/auth/register/options", JSON.stringify({ inviteToken: invite.token }), originHeaders)).status, 403);
     assert.equal((await request(port, "GET", "/", undefined, { cookie: affiliateCookie })).status, 303);

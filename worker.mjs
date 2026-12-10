@@ -33,6 +33,7 @@ const { createDocumentStorage, handlePrivateDocuments, DEFAULT_NAMESPACE } = doc
 
 const SESSION_TTL = 12 * 60 * 60 * 1000;
 const CHALLENGE_TTL = 5 * 60 * 1000;
+const MAX_PENDING_ACCOUNT_LOGIN_CHALLENGES = 100;
 const INVITE_TTL = 24 * 60 * 60 * 1000;
 const MAX_PASSKEYS = 2;
 const MAX_BODY_SIZE = 200 * 1024;
@@ -319,6 +320,15 @@ async function makeChallenge(env, request, options, kind, purpose, inviteHash = 
   const id = token();
   const url = new URL(request.url);
   await db(env, "DELETE FROM challenges WHERE expires_at <= ?", Date.now()).run();
+  if (purpose === "login") {
+    const now = Date.now();
+    const inserted = await db(env, `INSERT INTO challenges (id, kind, challenge, expires_at, origin, rp_id, purpose, invite_hash, user_id)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?
+      WHERE (SELECT COUNT(*) FROM challenges WHERE user_id = ? AND purpose = 'login' AND expires_at > ?) < ?
+      RETURNING id`, id, kind, options.challenge, now + CHALLENGE_TTL, url.origin, url.hostname, purpose, inviteHash,
+      userId, userId, now, MAX_PENDING_ACCOUNT_LOGIN_CHALLENGES).first();
+    return inserted ? id : null;
+  }
   await db(env, "INSERT INTO challenges (id, kind, challenge, expires_at, origin, rp_id, purpose, invite_hash, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
     id, kind, options.challenge, Date.now() + CHALLENGE_TTL, url.origin, url.hostname, purpose, inviteHash, userId).run();
   return id;
@@ -768,6 +778,7 @@ async function routeAuth(request, env, url) {
       userVerification: "required"
     });
     const attemptId = await makeChallenge(env, request, options, "authentication", "login", "", account.id);
+    if (!attemptId) { return json(429, { error: "Too many pending passkey attempts." }); }
     return json(200, { attemptId, options });
   }
   if (path === "/auth/login/verify" && request.method === "POST") {
