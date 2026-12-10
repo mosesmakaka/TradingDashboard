@@ -152,7 +152,7 @@ test("Node and Worker preserve research validation and successful order-preview 
   const portfolio = {
     account: { cash: 120, currency: "KES" },
     trades: [{ id: "synthetic-aaa-buy", ticker: "AAA", side: "buy", qty: 3, price: 10, total: 33, date: "2026-12-01" }],
-    orderBook: { ticker: "AAA", capturedAt: "synthetic", bids: [], offers: [] }
+    orderBook: { ticker: "AAA", capturedAt: "2026-12-10T10:00:00Z", bids: [[10, 2]], offers: [[11, 1], [10.5, 2]] }
   };
   const prices = {
     stocks: { AAA: { name: "Synthetic issuer" } },
@@ -283,6 +283,54 @@ test("Node and Worker preserve research validation and successful order-preview 
   assert.equal(tenantFileReads.length, tenantReadsBeforeInvalidRewardRisk, "invalid reward-risk inputs must be rejected before Node reads tenant files");
   assert.equal(assetPaths.length, assetReadsBeforeInvalidRewardRisk, "invalid reward-risk inputs must be rejected before Worker asset reads");
   assert.ok(queries.slice(workerQueriesBeforeInvalidRewardRisk).every(query => query.includes("FROM sessions WHERE token_hash")), "invalid reward-risk inputs must be rejected before Worker tenant queries");
+
+  const bookFillEndpoint = "/api/v1/research/book-fill";
+  const bookFillInput = { ticker: "AAA", side: "buy", quantity: 4 };
+  const nodePortfolioBeforeBookFill = readFileSync(join(directory, "portfolio.json"), "utf8");
+  const workerPortfolioBeforeBookFill = sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value;
+  const [nodeBookFillResponse, workerBookFillResponse] = await Promise.all([
+    fetch(nodeOrigin + bookFillEndpoint, {
+      method: "POST",
+      headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: JSON.stringify(bookFillInput)
+    }),
+    worker.fetch(new Request(origin + bookFillEndpoint, {
+      method: "POST",
+      headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: JSON.stringify(bookFillInput)
+    }), env)
+  ]);
+  const nodeBookFill = await responseResult(nodeBookFillResponse);
+  const workerBookFill = await responseResult(workerBookFillResponse);
+  assert.deepEqual(workerBookFill, nodeBookFill);
+  assert.equal(nodeBookFill.status, 200);
+  assert.deepEqual(nodeBookFill.body, {
+    version: 1, tool: "book-fill", inputs: bookFillInput, currency: "KES",
+    quoteDate: "2026-12-10", sources: ["synthetic-test"], cashAsOf: null,
+    result: { capturedAt: "2026-12-10T10:00:00Z", filled: 3, remaining: 1, gross: 32,
+      averagePrice: 32 / 3, fills: [{ price: 10.5, quantity: 2 }, { price: 11, quantity: 1 }] }
+  });
+
+  const unavailableBookInput = { ticker: "ZZZ", side: "buy", quantity: 4 };
+  const [nodeUnavailableBookResponse, workerUnavailableBookResponse] = await Promise.all([
+    fetch(nodeOrigin + bookFillEndpoint, {
+      method: "POST",
+      headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: JSON.stringify(unavailableBookInput)
+    }),
+    worker.fetch(new Request(origin + bookFillEndpoint, {
+      method: "POST",
+      headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: JSON.stringify(unavailableBookInput)
+    }), env)
+  ]);
+  const nodeUnavailableBook = await responseResult(nodeUnavailableBookResponse);
+  const workerUnavailableBook = await responseResult(workerUnavailableBookResponse);
+  assert.deepEqual(workerUnavailableBook, nodeUnavailableBook);
+  assert.equal(nodeUnavailableBook.status, 200);
+  assert.equal(nodeUnavailableBook.body.result.status, "book_unavailable");
+  assert.deepEqual(readFileSync(join(directory, "portfolio.json"), "utf8"), nodePortfolioBeforeBookFill);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value, workerPortfolioBeforeBookFill);
 
   const searchCalls = [];
   let filteredSearch = false;
