@@ -1,3 +1,15 @@
+/*
+ * ZIIDIASSIST-PROJECT-NOTICE-START
+ * ZIIDIASSIST  |  TRADINGDASHBOARD
+ * Repository : https://github.com/mosesmakaka/TradingDashboard
+ * Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+ * File       : worker.mjs
+ * License    : Proprietary; see /LICENSE. This banner grants no license.
+ * Scope      : Original expression/design/code; third-party terms remain.
+ *              Architecture, methods, algorithms, and functional logic
+ *              are covered only where applicable law grants protection.
+ * ZIIDIASSIST-PROJECT-NOTICE-END
+ */
 import {
   generateAuthenticationOptions,
   generateRegistrationOptions,
@@ -5,6 +17,7 @@ import {
   verifyRegistrationResponse
 } from "@simplewebauthn/server";
 import marketData from "./scripts/market-data.js";
+import marketNews from "./scripts/market-news.js";
 import mpesaImport from "./scripts/mpesa-import.js";
 
 const SESSION_TTL = 12 * 60 * 60 * 1000;
@@ -722,6 +735,10 @@ export default {
             refresh: marketStatus.available,
             marketData: marketStatus
           }));
+        }
+        if (url.pathname === "/api/market/news" && request.method === "GET") {
+          const feed = await marketNews.getFeed({ env });
+          return withSecurityHeaders(request, json(200, feed));
         }
         await ensureUserData(env, request, current.userId);
         if (url.pathname === "/api/refresh" && request.method === "POST") {

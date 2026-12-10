@@ -1,6 +1,19 @@
 <!doctype html>
 <html lang="en">
 <head>
+<!--
+  ZIIDIASSIST-PROJECT-NOTICE-START
+  ZIIDIASSIST  |  TRADINGDASHBOARD
+  Repository : https://github.com/mosesmakaka/TradingDashboard
+  Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+  File       : public/index.html
+  License    : Proprietary; see /LICENSE. This banner grants no license.
+  Scope      : Original expression/design/code; third-party terms remain.
+               Architecture, methods, algorithms, and functional logic
+               are covered only where applicable law grants protection.
+  ZIIDIASSIST-PROJECT-NOTICE-END
+-->
+
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ziidi Assist · NSE portfolio dashboard</title>
@@ -15,7 +28,7 @@
 <link rel="stylesheet" href="css/styles.css">
 <link rel="stylesheet" href="css/design-tokens.css">
 <link rel="stylesheet" href="css/product-shell.css">
-<link rel="stylesheet" href="css/dashboard-redesign.css?v=20261109-3">
+<link rel="stylesheet" href="css/dashboard-redesign.css?v=20261109-5">
 </head>
 <body>
 <a class="skip-link" href="#app">Skip to dashboard</a>
@@ -73,6 +86,10 @@
         <a href="#allocation"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9h9A9 9 0 1 1 12 3Zm3 0a9 9 0 0 1 6 6h-6V3Z"/></svg><span>Allocation</span></a>
         <a href="#watchlist"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.3-6 9.5-6 9.5 6 9.5 6-3.3 6-9.5 6-9.5-6-9.5-6Z"/><circle cx="12" cy="12" r="2.5"/></svg><span>Watchlist</span></a>
         <a href="#holdings" data-mobile="primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 4.5-9 4.5-9-4.5L12 3Zm-9 9 9 4.5 9-4.5M3 16.5 12 21l9-4.5"/></svg><span>Holdings</span></a>
+      </div>
+      <div class="nav-group">
+        <span class="nav-caption">MARKET</span>
+        <a href="#marketResearch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h16M7 15l4-4 3 2 5-7"/><circle cx="19" cy="6" r="1.5"/></svg><span>Market research</span></a>
       </div>
       <div class="nav-group">
         <span class="nav-caption">ANALYSIS</span>
@@ -341,6 +358,57 @@
         <div class="span-12"><h3 class="blockh">Where the numbers come from</h3><ul class="src" id="sources"></ul></div>
       </div>
     </section>
+    <section id="marketResearch" aria-labelledby="marketResearchTitle">
+      <header class="sec-head">
+        <div><p class="eyebrow">NSE / MARKET RESEARCH</p><h2 id="marketResearchTitle">Every listing, in context</h2></div>
+        <p>Price movements and related Business Daily coverage, with dates and source details visible.</p>
+      </header>
+      <div class="market-research-meta" id="marketCoverage" role="status" aria-live="polite"></div>
+      <div class="market-movers" id="marketMovers" aria-label="Largest daily moves"></div>
+      <div class="market-research-layout">
+        <article class="panel market-chart-panel">
+          <div class="market-chart-head">
+            <div><p class="sub" id="marketTickerLabel">NSE listing</p><h3 id="marketCompanyName">Select a listing</h3><p class="sub" id="marketSector"></p></div>
+            <div class="market-range-controls" id="marketRangeControls" role="group" aria-label="Trend range">
+              <button type="button" data-market-range="1m" aria-pressed="false">1M</button>
+              <button type="button" data-market-range="3m" aria-pressed="false">3M</button>
+              <button type="button" data-market-range="6m" aria-pressed="false">6M</button>
+              <button type="button" data-market-range="1y" aria-pressed="false">1Y</button>
+              <button type="button" data-market-range="all" aria-pressed="true">All</button>
+            </div>
+          </div>
+          <div class="market-price-line"><strong id="marketCurrentPrice">—</strong><span id="marketDailyMove">No latest quote</span></div>
+          <div id="marketTrendChart" class="market-trend-chart"></div>
+          <p class="market-chart-note" id="marketTrendMeta"></p>
+        </article>
+        <aside class="panel market-research-read" aria-labelledby="marketReadTitle">
+          <div class="market-side-title"><div><p class="eyebrow">RESEARCH NOTES</p><h3 id="marketReadTitle">What to consider</h3></div>
+            <button type="button" class="btn ghost market-refresh" id="marketRefreshBtn">Refresh market data</button>
+          </div>
+          <div id="marketResearchNote" class="market-research-note"></div>
+          <div class="market-reference-grid" id="marketReferenceStats"></div>
+          <h3 class="blockh">Related Business Daily coverage</h3>
+          <div id="marketRelatedNews" class="market-related-news"></div>
+        </aside>
+      </div>
+      <section class="panel market-listings-panel" aria-labelledby="marketListingsTitle">
+        <div class="market-listings-head">
+          <div><p class="eyebrow">LISTING UNIVERSE</p><h3 id="marketListingsTitle">Available NSE listings</h3></div>
+          <label class="market-search">Search listings<input type="search" id="marketListingSearch" autocomplete="off" placeholder="Company or ticker"></label>
+        </div>
+        <div class="tablewrap market-table-wrap"><table id="marketListingsTable">
+          <thead><tr><th scope="col">Listing</th><th scope="col">Sector</th><th scope="col">Latest price</th><th scope="col">Day move</th><th scope="col">Stored trend</th><th scope="col">Headlines</th></tr></thead>
+          <tbody id="marketListingsBody"></tbody>
+        </table></div>
+        <p class="market-chart-note" id="marketListingFootnote"></p>
+      </section>
+      <section class="panel market-news-shelf" aria-labelledby="marketNewsTitle">
+        <div><p class="eyebrow">NEWS SOURCE</p><h3 id="marketNewsTitle">Latest from Business Daily Africa</h3></div>
+        <div id="marketNewsItems" class="market-news-items"></div>
+        <p class="market-chart-note" id="marketNewsMeta"></p>
+      </section>
+      <p class="market-research-disclaimer">Research notes describe dated price data and show source-linked headlines. They do not predict returns or recommend buying or selling. Listing coverage follows the configured quote provider and may differ from the exchange’s full security register.</p>
+    </section>
   </main>
 
   <footer>
@@ -376,7 +444,7 @@
   <h2 id="commandTitle">Go to</h2>
   <label class="field">Search dashboard<input id="commandSearch" type="search" autocomplete="off" placeholder="Search sections and quick actions"></label>
   <nav class="command-links" aria-label="Dashboard sections">
-    <a class="command-item" href="#summary">Overview</a><a class="command-item" href="#insights">Portfolio signals</a><a class="command-item" href="#watchlist">Watchlist and market reference</a>
+    <a class="command-item" href="#summary">Overview</a><a class="command-item" href="#insights">Portfolio signals</a><a class="command-item" href="#watchlist">Watchlist and market reference</a><a class="command-item" href="#marketResearch">NSE market research</a>
     <a class="command-item" href="#performance">Performance</a><a class="command-item" href="#allocation">Allocation</a><a class="command-item" href="#holdings">Holdings</a>
     <a class="command-item" href="#risk">Risk and scenarios</a><a class="command-item" href="#costs">Costs</a><a class="command-item" href="#records">Records</a>
     <a class="command-item" href="#mpesa">M-Pesa import</a>
@@ -393,6 +461,7 @@
 <script src="js/charts.js"></script>
 <script src="js/market-history.js"></script>
 <script src="js/ai.js"></script>
+<script src="js/market-research.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

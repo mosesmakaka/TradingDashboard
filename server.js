@@ -1,5 +1,17 @@
 #!/usr/bin/env node
 /*
+ * ZIIDIASSIST-PROJECT-NOTICE-START
+ * ZIIDIASSIST  |  TRADINGDASHBOARD
+ * Repository : https://github.com/mosesmakaka/TradingDashboard
+ * Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+ * File       : server.js
+ * License    : Proprietary; see /LICENSE. This banner grants no license.
+ * Scope      : Original expression/design/code; third-party terms remain.
+ *              Architecture, methods, algorithms, and functional logic
+ *              are covered only where applicable law grants protection.
+ * ZIIDIASSIST-PROJECT-NOTICE-END
+ */
+/*
  * Serves tenant-scoped portfolios behind passkey-authenticated accounts.
  * Credentials and account data live in DATA_DIR, never in a public route.
  */
@@ -16,7 +28,8 @@ const {
   verifyRegistrationResponse
 } = require("@simplewebauthn/server");
 const marketData = require("./scripts/market-data");
-const { createNodeMarketCache } = require("./scripts/node-market-cache");
+const { createNodeMarketCache, createNodeMarketNewsCache } = require("./scripts/node-market-cache");
+const marketNews = require("./scripts/market-news");
 const mpesaImport = require("./scripts/mpesa-import");
 const { SYSTEM } = require("./public/js/ai.js");
 
@@ -883,6 +896,12 @@ function createServer(options) {
             ai: !!env.ANTHROPIC_API_KEY, model: model(),
             refresh: marketStatus.available, marketData: marketStatus
           });
+        }
+        if (url.pathname === "/api/market/news" && req.method === "GET") {
+          const feed = await marketNews.getFeed({
+            env, cacheStore: createNodeMarketNewsCache(dataDir), fetchImpl
+          });
+          return sendJson(res, 200, feed);
         }
         if (url.pathname === "/api/refresh" && req.method === "POST") {
           if (!trusted(req)) { return sendJson(res, 403, { error: "Request not allowed." }); }
