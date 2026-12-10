@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import {createHash} from "node:crypto";
 import {DatabaseSync} from "node:sqlite";
 import {readFileSync} from "node:fs";
-import {route,latestDay,evaluate,observation} from "../scripts/order-monitor.mjs";
+import {route,latestDay,evaluate,monitorTick,observation} from "../scripts/order-monitor.mjs";
 function fixture(t) {
   const db=new DatabaseSync(":memory:"); t.after(()=>db.close());
   db.exec(readFileSync(new URL("../migrations/0003_order_monitor.sql",import.meta.url),"utf8"));
   db.exec(readFileSync(new URL("../migrations/0005_research_alerts.sql",import.meta.url),"utf8"));
+  db.exec("CREATE TABLE users (id TEXT PRIMARY KEY, status TEXT NOT NULL); INSERT INTO users VALUES ('one','active'),('two','active');");
   const env={DB:{prepare(sql){return {bind(...args){const q=db.prepare(sql);return {
     all:()=>({results:q.all(...args)}),first:()=>q.get(...args),run:()=>({meta:q.run(...args)})
   }}}},batch(statements){db.exec("BEGIN");try{const r=statements.map(s=>s.run());db.exec("COMMIT");return r;}catch(e){db.exec("ROLLBACK");throw e;}}}};
@@ -468,6 +469,43 @@ test("broker reports replay safely, preserve history, settle reservations and st
   assert.deepEqual((await call("",null,"two")).orders,[]);
 });
 const day=(date,price)=>latestDay({snapshots:[{date,source:"test",quotes:{ABC:{price}}}]});
+test("scheduled and direct monitor evaluation skip disabled accounts and resume on reactivation",async t=>{
+  const {env,db}=fixture(t);
+  db.prepare("INSERT INTO users (id,status) VALUES (?,?)").run("inactive","disabled");
+  const rule=db.prepare("INSERT INTO monitor_rules (user_id,id,kind,ticker,threshold,seen,value,peak,triggered) VALUES (?,?,?,?,?,?,?,?,?)");
+  for(const user of ["one","inactive"]) rule.run(user,"crossing","above","ABC",10,"2025-01-01T00:00:00.000Z",9,9,0);
+
+  await monitorTick(env,day("2025-01-02",11));
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM monitor_events WHERE user_id='one'").get().count,1);
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM monitor_events WHERE user_id='inactive'").get().count,0);
+  assert.equal(db.prepare("SELECT seen FROM monitor_rules WHERE user_id='inactive'").get().seen,"2025-01-01T00:00:00.000Z",
+    "disabled account rules must not be evaluated or advanced by the scheduled tick");
+
+  await evaluate(env,"inactive",day("2025-01-03",12));
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM monitor_events WHERE user_id='inactive'").get().count,0,
+    "direct evaluator calls must also fail closed for inactive accounts");
+
+  db.prepare("UPDATE users SET status='active' WHERE id='inactive'").run();
+  await evaluate(env,"inactive",day("2025-01-04",12));
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM monitor_events WHERE user_id='inactive'").get().count,1,
+    "reactivation resumes at the next observation without replaying the skipped day");
+  assert.equal(db.prepare("SELECT stamp FROM monitor_events WHERE user_id='inactive'").get().stamp,"2025-01-04T00:00:00.000Z");
+
+  rule.run("one","racing","above","ABC",10,"2025-01-04T00:00:00.000Z",9,9,0);
+  db.prepare("INSERT INTO monitor_devices VALUES (?,?,?,?,?)").run("device-one","one","session-one","credential-one","");
+  const batch=env.DB.batch.bind(env.DB);
+  env.DB.batch=async statements=>{
+    db.prepare("UPDATE users SET status='disabled' WHERE id='one'").run();
+    return batch(statements);
+  };
+  await evaluate(env,"one",day("2025-01-05",11));
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM monitor_events WHERE user_id='one' AND stamp='2025-01-05T00:00:00.000Z'").get().count,0,
+    "write-time active checks must block an event when the account is disabled after rule loading");
+  assert.equal(db.prepare("SELECT COUNT(*) AS count FROM monitor_delivery WHERE token='device-one'").get().count,0,
+    "write-time active checks must also block queued pushes during the status race");
+  assert.equal(db.prepare("SELECT seen FROM monitor_rules WHERE user_id='one' AND id='racing'").get().seen,"2025-01-04T00:00:00.000Z",
+    "the concurrent deactivation must not advance the rule state");
+});
 test("crossing re-arms and ignores duplicate and out-of-order observations",async t=>{
   const {env,call}=fixture(t);
   await call("/rules",{id:"r",kind:"above",threshold:10,ticker:"ABC"});

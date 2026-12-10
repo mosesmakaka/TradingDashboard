@@ -51,7 +51,8 @@ export function observation(rule,day,portfolio) {
 }
 export async function evaluate(env,user,day) {
   if(!day) return;
-  const rules=await rows(stmt(env,"SELECT * FROM monitor_rules WHERE user_id=?",user));
+  const rules=await rows(stmt(env,`SELECT r.* FROM monitor_rules r
+    JOIN users u ON u.id=r.user_id AND u.status='active' WHERE r.user_id=?`,user));
   let portfolio;
   if(rules.some(r=>r.kind==="concentration")) {
     const p=await stmt(env,"SELECT value FROM user_dashboard_data WHERE user_id=? AND key='portfolio'",user).first();
@@ -65,12 +66,15 @@ export async function evaluate(env,user,day) {
       const body={id:rule.id,ticker:rule.ticker,kind:rule.kind,threshold:rule.threshold,previous:rule.value,
         value:o.value,asOf:o.stamp,source:o.source};
       batch.push(stmt(env,`INSERT OR IGNORE INTO monitor_events(user_id,rule_id,stamp,body)
-       SELECT user_id,id,?,? FROM monitor_rules WHERE user_id=? AND id=? AND seen=?`,o.stamp,JSON.stringify(body),user,rule.id,rule.seen));
+       SELECT r.user_id,r.id,?,? FROM monitor_rules r JOIN users u ON u.id=r.user_id AND u.status='active'
+       WHERE r.user_id=? AND r.id=? AND r.seen=?`,o.stamp,JSON.stringify(body),user,rule.id,rule.seen));
       batch.push(stmt(env,`INSERT OR IGNORE INTO monitor_delivery SELECT d.token,?,?,? FROM monitor_devices d
-       JOIN monitor_rules r ON r.user_id=d.user_id WHERE d.user_id=? AND d.order_id='' AND r.id=? AND r.seen=?`,
+       JOIN monitor_rules r ON r.user_id=d.user_id JOIN users u ON u.id=r.user_id AND u.status='active'
+       WHERE d.user_id=? AND d.order_id='' AND r.id=? AND r.seen=?`,
        rule.id+"/"+o.stamp,JSON.stringify({aps:{alert:{title:"Ziidi market alert",body:rule.ticker+" reached your "+rule.kind+" threshold."}},ruleID:rule.id,asOf:o.stamp}),Date.now()+86400000,user,rule.id,rule.seen));
     }
-    batch.push(stmt(env,"UPDATE monitor_rules SET seen=?,value=?,peak=?,triggered=? WHERE user_id=? AND id=? AND seen=?",
+    batch.push(stmt(env,`UPDATE monitor_rules SET seen=?,value=?,peak=?,triggered=? WHERE user_id=? AND id=? AND seen=?
+      AND EXISTS (SELECT 1 FROM users WHERE id=monitor_rules.user_id AND status='active')`,
       o.stamp,o.value,o.peak,Number(o.triggered),user,rule.id,rule.seen));
     await env.DB.batch(batch);
   }
@@ -79,7 +83,9 @@ export async function monitorTick(env,day) {
   if(day) {
     let after="";
     while(true) {
-      const users=await rows(stmt(env,"SELECT DISTINCT user_id FROM monitor_rules WHERE user_id>? ORDER BY user_id LIMIT 50",after));
+      const users=await rows(stmt(env,`SELECT DISTINCT r.user_id FROM monitor_rules r
+        JOIN users u ON u.id=r.user_id AND u.status='active'
+        WHERE r.user_id>? ORDER BY r.user_id LIMIT 50`,after));
       for(const u of users) await evaluate(env,u.user_id,day);
       if(users.length<50) break;
       after=users.at(-1).user_id;
