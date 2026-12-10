@@ -83,10 +83,19 @@ test("Worker mobile handoff preserves the iPhone callback and issues a secure se
     },
     body: JSON.stringify(body)
   }), env);
+  const get = path => worker.fetch(new Request(origin + path), env);
   const token = () => randomBytes(32).toString("base64url");
   const verifier = token();
   const state = token();
   const challenge = createHash("sha256").update(verifier).digest("base64url");
+  const authorize = await get(`/auth/mobile/authorize?challenge=${challenge}&state=${state}`);
+  assert.equal(authorize.status, 200);
+  assert.match(await authorize.text(), /Sign in to Ziidi Assist/);
+  assert.equal(authorize.headers.get("cache-control"), "no-store");
+  const client = await get("/auth/mobile/client.js");
+  assert.equal(client.status, 200);
+  assert.match(await client.text(), /auth\/mobile\/code/);
+
   const unsigned = await request("/auth/mobile/code", { challenge, state }, "");
   assert.equal(unsigned.status, 401, "code issuance requires the existing account session");
   assert.equal(unsigned.headers.get("cache-control"), "no-store");
@@ -109,11 +118,23 @@ test("Worker mobile handoff preserves the iPhone callback and issues a secure se
   assert.equal(exchange.status, 200);
   assert.deepEqual(await exchange.json(), { ok: true });
   const cookie = exchange.headers.get("set-cookie");
-  assert.match(cookie, /^__Host-admin_session=[A-Za-z0-9_-]{43}; Path=\/; HttpOnly; SameSite=Strict; Max-Age=2592000; Secure$/);
+  const [cookiePair, ...attributes] = cookie.split(";").map(part => part.trim());
+  const [cookieName, sessionToken] = cookiePair.split("=", 2);
+  const attributeMap = new Map(attributes.map(attribute => {
+    const [name, ...value] = attribute.split("=");
+    return [name.toLowerCase(), value.join("=")];
+  }));
+  assert.equal(cookieName, "__Host-admin_session");
+  assert.match(sessionToken, /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(attributeMap.get("path"), "/");
+  assert.equal(attributeMap.has("httponly"), true);
+  assert.equal(attributeMap.get("samesite"), "Strict");
+  assert.equal(attributeMap.get("max-age"), "2592000");
+  assert.equal(attributeMap.has("secure"), true);
+  assert.equal(attributeMap.has("domain"), false, "the __Host cookie stays host-only");
   assert.equal(exchange.headers.get("cache-control"), "no-store");
   assert.equal(exchange.headers.get("content-security-policy")?.includes("frame-ancestors 'none'"), true);
   assert.equal(exchange.headers.get("strict-transport-security"), "max-age=31536000; includeSubDomains");
-  const sessionToken = cookie.match(/^__Host-admin_session=([^;]+)/)[1];
   const credentials = await worker.fetch(new Request(origin + "/auth/credentials", {
     headers: { cookie: "__Host-admin_session=" + sessionToken }
   }), env);
