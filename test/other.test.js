@@ -447,6 +447,7 @@ test("server: invitations, email claims, recovery and tenant isolation", async (
   async function createAccount(email, credentialId) {
     const requested = await request(port, "POST", "/auth/signup", JSON.stringify({ email, displayName: email.split("@")[0] }), originHeaders);
     assert.equal(requested.status, 200);
+    assert.deepEqual(JSON.parse(requested.body), { ok: true });
     const rawToken = decodeURIComponent(sent.at(-1).text.match(/#verify=([^\s]+)/)[1]);
     const verified = await request(port, "POST", "/auth/signup/verify", JSON.stringify({ token: rawToken }), originHeaders);
     assert.equal(verified.status, 200);
@@ -464,6 +465,17 @@ test("server: invitations, email claims, recovery and tenant isolation", async (
   }
   try {
     let firstCookie = await createAccount("one@example.test", "one-passkey");
+    const sentBeforeDuplicateSignup = sent.length;
+    const duplicateSignup = await request(port, "POST", "/auth/signup", JSON.stringify({
+      email: "one@example.test", displayName: "Must not overwrite active account"
+    }), originHeaders);
+    assert.equal(duplicateSignup.status, 200);
+    assert.deepEqual(JSON.parse(duplicateSignup.body), { ok: true });
+    assert.equal(sent.length, sentBeforeDuplicateSignup, "duplicate active signup sends no email");
+    const stateAfterDuplicateSignup = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    assert.equal(stateAfterDuplicateSignup.users.find((user) => user.email === "one@example.test").displayName, "one");
+    assert.equal(stateAfterDuplicateSignup.emailTokens.filter((item) =>
+      item.email === "one@example.test" && item.purpose === "verify").length, 0);
     const researchHeaders = {origin, cookie:firstCookie};
     const catalog = await request(port, "GET", "/api/v1/research", undefined, researchHeaders);
     assert.equal(JSON.parse(catalog.body).tools.length,15);
@@ -723,6 +735,131 @@ test("server: invitations, email claims, recovery and tenant isolation", async (
     assert.equal(inactiveSessionLogout.status, 401);
     assert.deepEqual(JSON.parse(inactiveSessionLogout.body), { error: "Sign in with a passkey to continue." });
   } finally { server.close(); }
+});
+
+test("server: failed initial signup preserves a concurrent resend and its verification link", async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nse-signup-race-"));
+  const delivered = [];
+  let firstDeliveryStarted;
+  const firstStarted = new Promise((resolve) => { firstDeliveryStarted = resolve; });
+  let rejectFirstDelivery;
+  let deliveryCalls = 0;
+  const emailSender = async (message) => {
+    deliveryCalls += 1;
+    if (deliveryCalls === 1) {
+      await new Promise((resolve, reject) => {
+        rejectFirstDelivery = reject;
+        firstDeliveryStarted();
+      });
+      return;
+    }
+    if (deliveryCalls === 2) { delivered.push(message); return; }
+    throw new Error("Synthetic email delivery failure");
+  };
+  const server = createServer({
+    dataDir: tmp,
+    emailSender,
+    webauthn: mockWebAuthn()
+  });
+  const port = await listen(server);
+  const origin = "http://127.0.0.1:" + port;
+  const headers = { origin };
+  const email = "concurrent-signup@example.test";
+  const body = JSON.stringify({ email, displayName: "Concurrent signup" });
+  try {
+    const firstRequest = request(port, "POST", "/auth/signup", body, headers);
+    await firstStarted;
+    const resend = await request(port, "POST", "/auth/signup", body, headers);
+    assert.equal(resend.status, 200, "the replacement verification email succeeds");
+    assert.deepEqual(JSON.parse(resend.body), { ok: true });
+    assert.equal(delivered.length, 1);
+
+    rejectFirstDelivery(new Error("The initial delivery failed after the resend completed"));
+    const first = await firstRequest;
+    assert.equal(first.status, 500);
+
+    const state = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    const user = state.users.find((item) => item.email === email);
+    assert.ok(user, "the pending user survives while a newer verification token exists");
+    assert.equal(user.status, "pending");
+    const verificationTokens = state.emailTokens.filter((item) => item.userId === user.id && item.purpose === "verify");
+    assert.equal(verificationTokens.length, 1);
+    const replacementToken = decodeURIComponent(delivered[0].text.match(/#verify=([^\s]+)/)[1]);
+    assert.equal(verificationTokens[0].hash, crypto.createHash("sha256").update(replacementToken).digest("hex"));
+
+    const verified = await request(port, "POST", "/auth/signup/verify", JSON.stringify({ token: replacementToken }), headers);
+    assert.equal(verified.status, 200, "the replacement verification link remains redeemable");
+    const afterVerification = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    assert.equal(afterVerification.users.find((item) => item.email === email).status, "active");
+
+    const noResendEmail = "failed-new-signup@example.test";
+    const failedNewSignup = await request(port, "POST", "/auth/signup", JSON.stringify({
+      email: noResendEmail, displayName: "No successful resend"
+    }), headers);
+    assert.equal(failedNewSignup.status, 500);
+    const afterFailure = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    assert.equal(afterFailure.users.some((item) => item.email === noResendEmail), false,
+      "a new pending user is removed when delivery fails and no replacement token exists");
+    assert.equal(afterFailure.emailTokens.some((item) => item.email === noResendEmail && item.purpose === "verify"), false);
+  } finally {
+    if (deliveryCalls === 1 && rejectFirstDelivery) { rejectFirstDelivery(new Error("Cleanup")); }
+    server.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("server: failed initial signup cannot delete a concurrently verified account", async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nse-signup-verified-race-"));
+  let firstDeliveryStarted;
+  const firstStarted = new Promise((resolve) => { firstDeliveryStarted = resolve; });
+  let rejectFirstDelivery;
+  let deliveryCalls = 0;
+  const delivered = [];
+  const server = createServer({
+    dataDir: tmp,
+    emailSender: async (message) => {
+      deliveryCalls += 1;
+      if (deliveryCalls === 1) {
+        await new Promise((resolve, reject) => {
+          rejectFirstDelivery = reject;
+          firstDeliveryStarted();
+        });
+      }
+      delivered.push(message);
+    },
+    webauthn: mockWebAuthn()
+  });
+  const port = await listen(server);
+  const origin = "http://127.0.0.1:" + port;
+  const headers = { origin };
+  const email = "verified-signup-race@example.test";
+  let firstRequest;
+  let released = false;
+  try {
+    firstRequest = request(port, "POST", "/auth/signup", JSON.stringify({ email, displayName: "Verified race" }), headers);
+    await firstStarted;
+    const resend = await request(port, "POST", "/auth/signup", JSON.stringify({ email, displayName: "Verified race" }), headers);
+    assert.equal(resend.status, 200);
+    assert.equal(delivered.length, 1, "the resend email is delivered while the first attempt is pending");
+    const replacementToken = decodeURIComponent(delivered[0].text.match(/#verify=([^\s]+)/)[1]);
+    const verified = await request(port, "POST", "/auth/signup/verify", JSON.stringify({ token: replacementToken }), headers);
+    assert.equal(verified.status, 200, "the replacement link activates the account before the first send fails");
+
+    rejectFirstDelivery(new Error("Initial email delivery failed after successful verification"));
+    released = true;
+    assert.equal((await firstRequest).status, 500);
+    const state = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    assert.equal(state.users.find((item) => item.email === email)?.status, "active",
+      "failed first delivery must not remove an account that has already been verified");
+    assert.equal(state.emailTokens.some((item) => item.email === email && item.purpose === "verify"), false);
+  } finally {
+    if (!released && rejectFirstDelivery) {
+      rejectFirstDelivery(new Error("Cleanup"));
+      if (firstRequest) { await firstRequest; }
+    }
+    server.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 test("worker: data routes select only the tenant bound to the session", async () => {

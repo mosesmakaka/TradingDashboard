@@ -168,7 +168,10 @@ test("Worker verifies signup once, revokes owned credentials and logs out only t
   assert.equal(sqlite.prepare("SELECT display_name FROM users WHERE email = ?").get(signup.email).display_name, "Delivery failed");
   failSignupEmailDelivery = false;
   sqlite.prepare("DELETE FROM email_send_limits WHERE action IN ('signup-email', 'signup-ip')").run();
-  assert.equal((await signupRequest("/auth/signup", { ...signup, displayName: "Updated pending" })).status, 200);
+  const pendingSignup = await signupRequest("/auth/signup", { ...signup, displayName: "Updated pending" });
+  assert.equal(pendingSignup.status, 200);
+  const pendingSignupBody = await pendingSignup.json();
+  assert.deepEqual(pendingSignupBody, { ok: true });
   const verificationToken = decodeURIComponent(emails.at(-1).text.split("#verify=")[1]);
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE token_hash = ? AND purpose = 'verify'").get(firstVerificationHash).total, 0);
   const verifySignup = () => signupRequest("/auth/signup/verify", { token: verificationToken });
@@ -185,6 +188,16 @@ test("Worker verifies signup once, revokes owned credentials and logs out only t
   assert.equal(typeof signupEnrollmentToken, "string");
   assert.equal((await verifySignup()).status, 400);
   assert.equal(sqlite.prepare("SELECT status FROM users WHERE email = ?").get(signup.email).status, "active");
+  sqlite.prepare("DELETE FROM email_send_limits WHERE action IN ('signup-email', 'signup-ip')").run();
+  const activeSignupEmailCount = emails.length;
+  const activeSignup = await signupRequest("/auth/signup", { ...signup, displayName: "Must not overwrite active account" });
+  assert.equal(activeSignup.status, 200, "active-account signup uses the generic response");
+  assert.deepEqual(await activeSignup.json(), pendingSignupBody, "active and pending signup response bodies match");
+  assert.equal(emails.length, activeSignupEmailCount, "active-account signup sends no email");
+  assert.equal(sqlite.prepare("SELECT display_name FROM users WHERE email = ?").get(signup.email).display_name,
+    "Updated pending", "active-account signup does not change account data");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE user_id = (SELECT id FROM users WHERE email = ?) AND purpose = 'verify'").get(signup.email).total, 0,
+    "active-account signup creates no verification token");
   const staleOptionsResponse = await signupRequest("/auth/register/options", { enrollmentToken: signupEnrollmentToken });
   assert.equal(staleOptionsResponse.status, 200);
   const { attemptId: staleAttemptId, options: staleOptions } = await staleOptionsResponse.json();

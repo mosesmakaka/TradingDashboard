@@ -225,7 +225,7 @@
     message.textContent = "";
     try {
       await api("/auth/signup", { displayName: $("signupName").value.trim(), email: $("signupEmail").value.trim() });
-      message.textContent = "If email delivery is enabled, a verification link will arrive shortly.";
+      message.textContent = "If this address can be used to create an account, verification instructions will arrive shortly.";
     } catch (error) { message.textContent = error.message; }
     finally { setBusy(false); }
   });

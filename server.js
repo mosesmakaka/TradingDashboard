@@ -477,7 +477,7 @@ function createServer(options) {
       }
       state.emailTokens = state.emailTokens.filter((item) => item.expiresAt > Date.now());
       const existing = state.users.find((user) => user.email === email);
-      if (existing && existing.status !== "pending") { return sendJson(res, 409, { error: "An account already uses this email address." }); }
+      if (existing && existing.status !== "pending") { return sendJson(res, 200, { ok: true }); }
       const id = existing ? existing.id : crypto.randomBytes(32).toString("base64url");
       const rawToken = crypto.randomBytes(32).toString("base64url");
       const expiresAt = Date.now() + INVITE_TTL_MS;
@@ -495,7 +495,9 @@ function createServer(options) {
       } catch (error) {
         const latest = readState();
         latest.emailTokens = latest.emailTokens.filter((item) => item.hash !== digestToken(rawToken));
-        if (!existing) { latest.users = latest.users.filter((user) => user.id !== id); }
+        if (!existing && !latest.emailTokens.some((item) => item.userId === id && item.purpose === "verify")) {
+          latest.users = latest.users.filter((user) => user.id !== id || user.status !== "pending");
+        }
         writeState(latest);
         throw error;
       }

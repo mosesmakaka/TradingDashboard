@@ -398,7 +398,7 @@ async function routeAuth(request, env, url) {
     }
     await db(env, "DELETE FROM email_tokens WHERE expires_at <= ?", Date.now()).run();
     let existing = await db(env, "SELECT id, status FROM users WHERE email = ?", email).first();
-    if (existing && existing.status !== "pending") { return json(409, { error: "An account already uses this email address." }); }
+    if (existing && existing.status !== "pending") { return json(200, { ok: true }); }
     let userId = existing ? existing.id : token();
     let deleteNewUserOnMailFailure = !existing;
     const rawToken = token();
@@ -424,7 +424,7 @@ async function routeAuth(request, env, url) {
       } catch (error) {
         const raced = await db(env, "SELECT id, status FROM users WHERE email = ?", email).first();
         if (!raced) { throw error; }
-        if (raced.status !== "pending") { return json(409, { error: "An account already uses this email address." }); }
+        if (raced.status !== "pending") { return json(200, { ok: true }); }
         existing = raced;
         userId = raced.id;
         deleteNewUserOnMailFailure = false;
@@ -436,7 +436,7 @@ async function routeAuth(request, env, url) {
       }
     }
     const verification = await db(env, "SELECT token_hash FROM email_tokens WHERE token_hash = ? AND purpose = 'verify'", rawTokenHash).first();
-    if (!verification) { return json(409, { error: "An account already uses this email address." }); }
+    if (!verification) { return json(200, { ok: true }); }
     try {
       const link = new URL("/login#verify=" + encodeURIComponent(rawToken), url.origin).toString();
       await deliverEmail(env, { to: email, subject: "Verify your Ziidi Assist account", text: "Verify your email and create a Ziidi Assist passkey: " + link });

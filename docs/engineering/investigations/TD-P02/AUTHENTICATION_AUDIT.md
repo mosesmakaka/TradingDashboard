@@ -18,7 +18,7 @@ The Node server uses the same WebAuthn library but stores credentials/users in a
 
 | Flow | Worker | Node | Evidence / qualification |
 |---|---|---|---|
-| Browser passkey signup, login, recovery, invitation and email claim | Implemented over D1 | Implemented over file-backed user state plus in-memory session/challenge/quota maps | Static route comparison; server integration tests could not bind a local socket in the P02 sandbox |
+| Browser passkey signup, login, recovery, invitation and email claim | Implemented over D1 | Implemented over file-backed user state plus in-memory session/challenge/quota maps | Static route comparison and current local integration suite (265/265 passed); an earlier socket restriction was subsequently lifted. This is not live/deployed service validation |
 | Pending challenges | D1 rows with expiry; single-use deletion through `DELETE ... RETURNING`; no source-level per-client count cap found (F-06) | Process memory; expired entries cleaned and total pending challenges capped at 100 | Deployment edge limits unknown |
 | Email quotas | Durable D1 hourly subject/IP counters | Process-memory hourly subject/IP counters | Node process restart resets limits; Worker state is cross-isolate durable if its D1 binding is active |
 | Native mobile PKCE handoff | `/auth/mobile/*` mounted through `scripts/mobile-auth.mjs` | No mobile-auth import or `/auth/mobile/*` route found | The native `AccountConnection` is hard-coded to the Worker hostname; this is a runtime contract difference, not evidence that local Node is intended to serve the iOS app |
@@ -40,11 +40,11 @@ The main ceremony shape is similar: WebAuthn requires user verification, challen
 
 - **F-06:** Worker passkey challenge endpoints show no explicit per-client rate bound in source, while Node has a 100-challenge cap. Confirm Cloudflare edge controls, plan quotas and intended auth traffic before assigning operational severity. No abuse test was performed.
 - Verify concurrent challenge consumption and registration grant semantics against D1 transaction behavior; verify counter semantics for authenticators that return zero or synced counters.
-- Review email response timing/account enumeration, recovery-link/referrer handling, mail link host trust, proxy trust, and cleanup of expired rows.
+- Signup now returns a generic success shape for an existing non-pending email in both runtimes and sends no mail or verification token; pending-account resend remains supported. The full Node/Worker suite passes 265/265 with regressions for both Node delivery-failure interleavings and synthetic Worker lifecycle behavior. Response timing may still differ because a valid new/pending signup sends mail. Recovery-link/referrer handling, mail link host trust, proxy trust, and cleanup of expired rows still need review.
 - Compare Worker/Node recovery and invite state machines line by line; existing tests are not a complete state-machine proof.
 - Audit session invalidation on user disable, credential revocation and mobile sign-out across all clients.
 - Verify passkey/public-key database schema evolution and authenticator compatibility from the locked library version.
-- The initial suite could not load several tests because the WebAuthn dependency was absent. The resumed suite loaded all tests, while local socket permissions still blocked the Node HTTP auth checks.
+- The initial suite could not load several tests because the WebAuthn dependency was absent, and a later run was initially blocked by loopback permissions. After restoring locked dependencies and enabling local loopback for tests, the current full suite passed 265/265, including Node HTTP auth and Worker lifecycle checks.
 
 ## Lifecycle transitions and recovery
 
@@ -57,7 +57,7 @@ The main ceremony shape is similar: WebAuthn requires user verification, challen
 
 ### F-18. Interrupted email verification can consume the link before enrollment is saved
 
-An in-process Worker request used an in-memory D1 stand-in and a synthetic verification link. The stand-in completed token consumption and account activation, then injected failure at the enrollment grant write. The first request returned 500 and the retry returned 400. The simulated account was already active and no grant was returned. The signup path rejects a new signup for an email already attached to an active account. The separate recovery flow is a possible way forward if mail delivery and D1 are healthy. That recovery was not exercised in this check.
+An in-process Worker request used an in-memory D1 stand-in and a synthetic verification link. The stand-in completed token consumption and account activation, then injected failure at the enrollment grant write. The first request returned 500 and the retry returned 400. The simulated account was already active and no grant was returned. The active-address response was subsequently changed to the generic signup success shape to avoid directly exposing account existence; the separate recovery flow remains a possible way forward if mail delivery and D1 are healthy. That recovery was not exercised in this check.
 
 This is a failure recovery gap constrained to a partial write in the Worker sequence. No live account, email, or D1 service was used. The existing `node --test test/mobile-auth.test.mjs` check passed. It covers the separate one-time mobile handoff. [Findings register](TECHNICAL_FINDINGS.json)
 
@@ -67,4 +67,4 @@ The iOS client retries selected authenticated reads and quote refresh against a 
 
 ## Verification state
 
-An earlier resumed Node run loaded 210 tests: 205 passed and five Node server integration cases stopped before assertions because the sandbox denied `listen(127.0.0.1)` with `EPERM`. After loopback permission was granted, the earlier 232/232 checkpoint passed, including Node authentication/session integration cases; the latest full isolated-worktree run passes 244/244. This locally verifies those checked routes, not a live passkey ceremony, physical iPhone login, email send, production D1 or deployed configuration. Historical 210/210 records remain tied to their own revision.
+An earlier resumed Node run loaded 210 tests: 205 passed and five Node server integration cases stopped before assertions because the sandbox denied `listen(127.0.0.1)` with `EPERM`. After loopback permission was granted, earlier checkpoints passed 232/232 and 244/244; the current full isolated-worktree run passes 265/265. This locally verifies those checked routes, not a live passkey ceremony, physical iPhone login, email send, production D1 or deployed configuration. Historical 210/210 records remain tied to their own revision.
