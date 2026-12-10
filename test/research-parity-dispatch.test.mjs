@@ -235,6 +235,55 @@ test("Node and Worker preserve research validation and successful order-preview 
   assert.equal(assetPaths.length, assetReadsBeforeInvalidSize, "invalid sizing inputs must be rejected before Worker asset reads");
   assert.ok(queries.slice(workerQueriesBeforeInvalidSize).every(query => query.includes("FROM sessions WHERE token_hash")), "invalid sizing inputs must be rejected before Worker tenant queries");
 
+  const rewardRiskEndpoint = "/api/v1/research/reward-risk";
+  const rewardRiskInput = { entry: 20, stop: 18, target: 23, feePct: 1 };
+  const [nodeRewardRiskResponse, workerRewardRiskResponse] = await Promise.all([
+    fetch(nodeOrigin + rewardRiskEndpoint, {
+      method: "POST",
+      headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: JSON.stringify(rewardRiskInput)
+    }),
+    worker.fetch(new Request(origin + rewardRiskEndpoint, {
+      method: "POST",
+      headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: JSON.stringify(rewardRiskInput)
+    }), env)
+  ]);
+  const nodeRewardRisk = await responseResult(nodeRewardRiskResponse);
+  const workerRewardRisk = await responseResult(workerRewardRiskResponse);
+  assert.deepEqual(workerRewardRisk, nodeRewardRisk);
+  assert.equal(nodeRewardRisk.status, 200);
+  assert.deepEqual(nodeRewardRisk.body, {
+    version: 1, tool: "reward-risk", inputs: rewardRiskInput, currency: "KES",
+    quoteDate: "2026-12-10", sources: ["synthetic-test"], cashAsOf: null,
+    result: { riskPerShare: 20 * 1.01 - 18 * 0.99, rewardPerShare: 23 * 0.99 - 20 * 1.01,
+      rewardRisk: (23 * 0.99 - 20 * 1.01) / (20 * 1.01 - 18 * 0.99) }
+  });
+
+  const tenantReadsBeforeInvalidRewardRisk = tenantFileReads.length;
+  const assetReadsBeforeInvalidRewardRisk = assetPaths.length;
+  const workerQueriesBeforeInvalidRewardRisk = queries.length;
+  const invalidRewardRiskInput = { ...rewardRiskInput, target: rewardRiskInput.entry };
+  const [nodeInvalidRewardRiskResponse, workerInvalidRewardRiskResponse] = await Promise.all([
+    fetch(nodeOrigin + rewardRiskEndpoint, {
+      method: "POST",
+      headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: JSON.stringify(invalidRewardRiskInput)
+    }),
+    worker.fetch(new Request(origin + rewardRiskEndpoint, {
+      method: "POST",
+      headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: JSON.stringify(invalidRewardRiskInput)
+    }), env)
+  ]);
+  const nodeInvalidRewardRisk = await responseResult(nodeInvalidRewardRiskResponse);
+  const workerInvalidRewardRisk = await responseResult(workerInvalidRewardRiskResponse);
+  assert.deepEqual(workerInvalidRewardRisk, nodeInvalidRewardRisk);
+  assert.deepEqual(nodeInvalidRewardRisk, { status: 400, body: { error: "Target must be above entry." } });
+  assert.equal(tenantFileReads.length, tenantReadsBeforeInvalidRewardRisk, "invalid reward-risk inputs must be rejected before Node reads tenant files");
+  assert.equal(assetPaths.length, assetReadsBeforeInvalidRewardRisk, "invalid reward-risk inputs must be rejected before Worker asset reads");
+  assert.ok(queries.slice(workerQueriesBeforeInvalidRewardRisk).every(query => query.includes("FROM sessions WHERE token_hash")), "invalid reward-risk inputs must be rejected before Worker tenant queries");
+
   const searchCalls = [];
   let filteredSearch = false;
   searchAdapter = { async searchDocuments(query, userId, limit) {
