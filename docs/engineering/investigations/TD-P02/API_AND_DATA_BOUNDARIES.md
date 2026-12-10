@@ -22,7 +22,7 @@ This is a route-family map from source dispatch and module boundaries, not a ful
 
 ### Research calculation catalogue
 
-`GET /api/v1/research` returns the catalogue. The calculation family is `POST /api/v1/research/<tool>` (Node dispatches read-only GET aliases through the shell. The Worker’s earlier research branch intercepts those paths and the library route, as recorded in F-11):
+`GET /api/v1/research` returns the catalogue. The calculation family is `POST /api/v1/research/<tool>` (both runtimes currently dispatch supported read-only GET aliases through the shell; the earlier Worker ordering defect is recorded as remediated F-11):
 
 `radar`, `screener`, `breadth`, `movers`, `momentum`, `drawdown`, `breakout`, `relative-strength`, `correlation`, `concentration`, `stress`, `exit-targets`, `allocation-drift`, `position-size`, `reward-risk`, `book-fill`, and `order-preview`.
 

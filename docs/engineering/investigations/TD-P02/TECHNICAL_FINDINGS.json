@@ -301,12 +301,13 @@
   },
   {
     "finding_id": "F-11",
-    "title": "Worker research dispatch intercepts research shell library and GET calculations",
+    "title": "Historical Worker research dispatch mismatch (remediated in source)",
     "subsystem": "API contract and cross-runtime consistency",
     "severity": "S3",
     "confidence": "high",
     "evidence_classification": "VERIFIED-STATIC + VERIFIED-RUNTIME (Worker Request with synthetic session)",
     "source_commit": "dc58a8582c053c630cd1f79a3b29b7f8d640e71c",
+    "remediation_commit": "54950a0",
     "source_references": [
       "worker.mjs:850-867",
       "server.js:946-975",
@@ -314,19 +315,20 @@
       "scripts/research-shell.js",
       "ios/ZiidiAssist/ResearchLabShell.swift"
     ],
-    "observed_behavior": "The Worker dispatches all /api/v1/research subpaths into research.handle before checking the research shell. The library path reaches an unknown tool check (404). Known calculation GETs reach the method check (405) because the Worker does not set readOnlyGet. Node evaluates the shell branch first for these GET paths.",
+    "observed_behavior": "At baseline revision dc58a858, the Worker routed overlapping GET paths through the broad research handler first: library returned 404 and a known calculation alias returned 405, while Node returned 200. This is historical behavior, not the current checked source contract.",
     "expected_behavior": "Supported research shell GET routes should resolve consistently across runtimes, or their runtime-specific availability should be documented.",
     "impact": {
       "financial": null,
       "security": null,
-      "operational": "Worker library and GET calculation contracts diverge from Node.",
-      "user": "No user-facing break established. Current native navigation instantiates ResearchLab and no ResearchLabShell initializer call was found."
+      "operational": "At baseline, Worker library and read-only GET calculation contracts diverged from Node; the source mismatch was subsequently corrected.",
+      "user": "No user-facing break was established. The baseline runtime mismatch is remediated in source; the ResearchLabShell initializer is still not found in checked app code."
     },
-    "verification_status": "Baseline Worker requests returned 404 for the library and 405 for a known calculation GET. Remediated in 54950a0: existing integration tests verify 200 for the library and the read-only position-size alias in both runtimes. Deployment parity remains unverified.",
-    "recommended_mission": "P03 route ownership review, followed by scoped parity verification if these GET contracts are retained",
+    "verification_status": "Resolved in checked source by commit 54950a0, which moved Worker research-shell matching before the broad calculation branch. Existing Node and Worker integration assertions now verify HTTP 200 for the library and read-only position-size alias. The full current isolated suite passes 242/242. Deployed version parity remains unverified.",
+    "recommended_mission": "No P03 remediation is proposed for this source-level mismatch; confirm deployment revision if deployment parity is in scope.",
     "limitations": [
-      "Deployment revision and additional consumers were not established.",
-      "The general research catalogue and POST calculations use a separate path from the affected GET aliases."
+      "The deployment revision and additional consumers were not established.",
+      "The general research catalogue and POST calculations use a separate path from the corrected GET aliases.",
+      "The compiled ResearchLabShell source has no checked initializer, so user-facing reachability remains unestablished."
     ]
   },
   {

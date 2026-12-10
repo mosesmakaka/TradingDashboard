@@ -75,12 +75,12 @@ The register separates severity from confidence. This synthesis checks scope, pl
 | F-08 | S3 | Target membership and unresolved references establish an integration gap. Private uploads are intentionally gated. |
 | F-09 | S3 | The standalone alert files are outside both targets. The server monitor remains a distinct implementation. |
 | F-10 | S3 | The compiled poller has no checked caller. Manual refresh and scheduled market capture still exist. |
-| F-11 | S3 | Dispatcher precedence establishes route divergence. A user-facing caller failure was not established. |
+| F-11 | S3 (historical; source remediated) | Baseline dispatcher precedence caused a documented route divergence; commit `54950a0` corrected the Worker and current Node/Worker integration assertions cover both named GET routes. Deployment parity remains unverified. |
 | F-12 | S3 | Matching synthetic inputs reproduced a difference in market-move coverage. The test did not show a cost-basis mismatch. |
 | F-14 | S3 | Two mocked citations reproduced the dropped source. Checked config disables the enhanced answer path. |
 | F-16 | S3 | The previous connected refresh loaded Today while the Desk searched for Portfolio. Current isolated source requests the matching Portfolio scope and removes redundant per-document detail calls; iPhone rendering/build remains unverified. |
 | F-17 | S3 | A local mock reproduced one thrown APNs transport error ending the delivery batch before the next item. Subsequent scheduler behaviour and production impact remain unverified. |
-| F-04 | S4 | Reclassified as architecture context. Overlapping orchestration alone is not a defect. F-11 separately records a concrete divergence. |
+| F-04 | S4 | Reclassified as architecture context. Overlapping orchestration alone is not a defect. F-11 records the historical dispatcher divergence, remediated in the current source. |
 
 Full source references and proposed missions are in the [findings register](TECHNICAL_FINDINGS.json).
 

@@ -27,7 +27,7 @@ See [System Architecture](SYSTEM_ARCHITECTURE.md), [Feature Reality Matrix](FEAT
 
 ## Findings review additions
 
-- **F-11, route precedence.** The Worker dispatches the research prefix before the research shell. Node dispatches the shell first. Use the [route contract audit](ROUTE_CONTRACT_COVERAGE.md) as the starting point for A-01 and confirm which GET contracts still have callers.
+- **F-11, research route precedence (source remediated).** Commit `54950a0` moves the Worker research-shell matcher before the broad calculation handler; current Node and Worker integration tests assert 200 for the library and read-only position-size GET alias. The original mismatch is historical baseline evidence. Deployment parity and ResearchLabShell reachability remain unverified; do not treat the dispatcher mismatch as current source behavior.
 - **F-09 and F-10, native quote integration.** The alert prototype sits outside both Xcode targets. The separate quote poller is part of the app target but has no caller. Trace user refresh and server capture as separate sources of quote freshness. See the [native lifecycle audit](NATIVE_ASYNC_LIFECYCLE_AUDIT.md).
 - **Scheduled jobs.** Central Intelligence exposes edition freshness and collector state. Main Worker health reports configuration without persisted scheduled job freshness in the inspected handler. Production evidence remains open for A-04. See the [scheduled operations audit](SCHEDULED_OPERATIONS_AUDIT.md).
 
