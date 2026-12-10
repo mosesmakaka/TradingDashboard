@@ -214,3 +214,89 @@ test("Worker recovery registration atomically replaces credentials and sessions"
   assert.equal((await post("/auth/register/verify", { attemptId, response })).status, 400, "the registration challenge is single-use");
   assert.equal((await post("/auth/register/options", { recoveryToken: "recovery-enroll" })).status, 403, "the recovery enrollment grant is consumed");
 });
+
+test("Worker email invitation creates one account and one enrollment", async t => {
+  const sqlite = new DatabaseSync(":memory:");
+  t.after(() => sqlite.close());
+  let failBatchStatement = 0;
+  for (const migration of ["0001_initial", "0002_multi_user", "0003_order_monitor"]) {
+    sqlite.exec(readFileSync(new URL("../migrations/" + migration + ".sql", import.meta.url), "utf8"));
+  }
+  const DB = {
+    prepare(sql) {
+      return { bind(...args) {
+        const statement = sqlite.prepare(sql);
+        return { first: () => statement.get(...args) ?? null, run: () => statement.run(...args), all: () => ({ results: statement.all(...args) }) };
+      } };
+    },
+    batch(statements) {
+      sqlite.exec("BEGIN");
+      try {
+        statements.forEach((statement, index) => {
+          if (failBatchStatement === index + 1) { throw new Error("Injected D1 batch failure"); }
+          statement.run();
+        });
+        sqlite.exec("COMMIT");
+      }
+      catch (error) { sqlite.exec("ROLLBACK"); throw error; }
+    }
+  };
+  const digestToken = value => createHash("sha256").update(value).digest("hex");
+  const now = Date.now();
+  const credentialId = "owner-passkey";
+  sqlite.prepare("INSERT INTO credentials VALUES (?, 'fixture', 0, '[]', 'Owner device', ?, 'singleDevice', 0, 'legacy-owner')").run(credentialId, "2026-12-10");
+  sqlite.prepare("INSERT INTO sessions VALUES (?, ?, ?, 'legacy-owner')").run(digestToken("owner-session"), credentialId, now + 60_000);
+  const emails = [];
+  const origin = "https://portfolio.example";
+  const env = { DB, EMAIL_DELIVERY: { async fetch(message) { emails.push(await message.json()); return new Response(null, { status: 204 }); } } };
+  const post = (path, body, sessionToken) => worker.fetch(new Request(origin + path, {
+    method: "POST", headers: { origin, "content-type": "application/json", ...(sessionToken ? { cookie: "__Host-admin_session=" + sessionToken } : {}) },
+    body: JSON.stringify(body)
+  }), env);
+  const inviteEmail = "i".repeat(90) + "@example.test";
+  assert.equal((await post("/auth/invites/email", { email: inviteEmail }, "owner-session")).status, 200);
+  assert.equal(emails.length, 1);
+  assert.equal(emails[0].to, inviteEmail);
+  const expiredInviteToken = decodeURIComponent(emails[0].text.split("#account-invite=")[1]);
+  sqlite.prepare("UPDATE email_tokens SET expires_at = ? WHERE token_hash = ?").run(now - 1, digestToken(expiredInviteToken));
+  assert.equal((await post("/auth/invites/accept", { token: expiredInviteToken })).status, 400, "expired invitations are rejected");
+  assert.equal((await post("/auth/invites/email", { email: inviteEmail }, "owner-session")).status, 200);
+  const inviteToken = decodeURIComponent(emails[1].text.split("#account-invite=")[1]);
+  const accept = () => post("/auth/invites/accept", { token: inviteToken });
+  failBatchStatement = 2;
+  assert.equal((await accept()).status, 500, "a D1 failure surfaces without a partial account");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM users WHERE email = ?").get(inviteEmail).total, 0);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE token_hash = ? AND purpose = 'invite'").get(digestToken(inviteToken)).total, 1);
+  failBatchStatement = 0;
+  const acceptanceRace = await Promise.all([accept(), accept()]);
+  const raceStatuses = acceptanceRace.map(response => response.status).sort((a, b) => a - b);
+  assert.equal(raceStatuses[0], 200, "one concurrent redemption creates an account");
+  assert.ok([400, 409].includes(raceStatuses[1]), "second redemption is rejected: " + JSON.stringify(raceStatuses));
+  const accepted = acceptanceRace.find(response => response.status === 200);
+  assert.equal(accepted.status, 200);
+  const { enrollmentToken } = await accepted.json();
+  assert.equal(typeof enrollmentToken, "string");
+  assert.equal((await accept()).status, 400, "the emailed invitation is single-use");
+  const user = sqlite.prepare("SELECT id, status, email FROM users WHERE email = ?").get(inviteEmail);
+  assert.equal(user.status, "active");
+  assert.equal(sqlite.prepare("SELECT length(display_name) AS length FROM users WHERE id = ?").get(user.id).length, 80);
+  const enrollmentHash = digestToken(enrollmentToken);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE token_hash = ? AND purpose = 'enroll' AND user_id = ?").get(enrollmentHash, user.id).total, 1);
+  const optionsResponse = await post("/auth/register/options", { enrollmentToken });
+  assert.equal(optionsResponse.status, 200);
+  const { attemptId, options } = await optionsResponse.json();
+  const response = syntheticRegistration(options.challenge, origin, "portfolio.example");
+  const registered = await post("/auth/register/verify", { attemptId, response });
+  assert.equal(registered.status, 200);
+  const memberCookie = registered.headers.get("set-cookie").match(/__Host-admin_session=([^;]+)/)[1];
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM credentials WHERE user_id = ? AND id = ?").get(user.id, response.id).total, 1);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE token_hash = ?").get(enrollmentHash).total, 0);
+  const claimEmail = "verified-member@example.test";
+  assert.equal((await post("/auth/email/claim", { email: claimEmail }, memberCookie)).status, 200);
+  assert.equal(emails.length, 3);
+  const claimToken = decodeURIComponent(emails[2].text.split("#claim=")[1]);
+  const verifyClaim = () => post("/auth/email/claim/verify", { token: claimToken });
+  assert.equal((await verifyClaim()).status, 200);
+  assert.equal((await verifyClaim()).status, 400, "the email claim is single-use");
+  assert.equal(sqlite.prepare("SELECT email FROM users WHERE id = ?").get(user.id).email, claimEmail);
+});

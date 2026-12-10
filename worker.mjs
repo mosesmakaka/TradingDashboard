@@ -435,12 +435,31 @@ async function routeAuth(request, env, url) {
     const existing = await db(env, "SELECT id FROM users WHERE email = ?", invite.email).first();
     if (existing) { return json(409, { error: "An account already uses this email address." }); }
     const userId = token();
-    await db(env, "INSERT INTO users (id, email, display_name, status, created_at, email_verified_at) VALUES (?, ?, ?, 'active', ?, ?)",
-      userId, invite.email, invite.email.split("@")[0].slice(0, 80), new Date().toISOString(), new Date().toISOString()).run();
     const enrollmentToken = token();
-    await db(env, "INSERT INTO email_tokens (token_hash, purpose, user_id, email, expires_at, created_at) VALUES (?, 'enroll', ?, ?, ?, ?)",
-      await digest(enrollmentToken), userId, invite.email, Date.now() + 15 * 60 * 1000, Date.now()).run();
-    await db(env, "DELETE FROM email_tokens WHERE token_hash = ?", inviteHash).run();
+    const now = Date.now();
+    const verifiedAt = new Date(now).toISOString();
+    await env.DB.batch([
+      db(env, `INSERT INTO users (id, email, display_name, status, created_at, email_verified_at)
+        SELECT ?, email, substr(email, 1, min(instr(email, '@') - 1, 80)), 'active', ?, ?
+        FROM email_tokens invite
+        WHERE invite.token_hash = ? AND invite.purpose = 'invite' AND invite.expires_at > ?
+          AND NOT EXISTS (SELECT 1 FROM users WHERE email = invite.email)`,
+      userId, verifiedAt, verifiedAt, inviteHash, now),
+      db(env, `INSERT INTO email_tokens (token_hash, purpose, user_id, email, expires_at, created_at)
+        SELECT ?, 'enroll', id, email, ?, ? FROM users WHERE id = ? AND status = 'active'`,
+      await digest(enrollmentToken), now + 15 * 60 * 1000, now, userId),
+      db(env, `DELETE FROM email_tokens
+        WHERE token_hash = ? AND purpose = 'invite' AND expires_at > ?
+          AND EXISTS (SELECT 1 FROM users WHERE id = ?)`,
+      inviteHash, now, userId)
+    ]);
+    const created = await db(env, "SELECT id FROM users WHERE id = ?", userId).first();
+    if (!created) {
+      const emailTaken = await db(env, "SELECT id FROM users WHERE email = ?", invite.email).first();
+      return emailTaken
+        ? json(409, { error: "An account already uses this email address." })
+        : json(400, { error: "The invitation is invalid or expired." });
+    }
     return json(200, { enrollmentToken });
   }
   if (path === "/auth/recovery/request" && request.method === "POST") {

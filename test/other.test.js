@@ -373,7 +373,7 @@ test("server: passkey-only access, private data, admin invites and retired assis
   } finally { server.close(); }
 });
 
-test("server: new accounts are isolated from each other and the migrated owner portfolio", async () => {
+test("server: invitations, email claims, recovery and tenant isolation", async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nse-tenants-"));
   const sent = [];
   const server = createServer({
@@ -477,6 +477,45 @@ test("server: new accounts are isolated from each other and the migrated owner p
     firstCookie = replacement.headers["set-cookie"][0].split(";")[0];
     const recoveredKeys = JSON.parse((await request(port, "GET", "/auth/credentials", undefined, { cookie: firstCookie })).body);
     assert.deepEqual(recoveredKeys.credentials.map((credential) => credential.id), ["recovery-passkey"]);
+
+    const invitedEmail = "invited@example.test";
+    const sentInvitation = await authPost("/auth/invites/email", { email: invitedEmail }, firstCookie);
+    assert.equal(sentInvitation.status, 200);
+    const expiredInvitationToken = decodeURIComponent(sent.at(-1).text.match(/#account-invite=([^\s]+)/)[1]);
+    const beforeExpiryRetry = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    const expiredInvitation = beforeExpiryRetry.emailTokens.find((item) =>
+      item.hash === crypto.createHash("sha256").update(expiredInvitationToken).digest("hex"));
+    expiredInvitation.expiresAt = Date.now() - 1;
+    fs.writeFileSync(path.join(tmp, "auth.json"), JSON.stringify(beforeExpiryRetry));
+    assert.equal((await authPost("/auth/invites/accept", { token: expiredInvitationToken })).status, 400, "expired invitations are rejected");
+    const retriedInvitation = await authPost("/auth/invites/email", { email: invitedEmail }, firstCookie);
+    assert.equal(retriedInvitation.status, 200);
+    const invitationToken = decodeURIComponent(sent.at(-1).text.match(/#account-invite=([^\s]+)/)[1]);
+    const acceptInvitation = () => authPost("/auth/invites/accept", { token: invitationToken });
+    const acceptedInvitation = await acceptInvitation();
+    assert.equal(acceptedInvitation.status, 200);
+    const invitationEnrollment = JSON.parse(acceptedInvitation.body).enrollmentToken;
+    assert.equal((await acceptInvitation()).status, 400, "the email invitation is single-use");
+    const invitationOptions = JSON.parse((await authPost("/auth/register/options", { enrollmentToken: invitationEnrollment })).body);
+    const invitationRegistration = await authPost("/auth/register/verify", {
+      attemptId: invitationOptions.attemptId, label: "Invited device",
+      response: { id: "invited-passkey", response: { transports: ["internal"] } }
+    });
+    assert.equal(invitationRegistration.status, 200);
+    const invitedCookie = invitationRegistration.headers["set-cookie"][0].split(";")[0];
+    const invitedUser = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8")).users.find((user) => user.email === invitedEmail);
+    assert.equal(invitedUser.status, "active");
+    assert.deepEqual(JSON.parse((await request(port, "GET", "/auth/credentials", undefined, { cookie: invitedCookie })).body)
+      .credentials.map((credential) => credential.id), ["invited-passkey"]);
+    const claimEmail = "verified-invitee@example.test";
+    assert.equal((await authPost("/auth/email/claim", { email: claimEmail }, invitedCookie)).status, 200);
+    const claimToken = decodeURIComponent(sent.at(-1).text.match(/#claim=([^\s]+)/)[1]);
+    const verifyClaim = () => authPost("/auth/email/claim/verify", { token: claimToken });
+    assert.equal((await verifyClaim()).status, 200);
+    assert.equal((await verifyClaim()).status, 400, "the email claim is single-use");
+    const claimedUser = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8")).users.find((user) => user.id === invitedUser.id);
+    assert.equal(claimedUser.email, claimEmail);
+    assert.equal(typeof claimedUser.emailVerifiedAt, "string");
 
     const secondCookie = await createAccount("two@example.test", "two-passkey");
     const secondState = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
