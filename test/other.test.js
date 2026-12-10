@@ -369,6 +369,7 @@ test("server: passkey-only access, private data, admin invites and retired assis
     assert.equal((await request(port, "POST", "/auth/credentials/revoke", JSON.stringify({ id: "admin-key" }), Object.assign({ cookie: loginCookie }, originHeaders))).status, 409);
     assert.equal((await request(port, "POST", "/auth/logout", "{}", Object.assign({ cookie: loginCookie }, originHeaders))).status, 200);
     assert.equal((await request(port, "GET", "/", undefined, { cookie: loginCookie })).status, 303);
+    assert.equal((await request(port, "GET", "/auth/credentials", undefined, { cookie: adminCookie })).status, 200);
   } finally { server.close(); }
 });
 

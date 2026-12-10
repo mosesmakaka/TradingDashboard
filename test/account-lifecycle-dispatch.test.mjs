@@ -100,6 +100,10 @@ test("Worker verifies signup once, revokes owned credentials and logs out only t
   }
   assert.equal((await revoke("owned-main")).status, 409);
 
+  session.run(hash("sibling-session"), "owned-main", Date.now() + 60_000, "legacy-owner");
+  session.run(hash("expired-session"), "owned-main", Date.now() - 1, "legacy-owner");
+  assert.equal((await request("/auth/logout", {}, "expired-session")).status, 401);
+  assert.equal(sqlite.prepare("SELECT token_hash FROM sessions WHERE token_hash = ?").get(hash("expired-session")), undefined);
   sqlite.prepare("INSERT INTO monitor_devices VALUES ('device-fixture', 'legacy-owner', ?, 'owned-main', 'order-fixture')").run(hash("owned-main"));
   sqlite.exec("INSERT INTO monitor_delivery VALUES ('device-fixture', 'event-fixture', '{}', 0)");
   const logout = await request("/auth/logout", {});
@@ -109,5 +113,6 @@ test("Worker verifies signup once, revokes owned credentials and logs out only t
   assert.equal((await request("/auth/logout", {})).status, 401);
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM monitor_devices").get().total, 0);
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM monitor_delivery").get().total, 0);
-  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM sessions").get().total, 1);
+  const surviving = sqlite.prepare("SELECT token_hash FROM sessions ORDER BY token_hash").all().map(row => row.token_hash);
+  assert.deepEqual(surviving, [hash("sibling-session"), hash("other-key")].sort());
 });
