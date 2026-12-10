@@ -503,10 +503,21 @@ test("server: invitations, email claims, recovery and tenant isolation", async (
     });
     assert.equal(invitationRegistration.status, 200);
     const invitedCookie = invitationRegistration.headers["set-cookie"][0].split(";")[0];
-    const invitedUser = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8")).users.find((user) => user.email === invitedEmail);
+    const invitedState = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    const invitedUser = invitedState.users.find((user) => user.email === invitedEmail);
     assert.equal(invitedUser.status, "active");
     assert.deepEqual(JSON.parse((await request(port, "GET", "/auth/credentials", undefined, { cookie: invitedCookie })).body)
       .credentials.map((credential) => credential.id), ["invited-passkey"]);
+    assert.equal((await authPost("/auth/email/claim", { email: "owner@example.test" }, invitedCookie)).status, 200);
+    const conflictingClaimToken = decodeURIComponent(sent.at(-1).text.match(/#claim=([^\s]+)/)[1]);
+    const conflictingState = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    conflictingState.users.find((user) => user.id === "legacy-owner").email = "owner@example.test";
+    fs.writeFileSync(path.join(tmp, "auth.json"), JSON.stringify(conflictingState));
+    const verifyConflictingClaim = () => authPost("/auth/email/claim/verify", { token: conflictingClaimToken });
+    assert.equal((await verifyConflictingClaim()).status, 409);
+    assert.ok(JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8")).emailTokens
+      .some((item) => item.hash === crypto.createHash("sha256").update(conflictingClaimToken).digest("hex")),
+    "a conflicting email claim remains available for retry");
     const claimEmail = "verified-invitee@example.test";
     assert.equal((await authPost("/auth/email/claim", { email: claimEmail }, invitedCookie)).status, 200);
     const claimToken = decodeURIComponent(sent.at(-1).text.match(/#claim=([^\s]+)/)[1]);

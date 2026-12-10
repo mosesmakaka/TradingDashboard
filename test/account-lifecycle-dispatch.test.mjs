@@ -50,6 +50,7 @@ function syntheticRegistration(challenge, origin, rpId) {
 test("Worker verifies signup once, revokes owned credentials and logs out only the active session", async t => {
   const sqlite = new DatabaseSync(":memory:");
   t.after(() => sqlite.close());
+  let failBatchStatement = 0;
   for (const migration of ["0001_initial", "0002_multi_user", "0003_order_monitor"]) {
     sqlite.exec(readFileSync(new URL("../migrations/" + migration + ".sql", import.meta.url), "utf8"));
   }
@@ -68,8 +69,13 @@ test("Worker verifies signup once, revokes owned credentials and logs out only t
     batch(statements) {
       sqlite.exec("BEGIN");
       try {
-        statements.forEach(statement => statement.run());
+        const results = statements.map((statement, index) => {
+          if (failBatchStatement === index + 1) { throw new Error("Injected D1 batch failure"); }
+          const result = statement.run();
+          return { meta: { changes: result.changes } };
+        });
         sqlite.exec("COMMIT");
+        return results;
       } catch (error) {
         sqlite.exec("ROLLBACK");
         throw error;
@@ -112,6 +118,13 @@ test("Worker verifies signup once, revokes owned credentials and logs out only t
   assert.equal(emails[0].to, signup.email);
   const verificationToken = decodeURIComponent(emails[0].text.split("#verify=")[1]);
   const verifySignup = () => signupRequest("/auth/signup/verify", { token: verificationToken });
+  const verificationHash = hash(verificationToken);
+  failBatchStatement = 2;
+  assert.equal((await verifySignup()).status, 500, "a D1 failure does not partly verify signup");
+  assert.equal(sqlite.prepare("SELECT status FROM users WHERE email = ?").get(signup.email).status, "pending");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE token_hash = ? AND purpose = 'verify'").get(verificationHash).total, 1);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE user_id = (SELECT id FROM users WHERE email = ?) AND purpose = 'enroll'").get(signup.email).total, 0);
+  failBatchStatement = 0;
   const verified = await verifySignup();
   assert.equal(verified.status, 200);
   assert.equal(typeof (await verified.json()).enrollmentToken, "string");
@@ -125,11 +138,21 @@ test("Worker verifies signup once, revokes owned credentials and logs out only t
   assert.equal(emails.length, 2);
   const recoveryToken = decodeURIComponent(emails[1].text.split("#recover=")[1]);
   const verifyRecovery = () => signupRequest("/auth/recovery/verify", { token: recoveryToken });
-  const recovery = await verifyRecovery();
+  const recoveryHash = hash(recoveryToken);
+  failBatchStatement = 2;
+  assert.equal((await verifyRecovery()).status, 500, "a D1 failure preserves the recovery link");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE token_hash = ? AND purpose = 'recover'").get(recoveryHash).total, 1);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE user_id = (SELECT id FROM users WHERE email = ?) AND purpose = 'recover-enroll'").get(signup.email).total, 0);
+  failBatchStatement = 0;
+  const recoveryAttempts = await Promise.all([verifyRecovery(), verifyRecovery()]);
+  const recoveryStatuses = recoveryAttempts.map(response => response.status).sort((a, b) => a - b);
+  assert.deepEqual(recoveryStatuses, [200, 400], "only one concurrent recovery exchange creates an enrollment grant");
+  const recovery = recoveryAttempts.find(response => response.status === 200);
   assert.equal(recovery.status, 200);
   const recoveryData = await recovery.json();
   assert.equal(recoveryData.recovery, true);
   assert.equal(typeof recoveryData.enrollmentToken, "string");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE user_id = (SELECT id FROM users WHERE email = ?) AND purpose = 'recover-enroll'").get(signup.email).total, 1);
   assert.equal((await verifyRecovery()).status, 400);
 
   const revoke = id => request("/auth/credentials/revoke", { id });
@@ -232,11 +255,13 @@ test("Worker email invitation creates one account and one enrollment", async t =
     batch(statements) {
       sqlite.exec("BEGIN");
       try {
-        statements.forEach((statement, index) => {
+        const results = statements.map((statement, index) => {
           if (failBatchStatement === index + 1) { throw new Error("Injected D1 batch failure"); }
-          statement.run();
+          const result = statement.run();
+          return { meta: { changes: result.changes } };
         });
         sqlite.exec("COMMIT");
+        return results;
       }
       catch (error) { sqlite.exec("ROLLBACK"); throw error; }
     }
@@ -291,12 +316,26 @@ test("Worker email invitation creates one account and one enrollment", async t =
   const memberCookie = registered.headers.get("set-cookie").match(/__Host-admin_session=([^;]+)/)[1];
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM credentials WHERE user_id = ? AND id = ?").get(user.id, response.id).total, 1);
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE token_hash = ?").get(enrollmentHash).total, 0);
+  assert.equal((await post("/auth/email/claim", { email: "owner@example.test" }, memberCookie)).status, 200);
+  const conflictingClaimToken = decodeURIComponent(emails[2].text.split("#claim=")[1]);
+  const verifyConflictingClaim = () => post("/auth/email/claim/verify", { token: conflictingClaimToken });
+  sqlite.prepare("UPDATE users SET email = 'owner@example.test' WHERE id = 'legacy-owner'").run();
+  assert.equal((await verifyConflictingClaim()).status, 409);
+  assert.equal(sqlite.prepare("SELECT email FROM users WHERE id = ?").get(user.id).email, inviteEmail);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE token_hash = ? AND purpose = 'claim-email'").get(digestToken(conflictingClaimToken)).total, 1);
   const claimEmail = "verified-member@example.test";
   assert.equal((await post("/auth/email/claim", { email: claimEmail }, memberCookie)).status, 200);
-  assert.equal(emails.length, 3);
-  const claimToken = decodeURIComponent(emails[2].text.split("#claim=")[1]);
+  assert.equal(emails.length, 4);
+  const claimToken = decodeURIComponent(emails[3].text.split("#claim=")[1]);
   const verifyClaim = () => post("/auth/email/claim/verify", { token: claimToken });
-  assert.equal((await verifyClaim()).status, 200);
+  const claimHash = digestToken(claimToken);
+  failBatchStatement = 2;
+  assert.equal((await verifyClaim()).status, 500, "a D1 failure preserves the unverified email claim");
+  assert.equal(sqlite.prepare("SELECT email FROM users WHERE id = ?").get(user.id).email, inviteEmail);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE token_hash = ? AND purpose = 'claim-email'").get(claimHash).total, 1);
+  failBatchStatement = 0;
+  const claimAttempts = await Promise.all([verifyClaim(), verifyClaim()]);
+  assert.deepEqual(claimAttempts.map(result => result.status).sort((a, b) => a - b), [200, 400]);
   assert.equal((await verifyClaim()).status, 400, "the email claim is single-use");
   assert.equal(sqlite.prepare("SELECT email FROM users WHERE id = ?").get(user.id).email, claimEmail);
 });

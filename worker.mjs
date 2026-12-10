@@ -415,15 +415,31 @@ async function routeAuth(request, env, url) {
   if (path === "/auth/signup/verify" && request.method === "POST") {
     const body = await bodyJson(request);
     const tokenHash = await digest(body.token);
-    const action = await db(env, "DELETE FROM email_tokens WHERE token_hash = ? AND purpose = 'verify' AND expires_at > ? RETURNING user_id",
-      tokenHash, Date.now()).first();
-    if (!action) { return json(400, { error: "The verification link is invalid or expired." }); }
-    const user = await db(env, "UPDATE users SET status = 'active', email_verified_at = ? WHERE id = ? AND status = 'pending' RETURNING id",
-      new Date().toISOString(), action.user_id).first();
-    if (!user) { return json(400, { error: "The verification link is invalid or expired." }); }
     const enrollmentToken = token();
-    await db(env, "INSERT INTO email_tokens (token_hash, purpose, user_id, email, expires_at, created_at) SELECT ?, 'enroll', id, email, ?, ? FROM users WHERE id = ?",
-      await digest(enrollmentToken), Date.now() + 15 * 60 * 1000, Date.now(), user.id).run();
+    const enrollmentHash = await digest(enrollmentToken);
+    const now = Date.now();
+    const verifiedAt = new Date(now).toISOString();
+    await env.DB.batch([
+      db(env, `INSERT INTO email_tokens (token_hash, purpose, user_id, email, expires_at, created_at)
+        SELECT ?, 'enroll', users.id, users.email, ?, ?
+        FROM users
+        WHERE users.id = (SELECT user_id FROM email_tokens WHERE token_hash = ? AND purpose = 'verify' AND expires_at > ?)
+          AND users.status = 'pending'`,
+      enrollmentHash, now + 15 * 60 * 1000, now, tokenHash, now),
+      db(env, `UPDATE users SET status = 'active', email_verified_at = ?
+        WHERE id = (SELECT user_id FROM email_tokens WHERE token_hash = ? AND purpose = 'verify' AND expires_at > ?)
+          AND status = 'pending'
+          AND EXISTS (SELECT 1 FROM email_tokens WHERE token_hash = ? AND user_id = users.id AND purpose = 'enroll')`,
+      verifiedAt, tokenHash, now, enrollmentHash),
+      db(env, `DELETE FROM email_tokens
+        WHERE token_hash = ? AND purpose = 'verify' AND expires_at > ?
+          AND EXISTS (SELECT 1 FROM users WHERE id = email_tokens.user_id AND status = 'active')
+          AND EXISTS (SELECT 1 FROM email_tokens grant_token WHERE grant_token.token_hash = ?
+            AND grant_token.user_id = email_tokens.user_id AND grant_token.purpose = 'enroll')`,
+      tokenHash, now, enrollmentHash)
+    ]);
+    const enrollment = await db(env, "SELECT user_id FROM email_tokens WHERE token_hash = ? AND purpose = 'enroll'", enrollmentHash).first();
+    if (!enrollment) { return json(400, { error: "The verification link is invalid or expired." }); }
     return json(200, { enrollmentToken });
   }
   if (path === "/auth/invites/accept" && request.method === "POST") {
@@ -488,26 +504,59 @@ async function routeAuth(request, env, url) {
   if (path === "/auth/recovery/verify" && request.method === "POST") {
     const body = await bodyJson(request);
     const recoverHash = await digest(body.token);
-    const recovery = await db(env, "DELETE FROM email_tokens WHERE token_hash = ? AND purpose = 'recover' AND expires_at > ? RETURNING user_id",
-      recoverHash, Date.now()).first();
-    if (!recovery) { return json(400, { error: "The recovery link is invalid or expired." }); }
-    const user = await db(env, "SELECT id, email FROM users WHERE id = ? AND status = 'active'", recovery.user_id).first();
-    if (!user) { return json(400, { error: "The recovery link is invalid or expired." }); }
     const enrollmentToken = token();
-    await db(env, "INSERT INTO email_tokens (token_hash, purpose, user_id, email, expires_at, created_at) VALUES (?, 'recover-enroll', ?, ?, ?, ?)",
-      await digest(enrollmentToken), user.id, user.email, Date.now() + 15 * 60 * 1000, Date.now()).run();
+    const enrollmentHash = await digest(enrollmentToken);
+    const now = Date.now();
+    await env.DB.batch([
+      db(env, `INSERT INTO email_tokens (token_hash, purpose, user_id, email, expires_at, created_at)
+        SELECT ?, 'recover-enroll', users.id, users.email, ?, ?
+        FROM users JOIN email_tokens recovery ON recovery.user_id = users.id
+        WHERE recovery.token_hash = ? AND recovery.purpose = 'recover' AND recovery.expires_at > ?
+          AND users.status = 'active'`,
+      enrollmentHash, now + 15 * 60 * 1000, now, recoverHash, now),
+      db(env, `DELETE FROM email_tokens
+        WHERE token_hash = ? AND purpose = 'recover' AND expires_at > ?
+          AND EXISTS (SELECT 1 FROM email_tokens grant_token WHERE grant_token.token_hash = ?
+            AND grant_token.purpose = 'recover-enroll' AND grant_token.user_id = email_tokens.user_id)`,
+      recoverHash, now, enrollmentHash)
+    ]);
+    const recovery = await db(env, "SELECT user_id FROM email_tokens WHERE token_hash = ? AND purpose = 'recover-enroll'",
+      enrollmentHash).first();
+    if (!recovery) { return json(400, { error: "The recovery link is invalid or expired." }); }
     return json(200, { enrollmentToken, recovery: true });
   }
   if (path === "/auth/email/claim/verify" && request.method === "POST") {
     const body = await bodyJson(request);
     const tokenHash = await digest(body.token);
-    const claim = await db(env, "DELETE FROM email_tokens WHERE token_hash = ? AND purpose = 'claim-email' AND expires_at > ? RETURNING user_id, email",
-      tokenHash, Date.now()).first();
+    const now = Date.now();
+    const claim = await db(env, "SELECT user_id, email FROM email_tokens WHERE token_hash = ? AND purpose = 'claim-email' AND expires_at > ?",
+      tokenHash, now).first();
     if (!claim) { return json(400, { error: "The email claim is invalid or expired." }); }
-    const used = await db(env, "SELECT id FROM users WHERE email = ? AND id != ?", claim.email, claim.user_id).first();
-    if (used) { return json(409, { error: "This email address is already linked to another account." }); }
-    await db(env, "UPDATE users SET email = ?, email_verified_at = ?, status = 'active' WHERE id = ?",
-      claim.email, new Date().toISOString(), claim.user_id).run();
+    const verifiedAt = new Date(now).toISOString();
+    let updated;
+    try {
+      const results = await env.DB.batch([
+        db(env, `UPDATE users SET email = ?, email_verified_at = ?, status = 'active'
+          WHERE id = ? AND EXISTS (SELECT 1 FROM email_tokens WHERE token_hash = ? AND purpose = 'claim-email' AND expires_at > ?)
+            AND NOT EXISTS (SELECT 1 FROM users WHERE email = ? AND id != ?)`,
+        claim.email, verifiedAt, claim.user_id, tokenHash, now, claim.email, claim.user_id),
+        db(env, `DELETE FROM email_tokens
+          WHERE token_hash = ? AND purpose = 'claim-email' AND expires_at > ?
+            AND EXISTS (SELECT 1 FROM users WHERE id = ? AND email = ? AND email_verified_at = ?)`,
+        tokenHash, now, claim.user_id, claim.email, verifiedAt)
+      ]);
+      updated = Number(results?.[0]?.meta?.changes ?? results?.[0]?.changes ?? 0);
+    } catch (error) {
+      const used = await db(env, "SELECT id FROM users WHERE email = ? AND id != ?", claim.email, claim.user_id).first();
+      if (used) { return json(409, { error: "This email address is already linked to another account." }); }
+      throw error;
+    }
+    if (updated !== 1) {
+      const used = await db(env, "SELECT id FROM users WHERE email = ? AND id != ?", claim.email, claim.user_id).first();
+      return used
+        ? json(409, { error: "This email address is already linked to another account." })
+        : json(400, { error: "The email claim is invalid or expired." });
+    }
     return json(200, { ok: true });
   }
   if (path === "/auth/register/options" && request.method === "POST") {
