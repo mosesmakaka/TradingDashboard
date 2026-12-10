@@ -1,0 +1,153 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import serverModule from "../server.js";
+import worker from "../worker.mjs";
+
+const { createServer } = serverModule;
+const ownerToken = "tenant-data-parity-session";
+const ownerId = "legacy-owner";
+
+function d1(sqlite) {
+  return {
+    prepare(sql) {
+      const statement = sqlite.prepare(sql);
+      let values = [];
+      return {
+        bind(...args) { values = args; return this; },
+        first() { return statement.get(...values) ?? null; },
+        all() { return { results: statement.all(...values) }; },
+        run() { return { meta: { changes: Number(statement.run(...values).changes) } }; }
+      };
+    }
+  };
+}
+
+function listen(server) {
+  return new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const port = server.address().port;
+      server.setAllowedHosts(["127.0.0.1:" + port]);
+      resolve(port);
+    });
+  });
+}
+
+function mockWebAuthn() {
+  return {
+    generateRegistrationOptions: async () => ({ challenge: "tenant-data-parity-challenge" }),
+    verifyRegistrationResponse: async ({ response }) => ({
+      verified: true,
+      registrationInfo: {
+        credential: { id: response.id, publicKey: Buffer.from("synthetic-key"), counter: 0, transports: [] },
+        userVerified: true, credentialDeviceType: "singleDevice", credentialBackedUp: false
+      }
+    })
+  };
+}
+
+async function nodeResult(origin, path, method, cookie) {
+  const response = await fetch(origin + path, {
+    method,
+    redirect: "manual",
+    ...(cookie ? { headers: { cookie } } : {})
+  });
+  return {
+    status: response.status,
+    body: await response.text(),
+    contentType: response.headers.get("content-type"),
+    cacheControl: response.headers.get("cache-control"),
+    location: response.headers.get("location")
+  };
+}
+
+async function workerResult(path, method, token, env) {
+  const response = await worker.fetch(new Request("https://portfolio.example" + path, {
+    method,
+    ...(token ? { headers: { cookie: "__Host-admin_session=" + token } } : {})
+  }), env);
+  return {
+    status: response.status,
+    body: await response.text(),
+    contentType: response.headers.get("content-type"),
+    cacheControl: response.headers.get("cache-control"),
+    location: response.headers.get("location")
+  };
+}
+
+test("Node and Worker private tenant JSON methods preserve body, cache and anonymous admission", async t => {
+  const directory = mkdtempSync(join(tmpdir(), "tenant-data-parity-"));
+  const server = createServer({
+    env: { AUTH_SETUP_TOKEN: "tenant-data-parity-setup-token-123456" },
+    dataDir: directory,
+    webauthn: mockWebAuthn()
+  });
+  const port = await listen(server);
+  const origin = "http://127.0.0.1:" + port;
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve));
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  const setupOptions = await fetch(origin + "/auth/register/options", {
+    method: "POST",
+    headers: { origin, "content-type": "application/json" },
+    body: JSON.stringify({ setupToken: "tenant-data-parity-setup-token-123456" })
+  }).then(response => response.json());
+  const registered = await fetch(origin + "/auth/register/verify", {
+    method: "POST",
+    headers: { origin, "content-type": "application/json" },
+    body: JSON.stringify({ attemptId: setupOptions.attemptId, response: { id: "tenant-data-parity-key" } })
+  });
+  assert.equal(registered.status, 200);
+  const nodeCookie = registered.headers.get("set-cookie").split(";")[0];
+
+  const sqlite = new DatabaseSync(":memory:");
+  t.after(() => sqlite.close());
+  for (const migration of ["0001_initial", "0002_multi_user", "0003_order_monitor", "0004_investor_documents", "0005_research_alerts", "0006_private_documents"]) {
+    sqlite.exec(readFileSync(new URL("../migrations/" + migration + ".sql", import.meta.url), "utf8"));
+  }
+  sqlite.prepare("INSERT INTO credentials VALUES (?, 'fixture', 0, '[]', 'Tenant fixture', '2026-12-10', 'singleDevice', 0, ?)")
+    .run("tenant-data-parity-key", ownerId);
+  sqlite.prepare("INSERT INTO sessions VALUES (?, ?, ?, ?)")
+    .run(createHash("sha256").update(ownerToken).digest("hex"), "tenant-data-parity-key", Date.now() + 60_000, ownerId);
+  const env = {
+    DB: d1(sqlite),
+    ASSETS: { async fetch() { return Response.json(JSON.parse(readFileSync(new URL("../public/data/prices.json", import.meta.url), "utf8"))); } }
+  };
+  const paths = ["/data/portfolio.json", "/data/prices.json"];
+
+  for (const path of paths) {
+    const [nodeHead, workerHead] = await Promise.all([
+      nodeResult(origin, path, "HEAD", nodeCookie),
+      workerResult(path, "HEAD", ownerToken, env)
+    ]);
+    assert.deepEqual(workerHead, nodeHead, path + " authenticated HEAD");
+    assert.equal(nodeHead.status, 200, path);
+    assert.equal(nodeHead.body, "", path + " HEAD must not expose account data");
+    assert.equal(nodeHead.contentType, "application/json; charset=utf-8", path);
+    assert.equal(nodeHead.cacheControl, "no-store", path);
+
+    const [nodePost, workerPost] = await Promise.all([
+      nodeResult(origin, path, "POST", nodeCookie),
+      workerResult(path, "POST", ownerToken, env)
+    ]);
+    assert.deepEqual(workerPost, nodePost, path + " authenticated unsupported method");
+    assert.equal(nodePost.status, 405, path);
+    assert.deepEqual(JSON.parse(nodePost.body), { error: "Method not allowed." });
+
+    const [nodeAnonymous, workerAnonymous] = await Promise.all([
+      nodeResult(origin, path, "HEAD", null),
+      workerResult(path, "HEAD", null, env)
+    ]);
+    assert.deepEqual(workerAnonymous, nodeAnonymous, path + " anonymous HEAD");
+    assert.equal(nodeAnonymous.status, 303, path);
+    assert.equal(nodeAnonymous.location, "/login", path);
+    assert.equal(nodeAnonymous.body, "", path);
+  }
+});
