@@ -197,6 +197,7 @@ extension Double {
     @Published var account: AccountConnection?
     @Published var isLoading = false
     @Published var notice: String?
+    private var loadID = UUID()
 
     func load(
         account: AccountConnection? = nil,
@@ -205,15 +206,21 @@ extension Double {
     ) async {
         if snapshot.documents.isEmpty { snapshot = DocumentDeskSnapshot.bundled() }
         guard force, let account, account.connected else { return }
+        let id = UUID()
+        loadID = id
         self.account = account
         isLoading = true
-        defer { isLoading = false }
+        defer {
+            if loadID == id { isLoading = false }
+        }
         do {
             guard let listData = try? await account.request("/api/v1/documents?limit=50"),
-                  let list = try? JSONDecoder().decode(DocumentDeskSnapshot.DocumentsResponse.self, from: listData)
+                  let list = try? JSONDecoder().decode(DocumentDeskSnapshot.DocumentsResponse.self, from: listData),
+                  !Task.isCancelled, loadID == id
             else { throw AppFailure("The document desk could not load documents.") }
             guard let briefingData = try? await account.request("/api/v1/briefings?scope=" + briefingScope.rawValue),
-                  let briefing = try? JSONDecoder().decode(DocumentDeskSnapshot.BriefingResponse.self, from: briefingData).briefing
+                  let briefing = try? JSONDecoder().decode(DocumentDeskSnapshot.BriefingResponse.self, from: briefingData).briefing,
+                  !Task.isCancelled, loadID == id
             else { throw AppFailure("The compiled briefing could not load.") }
             snapshot = DocumentDeskSnapshot(
                 version: 1, status: list.status, generatedAt: list.generatedAt, asOf: briefing.asOf,
@@ -221,7 +228,7 @@ extension Double {
             )
             notice = nil
         } catch {
-            notice = error.localizedDescription
+            if !Task.isCancelled, loadID == id { notice = error.localizedDescription }
         }
     }
 
