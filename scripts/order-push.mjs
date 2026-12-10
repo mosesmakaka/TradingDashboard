@@ -1,3 +1,15 @@
+/*
+ * ZIIDIASSIST-PROJECT-NOTICE-START
+ * ZIIDIASSIST  |  TRADINGDASHBOARD
+ * Repository : https://github.com/mosesmakaka/TradingDashboard
+ * Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+ * File       : scripts/order-push.mjs
+ * License    : Proprietary; see /LICENSE. This banner grants no license.
+ * Scope      : Original expression/design/code; third-party terms remain.
+ *              Architecture, methods, algorithms, and functional logic
+ *              are covered only where applicable law grants protection.
+ * ZIIDIASSIST-PROJECT-NOTICE-END
+ */
 const topic="com.ziidiassist.portfolio";
 export const configured=env=>Boolean(env.APNS_KEY_P8 && env.APNS_TEAM_ID && env.APNS_KEY_ID && ["sandbox","production"].includes(env.APNS_ENV));
 const encoded=value=>Buffer.from(JSON.stringify(value)).toString("base64url");
