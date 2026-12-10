@@ -407,7 +407,7 @@ Worker now evaluates the research shell before the broader research calculation 
 
 ### Worker HEAD parity for authentication reads
 
-The Worker now accepts HEAD for public /auth/status and session-gated /auth/credentials, matching Node on successful reads. The security response wrapper preserves the status and headers while omitting the HEAD body. The authorized credentials check uses the session tenant. The existing Worker access suite now checks both response types with JSON and no-store headers and empty bodies. The full suite passed 232/232. Anonymous credentials admission still differs between Node navigation redirects and Worker JSON errors.
+The Worker now accepts HEAD for public /auth/status and session-gated /auth/credentials, matching Node on successful reads. The security response wrapper preserves the status and headers while omitting the HEAD body. The authorized credentials check uses the session tenant. The existing Worker access suite now checks both response types with JSON and no-store headers and empty bodies. The full suite passed 232/232. Anonymous GET and HEAD for credentials now return 401 in both runtimes. GET returns the shared error JSON and HEAD has no body. Browser navigation keeps its separate login redirect behavior. The full suite passed 232/232 after the admission change.
 
 ### Paired Document Desk and quote refresh error responses
 

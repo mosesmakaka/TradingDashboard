@@ -796,15 +796,17 @@ function createServer(options) {
       clearSessionCookie(req, res);
       return sendJson(res, 200, { ok: true });
     }
-    const currentSession = requireSession(req, res);
-    if (!currentSession) { return; }
     if (pathname === "/auth/credentials" && (req.method === "GET" || req.method === "HEAD")) {
+      const currentSession = getSession(req);
+      if (!currentSession) { return sendJson(res, 401, { error: "Sign in with a passkey to continue." }); }
       return sendJson(res, 200, {
         emailAvailable: hasEmailDelivery(),
         credentials: state.credentials.filter((credential) => credential.userId === currentSession.userId)
           .map(({ id, label, createdAt, deviceType, backedUp }) => ({ id, label, createdAt, deviceType, backedUp }))
       });
     }
+    const currentSession = requireSession(req, res);
+    if (!currentSession) { return; }
     if (pathname === "/auth/credentials/revoke" && req.method === "POST") {
       if (!checkOrigin(req, res)) { return; }
       const body = await readJson(req);

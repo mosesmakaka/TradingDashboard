@@ -272,6 +272,12 @@ test("server: passkey-only access, private data, admin invites and retired assis
     const anonymousHealth = await request(port, "GET", "/api/health");
     assert.equal(anonymousHealth.status, 401);
     assert.deepEqual(JSON.parse(anonymousHealth.body), { error: "Sign in with a passkey to continue." });
+    const unauthorizedCredentials = await request(port, "GET", "/auth/credentials");
+    assert.equal(unauthorizedCredentials.status, 401);
+    assert.deepEqual(JSON.parse(unauthorizedCredentials.body), { error: "Sign in with a passkey to continue." });
+    const unauthorizedHead = await request(port, "HEAD", "/auth/credentials");
+    assert.equal(unauthorizedHead.status, 401);
+    assert.equal(unauthorizedHead.body, "");
     const status = JSON.parse((await request(port, "GET", "/auth/status")).body);
     assert.deepEqual(status, { hasCredentials: false, setupAvailable: true, emailAvailable: false });
     const denied = await request(port, "POST", "/auth/register/options", JSON.stringify({ setupToken }), { origin: "https://evil.example" });

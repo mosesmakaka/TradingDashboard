@@ -230,6 +230,13 @@ test("Worker exposes only generic PWA assets without a session", async () => {
   assert.equal((await worker.fetch(new Request("https://ziidi.example/data/portfolio.json"), env)).status, 303);
   assert.equal((await worker.fetch(new Request("https://ziidi.example/api/health"), env)).status, 401);
 
+  const unauthorizedCredentials = await worker.fetch(new Request("https://ziidi.example/auth/credentials"), env);
+  assert.equal(unauthorizedCredentials.status, 401);
+  assert.deepEqual(await unauthorizedCredentials.json(), { error: "Sign in with a passkey to continue." });
+  const unauthorizedHead = await worker.fetch(new Request("https://ziidi.example/auth/credentials", { method: "HEAD" }), env);
+  assert.equal(unauthorizedHead.status, 401);
+  assert.equal(await unauthorizedHead.text(), "");
+
   const token = "signed-in-pwa-test";
   sessions.set(crypto.createHash("sha256").update(token).digest("hex"), {
     user_id: "tenant-one", credential_id: "key-one", expires_at: Date.now() + 60000
