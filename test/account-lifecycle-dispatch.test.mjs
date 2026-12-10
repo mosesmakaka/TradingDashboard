@@ -25,10 +25,10 @@ function cbor(value) {
   throw new Error("Unsupported synthetic attestation value");
 }
 
-function syntheticRegistration(challenge, origin, rpId) {
+function syntheticRegistration(challenge, origin, rpId, existingCredentialId = "") {
   const { publicKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   const jwk = publicKey.export({ format: "jwk" });
-  const credentialId = randomBytes(24);
+  const credentialId = existingCredentialId ? Buffer.from(existingCredentialId, "base64url") : randomBytes(24);
   const coseKey = cbor(new Map([
     [1, 2], [3, -7], [-1, 1], [-2, Buffer.from(jwk.x, "base64url")], [-3, Buffer.from(jwk.y, "base64url")]
   ]));
@@ -349,10 +349,23 @@ test("Worker email invitation creates one account and one enrollment", async t =
   const memberInviteResponse = await post("/auth/invites", {}, memberCookie);
   assert.equal(memberInviteResponse.status, 200);
   const memberInvite = await memberInviteResponse.json();
-  const staleInviteOptions = await post("/auth/register/options", { inviteToken: memberInvite.token });
+  const duplicateOptions = await post("/auth/register/options", { inviteToken: memberInvite.token });
+  assert.equal(duplicateOptions.status, 200);
+  const duplicateData = await duplicateOptions.json();
+  const duplicateRegistration = await post("/auth/register/verify", {
+    attemptId: duplicateData.attemptId,
+    response: syntheticRegistration(duplicateData.options.challenge, origin, "portfolio.example", response.id)
+  });
+  assert.equal(duplicateRegistration.status, 409);
+  assert.deepEqual(await duplicateRegistration.json(), { error: "This passkey cannot be added to the account." });
+
+  const staleInviteResponse = await post("/auth/invites", {}, memberCookie);
+  assert.equal(staleInviteResponse.status, 200);
+  const staleInvite = await staleInviteResponse.json();
+  const staleInviteOptions = await post("/auth/register/options", { inviteToken: staleInvite.token });
   assert.equal(staleInviteOptions.status, 200);
   const staleInviteData = await staleInviteOptions.json();
-  sqlite.prepare("DELETE FROM invites WHERE token_hash = ?").run(digestToken(memberInvite.token));
+  sqlite.prepare("DELETE FROM invites WHERE token_hash = ?").run(digestToken(staleInvite.token));
   const staleInviteRegistration = await post("/auth/register/verify", {
     attemptId: staleInviteData.attemptId,
     response: syntheticRegistration(staleInviteData.options.challenge, origin, "portfolio.example")

@@ -678,7 +678,7 @@ async function routeAuth(request, env, url) {
       const duplicate = await db(env, "SELECT id FROM credentials WHERE id = ?", credential.id).first();
       const credentialCount = await db(env, "SELECT COUNT(*) AS total FROM credentials WHERE user_id = ?", userId).first();
       if (duplicate || (credentialCount.total >= MAX_PASSKEYS && attempt.purpose !== "recover")) {
-        return json(409, { error: "This registration has expired or the passkey is already registered. Start again." });
+        return json(409, { error: "This passkey cannot be added to the account." });
       }
       if (attempt.purpose === "invite") {
         const invite = await db(env, "SELECT token_hash FROM invites WHERE token_hash = ? AND user_id = ? AND expires_at > ?",
@@ -691,7 +691,7 @@ async function routeAuth(request, env, url) {
           attempt.invite_hash, userId, enrollmentPurpose, Date.now()).first();
         if (!enrollment) { return json(403, { error: "The account verification or recovery has expired. Start again." }); }
       }
-      return json(409, { error: "This registration has expired or the passkey is already registered. Start again." });
+      return json(409, { error: "This passkey cannot be added to the account." });
     }
     const cookie = makeCookie(request, sessionToken, Math.floor(SESSION_TTL / 1000));
     return json(200, { ok: true }, { "set-cookie": cookie });

@@ -529,10 +529,19 @@ test("server: invitations, email claims, recovery and tenant isolation", async (
     assert.equal(typeof claimedUser.emailVerifiedAt, "string");
 
     const additionalDeviceInvite = JSON.parse((await authPost("/auth/invites", {}, invitedCookie)).body);
-    const staleInviteOptions = JSON.parse((await authPost("/auth/register/options", { inviteToken: additionalDeviceInvite.token })).body);
+    const duplicateOptions = JSON.parse((await authPost("/auth/register/options", { inviteToken: additionalDeviceInvite.token })).body);
+    const duplicateRegistration = await authPost("/auth/register/verify", {
+      attemptId: duplicateOptions.attemptId,
+      response: { id: "invited-passkey", response: { transports: ["internal"] } }
+    });
+    assert.equal(duplicateRegistration.status, 409);
+    assert.deepEqual(JSON.parse(duplicateRegistration.body), { error: "This passkey cannot be added to the account." });
+
+    const staleDeviceInvite = JSON.parse((await authPost("/auth/invites", {}, invitedCookie)).body);
+    const staleInviteOptions = JSON.parse((await authPost("/auth/register/options", { inviteToken: staleDeviceInvite.token })).body);
     const inviteState = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
     inviteState.invites = inviteState.invites.filter((item) =>
-      item.hash !== crypto.createHash("sha256").update(additionalDeviceInvite.token).digest("hex"));
+      item.hash !== crypto.createHash("sha256").update(staleDeviceInvite.token).digest("hex"));
     fs.writeFileSync(path.join(tmp, "auth.json"), JSON.stringify(inviteState));
     const staleInviteRegistration = await authPost("/auth/register/verify", {
       attemptId: staleInviteOptions.attemptId,
