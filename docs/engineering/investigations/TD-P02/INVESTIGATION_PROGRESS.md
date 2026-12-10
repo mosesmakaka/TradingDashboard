@@ -339,3 +339,7 @@ The independent review also noted the order-book fill path lacks explicit finite
 ### TD-P02 local verification follow-up — 2026-12-10
 
 The current shared checkout passed 232/232 via `node --test` with local loopback access. The restricted run passed 226/232 and returned `listen EPERM` for six HTTP cases. `node scripts/build-overview.mjs` exited successfully. `xcrun simctl list runtimes` could not connect to CoreSimulatorService, so this check did not establish runtime availability or native acceptance. The [route contract audit](ROUTE_CONTRACT_COVERAGE.md#central-intelligence-public-sources-contract) now describes the public source-status endpoint.
+
+### Isolated checkout verification — 2026-12-10
+
+At `fa18a0f`, Node 24.22.3 initially reported 198 passes and 16 failures in the checkout without installed dependencies. The overview build also stopped before compilation because esbuild was missing. With the existing shared dependency tree temporarily linked into the isolated checkout, `node --test` passed 232/232 with loopback access and `node scripts/build-overview.mjs` succeeded. The build left the tracked output unchanged. The temporary link was removed. This establishes local behavior at the named source revision with reused dependencies. Clean locked installation, browser and device acceptance, and deployed behavior remain open.
