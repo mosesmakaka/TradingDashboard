@@ -400,6 +400,12 @@ test("server: new accounts are isolated from each other and the migrated owner p
       JSON.stringify({entry:10,stop:9,riskBudget:1000,feePct:0}), researchHeaders);
     assert.equal(emptySizing.status,200);
     assert.equal(JSON.parse(emptySizing.body).result.shares,0);
+    const library = await request(port, "GET", "/api/v1/research/library", undefined, researchHeaders);
+    assert.equal(library.status, 200);
+    assert.ok(JSON.parse(library.body).tools.some(tool => tool.id === "research-lab"));
+    const readonlySizing = await request(port, "GET", "/api/v1/research/position-size?entry=10&stop=9&riskBudget=1000&feePct=0", undefined, researchHeaders);
+    assert.equal(readonlySizing.status, 200);
+    assert.equal(JSON.parse(readonlySizing.body).result.shares, 0);
     const ledgerEntry = {id:"opening",date:"2026-01-01",type:"opening",cashMinor:500,holdings:{}};
     for (const expected of [201,200]) {
       const saved = await request(port,"POST","/api/v1/ledger/entries",JSON.stringify(ledgerEntry),researchHeaders);
@@ -597,6 +603,15 @@ test("worker: data routes select only the tenant bound to the session", async ()
     assert.equal(report.status,200);
     assert.equal((await report.json()).result.shares,shares);
   }
+  const researchRequest = path => worker.fetch(new Request("https://portfolio.example" + path, {
+    headers: { cookie: "__Host-admin_session=session-one" }
+  }), env);
+  const library = await researchRequest("/api/v1/research/library");
+  assert.equal(library.status, 200);
+  assert.ok((await library.json()).tools.some(tool => tool.id === "research-lab"));
+  const readonlySizing = await researchRequest("/api/v1/research/position-size?entry=10&stop=9&riskBudget=1000&feePct=0");
+  assert.equal(readonlySizing.status, 200);
+  assert.equal((await readonlySizing.json()).result.shares, 11);
   const stored = JSON.parse(DB.data.get("user-one:portfolio").value);
   stored.performanceLedger=[{id:"statement",type:"opening",date:"2026-10-01",cashMinor:100,holdings:{}}];
   DB.data.set("user-one:portfolio",{value:JSON.stringify(stored)});

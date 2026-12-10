@@ -847,6 +847,12 @@ export default {
           });
           return withSecurityHeaders(request,json(result.status,result.body));
         }
+        const shellAlpha = request.method === "GET" && url.pathname.startsWith(researchShell.researchPrefix + "/")
+          && url.pathname !== researchShell.researchLibraryPath && url.pathname.slice(researchShell.researchPrefix.length + 1).length > 0;
+        if (url.pathname === researchShell.researchEditionPath || url.pathname === researchShell.researchLibraryPath || url.pathname === researchShell.documentSearchPath || shellAlpha) {
+          const result = await researchShell.handle({ path: url.pathname, method: request.method, url, userId: current.userId, publicOnly: true, trusted: sameOrigin(request), vectorAdapter: env.VECTOR_ADAPTER, researchHandler: research.handle, researchOptions: { load: async () => { await ensureUserData(env, request, current.userId); const [portfolio, prices] = await Promise.all([getData(env, current.userId, "portfolio"), getData(env, current.userId, "prices")]); return { portfolio, prices: await marketData.withMarketHistory(env, prices) }; } } });
+          if (result) { return withSecurityHeaders(request, json(result.status, result.body, result.headers)); }
+        }
         if (url.pathname === research.prefix || url.pathname.startsWith(research.prefix + "/")) {
           const report = await research.handle({
             path: url.pathname, method: request.method, trusted: sameOrigin(request),
@@ -860,12 +866,6 @@ export default {
             }
           });
           return withSecurityHeaders(request, json(200, report));
-        }
-        const shellAlpha = request.method === "GET" && url.pathname.startsWith(researchShell.researchPrefix + "/")
-          && url.pathname !== researchShell.researchLibraryPath && url.pathname.slice(researchShell.researchPrefix.length + 1).length > 0;
-        if (url.pathname === researchShell.researchEditionPath || url.pathname === researchShell.researchLibraryPath || url.pathname === researchShell.documentSearchPath || shellAlpha) {
-          const result = await researchShell.handle({ path: url.pathname, method: request.method, url, userId: current.userId, publicOnly: true, trusted: sameOrigin(request), vectorAdapter: env.VECTOR_ADAPTER, researchHandler: research.handle, researchOptions: { load: async () => { await ensureUserData(env, request, current.userId); const [portfolio, prices] = await Promise.all([getData(env, current.userId, "portfolio"), getData(env, current.userId, "prices")]); return { portfolio, prices: await marketData.withMarketHistory(env, prices) }; } } });
-          if (result) { return withSecurityHeaders(request, json(result.status, result.body, result.headers)); }
         }
         if (url.pathname === documentDesk.prefix || url.pathname.startsWith(documentDesk.prefix + "/")
           || url.pathname === documentDesk.briefingPrefix || url.pathname.startsWith(documentDesk.briefingPrefix + "/")
