@@ -79,6 +79,9 @@ function createWorkerDB(t) {
         }
       };
     },
+    archiveSnapshot(snapshot) {
+      sql.prepare("INSERT INTO app_meta (key, value) VALUES (?, ?)").run("nse-day/" + snapshot.date, JSON.stringify(snapshot));
+    },
     setPortfolioWriteFailure(value) { failPortfolioWrite = value; }
   };
 }
@@ -112,12 +115,13 @@ test("paired Node and Worker ledger writes preserve response and persistence con
   writeFileSync(join(directory, "prices.json"), JSON.stringify(initialPrices));
 
   const workerDB = createWorkerDB(t);
+  let workerPrices = initialPrices;
   const env = {
     DB: workerDB,
     ASSETS: { fetch: async request => {
       const pathname = new URL(request.url).pathname;
       if (pathname === "/data/portfolio.json") return Response.json(initialPortfolio);
-      if (pathname === "/data/prices.json") return Response.json(initialPrices);
+      if (pathname === "/data/prices.json") return Response.json(workerPrices);
       return new Response("Not found", { status: 404 });
     } }
   };
@@ -291,6 +295,27 @@ test("paired Node and Worker ledger writes preserve response and persistence con
   assert.equal(nodeMissingMark.body.status, "missing_endpoint_quotes");
   assert.equal(nodeMissingMark.body.gainMinor, null);
   assert.equal(nodeMissingMark.body.returnPct, null);
+
+  const tenantPricesWithoutClosingMark = { ...initialPrices, snapshots: initialPrices.snapshots.slice(0, -1) };
+  writeFileSync(join(directory, "prices.json"), JSON.stringify(tenantPricesWithoutClosingMark));
+  workerPrices = tenantPricesWithoutClosingMark;
+  const archiveOnlyClosingMark = quote("2026-10-11", 12, 19);
+  workerDB.archiveSnapshot(archiveOnlyClosingMark);
+  const [nodeArchiveGap, workerArchiveBackfill] = await Promise.all([
+    nodeCall(performancePath), workerCall(performancePath)
+  ]);
+  assert.equal(nodeArchiveGap.status, 200);
+  assert.equal(nodeArchiveGap.body.status, "missing_endpoint_quotes", "Node uses the tenant snapshot without a closing mark");
+  assert.deepEqual(workerArchiveBackfill.body.points.at(-1), {
+    date: "2026-10-11", cashMinor: 125000, equityMinor: 148900, missing: []
+  }, "Worker fills the endpoint from the shared public archive");
+  assert.equal(workerArchiveBackfill.body.status, "ok");
+  assert.equal(workerArchiveBackfill.body.gainMinor, 1900);
+  assert.equal(workerArchiveBackfill.body.returnPct, 100 * 1900 / 147000);
+  assert.deepEqual(JSON.parse(readFileSync(join(directory, "prices.json"), "utf8")), tenantPricesWithoutClosingMark,
+    "using shared history must not write it into the Node tenant price file");
+  assert.deepEqual(workerPrices, tenantPricesWithoutClosingMark,
+    "using shared history must not mutate the Worker tenant price object");
 
   for (const invalidPath of [
     "/api/v1/ledger/performance?from=2026-02-30&to=2026-10-11",
