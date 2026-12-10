@@ -73,10 +73,11 @@ function filterResults(results, filters) {
 }
 
 async function searchDocuments(query, options = {}) {
-  const q = text(query); if (!q) return []; const adapter = options.vectorAdapter || options.adapter; if (!adapter || typeof adapter.searchDocuments !== "function") return [];
+  const q = text(query); if (!q) return []; const filters = { status: nullable(options.status), type: nullable(options.type), source: nullable(options.source), from: nullable(options.from), to: nullable(options.to) }; if (filters.from || filters.to) { if (!validDateRange(filters.from, filters.to)) fail("Invalid date range."); }
+  const adapter = options.vectorAdapter || options.adapter; if (!adapter || typeof adapter.searchDocuments !== "function") return [];
   // Public research route never trusts a query-string userId. Production wrappers
   // derive caller scope from an authenticated session; publicOnly remains safe.
-  const userId = options.publicOnly === false && options.userId ? text(options.userId) : null; const max = limit(options.limit); const raw = await adapter.searchDocuments(q, userId, max); const results = Array.isArray(raw) ? raw : []; const filters = { status: nullable(options.status), type: nullable(options.type), source: nullable(options.source), from: nullable(options.from), to: nullable(options.to) }; if (filters.from || filters.to) { if (!validDateRange(filters.from, filters.to)) fail("Invalid date range."); }
+  const userId = options.publicOnly === false && options.userId ? text(options.userId) : null; const max = limit(options.limit); const raw = await adapter.searchDocuments(q, userId, max); const results = Array.isArray(raw) ? raw : [];
   const normalized = filterResults(results.map(normalizeSearchResult), filters); const publicOnly = options.publicOnly !== false; return normalized.filter((row) => { const owner = row.metadata.userId; if (owner == null || owner === "") return true; return !publicOnly && userId !== null && owner === userId; }).slice(0, max);
 }
 

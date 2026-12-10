@@ -210,6 +210,23 @@ test("Node and Worker preserve research validation and successful order-preview 
   assert.deepEqual(nodeSearchBody.map(row => row.documentId), ["public-document"], "public search must omit private rows, including the signed-in user's own rows");
   assert.ok(nodeSearchBody.every(row => row.metadata.userId == null));
   assert.deepEqual(searchCalls, [{ query: "Kenya market", userId: null, limit: 5 }, { query: "Kenya market", userId: null, limit: 5 }]);
+  const invalidRangeUrl = "/api/v1/search/documents?q=Kenya%20market&from=not-a-date&to=2026-12-10";
+  const [nodeInvalidRange, workerInvalidRange] = await Promise.all([
+    fetch(nodeOrigin + invalidRangeUrl, { headers: { cookie: nodeCookie } }),
+    worker.fetch(new Request(origin + invalidRangeUrl, { headers: { cookie: "__Host-admin_session=" + token } }), { ...env, VECTOR_ADAPTER: searchAdapter })
+  ]);
+  assert.equal(nodeInvalidRange.status, 400);
+  assert.equal(workerInvalidRange.status, 400);
+  assert.deepEqual(await nodeInvalidRange.json(), await workerInvalidRange.json());
+  assert.deepEqual(searchCalls.length, 2, "invalid date filters must be rejected before either vector adapter is called");
+  const [nodeReadOnlyMethod, workerReadOnlyMethod] = await Promise.all([
+    fetch(nodeOrigin + searchUrl, { method: "POST", headers: { cookie: nodeCookie } }),
+    worker.fetch(new Request(origin + searchUrl, { method: "POST", headers: { cookie: "__Host-admin_session=" + token } }), { ...env, VECTOR_ADAPTER: searchAdapter })
+  ]);
+  assert.equal(nodeReadOnlyMethod.status, 405);
+  assert.equal(workerReadOnlyMethod.status, 405);
+  assert.deepEqual(await nodeReadOnlyMethod.json(), await workerReadOnlyMethod.json());
+  assert.deepEqual(searchCalls.length, 2, "unsupported methods must not reach either vector adapter");
   const [nodeAnonymous, workerAnonymous] = await Promise.all([
     fetch(nodeOrigin + searchUrl),
     worker.fetch(new Request(origin + searchUrl), env)

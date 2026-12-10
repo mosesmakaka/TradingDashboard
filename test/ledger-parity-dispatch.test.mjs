@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
+import fs from "node:fs";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -48,6 +49,7 @@ function listen(server) {
 
 function createWorkerDB(t) {
   const sql = new DatabaseSync(":memory:");
+  let failPortfolioWrite = false;
   t.after(() => sql.close());
   for (const migration of ["0001_initial", "0002_multi_user"]) {
     sql.exec(readFileSync(join(migrationDir, migration + ".sql"), "utf8"));
@@ -67,13 +69,17 @@ function createWorkerDB(t) {
             first: () => statement.get(...values) ?? null,
             all: () => ({ results: statement.all(...values) }),
             run: () => {
+              if (failPortfolioWrite && query.startsWith("UPDATE user_dashboard_data SET value = ? WHERE user_id = ? AND key = ? AND value = ?")) {
+                throw new Error("Injected portfolio write failure");
+              }
               const result = statement.run(...values);
               return { meta: { changes: result.changes } };
             }
           };
         }
       };
-    }
+    },
+    setPortfolioWriteFailure(value) { failPortfolioWrite = value; }
   };
 }
 
@@ -202,6 +208,31 @@ test("paired Node and Worker ledger writes preserve response and persistence con
   assert.deepEqual((await workerCall(path)).body.entries, [opening]);
 
   const deposit = { id: "mid-period-deposit", type: "deposit", date: "2026-10-06", amountMinor: 5000 };
+  const originalWriteFileSync = fs.writeFileSync;
+  let failNodePortfolioWrite = true;
+  fs.writeFileSync = function(file, ...args) {
+    const filename = String(file);
+    if (failNodePortfolioWrite && filename.includes("portfolio.json.") && filename.endsWith(".tmp")) {
+      throw new Error("Injected portfolio write failure");
+    }
+    return originalWriteFileSync.call(this, file, ...args);
+  };
+  workerDB.setPortfolioWriteFailure(true);
+  let nodeWriteFailure, workerWriteFailure;
+  try {
+    [nodeWriteFailure, workerWriteFailure] = await Promise.all([
+      nodeCall(path, "POST", deposit), workerCall(path, "POST", deposit)
+    ]);
+  } finally {
+    failNodePortfolioWrite = false;
+    fs.writeFileSync = originalWriteFileSync;
+    workerDB.setPortfolioWriteFailure(false);
+  }
+  assert.equal(nodeWriteFailure.status, 500);
+  assert.deepEqual(workerWriteFailure, nodeWriteFailure);
+  assert.deepEqual((await nodeCall(path)).body.entries, [opening], "failed Node temp write must leave the persisted journal unchanged");
+  assert.deepEqual((await workerCall(path)).body.entries, [opening], "failed Worker D1 update must leave the persisted journal unchanged");
+
   const [nodeDeposit, workerDeposit] = await Promise.all([
     nodeCall(path, "POST", deposit), workerCall(path, "POST", deposit)
   ]);
