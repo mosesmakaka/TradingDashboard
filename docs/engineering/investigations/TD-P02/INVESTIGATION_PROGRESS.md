@@ -343,3 +343,7 @@ The current shared checkout passed 232/232 via `node --test` with local loopback
 ### Isolated checkout verification — 2026-12-10
 
 At `fa18a0f`, Node 24.22.3 initially reported 198 passes and 16 failures in the checkout without installed dependencies. The overview build also stopped before compilation because esbuild was missing. With the existing shared dependency tree temporarily linked into the isolated checkout, `node --test` passed 232/232 with loopback access and `node scripts/build-overview.mjs` succeeded. The build left the tracked output unchanged. The temporary link was removed. This establishes local behavior at the named source revision with reused dependencies. Clean locked installation, browser and device acceptance, and deployed behavior remain open.
+
+### Central Intelligence branch coverage checkpoint — 2026-12-10
+
+At `2a7ea37`, `node --experimental-test-coverage --test-coverage-include='central-intelligence/worker.mjs' --test test/central-*.test.mjs` passed 38/38 and reported 90.27% line, 82.78% branch and 69.23% function coverage for the Worker file. That report includes collection and routing code in the Worker and excludes imported helpers, client code and the 67 separately executed synthetic assertions. Use the [route contract audit](ROUTE_CONTRACT_COVERAGE.md#central-intelligence-answer-and-archive-branches) for the corresponding source findings. Main Node/Worker branch parity and live client execution remain open.
