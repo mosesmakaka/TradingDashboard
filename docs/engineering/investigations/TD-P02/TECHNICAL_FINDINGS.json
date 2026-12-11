@@ -985,5 +985,34 @@
       "The tests exercise the calculation layer through local Node/Worker adapters, not deployed services or browser/iPhone rendered output.",
       "This does not validate valuation methodologies, corporate actions, source accuracy, data rights, or realistic instrument limits."
     ]
+  },
+  {
+    "finding_id": "F-33",
+    "title": "Position-size calculation could report an unsafe risk-limited share count",
+    "subsystem": "Financial calculation numeric integrity",
+    "severity": "S3",
+    "confidence": "high",
+    "evidence_classification": "VERIFIED-STATIC + LOCAL SYNTHETIC UNIT AND NODE/WORKER ROUTE REGRESSIONS; DEPLOYMENT UNVERIFIED",
+    "source_commit": "804eb479d0b2a3b55dc76cf4eba66630acaf2ff5",
+    "source_references": [
+      "scripts/research/index.js",
+      "test/research.test.js",
+      "test/research-parity-dispatch.test.mjs"
+    ],
+    "observed_behavior": "The declared position-size input ranges permit a very small positive entry-to-stop gap. For entry 0.00010000000000000002, stop 0.0001, riskBudget 1e12, feePct 0 and KES 1,000 synthetic cash, the route returned byRisk 7.378697629483821e31 although Number.isSafeInteger was false. It still returned the cash-limited share count and modeled amounts as if the result were complete. The handler now withholds the sizing result with numeric_out_of_range when byRisk/byCash are not safe integers or modeled money amounts are outside safe minor-unit range.",
+    "expected_behavior": "Displayed whole-share limits should be safely representable integers and modeled monetary totals should fit the application's minor-unit representation. Out-of-domain results should carry an explicit unavailable status without numeric sizing fields.",
+    "impact": {
+      "financial": "An unbounded numeric risk limit could be misread as a meaningful whole-share count; the counterexample uses an implausibly tiny price gap, and no real-market occurrence was established.",
+      "security": null,
+      "operational": "Requests with an unsafe derived count now return an explicit range status rather than a normal sizing result.",
+      "user": "The iPhone research response no longer presents the extreme risk-limited share count for this checked case."
+    },
+    "verification_status": "Independent Codex reviewer /root/p02_next_gap_review reproduced the result and confirmed the input passes request validation. Agent 1 added unit and paired Node/Worker regressions asserting numeric_out_of_range. The focused five-file calculation/research/insight/UX/dispatch run passes 87/87; dispatch passes 2/2. The route check uses local synthetic state and a loopback listener only; no provider, production data, simulator or broker was used.",
+    "recommended_mission": "Continue P02 financial calculation edge-case review. Do not treat this synthetic price gap as an exchange tick size or market-data issue; document the product's price precision policy before imposing such a limit.",
+    "limitations": [
+      "The chosen prices are adversarial floating-point inputs, not evidence that NSE instruments trade at those levels or precision.",
+      "Local route tests do not establish production runtime or iPhone rendering.",
+      "This does not validate the suitability or effectiveness of any position-sizing method."
+    ]
   }
 ]
