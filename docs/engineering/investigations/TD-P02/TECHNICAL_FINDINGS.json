@@ -857,11 +857,11 @@
   },
   {
     "finding_id": "F-29",
-    "title": "Account-specific passkey setup error can disclose active account state",
+    "title": "Login options account-state disclosure response was unified; timing remains unassessed",
     "subsystem": "Authentication response privacy",
     "severity": "S3",
     "confidence": "high",
-    "evidence_classification": "VERIFIED-STATIC; ROUTE CONSEQUENCE AND ABUSE UNTESTED",
+    "evidence_classification": "VERIFIED-LOCAL-ROUTE; TIMING AND DEPLOYED ABUSE CONTROLS UNTESTED",
     "source_commit": "892f7b000e7b389599bdf2c8911978a07760aa80",
     "source_references": [
       "server.js",
@@ -869,20 +869,20 @@
       "public/auth.js",
       "test/auth-login-parity-dispatch.test.mjs"
     ],
-    "observed_behavior": "For email-targeted POST /auth/login/options, Node and Worker return 401 with `No active account matches those sign-in details.` for an unknown or inactive account, but return 409 with `No passkey is registered for this account yet.` when the email belongs to an active account with zero credentials. The browser sign-in caller propagates the route error for display. Thus the response distinguishes a subset of active accounts from unknown/inactive addresses and discloses passkey-enrollment state. No route-level test currently fixes this branch as a contract.",
-    "expected_behavior": "Authentication responses should disclose only account state needed for an approved recovery or enrollment flow. The product should explicitly decide whether email-specific passkey setup state may be disclosed, then implement consistent responses, rate controls and tests for that decision.",
+    "observed_behavior": "Before remediation, email-targeted POST /auth/login/options returned 401 for unknown or inactive accounts but 409 with `No passkey is registered for this account yet.` for an active account with zero credentials. Node and Worker now return the same generic 401 and recovery guidance for all three states. Paired local route coverage asserts identical status/body, zero Node WebAuthn option-generation calls and no Worker login challenge insert for unknown, inactive and credentialless-active users. The browser client displays the same recovery guidance and keeps its recovery form available. No account data or authentication bypass was exposed by the old response, but passkey-enrollment state was distinguishable by response status/body.",
+    "expected_behavior": "Authentication responses should avoid account-state disclosure while preserving a usable and privacy-conscious recovery path. Timing, request-volume abuse resistance, deployed edge controls, and recovery guidance for disabled accounts require separate review.",
     "impact": {
       "financial": null,
-      "security": "Potential account enumeration and disclosure of passkey setup state; no authentication bypass or credential access was demonstrated.",
-      "operational": "A generic response may require a separate supported recovery/enrollment path to avoid leaving legitimate users without guidance.",
-      "user": "An unauthenticated caller may distinguish an active credential-less account from an unknown or inactive email address."
+      "security": "The response-body/status enumeration distinction is mitigated in source and local route tests. A response-timing side channel was not assessed; no authentication bypass or credential access was demonstrated.",
+      "operational": "Disabled accounts receive generic recovery guidance, but recovery email delivery is limited to active accounts; an alternate support path is not established.",
+      "user": "Users with an active account and no passkey receive recovery guidance without a response that confirms account existence."
     },
-    "verification_status": "Static inspection of both route branches and the browser caller, plus independent Codex review, confirmed the differentiated responses. No request-volume test, deployed edge/rate-limit review, account enumeration exercise or user recovery-flow study was performed. Agy CLI was installed and signed in, but its independent review attempt failed with RESOURCE_EXHAUSTED (HTTP 429); no Agy conclusion is claimed.",
-    "recommended_mission": "Complete a product/privacy decision in P02; if the distinction is not necessary, unify externally visible responses and add paired route and UI coverage. If retained for recovery, document the purpose and establish appropriate abuse controls before release.",
+    "verification_status": "The differentiated source branches were identified by Codex reviewer /root/p02_recovery_review and confirmed through source inspection. Agent 1 unified Node/Worker responses and added paired route tests for unknown, disabled-with-credential, and active-without-credential accounts, plus a browser-client check that recovery remains available. Focused auth/browser tests pass 14/14 and the current full suite passes 290/290. The reviewer found no fixture flaw but noted timing was not measured and disabled accounts cannot receive recovery mail. Agy CLI was installed and signed in, but its independent review attempt failed with RESOURCE_EXHAUSTED (HTTP 429); no Agy conclusion is claimed.",
+    "recommended_mission": "Keep the response-body unification. In P03, assess timing and request-volume side channels and determine whether disabled accounts need a non-enumerating support path before launch.",
     "limitations": [
-      "The current branch only proves the source-level response difference; the independent reviewer did not execute a route request.",
-      "No deployed request throttling, edge policy, abuse volume or account state was inspected.",
-      "This is a potential information-disclosure risk, not evidence that an attacker used it or that account data was accessed."
+      "Local route tests do not establish production D1, edge controls, or email delivery behavior.",
+      "Response timing and request-volume resistance were not measured; same response content does not prove complete enumeration resistance.",
+      "No evidence shows that an attacker used the former response difference or accessed account data."
     ]
   }
 ]

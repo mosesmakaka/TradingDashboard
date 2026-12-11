@@ -193,11 +193,16 @@ test("browser recovery exchange cleans the fragment and enrolls with the replace
 test("browser passkey sign-in sends the discoverable request and displays an API error", async () => {
   const requestedOptions = [];
   const sent = [];
+  let loginOptionsRequests = 0;
   const app = client({
     routes: async request => {
       sent.push(request);
-      if (request.url === "/auth/status") { return ok({ hasCredentials: true, setupAvailable: false, emailAvailable: false }); }
+      if (request.url === "/auth/status") { return ok({ hasCredentials: true, setupAvailable: false, emailAvailable: true }); }
       if (request.url === "/auth/login/options") {
+        loginOptionsRequests += 1;
+        if (loginOptionsRequests > 1) {
+          return { status: 401, body: { error: "Unable to start sign-in. If you have an account, request a recovery link." } };
+        }
         return ok({ attemptId: "login-1", options: { challenge: "AQID", allowCredentials: [] } });
       }
       if (request.url === "/auth/login/verify") { return { status: 401, body: { error: "This account is unavailable." } }; }
@@ -220,6 +225,14 @@ test("browser passkey sign-in sends the discoverable request and displays an API
   assert.equal(sent.find(({ url }) => url === "/auth/login/verify").body.response.id, "passkey-1");
   assert.equal(app.elements.get("message").textContent, "This account is unavailable.");
   assert.ok([...controlIds].every((id) => !app.elements.get(id).disabled), "login controls are restored after rejection");
+  assert.deepEqual(app.navigations, []);
+
+  app.elements.get("loginEmail").value = "unknown@example.test";
+  await app.elements.get("targetedForm").fire("submit");
+  assert.deepEqual(sent.filter(({ url }) => url === "/auth/login/options").at(-1).body, { email: "unknown@example.test" });
+  assert.equal(app.elements.get("message").textContent,
+    "Unable to start sign-in. If you have an account, request a recovery link.");
+  assert.equal(app.elements.get("recoveryForm").hidden, false, "the generic message leaves the recovery action available");
   assert.deepEqual(app.navigations, []);
 });
 

@@ -54,6 +54,10 @@ function nodePost(port, pathname, body, cookie = "") {
   });
 }
 
+async function responseResult(response) {
+  return { status: response.status, body: await response.json() };
+}
+
 function holdNodePost(server, port, pathname, body, cookie = "") {
   let entered;
   const requestEntered = new Promise(resolve => { entered = resolve; });
@@ -91,9 +95,13 @@ test("Node and Worker reject targeted login options when the account is disabled
     invites: [], emailTokens: []
   };
   writeFileSync(authFile, JSON.stringify(state));
+  let authenticationOptionsGenerated = 0;
   const server = createServer({
     dataDir: directory,
-    webauthn: { generateAuthenticationOptions: async () => ({ challenge: "login-race-challenge" }) }
+    webauthn: { generateAuthenticationOptions: async () => {
+      authenticationOptionsGenerated += 1;
+      return { challenge: "login-race-challenge" };
+    } }
   });
   const port = await new Promise((resolve, reject) => {
     server.once("error", reject);
@@ -120,7 +128,8 @@ test("Node and Worker reject targeted login options when the account is disabled
   });
   const nodeResult = await nodeResultPromise;
   assert.equal(nodeResult.status, 401, "Node must re-read account status after the delayed request body arrives");
-  assert.deepEqual(nodeResult.body, { error: "No active account matches those sign-in details." });
+  const genericLoginError = { error: "Unable to start sign-in. If you have an account, request a recovery link." };
+  assert.deepEqual(nodeResult.body, genericLoginError);
 
   const sqlite = new DatabaseSync(":memory:");
   t.after(() => sqlite.close());
@@ -159,6 +168,26 @@ test("Node and Worker reject targeted login options when the account is disabled
   const workerResult = await workerResultPromise;
   assert.equal(workerResult.status, 401);
   assert.deepEqual(await workerResult.json(), nodeResult.body, "Node and Worker preserve the same inactive-account response");
+
+  const credentiallessUser = { id: "login-no-passkey-user", email: "no-passkey@example.test", displayName: "Credentialless", status: "active" };
+  writeFileSync(authFile, JSON.stringify({
+    ...state,
+    users: [{ ...state.users[0], status: "disabled" }, credentiallessUser]
+  }));
+  sqlite.prepare("INSERT INTO users (id, email, display_name, status, created_at) VALUES (?, ?, ?, 'active', ?)")
+    .run(credentiallessUser.id, credentiallessUser.email, credentiallessUser.displayName, new Date().toISOString());
+  const workerChallengesBefore = sqlite.prepare("SELECT COUNT(*) AS total FROM challenges").get().total;
+  for (const address of ["unknown@example.test", email, credentiallessUser.email]) {
+    const nodeUnavailable = await nodePost(port, "/auth/login/options", { email: address }).then(responseResult);
+    const workerUnavailable = await worker.fetch(new Request(origin + "/auth/login/options", {
+      method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify({ email: address })
+    }), { DB }).then(responseResult);
+    assert.deepEqual(nodeUnavailable, { status: 401, body: genericLoginError }, `Node hides account state for ${address}`);
+    assert.deepEqual(workerUnavailable, nodeUnavailable, `Worker matches the generic response for ${address}`);
+  }
+  assert.equal(authenticationOptionsGenerated, 0, "unavailable accounts do not generate WebAuthn options");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM challenges").get().total, workerChallengesBefore,
+    "unavailable accounts do not create login challenges");
 });
 
 test("Node and Worker reject login verification when the passkey is revoked during body parsing", async t => {

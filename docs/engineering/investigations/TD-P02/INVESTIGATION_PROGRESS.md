@@ -2,7 +2,9 @@
 
 ## 2026-12-11 — Passkey sign-in state disclosure review
 
-The P02 API gap scan found a login response that may disclose account state: account-specific login options return 409 for an active account with no passkey, but 401 for an unknown/inactive email. Source review confirms the browser passes the error through. Added F-29 to the findings register, updated the auth contract and security audit, and left behavior/tests unchanged pending a product/privacy decision so the response distinction is not accidentally established as a desired contract. Codex reviewer `/root/p02_recovery_review` identified the gap and noted the enumeration risk. Agy CLI is installed and authenticated, but its independent review call returned `RESOURCE_EXHAUSTED`/HTTP 429 (quota reset reported in 75h); no Agy review result is claimed. No exploitation, request-volume test or deployment check was performed. P02 remains partially complete; P03 remains on hold.
+## F-29 response-body remediation (2026-12-11)
+
+After the finding was recorded, Agent 1 chose to remove the response-body/status distinction. Node and Worker now return the same generic 401 recovery guidance for unknown, inactive, and active accounts without a passkey. Paired route tests compare the exact response, assert that Node does not generate WebAuthn options and Worker does not persist a login challenge; browser coverage verifies the message and available recovery form. Focused auth/browser tests pass 14/14; the full Node suite passed 290/290. The result is local source/test evidence only: response timing, deployed edge/rate controls and disabled-account support remain open. Codex reviewer `/root/p02_recovery_review` independently reviewed the change and found the fixture and assertions sound, while identifying those remaining limits. Agy CLI was installed and signed in, but its separate review call returned `RESOURCE_EXHAUSTED`/HTTP 429; no Agy conclusion is claimed. P02 remains partially complete and P03 remains on hold.
 
 ## 2026-12-11 — Performance journal classification-required response
 

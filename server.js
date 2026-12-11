@@ -795,9 +795,10 @@ function createServer(options) {
       const user = email
         ? loginState.users.find((item) => item.email === email)
         : loginState.users.find((item) => item.id === OWNER_ID);
-      if (!user || user.status !== "active") { return sendJson(res, 401, { error: "No active account matches those sign-in details." }); }
+      const unavailable = { error: "Unable to start sign-in. If you have an account, request a recovery link." };
+      if (!user || user.status !== "active") { return sendJson(res, 401, unavailable); }
       const credentials = loginState.credentials.filter((item) => item.userId === user.id);
-      if (!credentials.length) { return sendJson(res, 409, { error: "No passkey is registered for this account yet." }); }
+      if (!credentials.length) { return sendJson(res, 401, unavailable); }
       const options = await webauthn.generateAuthenticationOptions({
         rpID: new URL(originFor(req)).hostname,
         allowCredentials: credentials.map((credential) => ({ id: credential.id, transports: credential.transports })),

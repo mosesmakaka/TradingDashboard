@@ -803,10 +803,11 @@ async function routeAuth(request, env, url) {
     const account = email
       ? await db(env, "SELECT id, status FROM users WHERE email = ?", email).first()
       : await db(env, "SELECT id, status FROM users WHERE id = ?", OWNER_ID).first();
-    if (!account || account.status !== "active") { return json(401, { error: "No active account matches those sign-in details." }); }
+    const unavailable = { error: "Unable to start sign-in. If you have an account, request a recovery link." };
+    if (!account || account.status !== "active") { return json(401, unavailable); }
     const rows = await db(env, "SELECT id, transports FROM credentials WHERE user_id = ?", account.id).all();
     const credentials = rows.results || [];
-    if (!credentials.length) { return json(409, { error: "No passkey is registered for this account yet." }); }
+    if (!credentials.length) { return json(401, unavailable); }
     const options = await generateAuthenticationOptions({
       rpID: url.hostname,
       allowCredentials: credentials.map((credential) => ({ id: credential.id, transports: JSON.parse(credential.transports) })),
