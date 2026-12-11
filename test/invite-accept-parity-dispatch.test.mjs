@@ -23,7 +23,9 @@ import worker from "../worker.mjs";
 const { createServer } = serverModule;
 const ownerId = "invite-race-owner";
 const invitedEmail = "single-invitee@example.test";
+const conflictEmail = "conflict-invitee@example.test";
 const invitationToken = "one-use-invitation-token";
+const conflictInvitationToken = "invite-conflict-token";
 const now = Date.now();
 const hash = value => createHash("sha256").update(value).digest("hex");
 
@@ -85,6 +87,19 @@ test("Node and Worker agree when two requests concurrently redeem one invitation
   assert.equal(persistedNodeState.users.filter(user => user.email === invitedEmail).length, 1);
   assert.equal(persistedNodeState.emailTokens.filter(item => item.userId !== ownerId && item.purpose === "enroll").length, 1);
   assert.equal(persistedNodeState.emailTokens.filter(item => item.hash === hash(invitationToken) && item.purpose === "invite").length, 0);
+  persistedNodeState.users.push({ id: "invite-conflict-user", email: conflictEmail, displayName: "Existing", status: "active" });
+  persistedNodeState.emailTokens.push({
+    hash: hash(conflictInvitationToken), purpose: "invite", userId: ownerId,
+    email: conflictEmail, expiresAt: now + 60_000, createdAt: now
+  });
+  writeFileSync(authFile, JSON.stringify(persistedNodeState));
+  const nodeConflict = await nodeResult(await nodePost(port, "/auth/invites/accept", { token: conflictInvitationToken }));
+  assert.equal(nodeConflict.status, 409);
+  assert.deepEqual(nodeConflict.body, { error: "An account already uses this email address." });
+  const afterNodeConflict = JSON.parse(readFileSync(authFile, "utf8"));
+  assert.equal(afterNodeConflict.users.find(user => user.email === conflictEmail)?.id, "invite-conflict-user");
+  assert.equal(afterNodeConflict.emailTokens.filter(item => item.hash === hash(conflictInvitationToken) && item.purpose === "invite").length, 1);
+  assert.equal(afterNodeConflict.emailTokens.filter(item => item.email === conflictEmail && item.purpose === "enroll").length, 0);
 
   const sqlite = new DatabaseSync(":memory:");
   t.after(() => sqlite.close());
@@ -101,6 +116,7 @@ test("Node and Worker agree when two requests concurrently redeem one invitation
   let releaseInviteReads;
   const inviteReadsReady = new Promise(resolve => { releaseInviteReads = resolve; });
   let inviteReadCount = 0;
+  let beforeNextBatch = null;
   const DB = {
     prepare(query) {
       return { bind(...values) {
@@ -125,6 +141,11 @@ test("Node and Worker agree when two requests concurrently redeem one invitation
       } };
     },
     batch(statements) {
+      if (beforeNextBatch) {
+        const before = beforeNextBatch;
+        beforeNextBatch = null;
+        before();
+      }
       sqlite.exec("BEGIN");
       try {
         const results = statements.map(statement => statement.run());
@@ -137,10 +158,10 @@ test("Node and Worker agree when two requests concurrently redeem one invitation
     }
   };
   const origin = "https://portfolio.example";
-  const workerPost = () => worker.fetch(new Request(origin + "/auth/invites/accept", {
+  const workerPost = (token = invitationToken) => worker.fetch(new Request(origin + "/auth/invites/accept", {
     method: "POST",
     headers: { origin, "content-type": "application/json" },
-    body: JSON.stringify({ token: invitationToken })
+    body: JSON.stringify({ token })
   }), { DB });
   const workerResponses = await Promise.all([workerPost(), workerPost()]);
   const workerResults = await Promise.all(workerResponses.map(nodeResult));
@@ -155,4 +176,18 @@ test("Node and Worker agree when two requests concurrently redeem one invitation
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM users WHERE email = ?").get(invitedEmail).total, 1);
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE user_id != ? AND purpose = 'enroll'").get(ownerId).total, 1);
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE token_hash = ? AND purpose = 'invite'").get(hash(invitationToken)).total, 0);
+
+  sqlite.prepare(`INSERT INTO email_tokens
+    (token_hash, purpose, user_id, email, display_name, expires_at, created_at)
+    VALUES (?, 'invite', ?, ?, 'Invitee', ?, ?)`)
+    .run(hash(conflictInvitationToken), ownerId, conflictEmail, now + 60_000, now);
+  beforeNextBatch = () => sqlite.prepare("INSERT INTO users (id, email, display_name, status, created_at) VALUES (?, ?, 'Existing', 'active', ?)")
+    .run("invite-conflict-user", conflictEmail, new Date(now).toISOString());
+  const workerConflict = await nodeResult(await workerPost(conflictInvitationToken));
+  assert.equal(workerConflict.status, nodeConflict.status);
+  assert.deepEqual(workerConflict.body, nodeConflict.body);
+  assert.equal(sqlite.prepare("SELECT id FROM users WHERE email = ?").get(conflictEmail).id, "invite-conflict-user");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM users WHERE email = ?").get(conflictEmail).total, 1);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE token_hash = ? AND purpose = 'invite'").get(hash(conflictInvitationToken)).total, 1);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE email = ? AND purpose = 'enroll'").get(conflictEmail).total, 0);
 });
