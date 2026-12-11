@@ -71,7 +71,10 @@ function plan(tool, p, days, v) {
     }
     const byRisk = Math.floor(v.riskBudget/risk), byCash = Math.floor(Math.max(0,cash)/unitCost);
     const shares = Math.min(byRisk,byCash);
-    return {shares, byCash, byRisk, entryCost:money(shares*unitCost), modeledStopLoss:money(shares*risk)};
+    const entryCost=shares*unitCost, modeledStopLoss=shares*risk;
+    if (![byRisk,byCash,shares].every(Number.isSafeInteger) ||
+      !representableMoney(entryCost) || !representableMoney(modeledStopLoss)) return {status:"numeric_out_of_range"};
+    return {shares, byCash, byRisk, entryCost:money(entryCost), modeledStopLoss:money(modeledStopLoss)};
   }
   if (tool === "book-fill") {
     const book = p.orderBook;

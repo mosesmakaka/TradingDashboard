@@ -70,6 +70,12 @@ test("concentration, stress, and allocation reject finite quotes outside safe cu
     assert.doesNotMatch(JSON.stringify(result),/:null/);
   }
 });
+test("position sizing rejects an unsafe whole-share risk limit",async()=>{
+  const extremePortfolio={account:{cash:1000,currency:"KES"},trades:[]};
+  const input={entry:0.00010000000000000002,stop:0.0001,riskBudget:1e12,feePct:0};
+  const result=(await request("position-size",input,{load:()=>({portfolio:extremePortfolio,prices})})).result;
+  assert.deepEqual(result,{status:"numeric_out_of_range"});
+});
 test("catalog and validation run before tenant reads",async()=>{
   const load=()=>assert.fail("unexpected tenant read");
   assert.equal((await handle({path:prefix,method:"GET",load})).tools.length,cases.length);

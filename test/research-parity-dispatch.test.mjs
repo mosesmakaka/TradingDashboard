@@ -257,6 +257,25 @@ test("Node and Worker preserve research validation and result contracts", async 
     result: { shares: 4, byCash: 5, byRisk: 4, entryCost: 80.8, modeledStopLoss: 9.52 }
   });
 
+  const unsafeSizeInput = { entry: 0.00010000000000000002, stop: 0.0001, riskBudget: 1e12, feePct: 0 };
+  const [nodeUnsafeSizeResponse, workerUnsafeSizeResponse] = await Promise.all([
+    fetch(nodeOrigin + positionSizeEndpoint, {
+      method: "POST",
+      headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: JSON.stringify(unsafeSizeInput)
+    }),
+    worker.fetch(new Request(origin + positionSizeEndpoint, {
+      method: "POST",
+      headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: JSON.stringify(unsafeSizeInput)
+    }), env)
+  ]);
+  const nodeUnsafeSize = await responseResult(nodeUnsafeSizeResponse);
+  const workerUnsafeSize = await responseResult(workerUnsafeSizeResponse);
+  assert.deepEqual(workerUnsafeSize, nodeUnsafeSize);
+  assert.equal(nodeUnsafeSize.status, 200);
+  assert.deepEqual(nodeUnsafeSize.body.result, { status: "numeric_out_of_range" });
+
   const tenantReadsBeforeInvalidSize = tenantFileReads.length;
   const assetReadsBeforeInvalidSize = assetPaths.length;
   const workerQueriesBeforeInvalidSize = queries.length;
