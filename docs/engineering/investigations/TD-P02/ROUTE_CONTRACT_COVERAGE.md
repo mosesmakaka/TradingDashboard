@@ -254,6 +254,10 @@ The checked clients call these API families directly:
 
 This client inventory makes the currently found API entry points and known orphan calls explicit and supports criterion 15 at checked-source inventory scope. It does not complete the API contract: request/response and error schemas, dynamic URL construction across the broader client surface, unindexed callers, and route-by-route Node/Worker data and status parity still need dedicated review.
 
+### Browser passkey caller behavior checkpoint
+
+`test/auth-browser-client.test.js` runs the checked-in `public/auth.js` handlers in a Node VM with stubbed DOM, fetch and WebAuthn APIs. It covers recovery-fragment removal, recovery-link exchange, decoding challenge/user IDs for registration, use of the replacement enrollment grant, registration verification and redirect. A discoverable sign-in case checks the request payload, challenge decoding, verification payload and display/reset behavior for a mocked JSON API error. This is a deterministic browser-API harness, not a real browser, authenticator, server integration or Node/Worker parity test. The supplied 401 response is mocked; the non-JSON fallback and `public/manage.js` callers remain outside this checkpoint. The tests pass 2/2; iPhone UI/runtime and Swift caller consumption remain unverified.
+
 The primary browser statement workflow is traced across preview, consent, reconciliation, tenant portfolio writes, valuation, performance reporting and deletion in the [M-Pesa end-to-end flow trace](MPESA_USER_FLOW_TRACE.md). It documents the generation-scoped F-15 mitigation and the limits of current local route and deployed-storage evidence.
 
 The browser quote refresh is traced from startup/manual controls through provider selection, shared cache, per-account storage/archive and visible quote dates in the [market refresh flow trace](QUOTE_REFRESH_FLOW_TRACE.md). It records separate Node and Worker persistence semantics and the lack of live provider verification.

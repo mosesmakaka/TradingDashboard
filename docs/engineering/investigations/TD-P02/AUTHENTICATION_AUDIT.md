@@ -2,6 +2,8 @@
 
 **Status:** Preliminary static audit. No live account or external identity service was accessed. The Node and Cloudflare Worker implementations have separate state/persistence paths.
 
+**Continuation update, 2026-12-11:** Paired recovery-link exchange tests now reject deactivated accounts consistently and preserve the original link. A Node VM test executes the browser `public/auth.js` recovery/enrollment and discoverable sign-in client flows with mocked browser APIs; the complete suite passes 269/269. This is not real-browser, authenticator, deployed-D1 or Swift runtime evidence. See [route/client coverage](ROUTE_CONTRACT_COVERAGE.md#browser-passkey-caller-behavior-checkpoint).
+
 ## Cloudflare Worker flow
 
 1. `/auth/login/options` accepts a same-origin POST (the outer auth dispatcher checks origin), optionally resolves a supplied email to an active user, or enables discoverable credentials. It asks `@simplewebauthn/server` for authentication options, then stores challenge ID, challenge, kind, expiry, origin, RP ID, purpose and user association in D1.

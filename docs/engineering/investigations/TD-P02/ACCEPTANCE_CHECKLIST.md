@@ -2,6 +2,8 @@
 
 Source revision: `dc58a8582c053c630cd1f79a3b29b7f8d640e71c`. **Mission status: PARTIALLY COMPLETE.** The current evidence review has outcomes for all 46 criteria at bounded scopes. Known browser/iOS wrapper-generated request paths have now been enumerated, but detailed schemas/response branches, callers encoded outside the searched patterns/configuration, and broader Swift/browser source coverage remain under investigation. Product release, operational and quantitative validation are also incomplete. Numbers follow section 42 of the founder’s TD-P02 directive. “Recorded” means the requested artifact or attempt exists at the stated depth. Evidence, runtime and deployment claims are bounded by the linked records.
 
+**Continuation update, 2026-12-11:** Since the source-revision snapshot above, the isolated P02 branch added inactive-account recovery-link parity and a focused browser auth-client harness. The full Node/Worker repository suite now passes **269/269** with loopback access. See the latest [investigation progress](INVESTIGATION_PROGRESS.md) entries; this does not change the partially complete mission status.
+
 **Checklist tally:** All **46/46 criteria have recorded outcomes at the documented evidence scopes; 0 are marked partial or unattempted in this outcome ledger.** Recorded artifacts include attempts and source-level inventories where the row says so; the tally does not mean every criterion is exhaustively verified. Additional source coverage, product findings, runtime, deployment, market-prediction and device evidence remain open. P02 stays partially complete until its investigation boundaries and remaining scope are reconciled.
 
 | Criteria | Status | Evidence and remaining work |
