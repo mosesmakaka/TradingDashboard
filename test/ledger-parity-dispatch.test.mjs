@@ -283,6 +283,35 @@ test("paired Node and Worker ledger writes preserve response and persistence con
     ["2026-10-11", 130000, 153900]
   ]);
 
+  const portfolioBeforeClassificationGate = JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8"));
+  const unclassifiedReceiptPortfolio = {
+    ...portfolioBeforeClassificationGate,
+    mpesaImports: [{
+      id: "unclassified-performance-receipt", importGenerationId: "receipt-generation-1",
+      date: "2026-10-08", amountMinor: 5000, currency: "KES",
+      reconciliation: { status: "cash", appliedMinor: 5000 }
+    }]
+  };
+  writeFileSync(join(directory, "portfolio.json"), JSON.stringify(unclassifiedReceiptPortfolio));
+  workerDB.setPortfolio(unclassifiedReceiptPortfolio);
+  const [nodeNeedsClassification, workerNeedsClassification] = await Promise.all([
+    nodeCall("/api/v1/ledger/performance?from=2026-10-06&to=2026-10-11"),
+    workerCall("/api/v1/ledger/performance?from=2026-10-06&to=2026-10-11")
+  ]);
+  assert.equal(nodeNeedsClassification.status, 200);
+  assert.deepEqual(workerNeedsClassification, nodeNeedsClassification);
+  assert.equal(nodeNeedsClassification.body.status, "receipt_classification_required");
+  assert.equal(nodeNeedsClassification.body.date, "2026-10-08");
+  assert.equal(nodeNeedsClassification.body.receiptId, "unclassified-performance-receipt");
+  assert.equal(nodeNeedsClassification.body.gainMinor, null);
+  assert.equal(nodeNeedsClassification.body.returnPct, null);
+  assert.deepEqual(JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8")), unclassifiedReceiptPortfolio);
+  assert.deepEqual(workerDB.readPortfolio(), unclassifiedReceiptPortfolio);
+  assert.deepEqual(JSON.parse(readFileSync(join(directory, "prices.json"), "utf8")), initialPrices);
+  assert.deepEqual(workerPrices, initialPrices);
+  writeFileSync(join(directory, "portfolio.json"), JSON.stringify(portfolioBeforeClassificationGate));
+  workerDB.setPortfolio(portfolioBeforeClassificationGate);
+
   const voidDeposit = { id: "void-mid-period-deposit", type: "void", date: deposit.date, targetId: deposit.id };
   const [nodeVoid, workerVoid] = await Promise.all([
     nodeCall(path, "POST", voidDeposit), workerCall(path, "POST", voidDeposit)

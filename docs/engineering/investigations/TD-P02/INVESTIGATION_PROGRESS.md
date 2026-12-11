@@ -1,5 +1,9 @@
 # Investigation Progress and Verification Ledger
 
+## 2026-12-11 — Performance journal classification-required response
+
+An independent P02 coverage scan found a native-facing outcome that had unit coverage but no paired route assertion. The dispatch regression now seeds a valid opening statement, endpoint quotes and an in-period cash-reconciled import without its generation-matched classification. Node and Worker both return HTTP 200 with `receipt_classification_required`, the expected date/receipt ID, and null gain/return; portfolio and quote stores remain unchanged. Baseline fixtures are restored before subsequent cases. Focused paired ledger dispatch passes 1/1; full `pnpm test` passes 290/290. `/root/p02_recovery_review` checked the intended branch, no-write evidence and case isolation without finding a substantive flaw. The result remains synthetic/local. P02 remains partially complete; P03 remains on hold.
+
 ## 2026-12-11 — M-Pesa CSV row-limit route parity
 
 The independent P02 gap scan found that the documented CSV limits lacked paired API route coverage. Added a 501-row valid statement through authenticated same-origin Node and Worker routes, below the CSV and JSON byte caps, plus a 500-row statement exceeding 100 KiB while its enclosing JSON stays under 256 KiB. Each returns its exact documented 413 response in both runtimes, and complete saved portfolio snapshots remain unchanged. Focused paired dispatch passes 1/1; full `pnpm test` passes 290/290. `/root/p02_recovery_review` checked the limits, route/session setup, valid row fields, responses and no-mutation assertions with no substantive flaw. This is local synthetic coverage, not deployed D1 evidence. P02 remains partially complete; P03 remains on hold.
