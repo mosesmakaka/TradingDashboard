@@ -1,5 +1,9 @@
 # Evidence Reconciliation
 
+## Authenticated shared-history price GET (2026-12-11)
+
+Extended `test/tenant-data-parity-dispatch.test.mjs` to exercise authenticated `GET /data/prices.json`, called by browser startup and iPhone account reload. The same saved tenant snapshot is seeded in Node's file and Worker D1; a newer archive observation is seeded only in Worker `app_meta`. Node returns its raw account snapshot, while Worker selects the later same-session archive quote. Before/after file, tenant-row, portfolio and archive assertions confirm neither route mutates saved data. Focused test passes 1/1; full `pnpm test` passes 292/292. Independent reviewer `/root/p02_recovery_review` confirmed the exact archive key and merge rule, runtime reachability, and no-write assertion scope. This confirms the known route contract difference locally; it does not establish deployed archive freshness, completeness or source-authority policy. No simulator was run.
+
 ## Generic iOS build and Swift syntax verification on 2026-12-10
 
 Ran an unsigned Debug build for `generic/platform=iOS` with derived data under `/tmp/TD-P02-DerivedData`; no simulator was launched. The build reached asset-catalog compilation and failed because `actool` reported `No available simulator runtimes for platform iphonesimulator`, after CoreSimulatorService became unavailable. Swift parsing is independently successful for all **49** current `.swift` files under `ios/` via `swiftc -frontend -parse`. This verifies syntax only; it does not type-check the complete app, establish an installable build, or provide device/runtime/VoiceOver acceptance.

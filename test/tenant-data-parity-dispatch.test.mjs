@@ -13,7 +13,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import { readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { readFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -162,4 +162,52 @@ test("Node and Worker private tenant JSON methods preserve body, cache and anony
     assert.equal(nodeAnonymous.location, "/login", path);
     assert.equal(nodeAnonymous.body, "", path);
   }
+
+  const accountPrices = {
+    stocks: { SCOM: { name: "Synthetic issuer" } },
+    watch: {},
+    snapshots: [{
+      date: "2026-10-12", asOf: "2026-10-12T10:00:00.000Z", cachedAt: "2026-10-12T10:01:00.000Z",
+      source: "RapidAPI Nairobi Securities Exchange", quotes: { SCOM: { price: 37 } }
+    }]
+  };
+  const archivedPrices = {
+    date: "2026-10-12", asOf: "2026-10-12T11:00:00.000Z", cachedAt: "2026-10-12T11:01:00.000Z",
+    source: "RapidAPI Nairobi Securities Exchange", quotes: { SCOM: { price: 37.5 } }
+  };
+  const portfolio = { account: { name: "Synthetic tenant", currency: "KES", cash: 0 }, trades: [] };
+  writeFileSync(join(directory, "prices.json"), JSON.stringify(accountPrices));
+  writeFileSync(join(directory, "portfolio.json"), JSON.stringify(portfolio));
+  sqlite.prepare("UPDATE user_dashboard_data SET value = ? WHERE user_id = ? AND key = 'prices'")
+    .run(JSON.stringify(accountPrices), ownerId);
+  sqlite.prepare("UPDATE user_dashboard_data SET value = ? WHERE user_id = ? AND key = 'portfolio'")
+    .run(JSON.stringify(portfolio), ownerId);
+  sqlite.prepare("INSERT INTO app_meta (key, value) VALUES (?, ?)")
+    .run("nse-day/2026-10-12", JSON.stringify(archivedPrices));
+
+  const nodePriceFileBefore = readFileSync(join(directory, "prices.json"), "utf8");
+  const nodePortfolioFileBefore = readFileSync(join(directory, "portfolio.json"), "utf8");
+  const workerPriceRowBefore = sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get(ownerId).value;
+  const workerPortfolioRowBefore = sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get(ownerId).value;
+  const archiveRowBefore = sqlite.prepare("SELECT value FROM app_meta WHERE key = 'nse-day/2026-10-12'").get().value;
+  const [nodePrices, workerPrices] = await Promise.all([
+    nodeResult(origin, "/data/prices.json", "GET", nodeCookie),
+    workerResult("/data/prices.json", "GET", ownerToken, env)
+  ]);
+  assert.equal(nodePrices.status, 200);
+  assert.equal(workerPrices.status, 200);
+  assert.deepEqual(JSON.parse(nodePrices.body), accountPrices, "Node serves the account's raw saved quote snapshot");
+  assert.deepEqual(JSON.parse(workerPrices.body), {
+    ...accountPrices,
+    snapshots: [archivedPrices]
+  }, "Worker overlays the newer shared archive observation for the same market session");
+  assert.notDeepEqual(JSON.parse(nodePrices.body), JSON.parse(workerPrices.body), "the known GET payload difference is explicit");
+  assert.equal(readFileSync(join(directory, "prices.json"), "utf8"), nodePriceFileBefore, "Node GET does not rewrite saved tenant prices");
+  assert.equal(readFileSync(join(directory, "portfolio.json"), "utf8"), nodePortfolioFileBefore, "Node GET does not rewrite the portfolio");
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get(ownerId).value,
+    workerPriceRowBefore, "Worker GET does not write the merged archive into tenant prices");
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get(ownerId).value,
+    workerPortfolioRowBefore, "Worker GET leaves the tenant portfolio unchanged");
+  assert.equal(sqlite.prepare("SELECT value FROM app_meta WHERE key = 'nse-day/2026-10-12'").get().value,
+    archiveRowBefore, "Worker GET does not mutate the shared archive");
 });

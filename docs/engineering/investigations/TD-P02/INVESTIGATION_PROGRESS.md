@@ -1,5 +1,9 @@
 # Investigation Progress and Verification Ledger
 
+## Authenticated price snapshot response divergence (2026-12-11)
+
+Independent review found no direct `GET /data/prices.json` test despite the browser startup and iPhone `AccountConnection.reload()` callers. `tenant-data-parity-dispatch.test.mjs` now seeds identical account prices and a newer Worker archive observation for the same date/source. Authenticated Node GET returns the account file unchanged; Worker GET merges the newer shared archive observation. Before/after checks prove the read does not mutate tenant price/portfolio storage or the archive. Focused test passes 1/1; full `pnpm test` passes 292/292. Independent reviewer `/root/p02_recovery_review` confirmed the fixture exercises the exact archive key/merge rule and that no-write assertions cover both tenant stores plus the archive. This captures a known runtime divergence without resolving source-authority policy or verifying live archive freshness. No simulator was run.
+
 ## 2026-12-11 — Passkey sign-in state disclosure review
 
 ## F-29 response-body remediation (2026-12-11)
