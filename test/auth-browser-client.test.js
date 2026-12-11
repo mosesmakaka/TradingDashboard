@@ -20,8 +20,11 @@ const vm = require("node:vm");
 
 const root = path.join(__dirname, "..");
 const authSource = fs.readFileSync(path.join(root, "public/auth.js"), "utf8");
+const manageSource = fs.readFileSync(path.join(root, "public/manage.js"), "utf8");
 const loginHTML = fs.readFileSync(path.join(root, "public/login.html"), "utf8");
+const manageHTML = fs.readFileSync(path.join(root, "public/manage.html"), "utf8");
 const loginIds = [...loginHTML.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
+const manageIds = [...manageHTML.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
 const controlIds = new Set([...loginHTML.matchAll(/<(?:button|input)\b[^>]*\bid="([^"]+)"/g)].map((match) => match[1]));
 
 class Element {
@@ -31,10 +34,22 @@ class Element {
     this.disabled = false;
     this.value = "";
     this.textContent = "";
+    this.children = [];
+    this.attributes = {};
+    this.resetCount = 0;
+    this.focused = false;
+    this.selected = false;
     this.handlers = new Map();
   }
 
   addEventListener(type, handler) { this.handlers.set(type, handler); }
+  appendChild(child) { this.children.push(child); return child; }
+  replaceChildren(...children) { this.children = children; }
+  setAttribute(name, value) { this.attributes[name] = value; }
+  querySelector() { return this.button || null; }
+  reset() { this.resetCount += 1; this.value = ""; }
+  focus() { this.focused = true; }
+  select() { this.selected = true; }
   async fire(type) {
     const handler = this.handlers.get(type);
     assert.ok(handler, `${this.id} has a ${type} handler`);
@@ -87,6 +102,36 @@ function client({ hash = "", routes, credentials = {} }) {
   };
   vm.runInNewContext(authSource, context, { filename: "public/auth.js" });
   return { elements, calls, navigations, location };
+}
+
+function managementClient({ routes, clipboardWrite }) {
+  const elements = new Map(manageIds.map((id) => [id, new Element(id)]));
+  const calls = [];
+  const navigations = [];
+  const location = { origin: "https://example.test", assign(value) { navigations.push(value); } };
+  for (const id of ["inviteButton", "logoutButton"]) {
+    if (!elements.has(id)) { elements.set(id, new Element(id)); }
+  }
+  for (const id of ["accountInviteForm", "claimEmailForm"]) {
+    elements.get(id).button = new Element(`${id}-submit`);
+  }
+  const context = {
+    URLSearchParams,
+    window: { location, confirm: () => true },
+    navigator: { clipboard: { async writeText(value) { if (clipboardWrite) { return clipboardWrite(value); } throw new Error("clipboard unavailable"); } } },
+    document: {
+      getElementById(id) { return elements.get(id) || null; },
+      createElement() { return new Element("created"); }
+    },
+    async fetch(url, options = {}) {
+      const request = { url, method: options.method || "GET", body: options.body ? JSON.parse(options.body) : undefined };
+      calls.push(request);
+      const response = await routes(request);
+      return { ok: response.status >= 200 && response.status < 300, status: response.status, async json() { return response.body; } };
+    }
+  };
+  vm.runInNewContext(manageSource, context, { filename: "public/manage.js" });
+  return { elements, calls, navigations };
 }
 
 async function settleInitialization() {
@@ -165,4 +210,98 @@ test("browser passkey sign-in sends the discoverable request and displays an API
   assert.equal(app.elements.get("message").textContent, "This account is unavailable.");
   assert.ok([...controlIds].every((id) => !app.elements.get(id).disabled), "login controls are restored after rejection");
   assert.deepEqual(app.navigations, []);
+});
+
+test("account management creates and copies a passkey invitation with a manual-copy fallback", async () => {
+  const app = managementClient({
+    routes: async request => {
+      if (request.url === "/auth/credentials") {
+        return ok({ emailAvailable: true, credentials: [{ id: "key-1", label: "Primary", createdAt: "2026-12-01T00:00:00Z" }] });
+      }
+      if (request.url === "/auth/invites") { return ok({ token: "one-time-token" }); }
+      throw new Error(`Unexpected request ${request.url}`);
+    },
+    clipboardWrite: async () => { throw new Error("clipboard permission denied"); }
+  });
+
+  await settleInitialization();
+  await app.elements.get("inviteButton").fire("click");
+  await settleInitialization();
+
+  assert.deepEqual(app.calls.find(({ url }) => url === "/auth/invites").body, {});
+  assert.equal(app.elements.get("inviteLink").value, "https://example.test/login#invite=one-time-token");
+  assert.equal(app.elements.get("inviteLink").hidden, false);
+  assert.equal(app.elements.get("inviteLink").focused, true);
+  assert.equal(app.elements.get("inviteLink").selected, true);
+  assert.match(app.elements.get("message").textContent, /Copy the selected invitation link/);
+  assert.equal(app.elements.get("inviteButton").disabled, false);
+});
+
+test("account management sends email invites and claims with trimmed addresses", async () => {
+  const app = managementClient({
+    routes: async request => {
+      if (request.url === "/auth/credentials") {
+        return ok({ emailAvailable: true, credentials: [{ id: "key-1", label: "Primary", createdAt: "2026-12-01T00:00:00Z" }] });
+      }
+      if (["/auth/invites/email", "/auth/email/claim"].includes(request.url)) { return ok({ ok: true }); }
+      throw new Error(`Unexpected request ${request.url}`);
+    }
+  });
+
+  await settleInitialization();
+  app.elements.get("accountInviteEmail").value = "  invitee@example.test  ";
+  await app.elements.get("accountInviteForm").fire("submit");
+  await settleInitialization();
+  app.elements.get("claimEmail").value = "  owner@example.test  ";
+  await app.elements.get("claimEmailForm").fire("submit");
+
+  assert.deepEqual(app.calls.filter(({ url }) => url === "/auth/invites/email").map(({ body }) => body), [{ email: "invitee@example.test" }]);
+  assert.deepEqual(app.calls.filter(({ url }) => url === "/auth/email/claim").map(({ body }) => body), [{ email: "owner@example.test" }]);
+  assert.equal(app.elements.get("accountInviteForm").resetCount, 1);
+  assert.equal(app.elements.get("claimEmailForm").resetCount, 1);
+  assert.equal(app.elements.get("accountInviteForm").button.disabled, false);
+  assert.equal(app.elements.get("claimEmailForm").button.disabled, false);
+  assert.match(app.elements.get("message").textContent, /verification link will arrive/);
+});
+
+test("account management revokes a selected passkey and refreshes the credential list", async () => {
+  let revoked = false;
+  const credentials = [
+    { id: "key-1", label: "Primary", createdAt: "2026-12-01T00:00:00Z" },
+    { id: "key-2", label: "Backup", createdAt: "2026-12-02T00:00:00Z" }
+  ];
+  const app = managementClient({
+    routes: async request => {
+      if (request.url === "/auth/credentials") {
+        return ok({ emailAvailable: true, credentials: revoked ? [credentials[1]] : credentials });
+      }
+      if (request.url === "/auth/credentials/revoke") { revoked = true; return ok({ ok: true }); }
+      throw new Error(`Unexpected request ${request.url}`);
+    }
+  });
+
+  await settleInitialization();
+  const revokeButton = app.elements.get("keys").children[0].children[0].children[1];
+  assert.equal(revokeButton.disabled, false);
+  await revokeButton.fire("click");
+
+  assert.deepEqual(app.calls.find(({ url }) => url === "/auth/credentials/revoke").body, { id: "key-1" });
+  assert.equal(app.elements.get("keys").children[0].children[0].children[0].textContent.startsWith("Backup"), true);
+  assert.equal(app.elements.get("message").textContent, "Passkey revoked.");
+});
+
+test("account management signs out only after the logout request succeeds", async () => {
+  const app = managementClient({
+    routes: async request => {
+      if (request.url === "/auth/credentials") { return ok({ emailAvailable: false, credentials: [] }); }
+      if (request.url === "/auth/logout") { return ok({ ok: true }); }
+      throw new Error(`Unexpected request ${request.url}`);
+    }
+  });
+
+  await settleInitialization();
+  await app.elements.get("logoutButton").fire("click");
+
+  assert.deepEqual(app.calls.find(({ url }) => url === "/auth/logout"), { url: "/auth/logout", method: "POST", body: {} });
+  assert.deepEqual(app.navigations, ["/login"]);
 });
