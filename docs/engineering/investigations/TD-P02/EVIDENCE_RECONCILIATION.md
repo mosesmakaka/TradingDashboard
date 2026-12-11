@@ -1,5 +1,9 @@
 # Evidence Reconciliation
 
+## Paired Node/Worker movers response and sorting (2026-12-11)
+
+Added authenticated /api/v1/research/movers calls to the existing paired dispatcher test. Between two synthetic sessions, AAA moves 10→12, BBB 10→9 and CCC stays at 10. Exact Node/Worker envelopes match, including three paired/observed symbols, zero invalid moves, latest prices, and signed descending rows AAA, CCC, BBB. Expected +20% and -10% price changes use 1e-12 tolerance for floating-point representation. Node file and Worker D1 portfolio/price snapshots remain unchanged. Focused route tests pass 2/2; full suite passes 295/295; git diff --check passes. Independent reviewer /root/p02_recovery_review found no issues. This is local synthetic saved-snapshot evidence only, not a live/current market feed or market-completeness validation.
+
 ## Paired Node/Worker market-breadth response (2026-12-11)
 
 Added authenticated /api/v1/research/breadth calls to the existing paired dispatcher test. Two synthetic dated sessions with AAA 10→11, BBB 10→9 and CCC 10→10 produce exact matching Node/Worker envelopes: three paired symbols, one advance, one decline, one unchanged, zero invalid moves and advancingPct 100/3. Previous/latest dates and source are asserted. Node file and Worker D1 portfolio/price snapshots remain unchanged. Focused route tests pass 2/2; full suite passes 295/295; git diff --check passes. Independent reviewer /root/p02_recovery_review found no issue. This is synthetic saved-snapshot evidence only and establishes neither market completeness nor freshness.

@@ -706,6 +706,72 @@ test("Node and Worker preserve research validation and result contracts", async 
     breadthBefore.workerPrices);
   storePrices(prices);
 
+  const moversPrices = {
+    ...prices,
+    snapshots: [
+      {
+        date: "2026-12-09", source: "synthetic-movers",
+        quotes: Object.fromEntries(["AAA", "BBB", "CCC"].map(ticker => [
+          ticker, { price: 10, source: "synthetic-movers" }
+        ]))
+      },
+      {
+        date: "2026-12-10", source: "synthetic-movers",
+        quotes: {
+          AAA: { price: 12, source: "synthetic-movers" },
+          BBB: { price: 9, source: "synthetic-movers" },
+          CCC: { price: 10, source: "synthetic-movers" }
+        }
+      }
+    ]
+  };
+  storePrices(moversPrices);
+  const moversBefore = {
+    nodePortfolio: readFileSync(join(directory, "portfolio.json"), "utf8"),
+    nodePrices: readFileSync(join(directory, "prices.json"), "utf8"),
+    workerPortfolio: sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value,
+    workerPrices: sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get("legacy-owner").value
+  };
+  const [nodeMoversResponse, workerMoversResponse] = await Promise.all([
+    fetch(nodeOrigin + "/api/v1/research/movers", {
+      method: "POST",
+      headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: "{}"
+    }),
+    worker.fetch(new Request(origin + "/api/v1/research/movers", {
+      method: "POST",
+      headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: "{}"
+    }), env)
+  ]);
+  const nodeMovers = await responseResult(nodeMoversResponse);
+  const workerMovers = await responseResult(workerMoversResponse);
+  assert.deepEqual(workerMovers, nodeMovers);
+  assert.deepEqual(nodeMovers, {
+    status: 200,
+    body: {
+      version: 1, tool: "movers", inputs: {}, currency: "KES",
+      quoteDate: "2026-12-10", sources: ["synthetic-movers"], cashAsOf: null,
+      result: {
+        previousDate: "2026-12-09", paired: 3, observedSymbols: 3, invalidMoves: 0,
+        rows: [
+          { ticker: "AAA", price: 12, changePct: (12 / 10 - 1) * 100 },
+          { ticker: "CCC", price: 10, changePct: 0 },
+          { ticker: "BBB", price: 9, changePct: (9 / 10 - 1) * 100 }
+        ]
+      }
+    }
+  });
+  assert.ok(Math.abs(nodeMovers.body.result.rows[0].changePct - 20) < 1e-12);
+  assert.ok(Math.abs(nodeMovers.body.result.rows[2].changePct + 10) < 1e-12);
+  assert.equal(readFileSync(join(directory, "portfolio.json"), "utf8"), moversBefore.nodePortfolio);
+  assert.equal(readFileSync(join(directory, "prices.json"), "utf8"), moversBefore.nodePrices);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value,
+    moversBefore.workerPortfolio);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get("legacy-owner").value,
+    moversBefore.workerPrices);
+  storePrices(prices);
+
   const searchCalls = [];
   let filteredSearch = false;
   searchAdapter = { async searchDocuments(query, userId, limit) {

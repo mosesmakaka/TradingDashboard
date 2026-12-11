@@ -1,5 +1,8 @@
 # Investigation Progress and Verification Ledger
 
+## Paired Node/Worker movers route evidence (2026-12-11)
+
+Added authenticated /api/v1/research/movers calls to the paired Node/Worker fixture consumed by the iPhone's movers chart. Three synthetic symbols move +20%, −10% and 0%; the exact result rows sort AAA, CCC, BBB by signed change and include latest price/change fields and paired-count coverage. Both tenant portfolio and price snapshots remain unchanged. Focused route tests pass 2/2; full pnpm test passes 295/295; git diff --check passes. /root/p02_recovery_review independently found the sort, response and no-write assertions sound. This is synthetic saved data only; P02 remains partial and P03 remains on hold.
 ## Paired Node/Worker breadth route evidence (2026-12-11)
 
 Added paired authenticated /api/v1/research/breadth calls to the existing research dispatcher fixture, covering counts rendered directly in the iPhone view. Two synthetic sessions compare AAA 10→11, BBB 10→9 and CCC 10→10; the exact envelope reports three paired/observed symbols, one advance, one decline, one unchanged, zero invalid moves and advancingPct 100/3. Both Node and Worker portfolio/price snapshots are asserted unchanged. Focused route tests pass 2/2; full pnpm test passes 295/295; git diff --check passes. /root/p02_recovery_review independently confirmed the math, date/source envelope and no-write assertions. This is saved synthetic snapshot evidence, not proof of completeness or freshness; P02 remains partial, P03 remains on hold.
