@@ -397,4 +397,35 @@ test("paired Node and Worker M-Pesa dispatches preserve response and mutation co
   ]);
   assert.deepEqual(workerLegacyReport, nodeLegacyReport);
   assert.equal(nodeLegacyReport.body.status, "receipt_classification_required", "ambiguous legacy labels require explicit confirmation");
+
+  const atImportLimit = {
+    account: { name: "M-Pesa limit parity", currency: "KES", cash: 0 }, trades: [],
+    mpesaImports: Array.from({ length: 2000 }, (_, index) => ({
+      id: `stored-${String(index).padStart(4, "0")}`, date: "2026-10-12",
+      description: `Stored statement row ${index}`, amountMinor: 100, currency: "KES",
+      importedAt: "2026-10-12T00:00:00.000Z",
+      importGenerationId: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+      reconciliation: { status: "pending" }
+    }))
+  };
+  writeFileSync(join(directory, "portfolio.json"), JSON.stringify(atImportLimit));
+  sql.prepare("UPDATE user_dashboard_data SET value = ? WHERE user_id = 'legacy-owner' AND key = 'portfolio'")
+    .run(JSON.stringify(atImportLimit));
+  const overLimitCsv = [
+    "transaction_id,date,description,amount,currency",
+    "new-at-limit,2026-10-12,New statement row,1.00,KES"
+  ].join("\n");
+  const [nodeAtImportLimit, workerAtImportLimit] = await callBoth("/api/mpesa/import", {
+    csv: overLimitCsv, consent: true
+  });
+  assert.deepEqual(nodeAtImportLimit, {
+    status: 413, body: { error: "This account has reached the 2,000 imported-transaction limit." }
+  });
+  assert.deepEqual(workerAtImportLimit, nodeAtImportLimit);
+  const nodeImportState = JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8"));
+  const workerImportState = JSON.parse(sql.prepare(
+    "SELECT value FROM user_dashboard_data WHERE user_id='legacy-owner' AND key='portfolio'"
+  ).get().value);
+  assert.deepEqual(workerImportState, atImportLimit);
+  assert.deepEqual(nodeImportState, atImportLimit);
 });
