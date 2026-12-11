@@ -73,8 +73,8 @@ function createServer(options) {
     generateAuthenticationOptions, generateRegistrationOptions,
     verifyAuthenticationResponse, verifyRegistrationResponse
   };
-  const publicDir = path.join(__dirname, "public");
-  const sourceDataDir = path.join(publicDir, "data");
+  const publicDir = path.join(__dirname, "dist", "site");
+  const sourceDataDir = path.join(__dirname, "public", "data");
   const dataDir = path.resolve(opts.dataDir || env.DATA_DIR || path.join(__dirname, ".data"));
   const authFile = path.join(dataDir, "auth.json");
   const seedFile = path.join(dataDir, ".seed.json");
