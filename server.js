@@ -606,11 +606,15 @@ function createServer(options) {
         try {
           const link = new URL("/login#recover=" + encodeURIComponent(rawToken), originFor(req)).toString();
           await deliverEmail({ to: email, subject: "Recover your Ziidi Assist account", text: "Use this link to register a replacement Ziidi Assist passkey: " + link });
-        } catch (error) {
-          const current = readState();
-          current.emailTokens = current.emailTokens.filter((item) => item.hash !== digestToken(rawToken));
-          writeState(current);
-          throw error;
+        } catch {
+          try {
+            const current = readState();
+            current.emailTokens = current.emailTokens.filter((item) => item.hash !== digestToken(rawToken));
+            writeState(current);
+          } catch {
+            console.error("Recovery token cleanup failed after email delivery failure.");
+          }
+          console.error("Recovery email delivery failed.");
         }
       }
       return sendJson(res, 200, { ok: true });

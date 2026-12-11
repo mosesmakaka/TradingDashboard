@@ -577,9 +577,13 @@ async function routeAuth(request, env, url) {
       try {
         const link = new URL("/login#recover=" + encodeURIComponent(rawToken), url.origin).toString();
         await deliverEmail(env, { to: email, subject: "Recover your Ziidi Assist account", text: "Use this link to register a replacement Ziidi Assist passkey: " + link });
-      } catch (error) {
-        await db(env, "DELETE FROM email_tokens WHERE token_hash = ?", await digest(rawToken)).run();
-        throw error;
+      } catch {
+        try {
+          await db(env, "DELETE FROM email_tokens WHERE token_hash = ?", await digest(rawToken)).run();
+        } catch {
+          console.error("Recovery token cleanup failed after email delivery failure.");
+        }
+        console.error("Recovery email delivery failed.");
       }
     }
     return json(200, { ok: true });
