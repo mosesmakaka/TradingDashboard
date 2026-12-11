@@ -838,10 +838,11 @@ function createServer(options) {
           .map(({ id, label, createdAt, deviceType, backedUp }) => ({ id, label, createdAt, deviceType, backedUp }))
       });
     }
+    if (req.method === "POST" && ["/auth/credentials/revoke", "/auth/invites", "/auth/invites/email", "/auth/email/claim"].includes(pathname)
+      && !checkOrigin(req, res)) { return; }
     const currentSession = requireSession(req, res, state);
     if (!currentSession) { return; }
     if (pathname === "/auth/credentials/revoke" && req.method === "POST") {
-      if (!checkOrigin(req, res)) { return; }
       const body = await readJson(req);
       const latest = readState();
       const userCredentials = latest.credentials.filter((credential) => credential.userId === currentSession.userId);
@@ -856,7 +857,6 @@ function createServer(options) {
       return sendJson(res, 200, { ok: true });
     }
     if (pathname === "/auth/invites" && req.method === "POST") {
-      if (!checkOrigin(req, res)) { return; }
       const userCredentials = state.credentials.filter((credential) => credential.userId === currentSession.userId);
       if (userCredentials.length >= MAX_PASSKEYS) { return sendJson(res, 409, { error: "This account already has two passkeys." }); }
       const token = crypto.randomBytes(32).toString("base64url");
@@ -867,7 +867,6 @@ function createServer(options) {
       return sendJson(res, 200, { token, expiresAt: new Date(Date.now() + INVITE_TTL_MS).toISOString() });
     }
     if (pathname === "/auth/invites/email" && req.method === "POST") {
-      if (!checkOrigin(req, res)) { return; }
       const body = await readJson(req);
       const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
@@ -897,7 +896,6 @@ function createServer(options) {
       return sendJson(res, 200, { ok: true });
     }
     if (pathname === "/auth/email/claim" && req.method === "POST") {
-      if (!checkOrigin(req, res)) { return; }
       const body = await readJson(req);
       const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {

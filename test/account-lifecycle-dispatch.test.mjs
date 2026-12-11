@@ -17,6 +17,20 @@ import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
 import worker from "../worker.mjs";
 
+test("Worker rejects anonymous cross-origin account-management requests before database access", async () => {
+  const DB = { prepare() { throw new Error("Origin rejection must happen before database access"); } };
+  const origin = "https://portfolio.example";
+  for (const pathname of ["/auth/credentials/revoke", "/auth/invites", "/auth/invites/email", "/auth/email/claim"]) {
+    const response = await worker.fetch(new Request(origin + pathname, {
+      method: "POST",
+      headers: { origin: "https://evil.example", "content-type": "application/json" },
+      body: "{}"
+    }), { DB });
+    assert.equal(response.status, 403, `${pathname} rejects before session or database lookup`);
+    assert.deepEqual(await response.json(), { error: "Request origin not allowed." });
+  }
+});
+
 function cbor(value) {
   const head = (major, length) => {
     if (length < 24) return Buffer.from([(major << 5) | length]);

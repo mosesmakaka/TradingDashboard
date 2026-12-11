@@ -288,6 +288,11 @@ test("server: passkey-only access, private data, admin invites and retired assis
     const unauthorizedCredentials = await request(port, "GET", "/auth/credentials");
     assert.equal(unauthorizedCredentials.status, 401);
     assert.deepEqual(JSON.parse(unauthorizedCredentials.body), { error: "Sign in with a passkey to continue." });
+    for (const pathname of ["/auth/credentials/revoke", "/auth/invites", "/auth/invites/email", "/auth/email/claim"]) {
+      const crossOrigin = await request(port, "POST", pathname, "{}", { origin: "https://evil.example" });
+      assert.equal(crossOrigin.status, 403, `${pathname} rejects an anonymous cross-origin request before session lookup`);
+      assert.deepEqual(JSON.parse(crossOrigin.body), { error: "Request origin not allowed." });
+    }
     const unauthorizedHead = await request(port, "HEAD", "/auth/credentials");
     assert.equal(unauthorizedHead.status, 401);
     assert.equal(unauthorizedHead.body, "");
