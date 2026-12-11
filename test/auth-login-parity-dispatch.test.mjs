@@ -1,0 +1,315 @@
+/*
+ * ZIIDIASSIST-PROJECT-NOTICE-START
+ * ZIIDIASSIST  |  TRADINGDASHBOARD
+ * Repository : https://github.com/mosesmakaka/TradingDashboard
+ * Maintainer : Moses Makaka <53109687+mosesmakaka@users.noreply.github.com>
+ * File       : test/auth-login-parity-dispatch.test.mjs
+ * License    : Proprietary; see /LICENSE. This banner grants no license.
+ * Scope      : Original expression/design/code; third-party terms remain.
+ *              Architecture, methods, algorithms, and functional logic
+ *              are covered only where applicable law grants protection.
+ * ZIIDIASSIST-PROJECT-NOTICE-END
+ */
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { request as httpRequest } from "node:http";
+import test from "node:test";
+import serverModule from "../server.js";
+import worker from "../worker.mjs";
+
+const { createServer } = serverModule;
+const email = "login-race@example.test";
+const userId = "login-race-user";
+const credentialId = "login-race-passkey";
+const loginBody = JSON.stringify({ email });
+
+function nodeRequest(port, body, onRequest) {
+  return new Promise((resolve, reject) => {
+    const request = httpRequest({
+      host: "127.0.0.1", port, path: "/auth/login/options", method: "POST",
+      headers: { origin: `http://127.0.0.1:${port}`, "content-type": "application/json", "content-length": Buffer.byteLength(body) }
+    }, response => {
+      const chunks = [];
+      response.on("data", chunk => chunks.push(chunk));
+      response.on("end", () => resolve({ status: response.statusCode, body: JSON.parse(Buffer.concat(chunks).toString("utf8")) }));
+    });
+    request.on("error", reject);
+    request.flushHeaders();
+    onRequest(() => request.end(body));
+  });
+}
+
+function nodePost(port, pathname, body, cookie = "") {
+  return fetch(`http://127.0.0.1:${port}${pathname}`, {
+    method: "POST",
+    headers: {
+      origin: `http://127.0.0.1:${port}`, "content-type": "application/json",
+      ...(cookie ? { cookie } : {})
+    },
+    body: JSON.stringify(body)
+  });
+}
+
+function holdNodePost(server, port, pathname, body, cookie = "") {
+  let entered;
+  const requestEntered = new Promise(resolve => { entered = resolve; });
+  server.once("request", entered);
+  let releaseBody;
+  const response = new Promise((resolve, reject) => {
+    const request = httpRequest({
+      host: "127.0.0.1", port, path: pathname, method: "POST",
+      headers: {
+        origin: `http://127.0.0.1:${port}`, "content-type": "application/json",
+        "content-length": Buffer.byteLength(JSON.stringify(body)), ...(cookie ? { cookie } : {})
+      }
+    }, result => {
+      const chunks = [];
+      result.on("data", chunk => chunks.push(chunk));
+      result.on("end", () => resolve({
+        status: result.statusCode,
+        headers: result.headers,
+        body: JSON.parse(Buffer.concat(chunks).toString("utf8"))
+      }));
+    });
+    request.on("error", reject);
+    request.flushHeaders();
+    releaseBody = () => request.end(JSON.stringify(body));
+  });
+  return { entered: requestEntered, release: () => releaseBody(), response };
+}
+
+test("Node and Worker reject targeted login options when the account is disabled during body parsing", async t => {
+  const directory = mkdtempSync(join(tmpdir(), "auth-login-race-"));
+  const authFile = join(directory, "auth.json");
+  const state = {
+    users: [{ id: userId, email, displayName: "Race fixture", status: "active" }],
+    credentials: [{ id: credentialId, userId, publicKey: "fixture", counter: 0, transports: [] }],
+    invites: [], emailTokens: []
+  };
+  writeFileSync(authFile, JSON.stringify(state));
+  const server = createServer({
+    dataDir: directory,
+    webauthn: { generateAuthenticationOptions: async () => ({ challenge: "login-race-challenge" }) }
+  });
+  const port = await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const value = server.address().port;
+      server.setAllowedHosts([`127.0.0.1:${value}`]);
+      resolve(value);
+    });
+  });
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve));
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  let releaseNodeBody;
+  const nodeEntered = new Promise(resolve => { releaseNodeBody = resolve; });
+  server.once("request", releaseNodeBody);
+  const nodeResultPromise = nodeRequest(port, loginBody, release => {
+    nodeEntered.then(() => {
+      const changed = { ...state, users: state.users.map(user => ({ ...user, status: "disabled" })) };
+      writeFileSync(authFile, JSON.stringify(changed));
+      release();
+    });
+  });
+  const nodeResult = await nodeResultPromise;
+  assert.equal(nodeResult.status, 401, "Node must re-read account status after the delayed request body arrives");
+  assert.deepEqual(nodeResult.body, { error: "No active account matches those sign-in details." });
+
+  const sqlite = new DatabaseSync(":memory:");
+  t.after(() => sqlite.close());
+  for (const migration of ["0001_initial", "0002_multi_user"]) {
+    sqlite.exec(readFileSync(new URL(`../migrations/${migration}.sql`, import.meta.url), "utf8"));
+  }
+  sqlite.prepare("INSERT INTO users (id, email, display_name, status, created_at) VALUES (?, ?, ?, 'active', ?)")
+    .run(userId, email, "Race fixture", new Date().toISOString());
+  sqlite.prepare(`INSERT INTO credentials
+    (id, public_key, counter, transports, label, created_at, device_type, backed_up, user_id)
+    VALUES (?, 'fixture', 0, '[]', 'Fixture', ?, 'singleDevice', 0, ?)`)
+    .run(credentialId, new Date().toISOString(), userId);
+  const DB = {
+    prepare(query) {
+      return { bind(...values) {
+        const statement = sqlite.prepare(query);
+        return { first: () => statement.get(...values) ?? null, all: () => ({ results: statement.all(...values) }) };
+      } };
+    }
+  };
+  let releaseWorkerBody;
+  let workerReadingBody;
+  const readingBody = new Promise(resolve => { workerReadingBody = resolve; });
+  const heldBody = new ReadableStream({
+    start(controller) { releaseWorkerBody = controller; },
+    pull() { workerReadingBody(); }
+  });
+  const origin = "https://portfolio.example";
+  const workerResultPromise = worker.fetch(new Request(origin + "/auth/login/options", {
+    method: "POST", headers: { origin, "content-type": "application/json" }, body: heldBody, duplex: "half"
+  }), { DB });
+  await readingBody;
+  sqlite.prepare("UPDATE users SET status = 'disabled' WHERE id = ?").run(userId);
+  releaseWorkerBody.enqueue(new TextEncoder().encode(loginBody));
+  releaseWorkerBody.close();
+  const workerResult = await workerResultPromise;
+  assert.equal(workerResult.status, 401);
+  assert.deepEqual(await workerResult.json(), nodeResult.body, "Node and Worker preserve the same inactive-account response");
+});
+
+test("Node and Worker reject login verification when the passkey is revoked during body parsing", async t => {
+  const directory = mkdtempSync(join(tmpdir(), "auth-login-revoke-race-"));
+  const authFile = join(directory, "auth.json");
+  let challengeSequence = 0;
+  let verificationCalls = 0;
+  const nodeState = {
+    users: [{ id: userId, email, displayName: "Race fixture", status: "active" }],
+    credentials: ["login-race-passkey-a", credentialId].map(id => ({
+      id, userId, publicKey: Buffer.from("fixture-key").toString("base64url"), counter: 0, transports: []
+    })),
+    invites: [], emailTokens: []
+  };
+  writeFileSync(authFile, JSON.stringify(nodeState));
+  const server = createServer({
+    dataDir: directory,
+    webauthn: {
+      generateAuthenticationOptions: async () => ({ challenge: `revoke-race-${++challengeSequence}` }),
+      verifyAuthenticationResponse: async () => {
+        verificationCalls += 1;
+        return { verified: true, authenticationInfo: { userVerified: true, newCounter: 1 } };
+      }
+    }
+  });
+  const port = await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const value = server.address().port;
+      server.setAllowedHosts([`127.0.0.1:${value}`]);
+      resolve(value);
+    });
+  });
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve));
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  const login = async id => {
+    const optionsResponse = await nodePost(port, "/auth/login/options", { email });
+    assert.equal(optionsResponse.status, 200);
+    const options = await optionsResponse.json();
+    const response = await nodePost(port, "/auth/login/verify", {
+      attemptId: options.attemptId, response: { id }
+    });
+    assert.equal(response.status, 200);
+    return response.headers.get("set-cookie").split(";")[0];
+  };
+  const activeCookie = await login("login-race-passkey-a");
+  const revokedCookie = await login(credentialId);
+  verificationCalls = 0;
+  const nodeOptionsResponse = await nodePost(port, "/auth/login/options", { email });
+  const nodeOptions = await nodeOptionsResponse.json();
+  const heldNode = holdNodePost(server, port, "/auth/login/verify", {
+    attemptId: nodeOptions.attemptId, response: { id: credentialId }
+  });
+  await heldNode.entered;
+  const nodeRevocation = await nodePost(port, "/auth/credentials/revoke", { id: credentialId }, activeCookie);
+  assert.equal(nodeRevocation.status, 200);
+  heldNode.release();
+  const nodeRejected = await heldNode.response;
+  assert.equal(nodeRejected.status, 401);
+  assert.deepEqual(nodeRejected.body, { error: "This passkey is not registered." });
+  assert.equal(nodeRejected.headers["set-cookie"], undefined);
+  assert.equal(verificationCalls, 0, "a credential removed before body completion is not passed to WebAuthn verification");
+  assert.equal((await nodePost(port, "/auth/logout", {}, revokedCookie)).status, 401,
+    "revoking the credential also invalidates its existing Node session");
+
+  const sqlite = new DatabaseSync(":memory:");
+  t.after(() => sqlite.close());
+  for (const migration of ["0001_initial", "0002_multi_user"]) {
+    sqlite.exec(readFileSync(new URL(`../migrations/${migration}.sql`, import.meta.url), "utf8"));
+  }
+  sqlite.prepare("INSERT INTO users (id, email, display_name, status, created_at) VALUES (?, ?, ?, 'active', ?)")
+    .run(userId, email, "Race fixture", new Date().toISOString());
+  for (const id of ["login-race-passkey-a", credentialId]) {
+    sqlite.prepare(`INSERT INTO credentials
+      (id, public_key, counter, transports, label, created_at, device_type, backed_up, user_id)
+      VALUES (?, 'fixture', 0, '[]', 'Fixture', ?, 'singleDevice', 0, ?)`)
+      .run(id, new Date().toISOString(), userId);
+  }
+  const workerSessionA = "login-race-session-a";
+  const workerSessionB = "login-race-session-b";
+  const hash = value => createHash("sha256").update(value).digest("hex");
+  for (const [token, id] of [[workerSessionA, "login-race-passkey-a"], [workerSessionB, credentialId]]) {
+    sqlite.prepare("INSERT INTO sessions (token_hash, credential_id, expires_at, user_id) VALUES (?, ?, ?, ?)")
+      .run(hash(token), id, Date.now() + 60_000, userId);
+  }
+  const DB = {
+    prepare(query) {
+      return { bind(...values) {
+        const statement = sqlite.prepare(query);
+        return {
+          first: () => statement.get(...values) ?? null,
+          all: () => ({ results: statement.all(...values) }),
+          run: () => {
+            const result = statement.run(...values);
+            return { meta: { changes: result.changes } };
+          }
+        };
+      } };
+    },
+    batch(statements) {
+      sqlite.exec("BEGIN");
+      try {
+        const results = statements.map(statement => statement.run());
+        sqlite.exec("COMMIT");
+        return results;
+      } catch (error) {
+        sqlite.exec("ROLLBACK");
+        throw error;
+      }
+    }
+  };
+  const origin = "https://portfolio.example";
+  const workerPost = (pathname, body, token = "") => worker.fetch(new Request(origin + pathname, {
+    method: "POST",
+    headers: {
+      origin, "content-type": "application/json",
+      ...(token ? { cookie: `__Host-admin_session=${token}` } : {})
+    },
+    body: JSON.stringify(body)
+  }), { DB });
+  const workerOptionsResponse = await workerPost("/auth/login/options", { email });
+  assert.equal(workerOptionsResponse.status, 200);
+  const workerOptions = await workerOptionsResponse.json();
+  let releaseWorkerBody;
+  let workerReadingBody;
+  const readingBody = new Promise(resolve => { workerReadingBody = resolve; });
+  const delayedBody = new ReadableStream({
+    start(controller) { releaseWorkerBody = controller; },
+    pull() { workerReadingBody(); }
+  });
+  const workerVerify = worker.fetch(new Request(origin + "/auth/login/verify", {
+    method: "POST", headers: { origin, "content-type": "application/json" },
+    body: delayedBody, duplex: "half"
+  }), { DB });
+  await readingBody;
+  const workerRevocation = await workerPost("/auth/credentials/revoke", { id: credentialId }, workerSessionA);
+  assert.equal(workerRevocation.status, 200);
+  releaseWorkerBody.enqueue(new TextEncoder().encode(JSON.stringify({
+    attemptId: workerOptions.attemptId, response: { id: credentialId }
+  })));
+  releaseWorkerBody.close();
+  const workerRejected = await workerVerify;
+  assert.equal(workerRejected.status, nodeRejected.status);
+  assert.deepEqual(await workerRejected.json(), nodeRejected.body);
+  assert.equal(workerRejected.headers.get("set-cookie"), null);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM credentials WHERE id = ?").get(credentialId).total, 0);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM sessions").get().total, 1,
+    "revocation deletes only sessions associated with the removed passkey");
+  assert.equal(sqlite.prepare("SELECT counter FROM credentials WHERE id = ?").get("login-race-passkey-a").counter, 0,
+    "a rejected login does not alter the surviving credential counter");
+});

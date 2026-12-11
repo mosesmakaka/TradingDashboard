@@ -752,6 +752,7 @@ function createServer(options) {
     if (pathname === "/auth/login/options" && req.method === "POST") {
       if (!checkOrigin(req, res)) { return; }
       const body = await readJson(req);
+      const loginState = readState();
       const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
       if (body.discoverable === true) {
         const options = await webauthn.generateAuthenticationOptions({
@@ -761,10 +762,10 @@ function createServer(options) {
         return sendJson(res, 200, { attemptId, options });
       }
       const user = email
-        ? state.users.find((item) => item.email === email)
-        : state.users.find((item) => item.id === OWNER_ID);
+        ? loginState.users.find((item) => item.email === email)
+        : loginState.users.find((item) => item.id === OWNER_ID);
       if (!user || user.status !== "active") { return sendJson(res, 401, { error: "No active account matches those sign-in details." }); }
-      const credentials = state.credentials.filter((item) => item.userId === user.id);
+      const credentials = loginState.credentials.filter((item) => item.userId === user.id);
       if (!credentials.length) { return sendJson(res, 409, { error: "No passkey is registered for this account yet." }); }
       const options = await webauthn.generateAuthenticationOptions({
         rpID: new URL(originFor(req)).hostname,
@@ -784,7 +785,8 @@ function createServer(options) {
       }
       const presentedId = body.response && body.response.id;
       if (typeof presentedId !== "string") { return sendJson(res, 400, { error: "Missing passkey response." }); }
-      let credential = state.credentials.find((item) => item.id === presentedId && (attempt.discoverable || item.userId === attempt.userId));
+      const loginState = readState();
+      let credential = loginState.credentials.find((item) => item.id === presentedId && (attempt.discoverable || item.userId === attempt.userId));
       if (attempt.discoverable && credential && body.response.response?.userHandle !== Buffer.from(credential.userId).toString("base64url")) {
         return sendJson(res, 401, { error: "Use account-specific sign-in for this passkey." });
       }
