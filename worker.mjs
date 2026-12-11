@@ -482,14 +482,18 @@ async function routeAuth(request, env, url) {
     try {
       const link = new URL("/login#verify=" + encodeURIComponent(rawToken), url.origin).toString();
       await deliverEmail(env, { to: email, subject: "Verify your Ziidi Assist account", text: "Verify your email and create a Ziidi Assist passkey: " + link });
-    } catch (error) {
-      const cleanup = [db(env, "DELETE FROM email_tokens WHERE token_hash = ?", rawTokenHash)];
-      if (deleteNewUserOnMailFailure) {
-        cleanup.push(db(env, `DELETE FROM users WHERE id = ? AND status = 'pending'
-          AND NOT EXISTS (SELECT 1 FROM email_tokens WHERE user_id = ? AND purpose = 'verify')`, userId, userId));
+    } catch {
+      try {
+        const cleanup = [db(env, "DELETE FROM email_tokens WHERE token_hash = ?", rawTokenHash)];
+        if (deleteNewUserOnMailFailure) {
+          cleanup.push(db(env, `DELETE FROM users WHERE id = ? AND status = 'pending'
+            AND NOT EXISTS (SELECT 1 FROM email_tokens WHERE user_id = ? AND purpose = 'verify')`, userId, userId));
+        }
+        await env.DB.batch(cleanup);
+      } catch {
+        console.error("Signup verification cleanup failed after email delivery failure.");
       }
-      await env.DB.batch(cleanup);
-      throw error;
+      console.error("Signup verification email delivery failed.");
     }
     return json(200, { ok: true });
   }

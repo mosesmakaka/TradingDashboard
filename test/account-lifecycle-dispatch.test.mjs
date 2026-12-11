@@ -170,7 +170,7 @@ test("Worker verifies signup once, revokes owned credentials and logs out only t
   failBatchStatement = 0;
   sqlite.prepare("DELETE FROM email_send_limits WHERE action IN ('signup-email', 'signup-ip')").run();
   failSignupEmailDelivery = true;
-  assert.equal((await signupRequest("/auth/signup", signup)).status, 502, "email failure removes an unverified new account");
+  assert.equal((await signupRequest("/auth/signup", signup)).status, 200, "email failure remains generic and removes an unverified new account");
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM users WHERE email = ?").get(signup.email).total, 0);
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE email = ? AND purpose = 'verify'").get(signup.email).total, 0);
   failSignupEmailDelivery = false;
@@ -187,8 +187,8 @@ test("Worker verifies signup once, revokes owned credentials and logs out only t
   failBatchStatement = 0;
   sqlite.prepare("DELETE FROM email_send_limits WHERE action IN ('signup-email', 'signup-ip')").run();
   failSignupEmailDelivery = true;
-  assert.equal((await signupRequest("/auth/signup", { ...signup, displayName: "Delivery failed" })).status, 502,
-    "mail failure removes only the attempted replacement token for an existing pending account");
+  assert.equal((await signupRequest("/auth/signup", { ...signup, displayName: "Delivery failed" })).status, 200,
+    "mail failure remains generic and removes only the attempted replacement token for an existing pending account");
   assert.equal(sqlite.prepare("SELECT status FROM users WHERE email = ?").get(signup.email).status, "pending");
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE email = ? AND purpose = 'verify'").get(signup.email).total, 0);
   assert.equal(sqlite.prepare("SELECT display_name FROM users WHERE email = ?").get(signup.email).display_name, "Delivery failed");

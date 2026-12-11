@@ -857,28 +857,30 @@
   },
   {
     "finding_id": "F-29",
-    "title": "Login options account-state disclosure response was unified; timing remains unassessed",
+    "title": "Email authentication responses could disclose account state; response bodies unified, residuals remain",
     "subsystem": "Authentication response privacy",
     "severity": "S3",
     "confidence": "high",
-    "evidence_classification": "VERIFIED-LOCAL-ROUTE; TIMING AND DEPLOYED ABUSE CONTROLS UNTESTED",
+    "evidence_classification": "VERIFIED-LOCAL-ROUTE; TIMING, CLEANUP-FAILURE AND DEPLOYED ABUSE CONTROLS UNTESTED",
     "source_commit": "892f7b000e7b389599bdf2c8911978a07760aa80",
     "source_references": [
       "server.js",
       "worker.mjs",
       "public/auth.js",
-      "test/auth-login-parity-dispatch.test.mjs"
+      "test/auth-login-parity-dispatch.test.mjs",
+      "test/auth-recovery-parity-dispatch.test.mjs",
+      "test/auth-signup-parity-dispatch.test.mjs"
     ],
-    "observed_behavior": "Before remediation, email-targeted POST /auth/login/options returned 401 for unknown or inactive accounts but 409 with `No passkey is registered for this account yet.` for an active account with zero credentials. Node and Worker now return the same generic 401 and recovery guidance for all three states. Paired local route coverage asserts identical status/body, zero Node WebAuthn option-generation calls and no Worker login challenge insert for unknown, inactive and credentialless-active users. The browser client displays the same recovery guidance and keeps its recovery form available. No account data or authentication bypass was exposed by the old response, but passkey-enrollment state was distinguishable by response status/body.",
-    "expected_behavior": "Authentication responses should avoid account-state disclosure while preserving a usable and privacy-conscious recovery path. Timing, request-volume abuse resistance, deployed edge controls, and recovery guidance for disabled accounts require separate review.",
+    "observed_behavior": "Three email-based authentication initiation routes had account-state-dependent response paths. Before remediation, email-targeted POST /auth/login/options returned 401 for unknown/inactive accounts but 409 for an active account with no passkey. For POST /auth/recovery/request, a mail-provider outage returned 500/502 for an eligible active account, while unknown/inactive addresses received generic 200. For POST /auth/signup, a mail-provider outage returned 500/502 for unknown/pending addresses that attempted delivery, while existing active accounts received generic 200 without delivery. Node and Worker now return the same generic 401 login response for unknown, inactive and credentialless-active users, and generic 200 responses for recovery/signup provider failures. Paired local route tests compare exact status/body, verify only eligible addresses trigger email, confirm failed grants are cleaned when cleanup succeeds, and preserve prior valid grants. Browser coverage confirms login recovery remains available. No authentication bypass or credential access was demonstrated; the former branches could disclose account or passkey-setup state through response status/body.",
+    "expected_behavior": "Public authentication initiation responses should avoid account-state disclosure across normal, rate-limited and provider-failure paths while preserving usable recovery and signup flows. Timing, request-volume resistance, cleanup-failure recovery, deployed edge controls, and disabled-account support require separate review.",
     "impact": {
       "financial": null,
-      "security": "The response-body/status enumeration distinction is mitigated in source and local route tests. A response-timing side channel was not assessed; no authentication bypass or credential access was demonstrated.",
-      "operational": "Disabled accounts receive generic recovery guidance, but recovery email delivery is limited to active accounts; an alternate support path is not established.",
-      "user": "Users with an active account and no passkey receive recovery guidance without a response that confirms account existence."
+    "security": "The identified response-body/status enumeration differences are mitigated in source and local route tests. Response timing and cleanup-failure behavior were not exercised; no authentication bypass or credential access was demonstrated.",
+    "operational": "Generic success responses can conceal a provider outage from users. If cleanup itself fails, an unusable hashed token or pending signup record can remain until expiry or retry. Disabled accounts receive recovery guidance but cannot receive recovery mail; no alternate support path is established.",
+    "user": "Login, recovery and signup initiation no longer distinguish the tested account states through response status/body, including simulated mail-provider failure."
     },
-    "verification_status": "The differentiated source branches were identified by Codex reviewer /root/p02_recovery_review and confirmed through source inspection. Agent 1 unified Node/Worker responses and added paired route tests for unknown, disabled-with-credential, and active-without-credential accounts, plus a browser-client check that recovery remains available. Focused auth/browser tests pass 14/14 and the current full suite passes 290/290. The reviewer found no fixture flaw but noted timing was not measured and disabled accounts cannot receive recovery mail. Agy CLI was installed and signed in, but its independent review attempt failed with RESOURCE_EXHAUSTED (HTTP 429); no Agy conclusion is claimed.",
-    "recommended_mission": "Keep the response-body unification. In P03, assess timing and request-volume side channels and determine whether disabled accounts need a non-enumerating support path before launch.",
+    "verification_status": "The differentiated source branches were identified and independently reviewed by Codex reviewer /root/p02_recovery_review. Agent 1 unified Node/Worker login responses and recovery/signup provider-failure responses, added exact paired route tests for unknown, disabled, active and mail-failure states, and verified cleanup of failed tokens while preserving prior valid grants. Focused auth tests pass 16/16, affected lifecycle tests pass 28/28, and the full repository suite passes 292/292. The reviewer approved the fixture, transaction and cleanup/concurrency assertions and identified cleanup-failure recovery as a remaining limit. Timing and deployed controls were not measured; disabled accounts cannot receive recovery mail. Agy CLI was installed and signed in, but its independent review attempt failed with RESOURCE_EXHAUSTED (HTTP 429); no Agy conclusion is claimed.",
+    "recommended_mission": "In remaining P02 work, finish route/client coverage. In P03, assess response timing, request-volume resistance, cleanup-failure recovery, deployed edge controls, and a non-enumerating support path for disabled accounts before release.",
     "limitations": [
       "Local route tests do not establish production D1, edge controls, or email delivery behavior.",
       "Response timing and request-volume resistance were not measured; same response content does not prove complete enumeration resistance.",

@@ -534,14 +534,18 @@ function createServer(options) {
       try {
         const link = new URL("/login#verify=" + encodeURIComponent(rawToken), originFor(req)).toString();
         await deliverEmail({ to: email, subject: "Verify your Ziidi Assist account", text: "Verify your email and create a Ziidi Assist passkey: " + link });
-      } catch (error) {
-        const latest = readState();
-        latest.emailTokens = latest.emailTokens.filter((item) => item.hash !== digestToken(rawToken));
-        if (!existing && !latest.emailTokens.some((item) => item.userId === id && item.purpose === "verify")) {
-          latest.users = latest.users.filter((user) => user.id !== id || user.status !== "pending");
+      } catch {
+        try {
+          const latest = readState();
+          latest.emailTokens = latest.emailTokens.filter((item) => item.hash !== digestToken(rawToken));
+          if (!existing && !latest.emailTokens.some((item) => item.userId === id && item.purpose === "verify")) {
+            latest.users = latest.users.filter((user) => user.id !== id || user.status !== "pending");
+          }
+          writeState(latest);
+        } catch {
+          console.error("Signup verification cleanup failed after email delivery failure.");
         }
-        writeState(latest);
-        throw error;
+        console.error("Signup verification email delivery failed.");
       }
       return sendJson(res, 200, { ok: true });
     }

@@ -1215,7 +1215,7 @@ test("server: failed initial signup preserves a concurrent resend and its verifi
 
     rejectFirstDelivery(new Error("The initial delivery failed after the resend completed"));
     const first = await firstRequest;
-    assert.equal(first.status, 500);
+    assert.equal(first.status, 200, "email provider failure keeps the signup response generic after a resend succeeds");
 
     const state = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
     const user = state.users.find((item) => item.email === email);
@@ -1235,7 +1235,7 @@ test("server: failed initial signup preserves a concurrent resend and its verifi
     const failedNewSignup = await request(port, "POST", "/auth/signup", JSON.stringify({
       email: noResendEmail, displayName: "No successful resend"
     }), headers);
-    assert.equal(failedNewSignup.status, 500);
+    assert.equal(failedNewSignup.status, 200, "email provider failure uses the generic signup response");
     const afterFailure = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
     assert.equal(afterFailure.users.some((item) => item.email === noResendEmail), false,
       "a new pending user is removed when delivery fails and no replacement token exists");
@@ -1286,7 +1286,7 @@ test("server: failed initial signup cannot delete a concurrently verified accoun
 
     rejectFirstDelivery(new Error("Initial email delivery failed after successful verification"));
     released = true;
-    assert.equal((await firstRequest).status, 500);
+    assert.equal((await firstRequest).status, 200, "delivery failure keeps the signup response generic after concurrent verification");
     const state = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
     assert.equal(state.users.find((item) => item.email === email)?.status, "active",
       "failed first delivery must not remove an account that has already been verified");
