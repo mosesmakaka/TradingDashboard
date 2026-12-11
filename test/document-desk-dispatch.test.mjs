@@ -250,10 +250,10 @@ test("session-gated Node and Worker document desk branches return matching respo
   assert.equal(nodeComparison.status, "sample");
   assert.equal(nodeComparison.currency, "KES");
   assert.equal(nodeComparison.periodsAligned, true);
-  assert.deepEqual(nodeComparison.rows.map(({ metric, base, compare, absolute, changePct, status }) => ({
-    metric, base, compare, absolute, changePct, status
+  assert.deepEqual(nodeComparison.rows.map(({ metric, unit, denominator, base, compare, absolute, changePct, status }) => ({
+    metric, unit, denominator, base, compare, absolute, changePct, status
   })), [
-    { metric: "revenue", base: 1320, compare: 1200, absolute: -120, changePct: -9.09, status: "sample" },
-    { metric: "dividend_per_share", base: 0.55, compare: 0.5, absolute: -0.05, changePct: -9.09, status: "sample" }
+    { metric: "revenue", unit: "KES million", denominator: "per filing period", base: 1320, compare: 1200, absolute: -120, changePct: -9.09, status: "sample" },
+    { metric: "dividend_per_share", unit: "KES per share", denominator: "per filing period", base: 0.55, compare: 0.5, absolute: -0.05, changePct: -9.09, status: "sample" }
   ]);
 });
