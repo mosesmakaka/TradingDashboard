@@ -1,6 +1,23 @@
 # Resource and Cost Baseline
 
-This is a usage model for the checked TradingDashboard source at `dc58a8582c053c630cd1f79a3b29b7f8d640e71c`, supplemented with a read-only Cloudflare control-plane snapshot on 2026-12-03. Public pricing was initially checked on 2026-12-02 and rechecked against Cloudflare's published pricing pages on 2026-12-07; the values used below remain consistent with the model. The Workers pricing page was last updated 2026-12-03, D1 on 2026-10-30, and Workers AI on 2026-11-18. The snapshot establishes configured resources, not invoice totals, service activity or supplier agreements.
+This is a usage model for the checked TradingDashboard source at `dc58a8582c053c630cd1f79a3b29b7f8d640e71c`, supplemented by read-only Cloudflare control-plane snapshots on 2026-12-03 and 2026-12-11. The later snapshot below supersedes the earlier resource counts/sizes where they differ. Public pricing was initially checked on 2026-12-02 and rechecked against Cloudflare's published pricing pages on 2026-12-07; the values used below remain consistent with the model. The Workers pricing page was last updated 2026-12-03, D1 on 2026-10-30, and Workers AI on 2026-11-18. These snapshots establish configured resources, not invoice totals, successful service activity or supplier agreements.
+
+## Updated read-only Cloudflare control-plane snapshot (2026-12-11)
+
+The authenticated connection returned one Cloudflare account. Read-only API calls inspected account resource metadata, Worker scripts, deployments, schedules, script settings, and D1 databases. Secret values, D1 user rows and Worker source contents were not read. No resource was created, changed or deleted.
+
+| Resource | Observed state | Cost and evidence limits |
+|---|---|---|
+| Deployed Workers | `nse-portfolio-dashboard` and `ziidi-central-intelligence` are listed with `fetch` and `scheduled` handlers and `usage_model: standard`. | A usage model label does not reveal the account subscription plan or invoice. |
+| Latest deployment metadata | Main: 2026-12-10 21:31:16 UTC, deployed from Wrangler, 100% of traffic assigned to the listed version. Central Intelligence: 2026-11-27 09:30:38 UTC, deployed through the API, 100% assigned to the listed version. | This verifies control-plane deployment metadata only; it does not identify source revision or prove behavior, successful jobs or current checkout parity. |
+| Main Worker bindings | AI, Assets, D1 `DB`, and secret bindings named `AUTH_SETUP_TOKEN`, `MANSA_API_KEY` and `RAPIDAPI_NSE_KEY`. | Secret values were deliberately not read. Binding presence does not establish key validity, plan entitlement or feature use. |
+| Central Worker bindings | AI, D1 `DB`, plain-text `CENTRAL_AI_ENABLED`, and secret `CENTRAL_REFRESH_TOKEN`. | Binding names only; the deployed plain-text value was not collected. The source configuration's `CENTRAL_AI_ENABLED = "0"` is not proof of the deployed value. |
+| Scheduled triggers | Main: `10 16 * * *`, `15 14 * * MON-FRI`, `*/5 * * * *`. Central: `0,30,45 * * * *`, `15 * * * *`. These match the checked-in Wrangler schedules. | The schedule API shows configured triggers, not whether a run succeeded or how much it consumed. |
+| D1 databases | Central production: 671,744 bytes; main staging: 126,976 bytes; main production: 450,560 bytes. Combined API-reported `file_size`: 1,249,280 bytes (about 1.19 MiB), up 12,288 bytes from the 2026-12-03 aggregate. | Point-in-time account metadata only; it does not establish migration state, billable storage, active user count or growth. |
+| R2 | Listing returned HTTP 403 with Cloudflare error 10042, “Please enable R2 through the Cloudflare Dashboard.” | R2 remains unavailable to this account/API inspection; no bucket inventory or object usage was established. |
+| Billing usage | The attempted usage request did not return a result before the chat turn was interrupted. | No current request totals, invoice, plan, D1 usage charges or spend were obtained. The 2026-12-03 403 result is historical and was not revalidated. |
+
+This updated snapshot supersedes the 2026-12-03 Worker deployment timestamps and D1 sizes in the historical table below. It does not supersede the earlier dated observability result: Worker Observability returned 0 ingested events for its queried 30-day window on 2026-12-03, which is not a billing or request-total measure.
 
 ## Read-only Cloudflare account snapshot (2026-12-03)
 
