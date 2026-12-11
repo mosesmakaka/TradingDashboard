@@ -674,4 +674,49 @@ test("paired Node and Worker ledger writes preserve response and persistence con
     "a mismatched report read must not change Node prices");
   assert.deepEqual(workerDB.readPrices(), workerPricesBeforeMismatchReport,
     "a mismatched report read must not change Worker prices");
+
+  const splitOpening = {
+    id: "fractional-split-opening", type: "opening", date: "2026-10-01",
+    cashMinor: 100000, holdings: { ABSA: 1 }
+  };
+  const splitPortfolio = { ...initialPortfolio, performanceLedger: [splitOpening] };
+  writeFileSync(join(directory, "portfolio.json"), JSON.stringify(splitPortfolio));
+  workerDB.setPortfolio(splitPortfolio);
+  writeFileSync(join(directory, "prices.json"), JSON.stringify(initialPrices));
+  workerPrices = initialPrices;
+  workerDB.setPrices(initialPrices);
+  const splitEntry = {
+    id: "fractional-three-for-two", type: "split", date: "2026-10-06",
+    ticker: "ABSA", numerator: 3, denominator: 2
+  };
+  const [nodeSplitWrite, workerSplitWrite] = await Promise.all([
+    nodeCall(path, "POST", splitEntry), workerCall(path, "POST", splitEntry)
+  ]);
+  assert.equal(nodeSplitWrite.status, 201);
+  assert.deepEqual(workerSplitWrite, nodeSplitWrite);
+  const [nodeSplitJournal, workerSplitJournal] = await Promise.all([nodeCall(path), workerCall(path)]);
+  assert.deepEqual(workerSplitJournal, nodeSplitJournal);
+  assert.deepEqual(nodeSplitJournal.body.entries, [splitOpening, splitEntry]);
+  const nodePortfolioBeforeSplitReport = JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8"));
+  const workerPortfolioBeforeSplitReport = workerDB.readPortfolio();
+  const nodePricesBeforeSplitReport = JSON.parse(readFileSync(join(directory, "prices.json"), "utf8"));
+  const workerPricesBeforeSplitReport = workerDB.readPrices();
+  const [nodeSplitReport, workerSplitReport] = await Promise.all([
+    nodeCall(performancePath), workerCall(performancePath)
+  ]);
+  assert.equal(nodeSplitReport.status, 200);
+  assert.deepEqual(workerSplitReport, nodeSplitReport);
+  assert.equal(nodeSplitReport.body.status, "fractional_or_unsupported_split");
+  assert.equal(nodeSplitReport.body.date, splitEntry.date);
+  assert.equal(nodeSplitReport.body.ticker, splitEntry.ticker);
+  assert.equal(nodeSplitReport.body.gainMinor, null);
+  assert.equal(nodeSplitReport.body.returnPct, null);
+  assert.deepEqual(JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8")), nodePortfolioBeforeSplitReport,
+    "an unsupported fractional split report must not change the Node journal");
+  assert.deepEqual(workerDB.readPortfolio(), workerPortfolioBeforeSplitReport,
+    "an unsupported fractional split report must not change the Worker journal");
+  assert.deepEqual(JSON.parse(readFileSync(join(directory, "prices.json"), "utf8")), nodePricesBeforeSplitReport,
+    "an unsupported fractional split report must not change Node prices");
+  assert.deepEqual(workerDB.readPrices(), workerPricesBeforeSplitReport,
+    "an unsupported fractional split report must not change Worker prices");
 });
