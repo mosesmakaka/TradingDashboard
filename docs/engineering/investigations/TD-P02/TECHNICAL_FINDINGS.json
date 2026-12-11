@@ -955,5 +955,35 @@
       "Local route parity does not verify deployed Node, Worker, account data or client rendering.",
       "The browser and iPhone calculations still do not model queue priority, hidden liquidity, market impact, latency, fees, or broker execution."
     ]
+  },
+  {
+    "finding_id": "F-32",
+    "title": "Research portfolio valuation could serialize out-of-range amounts as null",
+    "subsystem": "Financial calculation range integrity",
+    "severity": "S2",
+    "confidence": "high",
+    "evidence_classification": "VERIFIED-STATIC + LOCAL SYNTHETIC UNIT AND NODE/WORKER ROUTE REGRESSIONS; DEPLOYMENT UNVERIFIED",
+    "source_commit": "76f641fe7484cf376d46a56a83a7cb78674cea1d",
+    "source_references": [
+      "scripts/research/index.js",
+      "scripts/money.js",
+      "test/research.test.js",
+      "test/research-parity-dispatch.test.mjs"
+    ],
+    "observed_behavior": "The concentration, stress and allocation-drift research routes accepted a finite positive quote of 1e308 for one held share. Currency formatting or derived arithmetic could overflow, and the handler returned a success envelope whose affected numeric fields became JSON null without an explicit unavailable status. The three calculations now check money values with the shared decimalUnits converter, reject non-finite derived percentages and require a safe whole-share gap; on these inputs they return only status numeric_out_of_range.",
+    "expected_behavior": "Research calculations should expose numeric values only when currency results are representable in safe minor units and all derived numbers satisfy their expected finite/integer constraints. Otherwise return an explicit unavailable status with no misleading numeric fields.",
+    "impact": {
+      "financial": "An extreme saved quote could previously produce unreviewable/null valuation fields while the route appeared successful; no real-feed or production occurrence was established.",
+      "security": null,
+      "operational": "Corrupt or extreme saved data now yields an explicit numeric_out_of_range result for the three checked calculations.",
+      "user": "The affected Node/Worker research responses no longer imply a complete numeric valuation for these tested range failures."
+    },
+    "verification_status": "Independent Codex reviewer /root/p02_next_gap_review reproduced the issue in concentration, stress and allocation drift with a one-share synthetic quote of 1e308 and recommended the range gate. Agent 1 added unit cases for all three calculations and paired Node/Worker route cases that assert exact status parity, no null metrics and unchanged portfolio/price records. The combined focused calculation/research/insight/UX/dispatch run passes 86/86 and the dispatch file passes 2/2. The route test uses local synthetic data and a loopback listener; it does not invoke a live provider, production account, simulator or broker.",
+    "recommended_mission": "Continue P02 financial calculation and client coverage review; examine other outputs and inputs for equivalent silent numeric serialization. Preserve the explicit method and data limitations. Do not start P03 until P02 acceptance work is reconciled.",
+    "limitations": [
+      "The 1e308 test value is an adversarial numeric fixture, not a claim that the market feed returns such a quote.",
+      "The tests exercise the calculation layer through local Node/Worker adapters, not deployed services or browser/iPhone rendered output.",
+      "This does not validate valuation methodologies, corporate actions, source accuracy, data rights, or realistic instrument limits."
+    ]
   }
 ]
