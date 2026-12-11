@@ -503,3 +503,7 @@ The new paired case in [auth-login-parity-dispatch.test.mjs](../../../../test/au
 ### Final-passkey revocation rejection parity (2026-12-11)
 
 The paired Node/Worker dispatcher test authenticates a sole credential in Node and uses a valid seeded Worker session, then requests revocation of the only passkey in each runtime. Both return the exact 409 response, issue no new cookie, preserve the only credential and its counter, and retain a usable session; authenticated credential-list reads still return that key. The focused case passes 1/1; the full repository suite passes 288/288. This confirms the local lockout-prevention branch and does not establish deployed session storage behavior.
+
+### Ledger capacity rejection parity (2026-12-11)
+
+The paired Node/Worker ledger dispatch test seeds each persistent portfolio with 5,000 compact events, submits one additional valid deposit, and asserts exact matching `413 {error: "Ledger entry limit reached."}` responses. Authenticated follow-up reads match and preserve all 5,000 events. Focused case passes 1/1; the full suite passes 288/288. This covers the application entry-count guard, not D1 behavior at provider storage limits or production-scale portfolio size.

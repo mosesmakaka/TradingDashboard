@@ -94,6 +94,10 @@ function createWorkerDB(t) {
     archiveSnapshot(snapshot) {
       sql.prepare("INSERT INTO app_meta (key, value) VALUES (?, ?)").run("nse-day/" + snapshot.date, JSON.stringify(snapshot));
     },
+    setPortfolio(portfolio) {
+      sql.prepare("UPDATE user_dashboard_data SET value = ? WHERE user_id = ? AND key = 'portfolio'")
+        .run(JSON.stringify(portfolio), "legacy-owner");
+    },
     setPortfolioWriteFailure(value) { failPortfolioWrite = value; }
   };
 }
@@ -339,4 +343,21 @@ test("paired Node and Worker ledger writes preserve response and persistence con
     assert.equal(nodeInvalid.status, 400);
     assert.deepEqual(workerInvalid, nodeInvalid);
   }
+
+  const capEntries = Array.from({ length: 5000 }, (_, index) => ({
+    id: `cap-${index}`, type: "deposit", date: "2026-10-01", amountMinor: 1
+  }));
+  const cappedPortfolio = { ...initialPortfolio, performanceLedger: capEntries };
+  writeFileSync(join(directory, "portfolio.json"), JSON.stringify(cappedPortfolio));
+  workerDB.setPortfolio(cappedPortfolio);
+  const [nodeAtLimit, workerAtLimit] = await Promise.all([
+    nodeCall(path, "POST", { id: "cap-overflow", type: "deposit", date: "2026-10-11", amountMinor: 1 }),
+    workerCall(path, "POST", { id: "cap-overflow", type: "deposit", date: "2026-10-11", amountMinor: 1 })
+  ]);
+  assert.deepEqual(nodeAtLimit, { status: 413, body: { error: "Ledger entry limit reached." } });
+  assert.deepEqual(workerAtLimit, nodeAtLimit);
+  const [nodeCapped, workerCapped] = await Promise.all([nodeCall(path), workerCall(path)]);
+  assert.deepEqual(nodeCapped, workerCapped);
+  assert.equal(nodeCapped.body.entries.length, 5000);
+  assert.deepEqual(nodeCapped.body.entries, capEntries, "rejected append must preserve the ledger");
 });
