@@ -761,6 +761,21 @@ private struct PerformanceReportScreen: View {
                     Text("Modified Dietz estimate using end-of-day cash flows. The return covers the selected period.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
+                if let sourceCoverage = report.sourceCoverage, !sourceCoverage.isEmpty {
+                    Section("Quote provenance") {
+                        ForEach(sourceCoverage) { coverage in
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(coverage.ticker).font(.subheadline.weight(.semibold))
+                                Text(coverage.sources.isEmpty ? "No source recorded" : coverage.sources.joined(separator: ", "))
+                                    .font(.footnote).foregroundStyle(.secondary)
+                                if coverage.unattributedObservations > 0 {
+                                    Text("\(coverage.unattributedObservations) valuation observations have no recorded source.")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
                 if let points = report.points, !points.isEmpty {
                     Section("Dated valuations") {
                         ForEach(points.reversed()) { point in
@@ -824,12 +839,19 @@ private struct PerformanceReportScreen: View {
             let missing: [String]
             var id: String { date }
         }
+        struct SourceCoverage: Decodable, Identifiable {
+            let ticker: String
+            let sources: [String]
+            let unattributedObservations: Int
+            var id: String { ticker }
+        }
 
         let currency, status: String
         let date: String?
         let gainMinor, netExternalFlowMinor, dividendsMinor, feesMinor, taxesMinor: Int?
         let returnPct: Double?
         let points: [Point]?
+        let sourceCoverage: [SourceCoverage]?
 
         func money(_ minor: Int?) -> String {
             minor.map { (Double($0) / 100).formatted(.currency(code: currency)) } ?? "Unavailable"
@@ -848,6 +870,8 @@ private struct PerformanceReportScreen: View {
             case "invalid_amount", "invalid_cash_balance", "valuation_out_of_range", "period_totals_out_of_range":
                 message = "Review the journal amounts and balances for this period."
             case "missing_endpoint_quotes": message = "Choose start and end dates with observed quotes for all open holdings."
+            case "mixed_sources": message = "This period uses different recorded quote sources for a holding; returns are unavailable."
+            case "source_unavailable": message = "One or more valuation quotes have no recorded source; returns are unavailable."
             case "nonpositive_weighted_capital": message = "A return percentage requires positive weighted capital."
             default: message = "The journal could not calculate a complete report."
             }

@@ -130,7 +130,7 @@ function performance(portfolio,prices,from,to) {
   // A statement covers all entries and executions through the close of its date.
   // Snapshots on intermediate dates are optional; both endpoints must price every holding.
   const dates=new Set([from,to,...calendar.keys(),...Array.from(pricesByDay.keys()).filter(d=>d>=from && d<=to)]);
-  const points=[], checkpoints=[], period=daysBetween(from,to);
+  const points=[], checkpoints=[], quoteSources=new Map(), period=daysBetween(from,to);
   const order={split:0,trade:1,checkpoint:3};
   for (const date of [...dates].sort()) {
     const events=calendar.get(date) || [];
@@ -178,6 +178,10 @@ function performance(portfolio,prices,from,to) {
       const quote=pricesByDay.get(date)?.get(ticker);
       if (!quote) missing.push(ticker);
       else {
+        const coverage=quoteSources.get(ticker)||{sources:new Set(),unattributedObservations:0};
+        if (typeof quote.source === "string" && quote.source.trim()) coverage.sources.add(quote.source.trim());
+        else coverage.unattributedObservations++;
+        quoteSources.set(ticker,coverage);
         const valueMinor=decimalUnits(quote.price,qty);
         if (valueMinor===null) return {...base,status:"valuation_out_of_range",date};
         equity+=valueMinor;
@@ -187,8 +191,13 @@ function performance(portfolio,prices,from,to) {
     points.push({date,cashMinor:cash,equityMinor:missing.length?null:equity,missing});
   }
   const start=points[0].equityMinor, end=points.at(-1).equityMinor;
-  const result={...base,openingDate:opening.date,checkpoints,points,netExternalFlowMinor:flow,dividendsMinor:dividends,feesMinor:fees,taxesMinor:taxes};
+  const sourceCoverage=[...quoteSources].map(([ticker,coverage])=>({ticker,
+    sources:[...coverage.sources].sort(),unattributedObservations:coverage.unattributedObservations
+  })).sort((a,b)=>a.ticker.localeCompare(b.ticker));
+  const result={...base,openingDate:opening.date,checkpoints,points,sourceCoverage,netExternalFlowMinor:flow,dividendsMinor:dividends,feesMinor:fees,taxesMinor:taxes};
   if (start===null || end===null) return {...result,status:"missing_endpoint_quotes",gainMinor:null,returnPct:null};
+  if (sourceCoverage.some(item=>item.sources.length>1)) return {...result,status:"mixed_sources",gainMinor:null,returnPct:null};
+  if (sourceCoverage.some(item=>item.unattributedObservations>0 || item.sources.length===0)) return {...result,status:"source_unavailable",gainMinor:null,returnPct:null};
   const gain=end-start-flow, capital=start+weightedFlow;
   if (![flow,gain,dividends,fees,taxes].every(Number.isSafeInteger)) return {...base,status:"period_totals_out_of_range"};
   return {...result,status:capital>0?"ok":"nonpositive_weighted_capital",gainMinor:gain,returnPct:capital>0?100*gain/capital:null};

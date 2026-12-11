@@ -22,7 +22,7 @@ function setup() {
   return p;
 }
 function prices(start=10,end=6) {
-  return {snapshots:[{date:from,quotes:{ABC:{price:start}}},{date:to,quotes:{ABC:{price:end}}}]};
+  return {snapshots:[{date:from,source:"Synthetic test source",quotes:{ABC:{price:start}}},{date:to,source:"Synthetic test source",quotes:{ABC:{price:end}}}]};
 }
 test("cash flows, net dividends, split, trades and explicit charges reconcile to the closing statement",()=>{
   const p=setup();
@@ -46,6 +46,18 @@ test("missing balances and marks suppress unsupported results",()=>{
   assert.equal(r.status,"missing_endpoint_quotes");assert.equal(r.returnPct,null);
   append(p,{id:"wrong",date:mid,type:"checkpoint",cashMinor:10000,holdings:{ABC:9}});
   assert.equal(performance(p,prices(),from,to).status,"statement_mismatch");
+});
+test("mixed or unattributed holding quote sources suppress numeric performance",()=>{
+  const p=setup(), mixed=prices();
+  mixed.snapshots[1].source="Different test source";
+  let r=performance(p,mixed,from,to);
+  assert.equal(r.status,"mixed_sources");assert.equal(r.gainMinor,null);assert.equal(r.returnPct,null);
+  assert.deepEqual(r.sourceCoverage,[{ticker:"ABC",sources:["Different test source","Synthetic test source"],unattributedObservations:0}]);
+  const unattributed=prices();
+  for (const snapshot of unattributed.snapshots) delete snapshot.source;
+  r=performance(p,unattributed,from,to);
+  assert.equal(r.status,"source_unavailable");assert.equal(r.gainMinor,null);assert.equal(r.returnPct,null);
+  assert.deepEqual(r.sourceCoverage,[{ticker:"ABC",sources:[],unattributedObservations:2}]);
 });
 test("opening includes start-day events and same-day splits precede trading",()=>{
   const p=setup();

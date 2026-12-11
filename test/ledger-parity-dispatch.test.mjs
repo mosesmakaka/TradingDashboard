@@ -383,6 +383,35 @@ test("paired Node and Worker ledger writes preserve response and persistence con
     assert.deepEqual(workerInvalid, nodeInvalid);
   }
 
+  const handoffPrices = structuredClone(initialPrices);
+  handoffPrices.snapshots[0].source = "Synthetic source A";
+  handoffPrices.snapshots[1].source = "Synthetic source A";
+  writeFileSync(join(directory, "prices.json"), JSON.stringify(handoffPrices));
+  workerPrices = handoffPrices;
+  const [nodeHandoff, workerHandoff] = await Promise.all([nodeCall(performancePath), workerCall(performancePath)]);
+  assert.deepEqual(workerHandoff, nodeHandoff);
+  assert.equal(nodeHandoff.body.status, "mixed_sources");
+  assert.equal(nodeHandoff.body.gainMinor, null);
+  assert.equal(nodeHandoff.body.returnPct, null);
+  assert.deepEqual(nodeHandoff.body.sourceCoverage, [
+    { ticker: "ABSA", sources: ["Synthetic ledger parity fixture", "Synthetic source A"], unattributedObservations: 0 },
+    { ticker: "KCB", sources: ["Synthetic ledger parity fixture", "Synthetic source A"], unattributedObservations: 0 }
+  ]);
+
+  const unattributedPrices = structuredClone(initialPrices);
+  for (const snapshot of unattributedPrices.snapshots.slice(0, 2)) delete snapshot.source;
+  writeFileSync(join(directory, "prices.json"), JSON.stringify(unattributedPrices));
+  workerPrices = unattributedPrices;
+  const [nodeUnattributed, workerUnattributed] = await Promise.all([nodeCall(performancePath), workerCall(performancePath)]);
+  assert.deepEqual(workerUnattributed, nodeUnattributed);
+  assert.equal(nodeUnattributed.body.status, "source_unavailable");
+  assert.equal(nodeUnattributed.body.gainMinor, null);
+  assert.equal(nodeUnattributed.body.returnPct, null);
+  assert.deepEqual(nodeUnattributed.body.sourceCoverage, [
+    { ticker: "ABSA", sources: ["Synthetic ledger parity fixture"], unattributedObservations: 2 },
+    { ticker: "KCB", sources: ["Synthetic ledger parity fixture"], unattributedObservations: 2 }
+  ]);
+
   const capEntries = Array.from({ length: 5000 }, (_, index) => ({
     id: `cap-${index}`, type: "deposit", date: "2026-10-01", amountMinor: 1
   }));
