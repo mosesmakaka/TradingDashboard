@@ -631,4 +631,47 @@ test("paired Node and Worker ledger writes preserve response and persistence con
     "out-of-range period totals must not change Node prices");
   assert.deepEqual(workerDB.readPrices(), workerPricesBeforePeriodTotals,
     "out-of-range period totals must not change Worker prices");
+
+  const reconciliationPortfolio = { ...initialPortfolio, performanceLedger: [opening] };
+  writeFileSync(join(directory, "portfolio.json"), JSON.stringify(reconciliationPortfolio));
+  workerDB.setPortfolio(reconciliationPortfolio);
+  writeFileSync(join(directory, "prices.json"), JSON.stringify(initialPrices));
+  workerPrices = initialPrices;
+  workerDB.setPrices(initialPrices);
+  const mismatchedCheckpoint = {
+    id: "one-minor-unit-checkpoint", type: "checkpoint", date: "2026-10-06",
+    cashMinor: opening.cashMinor + 1, holdings: opening.holdings
+  };
+  const [nodeCheckpointWrite, workerCheckpointWrite] = await Promise.all([
+    nodeCall(path, "POST", mismatchedCheckpoint), workerCall(path, "POST", mismatchedCheckpoint)
+  ]);
+  assert.equal(nodeCheckpointWrite.status, 201);
+  assert.deepEqual(workerCheckpointWrite, nodeCheckpointWrite);
+  const [nodeCheckpointJournal, workerCheckpointJournal] = await Promise.all([
+    nodeCall(path), workerCall(path)
+  ]);
+  assert.deepEqual(workerCheckpointJournal, nodeCheckpointJournal);
+  assert.deepEqual(nodeCheckpointJournal.body.entries, [opening, mismatchedCheckpoint]);
+  const nodePortfolioBeforeMismatchReport = JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8"));
+  const workerPortfolioBeforeMismatchReport = workerDB.readPortfolio();
+  const nodePricesBeforeMismatchReport = JSON.parse(readFileSync(join(directory, "prices.json"), "utf8"));
+  const workerPricesBeforeMismatchReport = workerDB.readPrices();
+  const [nodeMismatchReport, workerMismatchReport] = await Promise.all([
+    nodeCall(performancePath), workerCall(performancePath)
+  ]);
+  assert.equal(nodeMismatchReport.status, 200);
+  assert.deepEqual(workerMismatchReport, nodeMismatchReport);
+  assert.equal(nodeMismatchReport.body.status, "statement_mismatch");
+  assert.equal(nodeMismatchReport.body.date, mismatchedCheckpoint.date);
+  assert.deepEqual(nodeMismatchReport.body.checkpoints, [{ date: mismatchedCheckpoint.date, matches: false }]);
+  assert.equal(nodeMismatchReport.body.gainMinor, null);
+  assert.equal(nodeMismatchReport.body.returnPct, null);
+  assert.deepEqual(JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8")), nodePortfolioBeforeMismatchReport,
+    "a mismatched report read must not change the Node journal");
+  assert.deepEqual(workerDB.readPortfolio(), workerPortfolioBeforeMismatchReport,
+    "a mismatched report read must not change the Worker journal");
+  assert.deepEqual(JSON.parse(readFileSync(join(directory, "prices.json"), "utf8")), nodePricesBeforeMismatchReport,
+    "a mismatched report read must not change Node prices");
+  assert.deepEqual(workerDB.readPrices(), workerPricesBeforeMismatchReport,
+    "a mismatched report read must not change Worker prices");
 });
