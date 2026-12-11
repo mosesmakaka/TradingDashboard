@@ -50,6 +50,7 @@ const opening = {
 
 function listen(server) {
   return new Promise((resolve, reject) => {
+    server.keepAliveTimeout = 0;
     server.once("error", reject);
     server.listen(0, "127.0.0.1", () => {
       const port = server.address().port;
@@ -97,6 +98,10 @@ function createWorkerDB(t) {
     setPortfolio(portfolio) {
       sql.prepare("UPDATE user_dashboard_data SET value = ? WHERE user_id = ? AND key = 'portfolio'")
         .run(JSON.stringify(portfolio), "legacy-owner");
+    },
+    readPortfolio() {
+      return JSON.parse(sql.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'")
+        .get("legacy-owner").value);
     },
     setPortfolioWriteFailure(value) { failPortfolioWrite = value; }
   };
@@ -169,15 +174,20 @@ test("paired Node and Worker ledger writes preserve response and persistence con
   const nodeCookie = registered.headers.get("set-cookie").split(";")[0];
 
   const nodeCall = async (path, method = "GET", body, requestOrigin = nodeOrigin) => {
-    const response = await fetch(`${nodeOrigin}${path}`, {
-      method,
-      headers: {
-        origin: requestOrigin,
-        cookie: nodeCookie,
-        ...(body !== undefined ? { "content-type": "application/json" } : {})
-      },
-      ...(body !== undefined ? { body: typeof body === "string" ? body : JSON.stringify(body) } : {})
-    });
+    let response;
+    try {
+      response = await fetch(`${nodeOrigin}${path}`, {
+        method,
+        headers: {
+          origin: requestOrigin,
+          cookie: nodeCookie,
+          ...(body !== undefined ? { "content-type": "application/json" } : {})
+        },
+        ...(body !== undefined ? { body: typeof body === "string" ? body : JSON.stringify(body) } : {})
+      });
+    } catch (error) {
+      throw new Error(`Node ${method} ${path} failed: ${error.message}`, { cause: error });
+    }
     return responseResult(response);
   };
 
@@ -356,8 +366,34 @@ test("paired Node and Worker ledger writes preserve response and persistence con
   ]);
   assert.deepEqual(nodeAtLimit, { status: 413, body: { error: "Ledger entry limit reached." } });
   assert.deepEqual(workerAtLimit, nodeAtLimit);
-  const [nodeCapped, workerCapped] = await Promise.all([nodeCall(path), workerCall(path)]);
-  assert.deepEqual(nodeCapped, workerCapped);
-  assert.equal(nodeCapped.body.entries.length, 5000);
-  assert.deepEqual(nodeCapped.body.entries, capEntries, "rejected append must preserve the ledger");
+  const nodeCappedPortfolio = JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8"));
+  const workerCappedPortfolio = workerDB.readPortfolio();
+  assert.deepEqual(workerCappedPortfolio, nodeCappedPortfolio);
+  assert.deepEqual(nodeCappedPortfolio.performanceLedger, capEntries, "rejected append must preserve the ledger");
+
+  const storageOverflow = { id: "storage-overflow", type: "deposit", date: "2026-10-11", amountMinor: 1 };
+  const sizeEntries = [];
+  for (let index = 0; index < 5000; index += 1) {
+    sizeEntries.push({
+      id: `size-${String(index).padStart(4, "0")}-${"x".repeat(65)}`,
+      type: "deposit", date: "2026-10-01", amountMinor: 1
+    });
+    if (Buffer.byteLength(JSON.stringify([...sizeEntries, storageOverflow])) > 512 * 1024) break;
+  }
+  assert.ok(sizeEntries.length < 5000, "fixture must reach the byte cap before the entry-count cap");
+  assert.ok(Buffer.byteLength(JSON.stringify(sizeEntries)) <= 512 * 1024);
+  assert.ok(Buffer.byteLength(JSON.stringify([...sizeEntries, storageOverflow])) > 512 * 1024);
+  const sizeLimitedPortfolio = { ...initialPortfolio, performanceLedger: sizeEntries };
+  writeFileSync(join(directory, "portfolio.json"), JSON.stringify(sizeLimitedPortfolio));
+  workerDB.setPortfolio(sizeLimitedPortfolio);
+  const [nodeAtSizeLimit, workerAtSizeLimit] = await Promise.all([
+    nodeCall(path, "POST", storageOverflow), workerCall(path, "POST", storageOverflow)
+  ]);
+  assert.deepEqual(nodeAtSizeLimit, { status: 413, body: { error: "Historical ledger storage limit reached." } });
+  assert.deepEqual(workerAtSizeLimit, nodeAtSizeLimit);
+  const nodeSizeLimitedPortfolio = JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8"));
+  const workerSizeLimitedPortfolio = workerDB.readPortfolio();
+  assert.deepEqual(workerSizeLimitedPortfolio, nodeSizeLimitedPortfolio);
+  assert.deepEqual(nodeSizeLimitedPortfolio.performanceLedger, sizeEntries,
+    "rejected append must preserve the byte-limited ledger");
 });
