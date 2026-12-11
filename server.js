@@ -38,6 +38,7 @@ const documentStorage = require("./scripts/document-storage");
 
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
+const MAX_PENDING_CHALLENGES_PER_SCOPE = 100;
 const INVITE_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_PASSKEYS = 2;
 const MAX_BODY_SIZE = 200 * 1024;
@@ -311,8 +312,14 @@ function createServer(options) {
   }
 
   function makeChallenge(req, type, data, challenge) {
-    for (const [id, item] of challenges) { if (item.expiresAt <= Date.now()) { challenges.delete(id); } }
-    if (challenges.size >= 100) { throw Object.assign(new Error("Too many pending passkey attempts."), { status: 429 }); }
+    const now = Date.now();
+    for (const [id, item] of challenges) { if (item.expiresAt <= now) { challenges.delete(id); } }
+    const scopeMatches = data?.discoverable === true
+      ? item => item.discoverable === true
+      : item => item.type === type && item.userId === data?.userId;
+    if ([...challenges.values()].filter(item => item.expiresAt > now && scopeMatches(item)).length >= MAX_PENDING_CHALLENGES_PER_SCOPE) {
+      throw Object.assign(new Error("Too many pending passkey attempts."), { status: 429 });
+    }
     const attemptId = crypto.randomBytes(24).toString("base64url");
     challenges.set(attemptId, Object.assign({
       type, challenge, expiresAt: Date.now() + CHALLENGE_TTL_MS,

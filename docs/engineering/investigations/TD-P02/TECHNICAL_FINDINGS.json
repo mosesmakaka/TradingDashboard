@@ -149,7 +149,7 @@
   },
   {
     "finding_id": "F-06",
-    "title": "Worker challenge persistence has scoped caps but lacks discoverable and aggregate request bounds",
+    "title": "Challenge-row caps do not limit request volume or aggregate account count",
     "subsystem": "Authentication and availability",
     "severity": "S2",
     "confidence": "medium",
@@ -162,7 +162,7 @@
       "server.js:742-765",
       "worker.mjs:760-782"
     ],
-    "observed_behavior": "Worker account-specific login-options atomically caps unexpired `purpose='login'` challenges at 100 per user, and registration-options atomically caps unexpired `kind='registration'` challenges at 100 per user, both using the existing user/expiry index. A conditional insert rejects the 101st matching challenge with `429 {error: 'Too many pending passkey attempts.'}`. Paired synthetic route checks show that after account A reaches either Worker cap, account B on the same origin is admitted; Node's process-wide 100-entry cap instead returns 429 to account B after account A fills the map. These are observed admission-scope differences; intended shared policy is unresolved. Expiry cleanup and single-use challenge consumption free Worker slots. Discoverable challenges use an empty user ID and remain outside these account-specific caps, and repeated requests across many accounts remain possible. No Cloudflare rate-limiting rule or deployed anti-automation policy was checked.",
+    "observed_behavior": "Node and Worker cap unexpired account-specific login challenges separately at 100 per user and registration challenges separately at 100 per user. Discoverable login challenges have a separate global cap of 100 per Node process or Worker D1 database. The shared synthetic route regression verifies matching 429 status/body at each cap, account and operation isolation, and one-winner concurrent admission of the final per-user-login and global-discoverable slots. Worker uses conditional D1 inserts for atomic quota admission; Node removes expired in-memory entries before checking its scoped buckets. These persisted-challenge limits do not throttle incoming requests or bound option-generation CPU, and account-specific total rows can scale with active account count. No Cloudflare rate-limiting rule or deployed anti-automation policy was checked.",
     "expected_behavior": "Unauthenticated challenge endpoints should have an explicit, reviewed abuse boundary appropriate to the deployed provider quotas and service availability requirements.",
     "impact": {
       "financial": "Potential D1/Worker quota consumption; actual charge exposure depends on account plan and external limits.",
@@ -170,16 +170,15 @@
       "operational": "Challenge-table write volume could exhaust capacity or impair sign-in under abusive traffic.",
       "user": "Potential sign-in degradation during a request flood."
     },
-    "verification_status": "login and registration account-specific caps verified by migration-backed synthetic route regressions, including cap rejection without row insertion, expiry/consumption release, user isolation and concurrent admission; paired synthetic routes verify Worker cross-account admission versus Node process-wide rejection at 100 pending challenges; local SQLite query plans select the existing user/expiry index; deployed D1 behavior, discoverable/global and edge controls remain unverified; no attack traffic or load test performed",
+    "verification_status": "Local paired Node/Worker synthetic routes verify per-user login and registration caps, the global discoverable cap, matching rejection responses, cross-account and cross-operation isolation, concurrent final-slot admission for login/discoverable, and existing expiry/consumption behavior; deployed D1 behavior, edge controls, request-volume resistance and abuse/load testing remain unverified",
     "recommended_mission": "P03 security/operations analysis; verify existing edge controls before prioritizing remediation",
     "limitations": [
       "Cloudflare edge protections, WAF rules and account plan were inaccessible.",
-      "Discoverable-login challenges are deliberately not capped by the per-account control because they share an empty user identifier.",
-      "The per-account ceiling does not bound aggregate challenge creation across accounts.",
-      "Node's process-wide cap and Worker per-account cap have different cross-account admission behavior; the intended product policy has not been decided.",
-      "Worker login and registration challenges each have a separate 100-row account cap, so combined outstanding account-specific rows can reach 200 per user.",
-      "Registration options are generated before the conditional challenge insert, so the row cap does not limit request volume or option-generation CPU work.",
-      "No attack traffic or load test was run."
+      "The global discoverable bucket can be exhausted by any caller, denying discoverable login until a slot expires or a challenge is consumed.",
+      "Per-user login and registration caps do not bound aggregate rows across many accounts; no overall cross-account backstop was established.",
+      "The row caps are checked after WebAuthn options are generated and therefore do not rate-limit requests or bound option-generation CPU.",
+      "Node limits are process-local and reset on restart; Worker challenge rows depend on the configured D1 binding and its deployed behavior.",
+      "No attack traffic, deployed abuse test or load test was run."
     ]
   },
   {

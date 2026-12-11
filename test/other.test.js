@@ -461,19 +461,19 @@ test("server: passkey-only access, private data, admin invites and retired assis
   } finally { server.close(); }
 });
 
-test("server: global pending-challenge cap blocks another account", async () => {
+test("server: pending-challenge caps are isolated by account and operation", async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nse-challenge-cap-"));
+  const accountAInvite = "account-a-registration-invite";
   const accountBInvite = "account-b-registration-invite";
   fs.writeFileSync(path.join(tmp, "auth.json"), JSON.stringify({
     credentials: [
       { id: "account-a-passkey", userId: "account-a", transports: [] },
       { id: "account-b-passkey", userId: "account-b", transports: [] }
     ],
-    invites: [{
-      hash: crypto.createHash("sha256").update(accountBInvite).digest("hex"),
-      userId: "account-b",
-      expiresAt: Date.now() + 60_000
-    }],
+    invites: [
+      { hash: crypto.createHash("sha256").update(accountAInvite).digest("hex"), userId: "account-a", expiresAt: Date.now() + 60_000 },
+      { hash: crypto.createHash("sha256").update(accountBInvite).digest("hex"), userId: "account-b", expiresAt: Date.now() + 60_000 }
+    ],
     users: [
       { id: "account-a", email: "account-a@example.test", displayName: "Account A", status: "active" },
       { id: "account-b", email: "account-b@example.test", displayName: "Account B", status: "active" }
@@ -487,20 +487,25 @@ test("server: global pending-challenge cap blocks another account", async () => 
   try {
     const availableRegistration = await request(port, "POST", "/auth/register/options",
       JSON.stringify({ inviteToken: accountBInvite }), headers);
-    assert.equal(availableRegistration.status, 200, "the valid second-account invitation works below the process cap");
-    for (let attempt = 0; attempt < 99; attempt += 1) {
+    assert.equal(availableRegistration.status, 200, "the second account can start its own registration ceremony");
+    for (let attempt = 0; attempt < 100; attempt += 1) {
       const options = await request(port, "POST", "/auth/login/options",
         JSON.stringify({ email: "account-a@example.test" }), headers);
-      assert.equal(options.status, 200, "the first account can fill the Node process-wide challenge map");
+      assert.equal(options.status, 200, "the first account can fill its login challenge bucket");
     }
+    const cappedFirstAccount = await request(port, "POST", "/auth/login/options",
+      JSON.stringify({ email: "account-a@example.test" }), headers);
+    assert.equal(cappedFirstAccount.status, 429, "the first account cannot exceed its login challenge cap");
+    assert.deepEqual(JSON.parse(cappedFirstAccount.body), { error: "Too many pending passkey attempts." });
     const secondAccountOptions = await request(port, "POST", "/auth/login/options",
       JSON.stringify({ email: "account-b@example.test" }), headers);
-    assert.equal(secondAccountOptions.status, 429, "the global Node cap blocks the second account");
-    assert.deepEqual(JSON.parse(secondAccountOptions.body), { error: "Too many pending passkey attempts." });
+    assert.equal(secondAccountOptions.status, 200, "one full account does not block another account's login options");
     const secondAccountRegistration = await request(port, "POST", "/auth/register/options",
       JSON.stringify({ inviteToken: accountBInvite }), headers);
-    assert.equal(secondAccountRegistration.status, 429, "the same Node process cap also blocks registration options");
-    assert.deepEqual(JSON.parse(secondAccountRegistration.body), { error: "Too many pending passkey attempts." });
+    assert.equal(secondAccountRegistration.status, 200, "login attempts do not consume the registration bucket");
+    const firstAccountRegistration = await request(port, "POST", "/auth/register/options",
+      JSON.stringify({ inviteToken: accountAInvite }), headers);
+    assert.equal(firstAccountRegistration.status, 200, "the first account may register while its login bucket is full");
   } finally {
     server.close();
     fs.rmSync(tmp, { recursive: true, force: true });

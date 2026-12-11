@@ -313,3 +313,143 @@ test("Node and Worker reject login verification when the passkey is revoked duri
   assert.equal(sqlite.prepare("SELECT counter FROM credentials WHERE id = ?").get("login-race-passkey-a").counter, 0,
     "a rejected login does not alter the surviving credential counter");
 });
+
+test("Node and Worker isolate account and discoverable challenge caps", async t => {
+  const directory = mkdtempSync(join(tmpdir(), "auth-challenge-cap-parity-"));
+  const authFile = join(directory, "auth.json");
+  const inviteA = "challenge-cap-account-a-invite";
+  const inviteB = "challenge-cap-account-b-invite";
+  const inviteC = "challenge-cap-account-c-invite";
+  const hash = value => createHash("sha256").update(value).digest("hex");
+  let nodeChallenge = 0;
+  const nodeState = {
+    users: ["a", "b", "c"].map(key => ({
+      id: `challenge-cap-${key}`, email: `challenge-cap-${key}@example.test`, displayName: `Account ${key.toUpperCase()}`, status: "active"
+    })),
+    credentials: ["a", "b", "c"].map(key => ({
+      id: `challenge-cap-${key}-passkey`, userId: `challenge-cap-${key}`, publicKey: "fixture", counter: 0, transports: []
+    })),
+    invites: [[inviteA, "a"], [inviteB, "b"], [inviteC, "c"]].map(([token, key]) => ({
+      hash: hash(token), userId: `challenge-cap-${key}`, expiresAt: Date.now() + 10 * 60_000
+    })),
+    emailTokens: []
+  };
+  writeFileSync(authFile, JSON.stringify(nodeState));
+  const server = createServer({
+    dataDir: directory,
+    webauthn: {
+      generateAuthenticationOptions: async () => ({ challenge: `challenge-cap-${++nodeChallenge}` }),
+      generateRegistrationOptions: async () => ({ challenge: `registration-cap-${++nodeChallenge}` })
+    }
+  });
+  const port = await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const value = server.address().port;
+      server.setAllowedHosts([`127.0.0.1:${value}`]);
+      resolve(value);
+    });
+  });
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve));
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  const sqlite = new DatabaseSync(":memory:");
+  t.after(() => sqlite.close());
+  for (const migration of ["0001_initial", "0002_multi_user"]) {
+    sqlite.exec(readFileSync(new URL(`../migrations/${migration}.sql`, import.meta.url), "utf8"));
+  }
+  for (const key of ["a", "b", "c"]) {
+    sqlite.prepare("INSERT INTO users (id, email, display_name, status, created_at) VALUES (?, ?, ?, 'active', ?)")
+      .run(`challenge-cap-${key}`, `challenge-cap-${key}@example.test`, `Account ${key.toUpperCase()}`, new Date().toISOString());
+    sqlite.prepare(`INSERT INTO credentials
+      (id, public_key, counter, transports, label, created_at, device_type, backed_up, user_id)
+      VALUES (?, 'fixture', 0, '[]', 'Fixture', ?, 'singleDevice', 0, ?)`)
+      .run(`challenge-cap-${key}-passkey`, new Date().toISOString(), `challenge-cap-${key}`);
+  }
+  for (const [token, key] of [[inviteA, "a"], [inviteB, "b"], [inviteC, "c"]]) {
+    sqlite.prepare("INSERT INTO invites (token_hash, expires_at, user_id) VALUES (?, ?, ?)")
+      .run(hash(token), Date.now() + 10 * 60_000, `challenge-cap-${key}`);
+  }
+  const DB = {
+    prepare(query) {
+      return { bind(...values) {
+        const statement = sqlite.prepare(query);
+        return {
+          first: () => statement.get(...values) ?? null,
+          all: () => ({ results: statement.all(...values) }),
+          run: () => {
+            const result = statement.run(...values);
+            return { meta: { changes: result.changes } };
+          }
+        };
+      } };
+    }
+  };
+  const origin = "https://portfolio.example";
+  const nodeOptions = (body, pathname = "/auth/login/options") => nodePost(port, pathname, body);
+  const workerOptions = (body, pathname = "/auth/login/options") => worker.fetch(new Request(origin + pathname, {
+    method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify(body)
+  }), { DB });
+  const paired = async (body, pathname = "/auth/login/options") => {
+    const [nodeResponse, workerResponse] = await Promise.all([nodeOptions(body, pathname), workerOptions(body, pathname)]);
+    assert.equal(workerResponse.status, nodeResponse.status, `${pathname} status matches across runtimes`);
+    return { node: nodeResponse, worker: workerResponse };
+  };
+  const assertBoth = async (body, pathname, status) => {
+    const result = await paired(body, pathname);
+    assert.equal(result.node.status, status);
+    assert.equal(result.worker.status, status);
+    if (status === 429) {
+      assert.deepEqual(await result.node.json(), { error: "Too many pending passkey attempts." });
+      assert.deepEqual(await result.worker.json(), { error: "Too many pending passkey attempts." });
+    }
+  };
+  const loginA = { email: "challenge-cap-a@example.test" };
+  const loginB = { email: "challenge-cap-b@example.test" };
+  const registerA = { inviteToken: inviteA };
+  const registerB = { inviteToken: inviteB };
+  const registerC = { inviteToken: inviteC };
+  const discoverable = { discoverable: true };
+
+  for (let index = 0; index < 100; index += 1) { await assertBoth(loginA, "/auth/login/options", 200); }
+  await assertBoth(loginA, "/auth/login/options", 429);
+  await assertBoth(loginB, "/auth/login/options", 200);
+  await assertBoth(registerA, "/auth/register/options", 200);
+
+  for (let index = 0; index < 99; index += 1) { await assertBoth(discoverable, "/auth/login/options", 200); }
+  const concurrentDiscoverable = await Promise.all([
+    paired(discoverable, "/auth/login/options"),
+    paired(discoverable, "/auth/login/options")
+  ]);
+  assert.deepEqual(concurrentDiscoverable.map(result => result.node.status).sort(), [200, 429]);
+  assert.deepEqual(concurrentDiscoverable.map(result => result.worker.status).sort(), [200, 429]);
+  for (const result of concurrentDiscoverable) {
+    assert.equal(result.worker.status, result.node.status, "global discoverable cap is atomic and consistent");
+    if (result.node.status === 429) {
+      assert.deepEqual(await result.node.json(), { error: "Too many pending passkey attempts." });
+      assert.deepEqual(await result.worker.json(), { error: "Too many pending passkey attempts." });
+    }
+  }
+  await assertBoth(registerA, "/auth/register/options", 200);
+  for (let index = 0; index < 100; index += 1) { await assertBoth(registerC, "/auth/register/options", 200); }
+  await assertBoth(registerC, "/auth/register/options", 429);
+  await assertBoth({ email: "challenge-cap-c@example.test" }, "/auth/login/options", 200);
+  await assertBoth(registerB, "/auth/register/options", 200);
+
+  for (let index = 1; index < 99; index += 1) { await assertBoth(loginB, "/auth/login/options", 200); }
+  const concurrent = await Promise.all([
+    paired(loginB, "/auth/login/options"),
+    paired(loginB, "/auth/login/options")
+  ]);
+  assert.deepEqual(concurrent.map(result => result.node.status).sort(), [200, 429]);
+  assert.deepEqual(concurrent.map(result => result.worker.status).sort(), [200, 429]);
+  for (const result of concurrent) {
+    assert.equal(result.worker.status, result.node.status, "concurrent slot admission has the same response status");
+    if (result.node.status === 429) {
+      assert.deepEqual(await result.node.json(), { error: "Too many pending passkey attempts." });
+      assert.deepEqual(await result.worker.json(), { error: "Too many pending passkey attempts." });
+    }
+  }
+});

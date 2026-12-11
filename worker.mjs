@@ -35,6 +35,7 @@ const SESSION_TTL = 12 * 60 * 60 * 1000;
 const CHALLENGE_TTL = 5 * 60 * 1000;
 const MAX_PENDING_ACCOUNT_LOGIN_CHALLENGES = 100;
 const MAX_PENDING_ACCOUNT_REGISTRATION_CHALLENGES = 100;
+const MAX_PENDING_DISCOVERABLE_CHALLENGES = 100;
 const INVITE_TTL = 24 * 60 * 60 * 1000;
 const MAX_PASSKEYS = 2;
 const MAX_BODY_SIZE = 200 * 1024;
@@ -337,6 +338,15 @@ async function makeChallenge(env, request, options, kind, purpose, inviteHash = 
       WHERE (SELECT COUNT(*) FROM challenges WHERE user_id = ? AND kind = 'registration' AND expires_at > ?) < ?
       RETURNING id`, id, kind, options.challenge, now + CHALLENGE_TTL, url.origin, url.hostname, purpose, inviteHash,
       userId, userId, now, MAX_PENDING_ACCOUNT_REGISTRATION_CHALLENGES).first();
+    return inserted ? id : null;
+  }
+  if (purpose === "discover") {
+    const now = Date.now();
+    const inserted = await db(env, `INSERT INTO challenges (id, kind, challenge, expires_at, origin, rp_id, purpose, invite_hash, user_id)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?
+      WHERE (SELECT COUNT(*) FROM challenges WHERE purpose = 'discover' AND expires_at > ?) < ?
+      RETURNING id`, id, kind, options.challenge, now + CHALLENGE_TTL, url.origin, url.hostname, purpose, inviteHash,
+      userId, now, MAX_PENDING_DISCOVERABLE_CHALLENGES).first();
     return inserted ? id : null;
   }
   await db(env, "INSERT INTO challenges (id, kind, challenge, expires_at, origin, rp_id, purpose, invite_hash, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -787,6 +797,7 @@ async function routeAuth(request, env, url) {
     if (body.discoverable === true) {
       const options = await generateAuthenticationOptions({ rpID: url.hostname, userVerification: "required" });
       const attemptId = await makeChallenge(env, request, options, "authentication", "discover", "", "");
+      if (!attemptId) { return json(429, { error: "Too many pending passkey attempts." }); }
       return json(200, { attemptId, options });
     }
     const account = email
