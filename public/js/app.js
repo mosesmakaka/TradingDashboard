@@ -1243,7 +1243,7 @@
         renderAll();
       } catch (err) {
         $("#mpesaStatus").textContent = err && err.message ? err.message : "The mappings could not be applied.";
-        renderMpesa();
+        updateMpesaApplyButton();
       }
     });
     $("#mpesaDeleteBtn").addEventListener("click", async function () {

@@ -212,3 +212,78 @@ test("quote refresh failure preserves saved marks and allows manual recovery", a
   await expect(refresh).toBeEnabled();
   expect(refreshRequests).toBe(2);
 });
+
+test("M-Pesa reconcile failure preserves reviewed mappings for retry", async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  const portfolioWithPendingImport = {
+    ...portfolio,
+    mpesaImports: [
+      {
+        id:"TX-MPESA-1", date:"2026-11-12", description:"Cash adjustment", amountMinor:-50000, currency:"KES",
+        importedAt:"2026-11-13T08:00:00.000Z", reconciliation:{status:"pending"}
+      },
+      {
+        id:"TX-MPESA-2", date:"2026-11-12", description:"Stock purchase", amountMinor:-50000, currency:"KES",
+        importedAt:"2026-11-13T08:00:00.000Z", reconciliation:{status:"pending"}
+      }
+    ]
+  };
+  const reconcileRequests = [];
+  await page.route("https://portfolio.test/**", async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/health") return route.fulfill({json:{ai:false,refresh:false,marketData:{available:true}}});
+    if (url.pathname === "/data/portfolio.json") return route.fulfill({json:portfolioWithPendingImport});
+    if (url.pathname === "/data/prices.json") return route.fulfill({json:prices([40,42])});
+    if (url.pathname === "/api/mpesa/reconcile") {
+      reconcileRequests.push(route.request().postDataJSON());
+      if (reconcileRequests.length === 1) return route.fulfill({status:400,json:{error:"This mapping is invalid. Correct it and try again."}});
+      const reconciledPortfolio = structuredClone(portfolioWithPendingImport);
+      reconciledPortfolio.mpesaImports[0].reconciliation = {status:"cash",appliedMinor:-50000};
+      reconciledPortfolio.mpesaImports[1].reconciliation = {status:"trade",tradeId:"trade-imported"};
+      return route.fulfill({json:{reconciled:2,portfolio:reconciledPortfolio}});
+    }
+    const file = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
+    return route.fulfill({path:path.join(__dirname,"..","public",file)});
+  });
+
+  await page.goto("https://portfolio.test/");
+  const cashAction = page.locator('[data-mpesa-action][data-mpesa-id="TX-MPESA-1"]');
+  const tradeAction = page.locator('[data-mpesa-action][data-mpesa-id="TX-MPESA-2"]');
+  await cashAction.selectOption("cash");
+  await tradeAction.selectOption("trade");
+  const tradeRow = page.locator("[data-mpesa-action][data-mpesa-id=\"TX-MPESA-2\"]").locator("xpath=..")
+    .locator("xpath=..");
+  await tradeRow.locator("[data-mpesa-ticker]").selectOption("DEMO");
+  await tradeRow.locator("[data-mpesa-side]").selectOption("buy");
+  await tradeRow.locator("[data-mpesa-qty]").fill("10");
+  await tradeRow.locator("[data-mpesa-price]").fill("50");
+  const consent = page.locator("#mpesaReconcileConsent");
+  await consent.check();
+  const apply = page.getByRole("button", {name:"Apply selected mappings"});
+  await expect(apply).toBeEnabled();
+  page.once("dialog", dialog => dialog.accept());
+  await apply.click();
+  await expect(page.locator("#mpesaStatus")).toHaveText("This mapping is invalid. Correct it and try again.");
+  await expect(cashAction).toHaveValue("cash");
+  await expect(tradeAction).toHaveValue("trade");
+  await expect(tradeRow.locator("[data-mpesa-ticker]")).toHaveValue("DEMO");
+  await expect(tradeRow.locator("[data-mpesa-side]")).toHaveValue("buy");
+  await expect(tradeRow.locator("[data-mpesa-qty]")).toHaveValue("10");
+  await expect(tradeRow.locator("[data-mpesa-price]")).toHaveValue("50");
+  await expect(consent).toBeChecked();
+  await expect(apply).toBeEnabled();
+
+  page.once("dialog", dialog => dialog.accept());
+  await apply.click();
+  await expect(page.locator("#mpesaStatus")).toHaveText("2 imported transactions reconciled. Unselected rows remain pending.");
+  expect(reconcileRequests).toEqual([
+    {confirm:true,decisions:[
+      {id:"TX-MPESA-1",action:"cash"},
+      {id:"TX-MPESA-2",action:"trade",ticker:"DEMO",side:"buy",qty:"10",price:"50"}
+    ]},
+    {confirm:true,decisions:[
+      {id:"TX-MPESA-1",action:"cash"},
+      {id:"TX-MPESA-2",action:"trade",ticker:"DEMO",side:"buy",qty:"10",price:"50"}
+    ]}
+  ]);
+});
