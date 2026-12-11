@@ -60,6 +60,18 @@ test("deterministic comparison uses matching units and periods", () => {
   assert.equal(result.status, "sample");
   assert.equal(result.rows.find((row) => row.metric === "revenue").base, 1320);
   assert.equal(result.rows.find((row) => row.metric === "revenue").compare, 1200);
+  assert.equal(result.rows.find((row) => row.metric === "revenue").denominator, "per filing period");
+});
+
+test("comparison percentage uses the rounded absolute difference", () => {
+  const data = documentDesk.normalizeFixture(fixture);
+  const base = data.documents.find((doc) => doc.id === "sample-nse-result-2025");
+  const compare = data.documents.find((doc) => doc.id === "sample-nse-result-2024");
+  base.facts[0].value = 10;
+  compare.facts[0].value = 10.005;
+  const row = documentDesk.compareDocuments(data, base.id, compare.id).rows.find((item) => item.metric === "revenue");
+  assert.equal(row.absolute, 0.01);
+  assert.equal(row.changePct, 0.1);
 });
 
 test("comparison refuses mismatched denominators and periods", () => {
