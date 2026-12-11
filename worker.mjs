@@ -1040,12 +1040,18 @@ export default {
           return withSecurityHeaders(request,response);
         }
         if (url.pathname.startsWith(ledger.prefix + "/")) {
-          await ensureUserData(env, request, current.userId);
           const result = await ledger.handle({
             url, method: request.method, trusted: sameOrigin(request), readBody: () => bodyJson(request, 32768),
-            loadPortfolio: () => getData(env, current.userId, "portfolio"),
-            loadPrices: async () => marketData.withMarketHistory(env, await getData(env, current.userId, "prices")),
+            loadPortfolio: async () => {
+              await ensureUserData(env, request, current.userId);
+              return getData(env, current.userId, "portfolio");
+            },
+            loadPrices: async () => {
+              await ensureUserData(env, request, current.userId);
+              return marketData.withMarketHistory(env, await getData(env, current.userId, "prices"));
+            },
             writeEntry: async entry => {
+              await ensureUserData(env, request, current.userId);
               const record = await getPortfolioRecord(env, current.userId);
               const applied = ledger.append(record.portfolio, entry);
               if (applied.created) await savePortfolio(env, current.userId, record.raw, record.portfolio);
@@ -1093,9 +1099,9 @@ export default {
           });
           return withSecurityHeaders(request, json(result.status, result.body));
         }
-        await ensureUserData(env, request, current.userId);
         if (url.pathname === "/api/refresh" && request.method === "POST") {
           if (!sameOrigin(request)) { return withSecurityHeaders(request, json(403, { error: "Request origin not allowed." })); }
+          await ensureUserData(env, request, current.userId);
           const result = await marketData.refresh({ env, userId: current.userId });
           ctx?.waitUntil(marketData.withMarketHistory(env,{snapshots:[]}).then(archive => monitor.monitorTick(env,monitor.latestDay(archive))));
           return withSecurityHeaders(request, json(200, result));
@@ -1107,6 +1113,7 @@ export default {
             return withSecurityHeaders(request, json(400, { error: "Send a valid CSV preview request." }));
           }
           const transactions = mpesaImport.parseCsv(body.csv);
+          await ensureUserData(env, request, current.userId);
           const { portfolio } = await getPortfolioRecord(env, current.userId);
           const existing = new Map((portfolio.mpesaImports || []).map((item) => [item.id, item]));
           const duplicateIds = [];
@@ -1131,6 +1138,7 @@ export default {
             return withSecurityHeaders(request, json(400, { error: "Confirm that you chose this statement and want to store it in your private account." }));
           }
           const transactions = mpesaImport.parseCsv(body.csv);
+          await ensureUserData(env, request, current.userId);
           const stored = await getPortfolioRecord(env, current.userId);
           const result = mpesaImport.importTransactions(stored.portfolio, transactions, new Date().toISOString());
           if (result.imported) { await savePortfolio(env, current.userId, stored.raw, stored.portfolio); }
@@ -1145,6 +1153,7 @@ export default {
           if (body.confirm !== true) {
             return withSecurityHeaders(request, json(400, { error: "Confirm the selected mappings before updating your ledger." }));
           }
+          await ensureUserData(env, request, current.userId);
           const stored = await getPortfolioRecord(env, current.userId);
           const prices = await getData(env, current.userId, "prices");
           const result = mpesaImport.reconcile(stored.portfolio, body.decisions, prices.stocks);
@@ -1160,6 +1169,7 @@ export default {
           if (body.confirm !== true) {
             return withSecurityHeaders(request, json(400, { error: "Confirm deletion of imported statement data." }));
           }
+          await ensureUserData(env, request, current.userId);
           const stored = await getPortfolioRecord(env, current.userId);
           const result = mpesaImport.deleteImports(stored.portfolio);
           if (result.deleted) { await savePortfolio(env, current.userId, stored.raw, stored.portfolio); }
@@ -1171,6 +1181,7 @@ export default {
           const body = await bodyJson(request, 8192);
           const question = typeof body?.question === "string" ? body.question.trim() : "";
           if (!question || question.length > 1200) { return withSecurityHeaders(request, json(400, { error: "Enter a question of up to 1,200 characters." })); }
+          await ensureUserData(env, request, current.userId);
           const [portfolio, prices] = await Promise.all(["portfolio", "prices"].map(key => getData(env, current.userId, key)));
           const evidence = portfolioEvidence(portfolio, await marketData.withMarketHistory(env, prices), question);
           const text = await generateAnswer(env.AI, question, evidence);

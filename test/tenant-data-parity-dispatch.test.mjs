@@ -132,6 +132,28 @@ test("Node and Worker private tenant JSON methods preserve body, cache and anony
     DB: d1(sqlite),
     ASSETS: { async fetch() { return Response.json(JSON.parse(readFileSync(new URL("../public/data/prices.json", import.meta.url), "utf8"))); } }
   };
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS count FROM user_dashboard_data").get().count, 0,
+    "the fresh Worker account starts without tenant data");
+  for (const path of ["/api/not-a-route", "/api/v1/ledger/not-a-route"]) {
+    const [nodeUnknown, workerUnknown] = await Promise.all([
+      nodeResult(origin, path, "GET", nodeCookie),
+      workerResult(path, "GET", ownerToken, env)
+    ]);
+    assert.deepEqual(workerUnknown, nodeUnknown, path + " authenticated unknown route");
+    assert.equal(nodeUnknown.status, 404, path);
+    assert.deepEqual(JSON.parse(nodeUnknown.body), {
+      error: path.startsWith("/api/v1/ledger/") ? "Unknown ledger endpoint." : "Unknown endpoint."
+    }, path);
+    assert.equal(sqlite.prepare("SELECT COUNT(*) AS count FROM user_dashboard_data").get().count, 0,
+      path + " must not initialize or write tenant data before returning 404");
+  }
+  const crossOriginRefresh = await worker.fetch(new Request("https://portfolio.example/api/refresh", {
+    method: "POST",
+    headers: { cookie: "__Host-admin_session=" + ownerToken, origin: "https://attacker.example" }
+  }), env);
+  assert.equal(crossOriginRefresh.status, 403);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS count FROM user_dashboard_data").get().count, 0,
+    "a rejected cross-origin refresh must not initialize or write tenant data");
   const paths = ["/data/portfolio.json", "/data/prices.json"];
 
   for (const path of paths) {
