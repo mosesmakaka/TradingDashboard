@@ -646,6 +646,66 @@ test("Node and Worker preserve research validation and result contracts", async 
     missingBenchmarkBefore.workerPrices);
   storePrices(prices);
 
+  const breadthPrices = {
+    ...prices,
+    snapshots: [
+      {
+        date: "2026-12-09", source: "synthetic-breadth",
+        quotes: Object.fromEntries(["AAA", "BBB", "CCC"].map(ticker => [
+          ticker, { price: 10, source: "synthetic-breadth" }
+        ]))
+      },
+      {
+        date: "2026-12-10", source: "synthetic-breadth",
+        quotes: {
+          AAA: { price: 11, source: "synthetic-breadth" },
+          BBB: { price: 9, source: "synthetic-breadth" },
+          CCC: { price: 10, source: "synthetic-breadth" }
+        }
+      }
+    ]
+  };
+  storePrices(breadthPrices);
+  const breadthBefore = {
+    nodePortfolio: readFileSync(join(directory, "portfolio.json"), "utf8"),
+    nodePrices: readFileSync(join(directory, "prices.json"), "utf8"),
+    workerPortfolio: sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value,
+    workerPrices: sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get("legacy-owner").value
+  };
+  const [nodeBreadthResponse, workerBreadthResponse] = await Promise.all([
+    fetch(nodeOrigin + "/api/v1/research/breadth", {
+      method: "POST",
+      headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: "{}"
+    }),
+    worker.fetch(new Request(origin + "/api/v1/research/breadth", {
+      method: "POST",
+      headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: "{}"
+    }), env)
+  ]);
+  const nodeBreadth = await responseResult(nodeBreadthResponse);
+  const workerBreadth = await responseResult(workerBreadthResponse);
+  assert.deepEqual(workerBreadth, nodeBreadth);
+  assert.deepEqual(nodeBreadth, {
+    status: 200,
+    body: {
+      version: 1, tool: "breadth", inputs: {}, currency: "KES",
+      quoteDate: "2026-12-10", sources: ["synthetic-breadth"], cashAsOf: null,
+      result: {
+        previousDate: "2026-12-09", paired: 3, observedSymbols: 3, invalidMoves: 0,
+        advances: 1, declines: 1, unchanged: 1, advancingPct: 100 / 3
+      }
+    }
+  });
+  assert.equal(readFileSync(join(directory, "portfolio.json"), "utf8"), breadthBefore.nodePortfolio);
+  assert.equal(readFileSync(join(directory, "prices.json"), "utf8"), breadthBefore.nodePrices);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value,
+    breadthBefore.workerPortfolio);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get("legacy-owner").value,
+    breadthBefore.workerPrices);
+  storePrices(prices);
+
   const searchCalls = [];
   let filteredSearch = false;
   searchAdapter = { async searchDocuments(query, userId, limit) {

@@ -1,5 +1,9 @@
 # Investigation Progress and Verification Ledger
 
+## Paired Node/Worker breadth route evidence (2026-12-11)
+
+Added paired authenticated /api/v1/research/breadth calls to the existing research dispatcher fixture, covering counts rendered directly in the iPhone view. Two synthetic sessions compare AAA 10→11, BBB 10→9 and CCC 10→10; the exact envelope reports three paired/observed symbols, one advance, one decline, one unchanged, zero invalid moves and advancingPct 100/3. Both Node and Worker portfolio/price snapshots are asserted unchanged. Focused route tests pass 2/2; full pnpm test passes 295/295; git diff --check passes. /root/p02_recovery_review independently confirmed the math, date/source envelope and no-write assertions. This is saved synthetic snapshot evidence, not proof of completeness or freshness; P02 remains partial, P03 remains on hold.
+
 ## Paired Node/Worker relative-strength route evidence (2026-12-11)
 
 Added paired authenticated /api/v1/research/relative-strength calls to the existing research dispatcher fixture, covering the response consumed by the iPhone's instrument/benchmark plot. Synthetic AAA rises from KES 10 to KES 15 (+50%), and BBB from KES 5 to KES 8 (+60%); both runtimes match exactly, with 1e-12 tolerance on the independently expected benchmark percentage and -10 point excess due to floating-point rounding. Removing BBB on one date while retaining AAA returns matching missing_benchmark. Portfolio and price snapshots are asserted unchanged after success and missing-data requests. Focused route tests pass 2/2; full pnpm test passes 295/295; git diff --check passes. /root/p02_recovery_review independently reviewed the arithmetic, coverage status and no-write checks and found no issue. Synthetic evidence only; P02 remains partial and P03 remains on hold.

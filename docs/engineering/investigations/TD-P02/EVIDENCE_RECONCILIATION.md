@@ -1,5 +1,9 @@
 # Evidence Reconciliation
 
+## Paired Node/Worker market-breadth response (2026-12-11)
+
+Added authenticated /api/v1/research/breadth calls to the existing paired dispatcher test. Two synthetic dated sessions with AAA 10→11, BBB 10→9 and CCC 10→10 produce exact matching Node/Worker envelopes: three paired symbols, one advance, one decline, one unchanged, zero invalid moves and advancingPct 100/3. Previous/latest dates and source are asserted. Node file and Worker D1 portfolio/price snapshots remain unchanged. Focused route tests pass 2/2; full suite passes 295/295; git diff --check passes. Independent reviewer /root/p02_recovery_review found no issue. This is synthetic saved-snapshot evidence only and establishes neither market completeness nor freshness.
+
 ## Paired Node/Worker relative-strength response (2026-12-11)
 
 Added authenticated /api/v1/research/relative-strength calls to the existing paired dispatcher test. Six dated synthetic quotes compare AAA from KES 10 to KES 15 (+50%) with BBB from KES 5 to KES 8 (+60%); the exact Node/Worker envelopes match, and benchmark return/excess checks use a 1e-12 tolerance for floating-point representation. Removing BBB for one date while retaining AAA preserves the session and returns matching missing_benchmark. Node file and Worker D1 portfolio/price snapshots are asserted unchanged after both requests. Focused route tests pass 2/2; full suite passes 295/295; git diff --check passes. Independent reviewer /root/p02_recovery_review found no issue. Local synthetic route/calculation evidence only; it is not a forecast or investment recommendation. No simulator was run.
