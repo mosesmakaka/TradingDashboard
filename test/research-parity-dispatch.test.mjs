@@ -514,3 +514,171 @@ test("Node and Worker preserve research validation and successful order-preview 
   assert.equal(workerAnonymous.status, 401);
   assert.deepEqual(await nodeAnonymous.json(), await workerAnonymous.json());
 });
+
+test("Node and Worker stress route returns matching portfolio and position shock results", async t => {
+  const directory = mkdtempSync(join(tmpdir(), "research-stress-parity-"));
+  const server = createServer({
+    env: { AUTH_SETUP_TOKEN: "research-stress-setup-token-123456" },
+    dataDir: directory,
+    webauthn: mockWebAuthn()
+  });
+  const port = await listen(server);
+  const nodeOrigin = "http://127.0.0.1:" + port;
+  const origin = "https://portfolio.example";
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve));
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  const setupOptions = await fetch(nodeOrigin + "/auth/register/options", {
+    method: "POST",
+    headers: { origin: nodeOrigin, "content-type": "application/json" },
+    body: JSON.stringify({ setupToken: "research-stress-setup-token-123456" })
+  }).then(response => response.json());
+  const nodeRegistration = await fetch(nodeOrigin + "/auth/register/verify", {
+    method: "POST",
+    headers: { origin: nodeOrigin, "content-type": "application/json" },
+    body: JSON.stringify({ attemptId: setupOptions.attemptId, response: { id: "research-stress-key" } })
+  });
+  assert.equal(nodeRegistration.status, 200);
+  const nodeCookie = nodeRegistration.headers.get("set-cookie").split(";")[0];
+
+  const sqlite = new DatabaseSync(":memory:");
+  t.after(() => sqlite.close());
+  for (const migration of ["0001_initial", "0002_multi_user", "0003_order_monitor", "0004_investor_documents", "0005_research_alerts", "0006_private_documents"]) {
+    sqlite.exec(readFileSync(new URL("../migrations/" + migration + ".sql", import.meta.url), "utf8"));
+  }
+  const token = "research-stress-worker-session";
+  const userId = "legacy-owner";
+  sqlite.prepare(`INSERT INTO credentials
+    (id, public_key, counter, transports, label, created_at, device_type, backed_up, user_id)
+    VALUES (?, 'fixture', 0, '[]', 'Stress fixture', '2026-12-11', 'singleDevice', 0, ?)`)
+    .run("research-stress-key", userId);
+  sqlite.prepare("INSERT INTO sessions (token_hash, credential_id, expires_at, user_id) VALUES (?, ?, ?, ?)")
+    .run(createHash("sha256").update(token).digest("hex"), "research-stress-key", Date.now() + 60_000, userId);
+
+  const portfolio = {
+    account: { cash: 100, currency: "KES" },
+    trades: [
+      { id: "stress-aaa-buy", ticker: "AAA", side: "buy", qty: 3, price: 10, total: 33, date: "2026-12-01" },
+      { id: "stress-bbb-buy", ticker: "BBB", side: "buy", qty: 2, price: 20, total: 42, date: "2026-12-02" }
+    ]
+  };
+  const prices = {
+    stocks: { AAA: { name: "Fixture issuer A" }, BBB: { name: "Fixture issuer B" } },
+    snapshots: [{ date: "2026-12-10", source: "synthetic-stress-fixture", quotes: {
+      AAA: { price: 12, source: "synthetic-stress-fixture" },
+      BBB: { price: 8, source: "synthetic-stress-fixture" }
+    } }]
+  };
+  const portfolioPath = join(directory, "portfolio.json");
+  const pricesPath = join(directory, "prices.json");
+  writeFileSync(portfolioPath, JSON.stringify(portfolio));
+  writeFileSync(pricesPath, JSON.stringify(prices));
+  for (const [key, value] of [["portfolio", portfolio], ["prices", prices]]) {
+    sqlite.prepare("INSERT INTO user_dashboard_data (user_id, key, value) VALUES (?, ?, ?)")
+      .run(userId, key, JSON.stringify(value));
+  }
+  const queries = [];
+  const env = {
+    DB: d1(sqlite, queries),
+    ASSETS: { async fetch(request) {
+      const path = new URL(request.url).pathname;
+      if (path === "/data/portfolio.json") { return Response.json(portfolio); }
+      if (path === "/data/prices.json") { return Response.json(prices); }
+      assert.fail("Unexpected Worker asset request: " + path);
+    } }
+  };
+  const dataBefore = {
+    nodePortfolio: readFileSync(portfolioPath, "utf8"),
+    nodePrices: readFileSync(pricesPath, "utf8"),
+    workerPortfolio: sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get(userId).value,
+    workerPrices: sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get(userId).value
+  };
+
+  const scenarios = [
+    {
+      input: { shockPct: -15 },
+      expected: { equity: 152, change: -7.8, stressedEquity: 144.2 }
+    },
+    {
+      input: { ticker: "AAA", shockPct: 20 },
+      expected: { equity: 152, change: 7.2, stressedEquity: 159.2 }
+    }
+  ];
+  for (const { input, expected } of scenarios) {
+    const [nodeResponse, workerResponse] = await Promise.all([
+      fetch(nodeOrigin + "/api/v1/research/stress", {
+        method: "POST",
+        headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+        body: JSON.stringify(input)
+      }),
+      worker.fetch(new Request(origin + "/api/v1/research/stress", {
+        method: "POST",
+        headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+        body: JSON.stringify(input)
+      }), env)
+    ]);
+    const nodeResult = await responseResult(nodeResponse);
+    const workerResult = await responseResult(workerResponse);
+    assert.deepEqual(workerResult, nodeResult);
+    assert.deepEqual(nodeResult, {
+      status: 200,
+      body: {
+        version: 1, tool: "stress", inputs: input, currency: "KES",
+        quoteDate: "2026-12-10", sources: ["synthetic-stress-fixture"], cashAsOf: null,
+        result: expected
+      }
+    });
+  }
+  assert.equal(readFileSync(portfolioPath, "utf8"), dataBefore.nodePortfolio,
+    "valid stress previews must not mutate the Node portfolio");
+  assert.equal(readFileSync(pricesPath, "utf8"), dataBefore.nodePrices,
+    "valid stress previews must not mutate Node prices");
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get(userId).value,
+    dataBefore.workerPortfolio, "valid stress previews must not mutate the Worker portfolio");
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get(userId).value,
+    dataBefore.workerPrices, "valid stress previews must not mutate Worker prices");
+
+  const missingPortfolio = {
+    ...portfolio,
+    trades: [...portfolio.trades, {
+      id: "stress-unpriced-buy", ticker: "CCC", side: "buy", qty: 1, price: 5, total: 6, date: "2026-12-03"
+    }]
+  };
+  writeFileSync(portfolioPath, JSON.stringify(missingPortfolio));
+  sqlite.prepare("UPDATE user_dashboard_data SET value = ? WHERE user_id = ? AND key = 'portfolio'")
+    .run(JSON.stringify(missingPortfolio), userId);
+  const missingBefore = {
+    nodePortfolio: readFileSync(portfolioPath, "utf8"),
+    workerPortfolio: sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get(userId).value
+  };
+  const missingInput = { shockPct: -10 };
+  const [nodeMissingResponse, workerMissingResponse] = await Promise.all([
+    fetch(nodeOrigin + "/api/v1/research/stress", {
+      method: "POST", headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: JSON.stringify(missingInput)
+    }),
+    worker.fetch(new Request(origin + "/api/v1/research/stress", {
+      method: "POST", headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: JSON.stringify(missingInput)
+    }), env)
+  ]);
+  const nodeMissing = await responseResult(nodeMissingResponse);
+  const workerMissing = await responseResult(workerMissingResponse);
+  assert.deepEqual(workerMissing, nodeMissing);
+  assert.deepEqual(nodeMissing, {
+    status: 200,
+    body: {
+      version: 1, tool: "stress", inputs: missingInput, currency: "KES",
+      quoteDate: "2026-12-10", sources: ["synthetic-stress-fixture"], cashAsOf: null,
+      result: { status: "missing_valuation", missing: ["CCC"] }
+    }
+  });
+  assert.equal(readFileSync(portfolioPath, "utf8"), missingBefore.nodePortfolio);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get(userId).value,
+    missingBefore.workerPortfolio);
+  assert.equal(readFileSync(pricesPath, "utf8"), dataBefore.nodePrices);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get(userId).value,
+    dataBefore.workerPrices);
+});

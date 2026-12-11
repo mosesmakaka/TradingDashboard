@@ -1,5 +1,13 @@
 # Evidence Reconciliation
 
+## Paired stress calculation response (2026-12-11)
+
+Added authenticated `/api/v1/research/stress` calls through Node and Worker with the same two holdings and synthetic quote snapshot. Both return exact matching envelopes for the portfolio −15% and AAA-only +20% cases; checked arithmetic yields KES 152 equity, −KES 7.80, and KES 144.20 in the first case, and +KES 7.20 / KES 159.20 in the second. An unpriced CCC holding returns matching `missing_valuation`. Portfolio and price snapshots confirm valid previews and the missing-data response are read-only. Focused route file passes 2/2; full `pnpm test` passes 295/295. The independent reviewer confirmed the arithmetic/branch fixture and caught the successful-path no-write assertion gap, which was fixed before final verification. Local synthetic route evidence only; it does not validate stress assumptions or predictiveness.
+
+## Current Swift source syntax sweep (2026-12-11)
+
+Ran `swiftc -frontend -parse` over all 54 Swift files currently under `ios/`; parsing completed successfully. No simulator was launched. This is a source syntax check only and does not type-check the complete Xcode app target, prove asset compilation/signing, or establish iPhone rendering, networking, accessibility or runtime behavior.
+
 ## Worker AI prompt tenant isolation (2026-12-11)
 
 Added a two-user authenticated `POST /api/insights` route test against the Worker and migration-backed SQLite. Each active session has distinct credentials, portfolio, prices, holdings, source/sector markers and unresolved receipts. A recording AI binding captures the actual serialized prompt; assertions bind each pair of account reads to the authenticated user, require own-user evidence, reject the other tenant's financial markers and private identifiers, and verify no tenant data writes. Focused portfolio-assistant tests pass 8/8; the full suite passes 294/294. Codex reviewer `/root/p02_recovery_review` approved the fixture and assertions. Synthetic local evidence only; no live inference, deployed D1 or provider-retention behavior was tested.

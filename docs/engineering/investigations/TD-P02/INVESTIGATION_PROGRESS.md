@@ -1,5 +1,13 @@
 # Investigation Progress and Verification Ledger
 
+## Paired Node/Worker stress calculation route evidence (2026-12-11)
+
+Extended `test/research-parity-dispatch.test.mjs` with authenticated Node and Worker calls to `/api/v1/research/stress` using two synthetic holdings and dated quotes. The exact envelopes match for an all-holdings −15% shock (KES 152 equity, −KES 7.80 change, KES 144.20 stressed equity) and an AAA-only +20% shock (+KES 7.20, KES 159.20 stressed equity). Adding an unpriced CCC position returns the same `missing_valuation` result in both runtimes. Before/after assertions prove successful stress previews do not mutate either tenant portfolio/prices, and the missing-valuation request likewise leaves its source data unchanged. The focused paired research route file passes 2/2; the full `pnpm test` suite passes 295/295. Codex reviewer `/root/p02_recovery_review` independently checked the arithmetic, fixture and branch behavior; the initial review found the valid-path no-write assertion gap, which was closed before the focused rerun and full suite. Synthetic local results only; broader per-tool methodology, runtime and production data remain open. No simulator was run; P02 remains partial, P03 remains on hold.
+
+## Current iOS source syntax check (2026-12-11)
+
+Parsed all 54 Swift files under `ios/` using `swiftc -frontend -parse`; the command exited successfully. No simulator was run. This confirms parser acceptance only, not complete app-target type checking, build/signing, device or VoiceOver behavior.
+
 ## Worker AI prompt tenant-isolation check (2026-12-11)
 
 Extended `test/portfolio-assistant.test.mjs` with two active Worker users, independent credential/session rows and distinct synthetic portfolio/price evidence in migration-backed SQLite. The real authenticated `/api/insights` route is called once per user with an instrumented AI binding. Query assertions prove portfolio and price reads both use that request's session user ID; captured prompts contain only the caller's holdings, cash, quote source/sector and unresolved-receipt ticker. Prompts exclude the other tenant's holding, receipt, source and sector markers, and recorded SQL confirms the inference requests do not mutate account rows. Focused portfolio-assistant tests pass 8/8; full `pnpm test` passes 294/294. `/root/p02_recovery_review` independently reviewed identity/session scoping, prompt capture and field exclusion. This does not invoke a live model or establish Workers AI retention/deployed D1 behavior. P02 remains partial; P03 remains on hold.
@@ -124,7 +132,7 @@ The 44-item overview is fully reviewed at its stated evidence depth; the separat
 - `INFERRED`: conclusion derived from static evidence with its inference disclosed.
 - `UNVERIFIED` / `NOT ACCESSIBLE`: production/account/device state could not be observed.
 
-No live provider, paid AI, production database or deployment path was invoked. The latest full Node/Worker suite passes 294/294, including paired authentication/provider-failure regressions, two-account portfolio/private-price isolation and Worker AI prompt tenant isolation. Local synthetic tests do not establish live deployment or external provider behavior.
+No live provider, paid AI, production database or deployment path was invoked. The latest full Node/Worker suite passes 295/295, including paired authentication/provider-failure regressions, account read and AI prompt tenant isolation, and stress-route outcomes. Local synthetic tests do not establish live deployment or external provider behavior.
 
 ## Work still required for P02 completion
 
