@@ -897,6 +897,76 @@ test("Node and Worker preserve research validation and result contracts", async 
     momentumBefore.workerPrices);
   storePrices(prices);
 
+  const screenerInput = { query: 'gain above 2% and sector "Banking"' };
+  const screenerPrices = {
+    stocks: {
+      AAA: { sector: "Banking" }, BBB: { sector: "Technology" },
+      DDD: { sector: "Technology" }, EEE: { sector: "Banking" }
+    },
+    snapshots: [
+      {
+        date: "2026-12-09", source: "synthetic-screener",
+        quotes: Object.fromEntries(["AAA", "BBB", "DDD", "EEE"].map(ticker => [
+          ticker, { price: 100, source: "synthetic-screener" }
+        ]))
+      },
+      {
+        date: "2026-12-10", source: "synthetic-screener",
+        quotes: {
+          AAA: { price: 103, source: "synthetic-screener" },
+          BBB: { price: 99, source: "synthetic-screener" },
+          DDD: { price: 103, source: "synthetic-screener" },
+          EEE: { price: 100, source: "synthetic-screener" }
+        }
+      }
+    ]
+  };
+  storePrices(screenerPrices);
+  const screenerBefore = {
+    nodePortfolio: readFileSync(join(directory, "portfolio.json"), "utf8"),
+    nodePrices: readFileSync(join(directory, "prices.json"), "utf8"),
+    workerPortfolio: sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value,
+    workerPrices: sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get("legacy-owner").value
+  };
+  const [nodeScreenerResponse, workerScreenerResponse] = await Promise.all([
+    fetch(nodeOrigin + "/api/v1/research/screener", {
+      method: "POST",
+      headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: JSON.stringify(screenerInput)
+    }),
+    worker.fetch(new Request(origin + "/api/v1/research/screener", {
+      method: "POST",
+      headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: JSON.stringify(screenerInput)
+    }), env)
+  ]);
+  const nodeScreener = await responseResult(nodeScreenerResponse);
+  const workerScreener = await responseResult(workerScreenerResponse);
+  assert.deepEqual(workerScreener, nodeScreener);
+  assert.equal(nodeScreener.status, 200);
+  assert.equal(nodeScreener.body.tool, "screener");
+  assert.equal(nodeScreener.body.quoteDate, "2026-12-10");
+  assert.deepEqual(nodeScreener.body.sources, ["synthetic-screener"]);
+  assert.equal(nodeScreener.body.result.status, "available");
+  assert.deepEqual(nodeScreener.body.result.filters, [
+    { field: "gain", operator: "above", value: 2 },
+    { field: "sector", operator: "is", value: "Banking" }
+  ]);
+  assert.equal(nodeScreener.body.result.observedSymbols, 4);
+  assert.equal(nodeScreener.body.result.paired, 4);
+  assert.deepEqual(nodeScreener.body.result.rows.map(row => row.ticker), ["AAA"]);
+  assert.equal(nodeScreener.body.result.rows[0].price, 103);
+  assert.equal(nodeScreener.body.result.rows[0].anomalyStatus, "insufficient_baseline");
+  assert.equal(nodeScreener.body.result.rows[0].anomalyScore, null);
+  assert.equal(nodeScreener.body.result.rows[0].unusual, false);
+  assert.equal(readFileSync(join(directory, "portfolio.json"), "utf8"), screenerBefore.nodePortfolio);
+  assert.equal(readFileSync(join(directory, "prices.json"), "utf8"), screenerBefore.nodePrices);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value,
+    screenerBefore.workerPortfolio);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get("legacy-owner").value,
+    screenerBefore.workerPrices);
+  storePrices(prices);
+
   const searchCalls = [];
   let filteredSearch = false;
   searchAdapter = { async searchDocuments(query, userId, limit) {
