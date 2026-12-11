@@ -1014,5 +1014,67 @@
       "Local route tests do not establish production runtime or iPhone rendering.",
       "This does not validate the suitability or effectiveness of any position-sizing method."
     ]
+  },
+  {
+    "finding_id": "F-34",
+    "title": "Extreme finite quote values could overflow shared dashboard valuations",
+    "subsystem": "Market-data numeric integrity and cross-client valuation",
+    "severity": "S2",
+    "confidence": "high",
+    "evidence_classification": "VERIFIED-STATIC + LOCAL SYNTHETIC PROVIDER, CACHE, HISTORY AND IPHONE-ADAPTER REGRESSIONS; DEPLOYMENT UNVERIFIED",
+    "source_commit": "edb8bef627c03df1ca86efc38deac61e479eb819",
+    "source_references": [
+      "scripts/market-data.js",
+      "public/js/market-history.js",
+      "public/js/calc.js",
+      "ios/ZiidiAssist/DashboardAdapter.js",
+      "test/market-data.test.js",
+      "test/ios-assistant-evidence.test.js"
+    ],
+    "observed_behavior": "Both quote adapters accepted finite prices above the existing product-supported KES 100,000,000 ceiling, and legacy snapshot selection passed such values to shared dashboard calculations. A synthetic one-share holding bought for KES 1 with a 1e308 quote produced an infinite return percentage that JSON.stringify serialized as null. The dashboard calculation now treats prices above the product ceiling as unavailable and uses the existing visibly estimated last-trade fallback; provider normalization rejects unsupported Mansa rows, RapidAPI skips invalid rows, caches above the ceiling are not served, and dashboard snapshot selection filters the unsupported mark without mutating stored input.",
+    "expected_behavior": "Dashboard valuation marks must remain within the product's explicitly supported quote range. Unsupported saved marks should not be presented as valid current prices, and any fallback must remain visibly estimated. Research analytics retain extreme finite inputs where needed to emit their explicit numeric-range statuses.",
+    "impact": {
+      "financial": "An unbounded quote could overflow calculated returns or totals; no live feed occurrence was established.",
+      "security": null,
+      "operational": "Invalid upstream or cached quotes are rejected or bypassed; previously stored snapshots remain unchanged and unsupported marks are excluded from dashboard valuation selection.",
+      "user": "The iPhone adapter no longer serializes a non-finite return percentage from the checked input, avoiding a possible decode failure for its nonoptional summary fields."
+    },
+    "verification_status": "Independent Codex reviewer /root/p02_next_gap_review confirmed provider normalizers accepted 1e308 and reproduced null serialization through shared dashboard calculations. Agent 1 added bounded provider-normalization, cached-value, history-selection and iPhone-adapter regressions. The focused market-data, other, iPhone-adapter and alpha suites pass 42/42. The iPhone check executes DashboardAdapter.js in Node's VM; Swift rendering, real browser rendering, provider behavior and deployment remain unverified.",
+    "recommended_mission": "Continue P02 client and data-integrity audit. Treat KES 100,000,000 as the app's current supported price ceiling only; do not describe it as an NSE limit. Review or explicitly document this product range before changing it.",
+    "limitations": [
+      "KES 100,000,000 is reused from existing app trade and research input limits; it is not an exchange rule or official instrument maximum.",
+      "Tests use synthetic data and do not call MansaAPI, RapidAPI, NSE or production services.",
+      "Research market-history inputs intentionally preserve extreme values for explicit numeric_out_of_range analysis; the validated numeric-range guards remain necessary.",
+      "The fallback last-trade value is an estimate, not a current quote."
+    ]
+  },
+  {
+    "finding_id": "F-35",
+    "title": "Same-day ledger flows could hide unsafe intermediate cash balances",
+    "subsystem": "Performance ledger minor-unit arithmetic",
+    "severity": "S3",
+    "confidence": "high",
+    "evidence_classification": "VERIFIED-STATIC + LOCAL SYNTHETIC UNIT AND NODE/WORKER ROUTE REGRESSIONS; DEPLOYMENT UNVERIFIED",
+    "source_commit": "997349fc90d2bf2501b4eff6495d47e42094baab",
+    "source_references": [
+      "scripts/performance-ledger.js",
+      "test/performance-ledger.test.js",
+      "test/ledger-parity-dispatch.test.mjs"
+    ],
+    "observed_behavior": "Cash and flow accumulators were checked for safe integers only after every same-day event. A synthetic ledger with opening cash of 5,000,000,000,000 minor units and 1,000 deposits plus 1,000 withdrawals of 9,999,999,999,999 minor units each on the same day ended at a representable balance, but floating-point intermediate accumulation caused the previously successful result to report a net external flow of one minor unit instead of zero. The calculation now rejects any negative or unsafe cash balance immediately after each event.",
+    "expected_behavior": "Every ordered ledger event must preserve a nonnegative safely representable cash balance before subsequent events are applied; offsetting later events must not conceal precision loss.",
+    "impact": {
+      "financial": "The checked input could produce a one-minor-unit inaccurate net-flow figure; no real user ledger occurrence was established.",
+      "security": null,
+      "operational": "An unsafe intermediate event now returns invalid_cash_balance consistently in Node and Worker.",
+      "user": "The report no longer presents a numerical return result from the checked sequence."
+    },
+    "verification_status": "Agent 1 added a unit reproduction and paired Node/Worker performance-route case. The performance-ledger and paired dispatch files pass 11/11; Node/Worker status and response bodies match. The route uses synthetic tenant state and a local loopback listener only. No simulator, provider, production data or broker was used.",
+    "recommended_mission": "Continue P02 ledger boundary and event-order review. Keep amounts within the declared entry limits and preserve exact integer checks at mutation points.",
+    "limitations": [
+      "The synthetic ledger uses individually accepted amounts but an adversarial cumulative same-day total; it is not evidence that real users transact at this scale.",
+      "The paired route test does not establish deployed Node/Worker behavior or production persistence semantics.",
+      "This does not validate the Modified Dietz methodology or any investment return."
+    ]
   }
 ]
