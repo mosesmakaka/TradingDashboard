@@ -8,7 +8,7 @@ After the finding was recorded, Agent 1 chose to remove the response-body/status
 
 ## Recovery-request parity follow-up (2026-12-11)
 
-Codex reviewer `/root/p02_recovery_review` inspected `POST /auth/recovery/request`: Node and Worker returned generic `200 {ok:true}` for unknown, disabled and active addresses, and only issued a hashed token and sent email for an eligible active account. The review found a separate provider-failure leak: delivery errors returned Node 500 and Worker 502 for active users, while unknown/inactive users still returned 200. Agent 1 changed both runtimes to retain the generic response, attempt token cleanup and log failures internally. `test/auth-recovery-parity-dispatch.test.mjs` now compares exact responses for unknown, disabled, active and failed-delivery paths; confirms only active accounts attempt mail and failed tokens are removed. Focused auth tests pass 15/15. If cleanup itself fails, a hashed unusable token can remain until expiry; deployed email delivery and rate controls remain unverified. The independent reviewer is checking the final failure-path diff. P02 remains partially complete; P03 remains on hold.
+Codex reviewer `/root/p02_recovery_review` inspected `POST /auth/recovery/request`: Node and Worker returned generic `200 {ok:true}` for unknown, disabled and active addresses, and only issued a hashed token and sent email for an eligible active account. The review found a separate provider-failure leak: delivery errors returned Node 500 and Worker 502 for active users, while unknown/inactive users still returned 200. Agent 1 changed both runtimes to retain the generic response, attempt token cleanup and log failures internally. `test/auth-recovery-parity-dispatch.test.mjs` now compares exact responses for unknown, disabled, active and failed-delivery paths; confirms only active accounts attempt mail, failed tokens are removed, and the previous valid grant remains unchanged. The independent reviewer approved these assertions. Focused auth tests pass 16/16 and the full suite including the signup-outage regression passes 292/292. If cleanup itself fails, a hashed unusable token can remain until expiry; deployed email delivery and rate controls remain unverified. P02 remains partially complete; P03 remains on hold.
 
 ## Signup provider-outage account-state parity (2026-12-11)
 
@@ -108,7 +108,7 @@ The 44-item overview is fully reviewed at its stated evidence depth; the separat
 - `INFERRED`: conclusion derived from static evidence with its inference disclosed.
 - `UNVERIFIED` / `NOT ACCESSIBLE`: production/account/device state could not be observed.
 
-No live provider, paid AI, production database or deployment path was invoked. The existing full Node test command was run; no new test or product behavior was added.
+No live provider, paid AI, production database or deployment path was invoked. The latest full Node suite passes 292/292, including newly added paired route/browser regressions for authentication and email-provider failures. Local synthetic tests do not establish live deployment or external provider behavior.
 
 ## Work still required for P02 completion
 
