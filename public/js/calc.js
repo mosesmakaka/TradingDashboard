@@ -263,19 +263,31 @@
   }
 
   /* ---------- liquidity ---------- */
+  function safeMoneyRange(value) {
+    return Number.isFinite(value) && Number.isSafeInteger(Math.round(value * 100));
+  }
+
   function sellImpact(bids, qty, ref) {
     var left = qty, proceeds = 0, filled = 0, levels = [];
     bids.slice().sort(function (a, b) { return b[0] - a[0]; }).forEach(function (b) {
       if (left > 0) {
         var k = Math.min(left, b[1]);
-        proceeds += k * b[0]; filled += k; left -= k; levels.push({ price: b[0], qty: k });
+        var nextProceeds = proceeds + k * b[0];
+        if (!safeMoneyRange(nextProceeds)) { proceeds = NaN; return; }
+        proceeds = nextProceeds; filled += k; left -= k; levels.push({ price: b[0], qty: k });
       }
     });
+    if (!Number.isFinite(proceeds)) { return { status: "numeric_out_of_range" }; }
     var base = ref * filled;
+    var shortfall = base - proceeds;
+    var shortfallPct = base ? shortfall / base * 100 : 0;
+    if (!safeMoneyRange(base) || !safeMoneyRange(shortfall) || !Number.isFinite(shortfallPct)) {
+      return { status: "numeric_out_of_range" };
+    }
     return {
       qty: qty, filled: filled, unfilled: left, proceeds: proceeds,
-      avg: filled ? proceeds / filled : 0, shortfall: base - proceeds,
-      shortfallPct: base ? (base - proceeds) / base * 100 : 0, levels: levels
+      avg: filled ? proceeds / filled : 0, shortfall: shortfall,
+      shortfallPct: shortfallPct, levels: levels
     };
   }
 

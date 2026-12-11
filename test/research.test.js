@@ -40,6 +40,19 @@ const cases = [
   ["order-preview",{ticker,side:"sell",quantity:4,price:10,feePct:2},r=>assert.deepEqual([r.cashAfter,r.inventoryAvailable],[159.2,false])]
 ];
 for (const [tool,input,check] of cases) test(tool,async()=>check((await request(tool,input)).result));
+test("book-fill rejects overflowing and nonrepresentable gross totals",async()=>{
+  for (const levels of [
+    [[1e308,2]],
+    [[5e13,1],[5e13,1]]
+  ]) {
+    const isolatedPortfolio={...portfolio,orderBook:{ticker,capturedAt:"synthetic",offers:levels,bids:[]}};
+    const result=(await request("book-fill",{ticker,side:"buy",quantity:2},{
+      load:()=>({portfolio:isolatedPortfolio,prices})
+    })).result;
+    assert.deepEqual(result,{status:"numeric_out_of_range"});
+    assert.doesNotMatch(JSON.stringify(result),/"(?:gross|averagePrice|filled|fills)"/);
+  }
+});
 test("catalog and validation run before tenant reads",async()=>{
   const load=()=>assert.fail("unexpected tenant read");
   assert.equal((await handle({path:prefix,method:"GET",load})).tools.length,cases.length);

@@ -75,7 +75,7 @@
     }
 
     /* 2. Liquidity of the largest holding */
-    if (top && m.impact && m.orderBook && m.orderBook.ticker === top.ticker && m.orderBook.bids.length) {
+    if (top && m.impact && !m.impact.status && m.orderBook && m.orderBook.ticker === top.ticker && m.orderBook.bids.length) {
       var im = m.impact, bestBid = m.orderBook.bids[0];
       out.push({
         id: "liquidity", level: im.unfilled > 0 ? "attention" : (im.shortfallPct >= 1.5 ? "watch" : "note"), area: "Liquidity", source: "Your order-book screenshot",

@@ -130,6 +130,11 @@ test("sell impact walks the bid book", () => {
   assert.equal(big.unfilled, 2000 - 945);
 });
 
+test("sell impact withholds estimates outside the safe currency range", () => {
+  assert.deepEqual(calc.sellImpact([[1e308, 2]], 2, 1e308), { status: "numeric_out_of_range" });
+  assert.deepEqual(calc.sellImpact([[5e13, 1], [5e13, 1]], 2, 1e14), { status: "numeric_out_of_range" });
+});
+
 test("fee statistics", () => {
   const f = calc.feeStats(portfolio.trades);
   near(f.totalFees, 146.75);

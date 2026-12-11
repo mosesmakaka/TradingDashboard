@@ -714,6 +714,7 @@
     var m = model, out = $("#sellOut");
     if (!m.impact) { out.textContent = ""; return; }
     var top = m.conc.top, n = Math.max(1, Math.floor(+$("#sellN").value || 0)), r = calc.sellImpact(m.orderBook.bids, n, top.px);
+    if (r.status === "numeric_out_of_range") { out.textContent = "The saved order book is outside the safe numeric range for a fill estimate."; return; }
     if (r.unfilled > 0) {
       out.textContent = "The sketch has only " + nf(r.filled, 0) + " shares of buyers, so a market order for " + nf(n, 0) + " would not fully fill. Use a limit order.";
       return;

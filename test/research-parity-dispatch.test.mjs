@@ -378,6 +378,37 @@ test("Node and Worker preserve research validation and result contracts", async 
   assert.deepEqual(readFileSync(join(directory, "portfolio.json"), "utf8"), nodePortfolioBeforeBookFill);
   assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value, workerPortfolioBeforeBookFill);
 
+  const extremePortfolio = JSON.parse(nodePortfolioBeforeBookFill);
+  extremePortfolio.orderBook.offers = [[1e308, 2]];
+  const extremePortfolioJson = JSON.stringify(extremePortfolio);
+  writeFileSync(join(directory, "portfolio.json"), extremePortfolioJson);
+  sqlite.prepare("UPDATE user_dashboard_data SET value = ? WHERE user_id = ? AND key = 'portfolio'")
+    .run(extremePortfolioJson, "legacy-owner");
+  const extremeNodeBefore = readFileSync(join(directory, "portfolio.json"), "utf8");
+  const extremeWorkerBefore = sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value;
+  const [nodeExtremeBookResponse, workerExtremeBookResponse] = await Promise.all([
+    fetch(nodeOrigin + bookFillEndpoint, {
+      method: "POST",
+      headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: JSON.stringify(bookFillInput)
+    }),
+    worker.fetch(new Request(origin + bookFillEndpoint, {
+      method: "POST",
+      headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: JSON.stringify(bookFillInput)
+    }), env)
+  ]);
+  const nodeExtremeBook = await responseResult(nodeExtremeBookResponse);
+  const workerExtremeBook = await responseResult(workerExtremeBookResponse);
+  assert.deepEqual(workerExtremeBook, nodeExtremeBook);
+  assert.equal(nodeExtremeBook.status, 200);
+  assert.deepEqual(nodeExtremeBook.body.result, { status: "numeric_out_of_range" });
+  assert.deepEqual(readFileSync(join(directory, "portfolio.json"), "utf8"), extremeNodeBefore);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value, extremeWorkerBefore);
+  writeFileSync(join(directory, "portfolio.json"), nodePortfolioBeforeBookFill);
+  sqlite.prepare("UPDATE user_dashboard_data SET value = ? WHERE user_id = ? AND key = 'portfolio'")
+    .run(workerPortfolioBeforeBookFill, "legacy-owner");
+
   const correlationInput = { ticker: "AAA", benchmark: "BBB", periods: 5 };
   const correlationPortfolioBefore = readFileSync(join(directory, "portfolio.json"), "utf8");
   const correlationD1PortfolioBefore = sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value;

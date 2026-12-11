@@ -68,6 +68,12 @@ test("insights: ranked, evidence-backed, no advice verbs", () => {
   assert.doesNotMatch(insights.headline(model()), /trades thinly/);
 });
 
+test("insights omit liquidity claims when the saved book exceeds the safe numeric range", () => {
+  const data = model();
+  data.impact = { status: "numeric_out_of_range" };
+  assert.ok(!insights.generate(data).some((item) => item.id === "liquidity"));
+});
+
 test("characterization: empty and single-position insight copy and evidence", () => {
   const emptyRows = calc.buildPositions([], {}).rows;
   const emptySummary = calc.summarize(emptyRows, 25);

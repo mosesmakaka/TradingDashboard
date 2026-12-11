@@ -81,7 +81,9 @@ function plan(tool, p, days, v) {
     for (const [price,size] of valid) {
       if (!remaining) break;
       const quantity = Math.min(size,remaining);
-      fills.push({price,quantity}); remaining -= quantity; gross += quantity*price;
+      const nextGross = gross + quantity*price;
+      if (!Number.isFinite(nextGross) || decimalUnits(nextGross)===null) return {status:"numeric_out_of_range"};
+      fills.push({price,quantity}); remaining -= quantity; gross = nextGross;
     }
     const filled = v.quantity-remaining;
     return {capturedAt:book.capturedAt || null, filled, remaining, gross:money(gross), averagePrice:filled?gross/filled:null, fills};
