@@ -218,17 +218,17 @@ test("paired Node and Worker private-document deletion preserves tenant ownershi
     rmSync(directory, { recursive: true, force: true });
   });
   const nodeOrigin = `http://127.0.0.1:${port}`;
-  const nodeFetch = (path, method, body, cookie) => fetch(nodeOrigin + path, {
+  const nodeFetch = (path, method, body, cookie, requestOrigin = nodeOrigin) => fetch(nodeOrigin + path, {
       method,
       headers: {
-        origin: nodeOrigin,
+        origin: requestOrigin,
         ...(cookie ? { cookie } : {}),
         ...(body !== undefined ? { "content-type": "application/json" } : {})
       },
       ...(body !== undefined ? { body: JSON.stringify(body) } : {})
     });
-  const nodeCall = async (path, method, body, cookie) => {
-    const response = await nodeFetch(path, method, body, cookie);
+  const nodeCall = async (path, method, body, cookie, requestOrigin = nodeOrigin) => {
+    const response = await nodeFetch(path, method, body, cookie, requestOrigin);
     return responseResult(response);
   };
 
@@ -286,12 +286,13 @@ test("paired Node and Worker private-document deletion preserves tenant ownershi
   assert.equal(nodeConcurrentStored.body.encryptedBytes, nodeConcurrentWinner.encryptedBytes,
     "a concurrent Node loser must not overwrite the winning encrypted object");
   const env = workerFixture;
-  const workerCall = async (path, method, body, token) => {
+  const workerCall = async (path, method, body, token, requestOrigin = publicOrigin) => {
     const response = await worker.fetch(new Request(publicOrigin + path, {
       method,
       headers: {
         ...(token ? { cookie: "__Host-admin_session=" + token } : {}),
-        ...(method === "POST" ? { origin: publicOrigin, "content-type": "application/json" } : {})
+        ...(method === "POST" || method === "DELETE" ? { origin: requestOrigin } : {}),
+        ...(method === "POST" ? { "content-type": "application/json" } : {})
       },
       ...(method === "POST" ? { body: JSON.stringify(body) } : {})
     }), env);
@@ -300,6 +301,35 @@ test("paired Node and Worker private-document deletion preserves tenant ownershi
   const workerOwnerUpload = await workerCall("/api/v1/private/documents", "POST", upload, "private-session-a");
   assert.equal(nodeOwnerUploadResponse.status, 201);
   assert.deepEqual(workerOwnerUpload, nodeOwnerUploadResponse);
+  const nodeDocumentsBeforeOriginRejects = (await nodeCall("/api/v1/private/documents", "GET", undefined, ownerCookie)).body.documents;
+  const workerDocumentsBeforeOriginRejects = (await workerCall("/api/v1/private/documents", "GET", undefined, "private-session-a")).body.documents;
+  const statementsBeforeOriginRejects = workerFixture.statements.length;
+  const objectsBeforeOriginRejects = new Map(workerFixture.kv);
+  const nodeCrossOriginPost = await fetch(nodeOrigin + "/api/v1/private/documents", {
+    method: "POST",
+    headers: { origin: "https://attacker.example", cookie: ownerCookie, "content-type": "application/json" },
+    body: "{ malformed JSON"
+  }).then(responseResult);
+  const workerCrossOriginPost = await worker.fetch(new Request(publicOrigin + "/api/v1/private/documents", {
+    method: "POST",
+    headers: {
+      origin: "https://attacker.example", cookie: "__Host-admin_session=private-session-a", "content-type": "application/json"
+    },
+    body: "{ malformed JSON"
+  }), workerFixture).then(responseResult);
+  const nodeCrossOriginDelete = await nodeCall("/api/v1/private/documents/" + documentId, "DELETE", undefined, ownerCookie, "https://attacker.example");
+  const workerCrossOriginDelete = await workerCall("/api/v1/private/documents/" + documentId, "DELETE", undefined, "private-session-a", "https://attacker.example");
+  for (const result of [nodeCrossOriginPost, workerCrossOriginPost, nodeCrossOriginDelete, workerCrossOriginDelete]) {
+    assert.deepEqual(result, { status: 403, body: { error: "Request origin not allowed." } });
+  }
+  assert.equal(workerFixture.statements.length, statementsBeforeOriginRejects, "cross-origin writes do not insert or remove D1 metadata");
+  assert.deepEqual([...workerFixture.kv], [...objectsBeforeOriginRejects], "cross-origin writes do not alter encrypted object storage");
+  assert.deepEqual((await nodeCall("/api/v1/private/documents", "GET", undefined, ownerCookie)).body.documents, nodeDocumentsBeforeOriginRejects,
+    "cross-origin POST and DELETE leave Node document metadata unchanged");
+  assert.equal((await nodeCall("/api/v1/private/documents/" + documentId, "GET", undefined, ownerCookie)).body.encryptedBytes, encryptedBytes,
+    "cross-origin DELETE leaves the Node encrypted object retrievable");
+  assert.deepEqual((await workerCall("/api/v1/private/documents", "GET", undefined, "private-session-a")).body.documents, workerDocumentsBeforeOriginRejects,
+    "cross-origin POST and DELETE leave Worker document metadata unchanged");
   assert.deepEqual(await nodeCall("/api/v1/private/documents", "POST", {
     ...upload, encryptedBytes: Buffer.from("different Node retry ciphertext").toString("base64")
   }, ownerCookie), {

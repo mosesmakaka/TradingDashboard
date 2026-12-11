@@ -1088,6 +1088,9 @@ export default {
           return withSecurityHeaders(request, json(result.status, result.body));
         }
         if (url.pathname === documentStoragePrivateBase() || url.pathname.startsWith(documentStoragePrivateBase() + "/")) {
+          if ((request.method === "POST" || request.method === "DELETE") && !sameOrigin(request)) {
+            return withSecurityHeaders(request, json(403, { error: "Request origin not allowed." }));
+          }
           const storage = await getDocumentStorage(env);
           const result = await handlePrivateDocuments({
             method: request.method,

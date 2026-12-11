@@ -1008,6 +1008,9 @@ function createServer(options) {
           });
         }
         if (url.pathname === documentStorage.privateBasePath() || url.pathname.startsWith(documentStorage.privateBasePath() + "/")) {
+          if ((req.method === "POST" || req.method === "DELETE") && !trusted(req)) {
+            return sendJson(res, 403, { error: "Request origin not allowed." });
+          }
           if (env.NODE_ENV === "production") {
             return sendJson(res, 503, { error: "Private document storage is unavailable on this Node deployment." });
           }
