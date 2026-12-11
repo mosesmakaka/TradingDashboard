@@ -79,7 +79,7 @@ async function responseResult(response) {
   return { status: response.status, body: await response.json() };
 }
 
-test("Node and Worker preserve research validation and successful order-preview responses", async t => {
+test("Node and Worker preserve research validation and result contracts", async t => {
   const directory = mkdtempSync(join(tmpdir(), "research-parity-dispatch-"));
   let searchAdapter;
   const server = createServer({
@@ -445,6 +445,101 @@ test("Node and Worker preserve research validation and successful order-preview 
   });
   assert.equal(readFileSync(join(directory, "portfolio.json"), "utf8"), correlationPortfolioBefore);
   assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value, correlationD1PortfolioBefore);
+  storePrices(prices);
+
+  const drawdownInput = { ticker: "AAA", periods: 5 };
+  const drawdownPrices = {
+    ...prices,
+    snapshots: [20, 18, 15, 16, 19, 17].map((price, index) => ({
+      date: "2026-12-" + String(index + 5).padStart(2, "0"), source: "synthetic-drawdown",
+      quotes: { AAA: { price, source: "synthetic-drawdown" } }
+    }))
+  };
+  storePrices(drawdownPrices);
+  const drawdownBefore = {
+    nodePortfolio: readFileSync(join(directory, "portfolio.json"), "utf8"),
+    nodePrices: readFileSync(join(directory, "prices.json"), "utf8"),
+    workerPortfolio: sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value,
+    workerPrices: sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get("legacy-owner").value
+  };
+  const [nodeDrawdownResponse, workerDrawdownResponse] = await Promise.all([
+    fetch(nodeOrigin + "/api/v1/research/drawdown", {
+      method: "POST",
+      headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: JSON.stringify(drawdownInput)
+    }),
+    worker.fetch(new Request(origin + "/api/v1/research/drawdown", {
+      method: "POST",
+      headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: JSON.stringify(drawdownInput)
+    }), env)
+  ]);
+  const nodeDrawdown = await responseResult(nodeDrawdownResponse);
+  const workerDrawdown = await responseResult(workerDrawdownResponse);
+  assert.deepEqual(workerDrawdown, nodeDrawdown);
+  assert.deepEqual(nodeDrawdown, {
+    status: 200,
+    body: {
+      version: 1, tool: "drawdown", inputs: drawdownInput, currency: "KES",
+      quoteDate: "2026-12-10", sources: ["synthetic-drawdown"], cashAsOf: null,
+      result: {
+        from: "2026-12-05", requestedIntervals: 5, observedIntervals: 5, pricedObservations: 6,
+        status: "ok", maxDrawdownPct: 25, peakDate: "2026-12-05", troughDate: "2026-12-07",
+        currentDrawdownPct: 15
+      }
+    }
+  });
+  assert.equal(readFileSync(join(directory, "portfolio.json"), "utf8"), drawdownBefore.nodePortfolio);
+  assert.equal(readFileSync(join(directory, "prices.json"), "utf8"), drawdownBefore.nodePrices);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value,
+    drawdownBefore.workerPortfolio);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get("legacy-owner").value,
+    drawdownBefore.workerPrices);
+  const incompleteDrawdownPrices = {
+    ...drawdownPrices,
+    snapshots: drawdownPrices.snapshots.map((snapshot, index) => index === 2
+      ? { ...snapshot, quotes: { BBB: { price: 9, source: "synthetic-drawdown" } } }
+      : snapshot)
+  };
+  storePrices(incompleteDrawdownPrices);
+  const missingDrawdownBefore = {
+    nodePortfolio: readFileSync(join(directory, "portfolio.json"), "utf8"),
+    nodePrices: readFileSync(join(directory, "prices.json"), "utf8"),
+    workerPortfolio: sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value,
+    workerPrices: sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get("legacy-owner").value
+  };
+  const [nodeMissingDrawdownResponse, workerMissingDrawdownResponse] = await Promise.all([
+    fetch(nodeOrigin + "/api/v1/research/drawdown", {
+      method: "POST",
+      headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: JSON.stringify(drawdownInput)
+    }),
+    worker.fetch(new Request(origin + "/api/v1/research/drawdown", {
+      method: "POST",
+      headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: JSON.stringify(drawdownInput)
+    }), env)
+  ]);
+  const nodeMissingDrawdown = await responseResult(nodeMissingDrawdownResponse);
+  const workerMissingDrawdown = await responseResult(workerMissingDrawdownResponse);
+  assert.deepEqual(workerMissingDrawdown, nodeMissingDrawdown);
+  assert.deepEqual(nodeMissingDrawdown, {
+    status: 200,
+    body: {
+      version: 1, tool: "drawdown", inputs: drawdownInput, currency: "KES",
+      quoteDate: "2026-12-10", sources: ["synthetic-drawdown"], cashAsOf: null,
+      result: {
+        from: "2026-12-05", requestedIntervals: 5, observedIntervals: 5, pricedObservations: 5,
+        status: "missing_quotes"
+      }
+    }
+  });
+  assert.equal(readFileSync(join(directory, "portfolio.json"), "utf8"), missingDrawdownBefore.nodePortfolio);
+  assert.equal(readFileSync(join(directory, "prices.json"), "utf8"), missingDrawdownBefore.nodePrices);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value,
+    missingDrawdownBefore.workerPortfolio);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get("legacy-owner").value,
+    missingDrawdownBefore.workerPrices);
   storePrices(prices);
 
   const searchCalls = [];
