@@ -453,3 +453,121 @@ test("Node and Worker isolate account and discoverable challenge caps", async t 
     }
   }
 });
+
+test("Node and Worker reject mismatched or missing handles in discoverable login", async t => {
+  const directory = mkdtempSync(join(tmpdir(), "auth-discoverable-handle-parity-"));
+  const authFile = join(directory, "auth.json");
+  const userId = "discoverable-owner";
+  const otherUserId = "discoverable-other-account";
+  const email = "discoverable-owner@example.test";
+  const credentialId = "discoverable-passkey";
+  let nodeChallenge = 0;
+  let verifierCalls = 0;
+  const nodeState = {
+    users: [
+      { id: userId, email, displayName: "Discoverable owner", status: "active" },
+      { id: otherUserId, email: "discoverable-other@example.test", displayName: "Other account", status: "active" }
+    ],
+    credentials: [{ id: credentialId, userId, publicKey: Buffer.from("fixture-key").toString("base64url"), counter: 7, transports: [] }],
+    invites: [], emailTokens: []
+  };
+  writeFileSync(authFile, JSON.stringify(nodeState));
+  const server = createServer({
+    dataDir: directory,
+    webauthn: {
+      generateAuthenticationOptions: async () => ({ challenge: `discoverable-${++nodeChallenge}` }),
+      verifyAuthenticationResponse: async () => {
+        verifierCalls += 1;
+        return { verified: true, authenticationInfo: { userVerified: true, newCounter: 8 } };
+      }
+    }
+  });
+  const port = await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const value = server.address().port;
+      server.setAllowedHosts([`127.0.0.1:${value}`]);
+      resolve(value);
+    });
+  });
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve));
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  const sqlite = new DatabaseSync(":memory:");
+  t.after(() => sqlite.close());
+  for (const migration of ["0001_initial", "0002_multi_user"]) {
+    sqlite.exec(readFileSync(new URL(`../migrations/${migration}.sql`, import.meta.url), "utf8"));
+  }
+  const insertUser = sqlite.prepare("INSERT INTO users (id, email, display_name, status, created_at) VALUES (?, ?, ?, 'active', ?)");
+  insertUser.run(userId, email, "Discoverable owner", new Date().toISOString());
+  insertUser.run(otherUserId, "discoverable-other@example.test", "Other account", new Date().toISOString());
+  sqlite.prepare(`INSERT INTO credentials
+    (id, public_key, counter, transports, label, created_at, device_type, backed_up, user_id)
+    VALUES (?, ?, 7, '[]', 'Fixture', ?, 'singleDevice', 0, ?)`)
+    .run(credentialId, Buffer.from("fixture-key").toString("base64url"), new Date().toISOString(), userId);
+  const DB = {
+    prepare(query) {
+      return { bind(...values) {
+        const statement = sqlite.prepare(query);
+        return {
+          first: () => statement.get(...values) ?? null,
+          all: () => ({ results: statement.all(...values) }),
+          run: () => {
+            const result = statement.run(...values);
+            return { meta: { changes: result.changes } };
+          }
+        };
+      } };
+    }
+  };
+  const origin = "https://portfolio.example";
+  const nodePostRoute = (pathname, body) => nodePost(port, pathname, body);
+  const workerPostRoute = (pathname, body) => worker.fetch(new Request(origin + pathname, {
+    method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify(body)
+  }), { DB });
+
+  for (const handle of [Buffer.from(otherUserId).toString("base64url"), undefined]) {
+    const [nodeOptionsResponse, workerOptionsResponse] = await Promise.all([
+      nodePostRoute("/auth/login/options", { discoverable: true }),
+      workerPostRoute("/auth/login/options", { discoverable: true })
+    ]);
+    assert.equal(nodeOptionsResponse.status, 200);
+    assert.equal(workerOptionsResponse.status, 200);
+    const nodeOptions = await nodeOptionsResponse.json();
+    const workerOptions = await workerOptionsResponse.json();
+    const nodeBody = { attemptId: nodeOptions.attemptId, response: { id: credentialId, response: {} } };
+    const workerBody = { attemptId: workerOptions.attemptId, response: { id: credentialId, response: {} } };
+    if (handle !== undefined) {
+      nodeBody.response.response.userHandle = handle;
+      workerBody.response.response.userHandle = handle;
+    }
+
+    const [nodeRejected, workerRejected] = await Promise.all([
+      nodePostRoute("/auth/login/verify", nodeBody),
+      workerPostRoute("/auth/login/verify", workerBody)
+    ]);
+    assert.equal(nodeRejected.status, 401);
+    assert.equal(workerRejected.status, nodeRejected.status);
+    const error = { error: "Use account-specific sign-in for this passkey." };
+    assert.deepEqual(await nodeRejected.json(), error);
+    assert.deepEqual(await workerRejected.json(), error);
+    assert.equal(nodeRejected.headers.get("set-cookie"), null);
+    assert.equal(workerRejected.headers.get("set-cookie"), null);
+    assert.equal(verifierCalls, 0, "Node rejects the handle before WebAuthn verification");
+    assert.equal(JSON.parse(readFileSync(authFile, "utf8")).credentials[0].counter, 7);
+    assert.equal(sqlite.prepare("SELECT counter FROM credentials WHERE id = ? AND user_id = ?").get(credentialId, userId).counter, 7);
+    assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM sessions").get().total, 0);
+
+    const [nodeReplay, workerReplay] = await Promise.all([
+      nodePostRoute("/auth/login/verify", nodeBody),
+      workerPostRoute("/auth/login/verify", workerBody)
+    ]);
+    assert.equal(nodeReplay.status, 400);
+    assert.equal(workerReplay.status, nodeReplay.status);
+    const expired = { error: "The sign-in attempt expired. Try again." };
+    assert.deepEqual(await nodeReplay.json(), expired);
+    assert.deepEqual(await workerReplay.json(), expired);
+  }
+});
