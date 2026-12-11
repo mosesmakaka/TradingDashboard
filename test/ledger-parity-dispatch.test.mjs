@@ -155,7 +155,7 @@ test("paired Node and Worker ledger writes preserve response and persistence con
         cookie: workerCookie,
         ...(body !== undefined ? { "content-type": "application/json" } : {})
       },
-      ...(body !== undefined ? { body: JSON.stringify(body) } : {})
+      ...(body !== undefined ? { body: typeof body === "string" ? body : JSON.stringify(body) } : {})
     }), env);
     return responseResult(response);
   };
@@ -396,4 +396,19 @@ test("paired Node and Worker ledger writes preserve response and persistence con
   assert.deepEqual(workerSizeLimitedPortfolio, nodeSizeLimitedPortfolio);
   assert.deepEqual(nodeSizeLimitedPortfolio.performanceLedger, sizeEntries,
     "rejected append must preserve the byte-limited ledger");
+
+  const oversizedLedgerBody = JSON.stringify({
+    id: "oversized-ledger-body", type: "deposit", date: "2026-10-11", amountMinor: 1
+  }) + " ".repeat(32 * 1024);
+  assert.ok(Buffer.byteLength(oversizedLedgerBody) > 32768);
+  const [nodeBodyTooLarge, workerBodyTooLarge] = await Promise.all([
+    nodeCall(path, "POST", oversizedLedgerBody), workerCall(path, "POST", oversizedLedgerBody)
+  ]);
+  assert.deepEqual(nodeBodyTooLarge, { status: 413, body: { error: "Request is too large." } });
+  assert.deepEqual(workerBodyTooLarge, nodeBodyTooLarge);
+  const nodeAfterOversize = JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8"));
+  const workerAfterOversize = workerDB.readPortfolio();
+  assert.deepEqual(workerAfterOversize, nodeAfterOversize);
+  assert.deepEqual(nodeAfterOversize.performanceLedger, sizeEntries,
+    "oversized request must not mutate either ledger");
 });

@@ -200,16 +200,19 @@ function createServer(options) {
   function readBody(req, limit) {
     return new Promise((resolve, reject) => {
       let size = 0;
+      let tooLarge = false;
       const chunks = [];
       req.on("data", (chunk) => {
+        if (tooLarge) { return; }
         size += chunk.length;
         if (size > limit) {
+          tooLarge = true;
+          chunks.length = 0;
           reject(Object.assign(new Error("Request is too large."), { status: 413 }));
-          req.destroy();
         } else { chunks.push(chunk); }
       });
-      req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
-      req.on("error", reject);
+      req.on("end", () => { if (!tooLarge) { resolve(Buffer.concat(chunks).toString("utf8")); } });
+      req.on("error", (error) => { if (!tooLarge) { reject(error); } });
     });
   }
 
