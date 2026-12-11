@@ -1,5 +1,9 @@
 # Investigation Progress and Verification Ledger
 
+## Authenticated portfolio tenant-isolation dispatch check (2026-12-11)
+
+Codex reviewer `/root/p02_recovery_review` identified that the primary browser/iPhone `GET /data/portfolio.json` caller lacked a paired two-user dispatch assertion. `test/tenant-data-parity-dispatch.test.mjs` now creates two distinct active Node accounts through signup, email verification and passkey registration, then seeds two active Worker identities with separate credentials, hashed sessions and D1 portfolios. Both authenticated sessions in each runtime read the exact cash/trade/reference sentinels belonging to their identity; before/after snapshots prove neither file nor D1 portfolio row changes. Focused test file passes 2/2; full `pnpm test` passes 293/293. The reviewer independently approved identity/session distinction and no-write assertions. This is local synthetic route evidence; production storage, deployed sessions and physical clients remain unverified. No simulator was run; P02 remains partial and P03 remains on hold.
+
 ## Authenticated price snapshot response divergence (2026-12-11)
 
 Independent review found no direct `GET /data/prices.json` test despite the browser startup and iPhone `AccountConnection.reload()` callers. `tenant-data-parity-dispatch.test.mjs` now seeds identical account prices and a newer Worker archive observation for the same date/source. Authenticated Node GET returns the account file unchanged; Worker GET merges the newer shared archive observation. Before/after checks prove the read does not mutate tenant price/portfolio storage or the archive. Focused test passes 1/1; full `pnpm test` passes 292/292. Independent reviewer `/root/p02_recovery_review` confirmed the fixture exercises the exact archive key/merge rule and that no-write assertions cover both tenant stores plus the archive. This captures a known runtime divergence without resolving source-authority policy or verifying live archive freshness. No simulator was run.
@@ -112,7 +116,7 @@ The 44-item overview is fully reviewed at its stated evidence depth; the separat
 - `INFERRED`: conclusion derived from static evidence with its inference disclosed.
 - `UNVERIFIED` / `NOT ACCESSIBLE`: production/account/device state could not be observed.
 
-No live provider, paid AI, production database or deployment path was invoked. The latest full Node suite passes 292/292, including newly added paired route/browser regressions for authentication and email-provider failures. Local synthetic tests do not establish live deployment or external provider behavior.
+No live provider, paid AI, production database or deployment path was invoked. The latest full Node/Worker suite passes 293/293, including paired authentication/provider-failure regressions and two-account portfolio isolation. Local synthetic tests do not establish live deployment or external provider behavior.
 
 ## Work still required for P02 completion
 

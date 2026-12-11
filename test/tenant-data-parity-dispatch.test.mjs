@@ -13,7 +13,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import { readFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -210,4 +210,121 @@ test("Node and Worker private tenant JSON methods preserve body, cache and anony
     workerPortfolioRowBefore, "Worker GET leaves the tenant portfolio unchanged");
   assert.equal(sqlite.prepare("SELECT value FROM app_meta WHERE key = 'nse-day/2026-10-12'").get().value,
     archiveRowBefore, "Worker GET does not mutate the shared archive");
+});
+
+test("Node and Worker portfolio reads keep two authenticated tenants isolated", async t => {
+  const directory = mkdtempSync(join(tmpdir(), "tenant-portfolio-isolation-"));
+  const sentEmails = [];
+  const server = createServer({
+    env: {},
+    dataDir: directory,
+    emailSender: async message => { sentEmails.push(message); },
+    webauthn: mockWebAuthn()
+  });
+  const port = await listen(server);
+  const origin = "http://127.0.0.1:" + port;
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve));
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  async function createNodeAccount(email, credentialId) {
+    const signup = await fetch(origin + "/auth/signup", {
+      method: "POST", headers: { origin, "content-type": "application/json" },
+      body: JSON.stringify({ email, displayName: email.split("@")[0] })
+    });
+    assert.equal(signup.status, 200);
+    const rawToken = decodeURIComponent(sentEmails.at(-1).text.match(/#verify=([^\s]+)/)[1]);
+    const verified = await fetch(origin + "/auth/signup/verify", {
+      method: "POST", headers: { origin, "content-type": "application/json" },
+      body: JSON.stringify({ token: rawToken })
+    }).then(response => response.json());
+    const options = await fetch(origin + "/auth/register/options", {
+      method: "POST", headers: { origin, "content-type": "application/json" },
+      body: JSON.stringify({ enrollmentToken: verified.enrollmentToken })
+    }).then(response => response.json());
+    const registered = await fetch(origin + "/auth/register/verify", {
+      method: "POST", headers: { origin, "content-type": "application/json" },
+      body: JSON.stringify({ attemptId: options.attemptId, response: { id: credentialId } })
+    });
+    assert.equal(registered.status, 200);
+    return registered.headers.get("set-cookie").split(";")[0];
+  }
+  const ownerCookie = await createNodeAccount("portfolio-owner@example.test", "isolation-owner-key");
+  const memberCookie = await createNodeAccount("portfolio-member@example.test", "isolation-member-key");
+  const nodeUsers = JSON.parse(readFileSync(join(directory, "auth.json"), "utf8")).users;
+  const nodeOwnerId = nodeUsers.find(user => user.email === "portfolio-owner@example.test").id;
+  const memberId = nodeUsers.find(user => user.email === "portfolio-member@example.test").id;
+
+  const ownerPortfolio = {
+    account: { name: "Owner private account", currency: "KES", cash: 12345 },
+    trades: [{ id: "owner-trade", ticker: "SCOM", reference: "owner-only-reference" }]
+  };
+  const memberPortfolio = {
+    account: { name: "Member private account", currency: "KES", cash: 67890 },
+    trades: [{ id: "member-trade", ticker: "EQTY", reference: "member-only-reference" }]
+  };
+  const nodePaths = [
+    join(directory, "users", nodeOwnerId, "portfolio.json"),
+    join(directory, "users", memberId, "portfolio.json")
+  ];
+  for (const [index, portfolio] of [ownerPortfolio, memberPortfolio].entries()) {
+    const file = nodePaths[index];
+    mkdirSync(join(directory, "users", index === 0 ? nodeOwnerId : memberId), { recursive: true });
+    writeFileSync(file, JSON.stringify(portfolio));
+  }
+
+  const sqlite = new DatabaseSync(":memory:");
+  t.after(() => sqlite.close());
+  for (const migration of ["0001_initial", "0002_multi_user", "0003_order_monitor", "0004_investor_documents", "0005_research_alerts", "0006_private_documents"]) {
+    sqlite.exec(readFileSync(new URL("../migrations/" + migration + ".sql", import.meta.url), "utf8"));
+  }
+  const workerUsers = ["portfolio-owner", "portfolio-member"];
+  const insertUser = sqlite.prepare(`INSERT INTO users
+    (id, email, display_name, status, created_at, is_legacy) VALUES (?, ?, ?, 'active', ?, 0)`);
+  insertUser.run(workerUsers[0], "portfolio-owner@example.test", "Portfolio owner", "2026-12-11T00:00:00.000Z");
+  insertUser.run(workerUsers[1], "portfolio-member@example.test", "Portfolio member", "2026-12-11T00:00:00.000Z");
+  const workerTokens = [ownerToken, "tenant-portfolio-member-session"];
+  const workerCredentials = ["tenant-data-parity-key", "portfolio-member-key"];
+  const workerPortfolios = [ownerPortfolio, memberPortfolio];
+  const insertCredential = sqlite.prepare(`INSERT INTO credentials
+    (id, public_key, counter, transports, label, created_at, device_type, backed_up, user_id)
+    VALUES (?, 'fixture', 0, '[]', 'Tenant fixture', '2026-12-11', 'singleDevice', 0, ?)`);
+  const insertSession = sqlite.prepare("INSERT INTO sessions (token_hash, credential_id, expires_at, user_id) VALUES (?, ?, ?, ?)");
+  const insertData = sqlite.prepare("INSERT INTO user_dashboard_data (user_id, key, value) VALUES (?, ?, ?)");
+  for (const [index, userId] of workerUsers.entries()) {
+    insertCredential.run(workerCredentials[index], userId);
+    insertSession.run(createHash("sha256").update(workerTokens[index]).digest("hex"),
+      workerCredentials[index], Date.now() + 60_000, userId);
+    insertData.run(userId, "portfolio", JSON.stringify(workerPortfolios[index]));
+    insertData.run(userId, "prices", JSON.stringify({ stocks: {}, watch: {}, snapshots: [] }));
+  }
+  const env = {
+    DB: d1(sqlite),
+    ASSETS: { async fetch() { return Response.json({ stocks: {}, watch: {}, snapshots: [] }); } }
+  };
+
+  const tenants = [
+    { cookie: ownerCookie, token: workerTokens[0], expected: ownerPortfolio },
+    { cookie: memberCookie, token: workerTokens[1], expected: memberPortfolio }
+  ];
+  const nodeBefore = nodePaths.map(file => readFileSync(file, "utf8"));
+  const workerBefore = workerUsers.map(userId => sqlite.prepare(
+    "SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get(userId).value);
+  for (const tenant of tenants) {
+    const [nodeResponse, workerResponse] = await Promise.all([
+      nodeResult(origin, "/data/portfolio.json", "GET", tenant.cookie),
+      workerResult("/data/portfolio.json", "GET", tenant.token, env)
+    ]);
+    assert.equal(nodeResponse.status, 200);
+    assert.equal(workerResponse.status, 200);
+    assert.deepEqual(JSON.parse(nodeResponse.body), tenant.expected);
+    assert.deepEqual(JSON.parse(workerResponse.body), tenant.expected);
+    assert.deepEqual(JSON.parse(nodeResponse.body), JSON.parse(workerResponse.body));
+  }
+  assert.deepEqual(nodePaths.map(file => readFileSync(file, "utf8")), nodeBefore,
+    "GET must not mutate either tenant's saved portfolio");
+  assert.deepEqual(workerUsers.map(userId => sqlite.prepare(
+    "SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get(userId).value), workerBefore,
+  "Worker GET must not mutate either tenant's saved portfolio");
 });
