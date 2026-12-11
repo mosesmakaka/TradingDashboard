@@ -418,7 +418,7 @@ private struct ResearchCalculation: View {
             "target": "Target price", "quantity": "Whole shares", "holdingsHHI": "Holdings concentration index",
             "pricedObservations": "Observations with quotes", "pairs": "Matched intervals",
             "invalidMoves": "Price moves outside numeric range",
-            "numeric_out_of_range": "Calculation unavailable: return exceeds numeric range",
+            "numeric_out_of_range": "Calculation unavailable: value exceeds numeric range",
             "partial_numeric_coverage": "Partial coverage: some price moves exceed numeric range",
             "mixed_sources": "Calculation unavailable: the selected window combines sources",
             "source_unavailable": "Calculation unavailable: quote source attribution is missing"

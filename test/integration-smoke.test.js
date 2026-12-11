@@ -254,6 +254,12 @@ test("iPhone performance report decodes optional quote provenance and explains b
   assert.ok(screen.includes('"No source recorded"'));
 });
 
+test("iPhone research explains numeric-range failures without assuming a return calculation (static check)", () => {
+  const source = fs.readFileSync(path.join(root, "ios/ZiidiAssist/ResearchLab.swift"), "utf8");
+  assert.ok(source.includes('"numeric_out_of_range": "Calculation unavailable: value exceeds numeric range"'));
+  assert.ok(!source.includes("Calculation unavailable: return exceeds numeric range"));
+});
+
 test("consent and zero-billing invariants are present in committed source (static check)", () => {
   // explicit consent on the M-Pesa import route (existing private-data path)
   const server = fs.readFileSync(path.join(root, "server.js"), "utf8");
