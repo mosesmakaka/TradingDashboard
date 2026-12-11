@@ -32,3 +32,22 @@ test("the iPhone adapter preserves dated source data for local evidence lookups"
     assert.equal(localEvidence.pastDividends[0].pay, "2025-10-20");
     assert.equal(localEvidence.dayChange.count, 0);
 });
+
+test("the iPhone dashboard adapter treats an extreme stored quote as unavailable instead of emitting null calculations", () => {
+    const root = path.resolve(__dirname, "..");
+    const context = vm.createContext({});
+    for (const file of ["public/js/calc.js", "public/js/market-history.js", "ios/ZiidiAssist/DashboardAdapter.js"]) {
+        vm.runInContext(fs.readFileSync(path.join(root, file), "utf8"), context);
+    }
+    const portfolio = { account: { cash: 0 }, trades: [
+        { id: "synthetic-buy", date: "2026-10-12", ticker: "AAA", side: "buy", qty: 1, price: 1, total: 1 }
+    ] };
+    const prices = { snapshots: [{ date: "2026-10-13", source: "synthetic", quotes: {
+        AAA: { price: 1e308, asOf: "2026-10-13T10:30:00Z" }
+    } }] };
+    const model = JSON.parse(context.dashboardModel(JSON.stringify(portfolio), JSON.stringify(prices)));
+    assert.equal(model.rows[0].estimated, true);
+    assert.equal(model.rows[0].px, 1, "last recorded trade price remains visibly an estimate");
+    assert.ok(Number.isFinite(model.summary.account));
+    assert.ok(Number.isFinite(model.summary.plPct));
+});

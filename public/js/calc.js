@@ -22,6 +22,10 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
+  // Keep valuation marks within the product's existing accepted trade-price
+  // range; this is not an exchange-issued price ceiling.
+  var MAX_SUPPORTED_QUOTE_PRICE = 100000000;
+
   function sum(list, fn) {
     return list.reduce(function (s, x) { return s + (fn ? fn(x) : x); }, 0);
   }
@@ -83,7 +87,7 @@
       var p = book[tk]; realized += p.realized;
       if (p.shares <= 0) { return; }
       var q = normalizeQuoteChange(quotes && quotes[tk]) || {};
-      var hasPrice = typeof q.price === "number";
+      var hasPrice = typeof q.price === "number" && Number.isFinite(q.price) && q.price > 0 && q.price <= MAX_SUPPORTED_QUOTE_PRICE;
       var px = hasPrice ? q.price : lastTradePrice(trades, tk);
       var val = p.shares * px;
       rows.push({

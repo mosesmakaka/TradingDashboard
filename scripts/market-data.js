@@ -12,6 +12,7 @@
  */
 "use strict";
 
+const {MAX_SUPPORTED_QUOTE_PRICE} = require("../public/js/market-history.js");
 const EXCHANGE = "NSE";
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const LOCK_TTL_MS = 20 * 1000;
@@ -124,7 +125,7 @@ function normalizeMansaPayload(payload) {
   for (const row of payload.data) {
     if (!row || typeof row !== "object" || Array.isArray(row)
       || typeof row.ticker !== "string" || !row.ticker.trim()
-      || typeof row.price !== "number" || !Number.isFinite(row.price) || row.price <= 0
+      || typeof row.price !== "number" || !Number.isFinite(row.price) || row.price <= 0 || row.price > MAX_SUPPORTED_QUOTE_PRICE
       || (row.change_pct !== undefined && (typeof row.change_pct !== "number" || !Number.isFinite(row.change_pct)))) {
       throw marketError("MansaAPI returned an NSE stock row that does not match the documented quote fields.", 502, "MANSA_INVALID_RESPONSE");
     }
@@ -159,7 +160,7 @@ function normalizeRapidApiPayload(payload) {
       : row && row.price;
     if (!row || typeof row !== "object" || Array.isArray(row)
       || typeof row.ticker !== "string" || !row.ticker.trim()
-      || typeof price !== "number" || !Number.isFinite(price) || price <= 0) {
+      || typeof price !== "number" || !Number.isFinite(price) || price <= 0 || price > MAX_SUPPORTED_QUOTE_PRICE) {
       continue;
     }
     const rawChange = typeof row.change === "string" && row.change.trim() ? Number(row.change.trim()) : row.change;
@@ -199,7 +200,7 @@ function validCache(cache, now, provider) {
     && Object.keys(cache.quotes).length > 0
     && Object.entries(cache.quotes).every(([ticker, quote]) => ticker.length <= 40
       && quote && typeof quote === "object"
-      && typeof quote.price === "number" && Number.isFinite(quote.price) && quote.price > 0
+      && typeof quote.price === "number" && Number.isFinite(quote.price) && quote.price > 0 && quote.price <= MAX_SUPPORTED_QUOTE_PRICE
       && typeof quote.asOf === "string" && Number.isFinite(Date.parse(quote.asOf))
       && (quote.change === undefined || (typeof quote.change === "number" && Number.isFinite(quote.change)))
       && (quote.changePct === undefined || (typeof quote.changePct === "number" && Number.isFinite(quote.changePct))));

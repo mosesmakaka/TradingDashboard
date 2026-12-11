@@ -16,6 +16,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const marketData = require("../scripts/market-data");
 const calc = require("../public/js/calc");
+const marketHistory = require("../public/js/market-history");
 
 const API_KEY = "test-only-market-key";
 const AS_OF = "2026-10-13T10:30:00.000Z";
@@ -63,7 +64,8 @@ test("MansaAPI adapter accepts the documented NSE quote envelope and rejects mal
     { ...fixture, data: [{ ticker: "PORT" }] },
     { ...fixture, data: [{ ticker: "PORT", price: "120.50" }] },
     { ...fixture, data: [{ ticker: "PORT", price: 120, change_pct: "up" }] },
-    { ...fixture, data: [{ ticker: "PORT", price: 120 }, { ticker: "port", price: 121 }] }
+    { ...fixture, data: [{ ticker: "PORT", price: 120 }, { ticker: "port", price: 121 }] },
+    { ...fixture, data: [{ ticker: "PORT", price: 100000001 }] }
   ]) {
     assert.throws(() => marketData.normalizePayload(invalid), { status: 502, code: "MANSA_INVALID_RESPONSE" });
   }
@@ -112,12 +114,47 @@ test("RapidAPI adapter normalizes the documented all-stocks response without mis
     { ...rapidFixture, data: [{ ticker: "NO-TRADE", price: null }] },
     { ...rapidFixture, data: [{ ticker: "SCOM", price: "not-a-price" }] },
     { ...rapidFixture, data: [{ ticker: "SCOM", price: 0 }] },
-    { ...rapidFixture, data: [{ ticker: "SCOM", price: 37 }, { ticker: "scom", price: 38 }] }
+    { ...rapidFixture, data: [{ ticker: "SCOM", price: 37 }, { ticker: "scom", price: 38 }] },
+    { ...rapidFixture, data: [{ ticker: "SCOM", price: 1e308 }] }
   ]) {
     assert.throws(() => marketData.normalizeRapidApiPayload(invalid), {
       status: 502, code: "RAPIDAPI_INVALID_RESPONSE"
     });
   }
+});
+
+test("stored history excludes quotes above the product-supported price range without mutating saved input", () => {
+  const saved = [{ date: "2026-10-13", source: "synthetic", quotes: {
+    AAA: { price: 1e308, asOf: AS_OF }, BBB: { price: 100, asOf: AS_OF }
+  } }];
+  const byDate = marketHistory.snapshotsByDate(saved);
+  assert.deepEqual(Object.keys(byDate[0].quotes), ["BBB"]);
+  assert.equal(saved[0].quotes.AAA.price, 1e308, "stored fixture is not mutated");
+  assert.deepEqual([...marketHistory.observedSessions(saved)[0].quotes.keys()], ["AAA", "BBB"],
+    "the research input path preserves extreme finite values for explicit numeric-range handling");
+  assert.equal(marketHistory.MAX_SUPPORTED_QUOTE_PRICE, 100000000);
+});
+
+test("provider refresh ignores a fresh cache whose quote exceeds the supported range", async () => {
+  const clock = { now: Date.parse(AS_OF) + 250 };
+  const shared = { value: {
+    provider: "RapidAPI", fetchedAt: clock.now - 1000, asOf: AS_OF,
+    quotes: { BAD: { price: 1e308, asOf: AS_OF } }
+  } };
+  let calls = 0;
+  const result = await marketData.refresh({
+    env: { RAPIDAPI_NSE_KEY: API_KEY }, userId: "one", now: () => clock.now,
+    cacheStore: { read: async () => shared.value, write: async value => { shared.value = value; } },
+    fetchImpl: async () => {
+      calls++;
+      return { ok: true, status: 200, json: async () => ({ success: true, data: [{ ticker: "AAA", price: 10 }], updated_at: AS_OF }) };
+    },
+    readPrices: async () => accountPrices("private-one"),
+    writePrices: async () => {}
+  });
+  assert.equal(calls, 1, "an invalid cached quote must not be served as fresh");
+  assert.equal(result.report.cacheHit, false);
+  assert.equal(result.prices.snapshots.at(-1).quotes.AAA.price, 10);
 });
 
 test("RapidAPI is preferred when configured and shares its public quote cache across accounts", async () => {

@@ -108,7 +108,7 @@ test("Node routes preserve validation and match the engine loaded by iOS", async
 test("statement valuations and previews round decimal half cents without binary multiplication", async () => {
     const report = performance({account:{cash:0},trades:[],performanceLedger:[
         {id:"open",type:"opening",date:"2026-11-01",cashMinor:0,holdings:{AAA:1}}]},
-        {snapshots:[{date:"2026-11-01",quotes:{AAA:{price:1.005}}},{date:"2026-11-02",quotes:{AAA:{price:1.015}}}]},
+        {snapshots:[{date:"2026-11-01",source:"synthetic",quotes:{AAA:{price:1.005}}},{date:"2026-11-02",source:"synthetic",quotes:{AAA:{price:1.015}}}]},
         "2026-11-01","2026-11-02");
     assert.deepEqual(report.points.map(p=>p.equityMinor),[101,102]);
     assert.equal(report.gainMinor,1);

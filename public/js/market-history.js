@@ -19,10 +19,24 @@
   else { root.NSE = root.NSE || {}; root.NSE.marketHistory = api; }
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
+  // Match the existing maximum accepted trade and research quote. This is a
+  // product-supported numeric ceiling, not an NSE-issued instrument limit.
+  var MAX_SUPPORTED_QUOTE_PRICE = 100000000;
+
+  function supportedQuote(quote) {
+    return !!quote && Number.isFinite(quote.price) && quote.price > 0 && quote.price <= MAX_SUPPORTED_QUOTE_PRICE;
+  }
 
   function snapshotsByDate(snapshots, include) {
     var byDate = {};
-    snapshots.filter(function (snapshot) { return !include || include(snapshot); })
+    snapshots.map(function (snapshot) {
+      var quotes = {};
+      Object.keys(snapshot.quotes || {}).forEach(function (ticker) {
+        var quote = snapshot.quotes[ticker];
+        if (supportedQuote(quote)) { quotes[ticker] = quote; }
+      });
+      return Object.assign({}, snapshot, { quotes: quotes });
+    }).filter(function (snapshot) { return !include || include(snapshot); })
       .slice()
       .sort(function (a, b) {
         if (a.date !== b.date) { return a.date < b.date ? -1 : 1; }
@@ -104,6 +118,8 @@
       const quotes = dates.get(snapshot.date) || new Map();
       dates.set(snapshot.date, quotes);
       for (const [symbol, q] of Object.entries(snapshot.quotes)) {
+        // Keep finite extreme observations here so research tools can explicitly
+        // report numeric_out_of_range instead of disguising them as missing data.
         if (!Number.isFinite(q?.price) || q.price <= 0) continue;
         const asOf = q.asOf || snapshot.asOf || snapshot.timestamp || snapshot.date;
         const quoteSource = typeof q.source === "string" && q.source.trim() ? q.source.trim() : null;
@@ -221,6 +237,7 @@
     radar, screenRadar, parseScreen, alphaCapabilities,
     observedSessions: observedSessions,
     snapshotsByDate: snapshotsByDate,
+    MAX_SUPPORTED_QUOTE_PRICE: MAX_SUPPORTED_QUOTE_PRICE,
     filterSeriesByRange: filterSeriesByRange,
     snapshotProvenance: snapshotProvenance,
     statusText: statusText
