@@ -571,3 +571,124 @@ test("Node and Worker reject mismatched or missing handles in discoverable login
     assert.deepEqual(await workerReplay.json(), expired);
   }
 });
+
+test("Node and Worker preserve the sole passkey and session when revocation is rejected", async t => {
+  const directory = mkdtempSync(join(tmpdir(), "auth-last-passkey-parity-"));
+  const authFile = join(directory, "auth.json");
+  const userId = "last-passkey-owner";
+  const email = "last-passkey-owner@example.test";
+  const credentialId = "last-passkey-only";
+  let nodeChallenge = 0;
+  const nodeState = {
+    users: [{ id: userId, email, displayName: "Last passkey owner", status: "active" }],
+    credentials: [{ id: credentialId, userId, publicKey: Buffer.from("fixture-key").toString("base64url"), counter: 7, transports: [] }],
+    invites: [], emailTokens: []
+  };
+  writeFileSync(authFile, JSON.stringify(nodeState));
+  const server = createServer({
+    dataDir: directory,
+    webauthn: {
+      generateAuthenticationOptions: async () => ({ challenge: `last-passkey-${++nodeChallenge}` }),
+      verifyAuthenticationResponse: async () => ({
+        verified: true, authenticationInfo: { userVerified: true, newCounter: 8 }
+      })
+    }
+  });
+  const port = await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const value = server.address().port;
+      server.setAllowedHosts([`127.0.0.1:${value}`]);
+      resolve(value);
+    });
+  });
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve));
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  const sqlite = new DatabaseSync(":memory:");
+  t.after(() => sqlite.close());
+  for (const migration of ["0001_initial", "0002_multi_user"]) {
+    sqlite.exec(readFileSync(new URL(`../migrations/${migration}.sql`, import.meta.url), "utf8"));
+  }
+  sqlite.prepare("INSERT INTO users (id, email, display_name, status, created_at) VALUES (?, ?, ?, 'active', ?)")
+    .run(userId, email, "Last passkey owner", new Date().toISOString());
+  sqlite.prepare(`INSERT INTO credentials
+    (id, public_key, counter, transports, label, created_at, device_type, backed_up, user_id)
+    VALUES (?, ?, 7, '[]', 'Only key', ?, 'singleDevice', 0, ?)`)
+    .run(credentialId, Buffer.from("fixture-key").toString("base64url"), new Date().toISOString(), userId);
+  const workerSessionToken = "last-passkey-session-token";
+  const hash = value => createHash("sha256").update(value).digest("hex");
+  sqlite.prepare("INSERT INTO sessions (token_hash, credential_id, expires_at, user_id) VALUES (?, ?, ?, ?)")
+    .run(hash(workerSessionToken), credentialId, Date.now() + 60_000, userId);
+  const DB = {
+    prepare(query) {
+      return { bind(...values) {
+        const statement = sqlite.prepare(query);
+        return {
+          first: () => statement.get(...values) ?? null,
+          all: () => ({ results: statement.all(...values) }),
+          run: () => {
+            const result = statement.run(...values);
+            return { meta: { changes: result.changes } };
+          }
+        };
+      } };
+    },
+    batch(statements) {
+      sqlite.exec("BEGIN");
+      try {
+        const results = statements.map(statement => statement.run());
+        sqlite.exec("COMMIT");
+        return results;
+      } catch (error) {
+        sqlite.exec("ROLLBACK");
+        throw error;
+      }
+    }
+  };
+  const origin = "https://portfolio.example";
+  const nodeLoginOptions = await nodePost(port, "/auth/login/options", { email });
+  assert.equal(nodeLoginOptions.status, 200);
+  const nodeOptions = await nodeLoginOptions.json();
+  const nodeLogin = await nodePost(port, "/auth/login/verify", {
+    attemptId: nodeOptions.attemptId, response: { id: credentialId }
+  });
+  assert.equal(nodeLogin.status, 200);
+  const nodeCookie = nodeLogin.headers.get("set-cookie").split(";")[0];
+  const nodeCounterBefore = JSON.parse(readFileSync(authFile, "utf8")).credentials[0].counter;
+
+  const postWorker = (pathname, body) => worker.fetch(new Request(origin + pathname, {
+    method: "POST",
+    headers: { origin, "content-type": "application/json", cookie: `__Host-admin_session=${workerSessionToken}` },
+    body: JSON.stringify(body)
+  }), { DB });
+  const [nodeRejected, workerRejected] = await Promise.all([
+    nodePost(port, "/auth/credentials/revoke", { id: credentialId }, nodeCookie),
+    postWorker("/auth/credentials/revoke", { id: credentialId })
+  ]);
+  assert.equal(nodeRejected.status, 409);
+  assert.equal(workerRejected.status, nodeRejected.status);
+  const error = { error: "The last passkey cannot be revoked. Add another first." };
+  assert.deepEqual(await nodeRejected.json(), error);
+  assert.deepEqual(await workerRejected.json(), error);
+  assert.equal(nodeRejected.headers.get("set-cookie"), null);
+  assert.equal(workerRejected.headers.get("set-cookie"), null);
+  assert.equal(JSON.parse(readFileSync(authFile, "utf8")).credentials.length, 1);
+  assert.equal(JSON.parse(readFileSync(authFile, "utf8")).credentials[0].counter, nodeCounterBefore,
+    "rejected revocation preserves the Node credential counter");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM credentials WHERE id = ? AND user_id = ?").get(credentialId, userId).total, 1);
+  assert.equal(sqlite.prepare("SELECT counter FROM credentials WHERE id = ? AND user_id = ?").get(credentialId, userId).counter, 7);
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM sessions WHERE user_id = ?").get(userId).total, 1,
+    "rejected revocation preserves the Worker session");
+
+  const [nodeCredentials, workerCredentials] = await Promise.all([
+    fetch(`http://127.0.0.1:${port}/auth/credentials`, { headers: { cookie: nodeCookie } }),
+    worker.fetch(new Request(origin + "/auth/credentials", { headers: { cookie: `__Host-admin_session=${workerSessionToken}` } }), { DB })
+  ]);
+  assert.equal(nodeCredentials.status, 200, "the Node session remains usable after the 409");
+  assert.equal(workerCredentials.status, nodeCredentials.status, "the Worker session remains usable after the 409");
+  assert.deepEqual((await nodeCredentials.json()).credentials.map(item => item.id), [credentialId]);
+  assert.deepEqual((await workerCredentials.json()).credentials.map(item => item.id), [credentialId]);
+});
