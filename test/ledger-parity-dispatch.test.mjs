@@ -719,4 +719,48 @@ test("paired Node and Worker ledger writes preserve response and persistence con
     "an unsupported fractional split report must not change Node prices");
   assert.deepEqual(workerDB.readPrices(), workerPricesBeforeSplitReport,
     "an unsupported fractional split report must not change Worker prices");
+
+  const malformedLegacyTrade = {
+    id: "malformed-legacy-side",
+    ticker: "ABSA",
+    date: "2026-10-06",
+    side: "transfer",
+    qty: 1,
+    total: 10
+  };
+  const malformedTradePortfolio = {
+    ...initialPortfolio,
+    performanceLedger: [{
+      id: "malformed-trade-opening", type: "opening", date: "2026-10-01",
+      cashMinor: 100000, holdings: { ABSA: 1 }
+    }],
+    trades: [malformedLegacyTrade]
+  };
+  writeFileSync(join(directory, "portfolio.json"), JSON.stringify(malformedTradePortfolio));
+  workerDB.setPortfolio(malformedTradePortfolio);
+  writeFileSync(join(directory, "prices.json"), JSON.stringify(initialPrices));
+  workerPrices = initialPrices;
+  workerDB.setPrices(initialPrices);
+  const nodePortfolioBeforeMalformedTrade = JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8"));
+  const workerPortfolioBeforeMalformedTrade = workerDB.readPortfolio();
+  const nodePricesBeforeMalformedTrade = JSON.parse(readFileSync(join(directory, "prices.json"), "utf8"));
+  const workerPricesBeforeMalformedTrade = workerDB.readPrices();
+  const [nodeMalformedTradeReport, workerMalformedTradeReport] = await Promise.all([
+    nodeCall(performancePath), workerCall(performancePath)
+  ]);
+  assert.equal(nodeMalformedTradeReport.status, 200);
+  assert.deepEqual(workerMalformedTradeReport, nodeMalformedTradeReport);
+  assert.equal(nodeMalformedTradeReport.body.status, "invalid_trade");
+  assert.equal(nodeMalformedTradeReport.body.date, malformedLegacyTrade.date);
+  assert.equal(nodeMalformedTradeReport.body.id, malformedLegacyTrade.id);
+  assert.equal(nodeMalformedTradeReport.body.gainMinor, null);
+  assert.equal(nodeMalformedTradeReport.body.returnPct, null);
+  assert.deepEqual(JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8")), nodePortfolioBeforeMalformedTrade,
+    "an invalid legacy trade report must not change the Node journal");
+  assert.deepEqual(workerDB.readPortfolio(), workerPortfolioBeforeMalformedTrade,
+    "an invalid legacy trade report must not change the Worker journal");
+  assert.deepEqual(JSON.parse(readFileSync(join(directory, "prices.json"), "utf8")), nodePricesBeforeMalformedTrade,
+    "an invalid legacy trade report must not change Node prices");
+  assert.deepEqual(workerDB.readPrices(), workerPricesBeforeMalformedTrade,
+    "an invalid legacy trade report must not change Worker prices");
 });

@@ -254,6 +254,8 @@ test("iPhone performance report source contract includes quote provenance and bl
   assert.ok(decoder.includes("The journal balances differ from a recorded statement."));
   assert.ok(decoder.includes('case "fractional_or_unsupported_split":'));
   assert.ok(decoder.includes("The journal contains a split that could not be applied to whole shares."));
+  assert.ok(decoder.includes('case "invalid_trade":'));
+  assert.ok(decoder.includes("Review the trade details in the historical journal."));
   assert.match(decoder, /case "invalid_amount", "invalid_cash_balance", "valuation_out_of_range", "period_totals_out_of_range":/);
   assert.ok(decoder.includes('case "nonpositive_weighted_capital":'));
   assert.ok(decoder.includes("A return percentage requires positive weighted capital."));
