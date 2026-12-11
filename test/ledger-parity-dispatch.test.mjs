@@ -418,6 +418,22 @@ test("paired Node and Worker ledger writes preserve response and persistence con
     { ticker: "KCB", sources: ["Synthetic ledger parity fixture"], unattributedObservations: 2 }
   ]);
 
+  const amount = 9_999_999_999_999;
+  const unsafeIntermediatePortfolio = {
+    ...initialPortfolio,
+    performanceLedger: [{ id: "opening-large-cash", type: "opening", date: "2026-10-01", cashMinor: 5_000_000_000_000, holdings: {} },
+      ...Array.from({ length: 1000 }, (_, index) => ({ id: `large-deposit-${index}`, type: "deposit", date: "2026-10-02", amountMinor: amount })),
+      ...Array.from({ length: 1000 }, (_, index) => ({ id: `large-withdrawal-${index}`, type: "withdrawal", date: "2026-10-02", amountMinor: amount }))]
+  };
+  writeFileSync(join(directory, "portfolio.json"), JSON.stringify(unsafeIntermediatePortfolio));
+  workerDB.setPortfolio(unsafeIntermediatePortfolio);
+  const [nodeUnsafeBalance, workerUnsafeBalance] = await Promise.all([
+    nodeCall(performancePath), workerCall(performancePath)
+  ]);
+  assert.deepEqual(workerUnsafeBalance, nodeUnsafeBalance);
+  assert.equal(nodeUnsafeBalance.status, 200);
+  assert.equal(nodeUnsafeBalance.body.status, "invalid_cash_balance");
+
   const capEntries = Array.from({ length: 5000 }, (_, index) => ({
     id: `cap-${index}`, type: "deposit", date: "2026-10-01", amountMinor: 1
   }));

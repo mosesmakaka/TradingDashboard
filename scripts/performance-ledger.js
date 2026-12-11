@@ -169,8 +169,10 @@ function performance(portfolio,prices,from,to) {
           else if (e.type==="tax") taxes-=amount;
         }
       }
+      // Check each event, not only the date's final balance: unsafe intermediate
+      // totals can lose integer precision and later appear safe after an offsetting flow.
+      if (cash<0 || !Number.isSafeInteger(cash)) return {...base,status:"invalid_cash_balance",date};
     }
-    if (cash<0 || !Number.isSafeInteger(cash)) return {...base,status:"invalid_cash_balance",date};
     if (date<from) continue;
     let equity=cash;
     const missing=[];

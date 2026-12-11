@@ -89,6 +89,14 @@ test("cash-only periods need no quote and undefined returns stay undefined",()=>
   append(p,{date:to,type:"deposit",id:"deposit",amountMinor:100});
   const r=performance(p,{snapshots:[]},from,to);assert.equal(r.gainMinor,0);assert.equal(r.returnPct,null);
 });
+test("same-day cash flows reject unsafe intermediate balances even when the day-end balance is representable",()=>{
+  const amount=9_999_999_999_999;
+  const performanceLedger=[{id:"open",type:"opening",date:from,cashMinor:5_000_000_000_000,holdings:{}}];
+  for(let index=0;index<1000;index++) performanceLedger.push({id:`deposit-${index}`,type:"deposit",date:mid,amountMinor:amount});
+  for(let index=0;index<1000;index++) performanceLedger.push({id:`withdrawal-${index}`,type:"withdrawal",date:mid,amountMinor:amount});
+  const r=performance({account:{},trades:[],performanceLedger},{snapshots:[]},from,to);
+  assert.equal(r.status,"invalid_cash_balance");
+});
 test("unsupported fractional splits and invalid entry data",()=>{
   const p=setup();
   append(p,{date:mid,type:"split",id:"ratio",ticker:"ABC",numerator:1,denominator:3});
