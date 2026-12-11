@@ -29,6 +29,9 @@ const features = {
 const catalog = Object.entries(features).map(([tool, fields]) => ({tool, fields}));
 const marketTools = new Set(["breadth","movers","momentum","drawdown","breakout","relative-strength","correlation"]);
 function fail(message, status = 400) { throw Object.assign(new Error(message), {status}); }
+function representableMoney(value) {
+  return Number.isFinite(value) && decimalUnits(value)!==null;
+}
 const ranges = {
   periods:[1,89], feePct:[0,50], returnPct:[0,1000], shockPct:[-100,1000], targetPct:[0,100],
   entry:[0.0001,1e8], stop:[0.0001,1e8], target:[0.0001,1e8], price:[0.0001,1e8],
@@ -109,19 +112,32 @@ function plan(tool, p, days, v) {
   const holdings = rows.reduce((sum,row) => sum+row.val,0), equity = holdings+cash;
   if (tool === "concentration") {
     const hhi = rows.reduce((sum,row) => sum+(row.val/holdings)**2,0);
+    const effectiveHoldings=hhi?1/hhi:null;
+    const weightedRows=rows.map(row => ({ticker:row.ticker,weightOfEquityPct:equity?100*row.val/equity:null}));
+    if (![holdings,cash,equity].every(representableMoney) || !Number.isFinite(hhi) ||
+      (effectiveHoldings!==null && !Number.isFinite(effectiveHoldings)) ||
+      weightedRows.some(row => row.weightOfEquityPct!==null && !Number.isFinite(row.weightOfEquityPct))) {
+      return {status:"numeric_out_of_range"};
+    }
     return {holdingsValue:money(holdings), cash, equity:money(equity), holdingsHHI:holdings?hhi:null,
-      effectiveHoldings:hhi?1/hhi:null, rows:rows.map(row => ({ticker:row.ticker,weightOfEquityPct:equity?100*row.val/equity:null}))};
+      effectiveHoldings, rows:weightedRows};
   }
   if (tool === "stress") {
     if (v.ticker && !holding) return {status:"no_position"};
     const change = (v.ticker ? holding.val : holdings)*v.shockPct/100;
-    return {equity:money(equity), change:money(change), stressedEquity:money(equity+change)};
+    const stressedEquity=equity+change;
+    if (![equity,change,stressedEquity].every(representableMoney)) return {status:"numeric_out_of_range"};
+    return {equity:money(equity), change:money(change), stressedEquity:money(stressedEquity)};
   }
   const quote = latest.get(v.ticker);
   if (!quote || equity <= 0) return {status:!quote?"missing_quote":"empty_account"};
   const delta = equity*v.targetPct/100 - (holding?.val || 0);
-  return {targetPct:v.targetPct, currentPct:100*(holding?.val || 0)/equity, valueGap:money(delta),
-    wholeShareGap:Math.trunc(delta/quote.price), price:quote.price};
+  const currentPct=100*(holding?.val || 0)/equity, wholeShareGap=Math.trunc(delta/quote.price);
+  if (!representableMoney(equity) || !representableMoney(delta) || !Number.isFinite(currentPct) ||
+    !Number.isSafeInteger(wholeShareGap) || !Number.isFinite(quote.price) || quote.price<=0) {
+    return {status:"numeric_out_of_range"};
+  }
+  return {targetPct:v.targetPct, currentPct, valueGap:money(delta), wholeShareGap, price:quote.price};
 }
 async function handle({path,method,trusted,readBody,load,readOnlyGet=false}) {
   if (path === prefix && method === "GET") return {version:1, tools:catalog.filter(tool => !["radar","screener"].includes(tool.tool)), alpha: {tools:catalog.filter(tool => ["radar","screener"].includes(tool.tool)), capabilities:alphaCapabilities}};

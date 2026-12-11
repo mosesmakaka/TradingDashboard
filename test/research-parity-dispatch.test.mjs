@@ -1573,6 +1573,68 @@ test("Node and Worker research risk, allocation and exit routes preserve result 
   assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get(userId).value,
     dataBefore.workerPrices, "valid stress, allocation, concentration and exit previews must not mutate Worker prices");
 
+  const extremePortfolio = {
+    account: { cash: 0, currency: "KES" },
+    trades: [{ id: "extreme-buy", ticker: "AAA", side: "buy", qty: 1, price: 1, total: 1, date: "2026-12-01" }]
+  };
+  const extremePrices = {
+    stocks: { AAA: { name: "Synthetic issuer A" } },
+    snapshots: [{ date: "2026-12-10", source: "synthetic-extreme", quotes: {
+      AAA: { price: 1e308, source: "synthetic-extreme" }
+    } }]
+  };
+  const extremePortfolioJson = JSON.stringify(extremePortfolio);
+  const extremePricesJson = JSON.stringify(extremePrices);
+  writeFileSync(portfolioPath, extremePortfolioJson);
+  writeFileSync(pricesPath, extremePricesJson);
+  sqlite.prepare("UPDATE user_dashboard_data SET value = ? WHERE user_id = ? AND key = 'portfolio'")
+    .run(extremePortfolioJson, userId);
+  sqlite.prepare("UPDATE user_dashboard_data SET value = ? WHERE user_id = ? AND key = 'prices'")
+    .run(extremePricesJson, userId);
+  const extremeStateBefore = {
+    nodePortfolio: readFileSync(portfolioPath, "utf8"),
+    nodePrices: readFileSync(pricesPath, "utf8"),
+    workerPortfolio: sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get(userId).value,
+    workerPrices: sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get(userId).value
+  };
+  for (const [tool, input] of [
+    ["concentration", {}],
+    ["stress", { shockPct: 20 }],
+    ["allocation-drift", { ticker: "AAA", targetPct: 50 }]
+  ]) {
+    const route = "/api/v1/research/" + tool;
+    const [nodeResponse, workerResponse] = await Promise.all([
+      fetch(nodeOrigin + route, {
+        method: "POST",
+        headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+        body: JSON.stringify(input)
+      }),
+      worker.fetch(new Request(origin + route, {
+        method: "POST",
+        headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+        body: JSON.stringify(input)
+      }), env)
+    ]);
+    const nodeResult = await responseResult(nodeResponse);
+    const workerResult = await responseResult(workerResponse);
+    assert.deepEqual(workerResult, nodeResult, tool);
+    assert.equal(nodeResult.status, 200, tool);
+    assert.deepEqual(nodeResult.body.result, { status: "numeric_out_of_range" }, tool);
+    assert.doesNotMatch(JSON.stringify(nodeResult.body.result), /:null/, tool);
+  }
+  assert.equal(readFileSync(portfolioPath, "utf8"), extremeStateBefore.nodePortfolio);
+  assert.equal(readFileSync(pricesPath, "utf8"), extremeStateBefore.nodePrices);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get(userId).value,
+    extremeStateBefore.workerPortfolio);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get(userId).value,
+    extremeStateBefore.workerPrices);
+  writeFileSync(portfolioPath, dataBefore.nodePortfolio);
+  writeFileSync(pricesPath, dataBefore.nodePrices);
+  sqlite.prepare("UPDATE user_dashboard_data SET value = ? WHERE user_id = ? AND key = 'portfolio'")
+    .run(dataBefore.workerPortfolio, userId);
+  sqlite.prepare("UPDATE user_dashboard_data SET value = ? WHERE user_id = ? AND key = 'prices'")
+    .run(dataBefore.workerPrices, userId);
+
   const missingPortfolio = {
     ...portfolio,
     trades: [...portfolio.trades, {

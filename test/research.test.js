@@ -53,6 +53,23 @@ test("book-fill rejects overflowing and nonrepresentable gross totals",async()=>
     assert.doesNotMatch(JSON.stringify(result),/"(?:gross|averagePrice|filled|fills)"/);
   }
 });
+test("concentration, stress, and allocation reject finite quotes outside safe currency range",async()=>{
+  const extremePortfolio={account:{cash:0,currency:"KES"},trades:[
+    {id:"extreme-buy",ticker:"AAA",side:"buy",qty:1,price:1,total:1,date:"2026-01-01"}
+  ]};
+  const extremePrices={stocks:{AAA:{name:"Synthetic issuer"}},snapshots:[{
+    date:"2026-01-06",source:"synthetic-extreme",quotes:{AAA:{price:1e308,source:"synthetic-extreme"}}
+  }]};
+  for (const [tool,input] of [
+    ["concentration",{}],
+    ["stress",{shockPct:20}],
+    ["allocation-drift",{ticker:"AAA",targetPct:50}]
+  ]) {
+    const result=(await request(tool,input,{load:()=>({portfolio:extremePortfolio,prices:extremePrices})})).result;
+    assert.deepEqual(result,{status:"numeric_out_of_range"},tool);
+    assert.doesNotMatch(JSON.stringify(result),/:null/);
+  }
+});
 test("catalog and validation run before tenant reads",async()=>{
   const load=()=>assert.fail("unexpected tenant read");
   assert.equal((await handle({path:prefix,method:"GET",load})).tools.length,cases.length);
