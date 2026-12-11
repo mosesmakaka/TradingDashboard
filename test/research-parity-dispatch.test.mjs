@@ -542,6 +542,110 @@ test("Node and Worker preserve research validation and result contracts", async 
     missingDrawdownBefore.workerPrices);
   storePrices(prices);
 
+  const relativeStrengthInput = { ticker: "AAA", benchmark: "BBB", periods: 5 };
+  const relativeStrengthPrices = {
+    ...prices,
+    snapshots: [10, 11, 12, 13, 14, 15].map((price, index) => ({
+      date: "2026-12-" + String(index + 5).padStart(2, "0"), source: "synthetic-relative-strength",
+      quotes: {
+        AAA: { price, source: "synthetic-relative-strength" },
+        BBB: { price: 5 + index * 0.6, source: "synthetic-relative-strength" }
+      }
+    }))
+  };
+  storePrices(relativeStrengthPrices);
+  const relativeStrengthBefore = {
+    nodePortfolio: readFileSync(join(directory, "portfolio.json"), "utf8"),
+    nodePrices: readFileSync(join(directory, "prices.json"), "utf8"),
+    workerPortfolio: sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value,
+    workerPrices: sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get("legacy-owner").value
+  };
+  const [nodeRelativeStrengthResponse, workerRelativeStrengthResponse] = await Promise.all([
+    fetch(nodeOrigin + "/api/v1/research/relative-strength", {
+      method: "POST",
+      headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: JSON.stringify(relativeStrengthInput)
+    }),
+    worker.fetch(new Request(origin + "/api/v1/research/relative-strength", {
+      method: "POST",
+      headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: JSON.stringify(relativeStrengthInput)
+    }), env)
+  ]);
+  const nodeRelativeStrength = await responseResult(nodeRelativeStrengthResponse);
+  const workerRelativeStrength = await responseResult(workerRelativeStrengthResponse);
+  assert.deepEqual(workerRelativeStrength, nodeRelativeStrength);
+  const { benchmarkPct, excessPercentagePoints, ...relativeStrengthResult } = nodeRelativeStrength.body.result;
+  assert.deepEqual({
+    ...nodeRelativeStrength,
+    body: { ...nodeRelativeStrength.body, result: relativeStrengthResult }
+  }, {
+    status: 200,
+    body: {
+      version: 1, tool: "relative-strength", inputs: relativeStrengthInput, currency: "KES",
+      quoteDate: "2026-12-10", sources: ["synthetic-relative-strength"], cashAsOf: null,
+      result: {
+        from: "2026-12-05", requestedIntervals: 5, observedIntervals: 5, pricedObservations: 6,
+        status: "ok", changePct: 50
+      }
+    }
+  });
+  assert.ok(Math.abs(benchmarkPct - 60) < 1e-12);
+  assert.ok(Math.abs(excessPercentagePoints + 10) < 1e-12);
+  assert.equal(readFileSync(join(directory, "portfolio.json"), "utf8"), relativeStrengthBefore.nodePortfolio);
+  assert.equal(readFileSync(join(directory, "prices.json"), "utf8"), relativeStrengthBefore.nodePrices);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value,
+    relativeStrengthBefore.workerPortfolio);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get("legacy-owner").value,
+    relativeStrengthBefore.workerPrices);
+
+  const missingBenchmarkPrices = {
+    ...relativeStrengthPrices,
+    snapshots: relativeStrengthPrices.snapshots.map((snapshot, index) => index === 2
+      ? { ...snapshot, quotes: { AAA: snapshot.quotes.AAA } }
+      : snapshot)
+  };
+  storePrices(missingBenchmarkPrices);
+  const missingBenchmarkBefore = {
+    nodePortfolio: readFileSync(join(directory, "portfolio.json"), "utf8"),
+    nodePrices: readFileSync(join(directory, "prices.json"), "utf8"),
+    workerPortfolio: sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value,
+    workerPrices: sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get("legacy-owner").value
+  };
+  const [nodeMissingBenchmarkResponse, workerMissingBenchmarkResponse] = await Promise.all([
+    fetch(nodeOrigin + "/api/v1/research/relative-strength", {
+      method: "POST",
+      headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: JSON.stringify(relativeStrengthInput)
+    }),
+    worker.fetch(new Request(origin + "/api/v1/research/relative-strength", {
+      method: "POST",
+      headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: JSON.stringify(relativeStrengthInput)
+    }), env)
+  ]);
+  const nodeMissingBenchmark = await responseResult(nodeMissingBenchmarkResponse);
+  const workerMissingBenchmark = await responseResult(workerMissingBenchmarkResponse);
+  assert.deepEqual(workerMissingBenchmark, nodeMissingBenchmark);
+  assert.deepEqual(nodeMissingBenchmark, {
+    status: 200,
+    body: {
+      version: 1, tool: "relative-strength", inputs: relativeStrengthInput, currency: "KES",
+      quoteDate: "2026-12-10", sources: ["synthetic-relative-strength"], cashAsOf: null,
+      result: {
+        from: "2026-12-05", requestedIntervals: 5, observedIntervals: 5, pricedObservations: 6,
+        status: "missing_benchmark"
+      }
+    }
+  });
+  assert.equal(readFileSync(join(directory, "portfolio.json"), "utf8"), missingBenchmarkBefore.nodePortfolio);
+  assert.equal(readFileSync(join(directory, "prices.json"), "utf8"), missingBenchmarkBefore.nodePrices);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value,
+    missingBenchmarkBefore.workerPortfolio);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get("legacy-owner").value,
+    missingBenchmarkBefore.workerPrices);
+  storePrices(prices);
+
   const searchCalls = [];
   let filteredSearch = false;
   searchAdapter = { async searchDocuments(query, userId, limit) {

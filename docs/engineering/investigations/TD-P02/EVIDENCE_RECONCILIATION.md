@@ -1,5 +1,9 @@
 # Evidence Reconciliation
 
+## Paired Node/Worker relative-strength response (2026-12-11)
+
+Added authenticated /api/v1/research/relative-strength calls to the existing paired dispatcher test. Six dated synthetic quotes compare AAA from KES 10 to KES 15 (+50%) with BBB from KES 5 to KES 8 (+60%); the exact Node/Worker envelopes match, and benchmark return/excess checks use a 1e-12 tolerance for floating-point representation. Removing BBB for one date while retaining AAA preserves the session and returns matching missing_benchmark. Node file and Worker D1 portfolio/price snapshots are asserted unchanged after both requests. Focused route tests pass 2/2; full suite passes 295/295; git diff --check passes. Independent reviewer /root/p02_recovery_review found no issue. Local synthetic route/calculation evidence only; it is not a forecast or investment recommendation. No simulator was run.
+
 ## Paired Node/Worker drawdown response and missing quote (2026-12-11)
 
 Added authenticated `/api/v1/research/drawdown` calls to the existing paired dispatcher test. Six dated synthetic AAA prices `[20,18,15,16,19,17]` over five intervals yield an exact matching Node/Worker envelope with 25% maximum drawdown from 2026-12-05 to 2026-12-07 and 15% current drawdown. A market session containing only BBB retains the date while removing AAA's quote; both runtimes return matching `missing_quotes` with five priced observations. Portfolio and price snapshots are asserted unchanged after both successful and missing-quote requests. Focused route tests pass 2/2; full suite passes 295/295; `git diff --check` passes. Independent Codex reviewer `/root/p02_recovery_review` found no issue. Local synthetic route/calculation evidence only; it does not validate drawdown as a forecast or investment signal. No simulator was run.
