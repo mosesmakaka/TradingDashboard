@@ -515,7 +515,7 @@ test("Node and Worker preserve research validation and successful order-preview 
   assert.deepEqual(await nodeAnonymous.json(), await workerAnonymous.json());
 });
 
-test("Node and Worker stress route returns matching portfolio and position shock results", async t => {
+test("Node and Worker research stress and allocation routes preserve result contracts", async t => {
   const directory = mkdtempSync(join(tmpdir(), "research-stress-parity-"));
   const server = createServer({
     env: { AUTH_SETUP_TOKEN: "research-stress-setup-token-123456" },
@@ -631,14 +631,52 @@ test("Node and Worker stress route returns matching portfolio and position shock
       }
     });
   }
+  const allocationScenarios = [
+    {
+      input: { ticker: "AAA", targetPct: 40 },
+      result: {
+        targetPct: 40, currentPct: 100 * 36 / 152, valueGap: 24.8,
+        wholeShareGap: 2, price: 12
+      }
+    },
+    {
+      input: { ticker: "CCC", targetPct: 10 },
+      result: { status: "missing_quote" }
+    }
+  ];
+  for (const { input, result } of allocationScenarios) {
+    const [nodeResponse, workerResponse] = await Promise.all([
+      fetch(nodeOrigin + "/api/v1/research/allocation-drift", {
+        method: "POST",
+        headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+        body: JSON.stringify(input)
+      }),
+      worker.fetch(new Request(origin + "/api/v1/research/allocation-drift", {
+        method: "POST",
+        headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+        body: JSON.stringify(input)
+      }), env)
+    ]);
+    const nodeResult = await responseResult(nodeResponse);
+    const workerResult = await responseResult(workerResponse);
+    assert.deepEqual(workerResult, nodeResult);
+    assert.deepEqual(nodeResult, {
+      status: 200,
+      body: {
+        version: 1, tool: "allocation-drift", inputs: input, currency: "KES",
+        quoteDate: "2026-12-10", sources: ["synthetic-stress-fixture"], cashAsOf: null,
+        result
+      }
+    });
+  }
   assert.equal(readFileSync(portfolioPath, "utf8"), dataBefore.nodePortfolio,
-    "valid stress previews must not mutate the Node portfolio");
+    "valid stress and allocation previews must not mutate the Node portfolio");
   assert.equal(readFileSync(pricesPath, "utf8"), dataBefore.nodePrices,
-    "valid stress previews must not mutate Node prices");
+    "valid stress and allocation previews must not mutate Node prices");
   assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get(userId).value,
-    dataBefore.workerPortfolio, "valid stress previews must not mutate the Worker portfolio");
+    dataBefore.workerPortfolio, "valid stress and allocation previews must not mutate the Worker portfolio");
   assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get(userId).value,
-    dataBefore.workerPrices, "valid stress previews must not mutate Worker prices");
+    dataBefore.workerPrices, "valid stress and allocation previews must not mutate Worker prices");
 
   const missingPortfolio = {
     ...portfolio,

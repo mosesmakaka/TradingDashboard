@@ -8,7 +8,7 @@ Source revision: `dc58a8582c053c630cd1f79a3b29b7f8d640e71c`. **Mission status: P
 
 **Count reconciliation:** The 288/288, 290/290, 292/292 and 293/293 counts above are historical checkpoints; Worker AI tenant-isolation raised the suite to 294/294, and paired stress-route coverage brings the current suite to 295/295.
 
-**Latest verification addendum (2026-12-11):** Authenticated Node/Worker `/api/v1/research/stress` coverage compares exact envelopes for portfolio and ticker-specific shocks and a missing-valuation result, with no writes to saved portfolio or price data. Focused research route tests pass 2/2; full suite passes **295/295**. The preceding 294/294 checkpoint records two-user isolation at the Worker AI prompt boundary. These local synthetic checks do not change P02's partial status.
+**Latest verification addendum (2026-12-11):** Authenticated Node/Worker `/api/v1/research/stress` coverage compares exact envelopes for portfolio/ticker shocks and missing valuation; `/api/v1/research/allocation-drift` compares a target-weight whole-share gap and a `missing_quote` result. Portfolio and price snapshots remain unchanged after all requests. Focused paired route tests pass 2/2; full suite passes **295/295**. The preceding 294/294 checkpoint records two-user isolation at the Worker AI prompt boundary. These local synthetic checks do not change P02's partial status.
 
 **Supplemental scope note (2026-12-11):** The two-account `/data/{portfolio,prices}.json` regression also verifies tenant-specific watchlist and snapshot payloads while asserting the Worker public archive is empty, with no writes to either user's private data. That earlier checkpoint passed 293/293; the latest suite count is 295/295 after AI request isolation and stress-route coverage. This remains local synthetic evidence.
 
@@ -49,4 +49,4 @@ Source revision: `dc58a8582c053c630cd1f79a3b29b7f8d640e71c`. **Mission status: P
 | 45. Blockers and exclusions | Recorded | [Unresolved questions](UNRESOLVED_QUESTIONS.md) and [verification ledger](INVESTIGATION_PROGRESS.md). |
 | 46. P03 handover | Recorded for current checkpoint | [P03 handover](P03_HANDOVER.md) transfers principal architecture questions, evidence limits and the unified provider direction. It is a bounded checkpoint; P03 remains a separate mission with its own acceptance review. |
 
-**Verification freshness note:** The full Node/Worker suite passes **295/295** after authenticated stress-route coverage, with localhost access enabled for HTTP integration coverage. These local tests do not establish deployed Worker/D1 behavior or cross-process Node file locking.
+**Verification freshness note:** The full Node/Worker suite passes **295/295** after authenticated stress and allocation-drift route coverage, with localhost access enabled for HTTP integration coverage. These local tests do not establish deployed Worker/D1 behavior or cross-process Node file locking.

@@ -1,5 +1,9 @@
 # Evidence Reconciliation
 
+## Allocation-drift route response and quote status (2026-12-11)
+
+Extended the paired Node/Worker research fixture with `/api/v1/research/allocation-drift`. A 40% target for AAA, whose synthetic market value is KES 36 in a KES 152 account, returns a KES 24.80 gap and `wholeShareGap: 2` at KES 12; an unquoted CCC returns matching `missing_quote`. Exact response envelopes agree, and before/after snapshots prove the entire stress/allocation request set did not modify portfolio or prices. The independent reviewer confirmed arithmetic and branch coverage. Focused route file passes 2/2; the full suite remains 295/295. This is a local route calculation check, not validation of the target weighting or investment suitability.
+
 ## Paired stress calculation response (2026-12-11)
 
 Added authenticated `/api/v1/research/stress` calls through Node and Worker with the same two holdings and synthetic quote snapshot. Both return exact matching envelopes for the portfolio −15% and AAA-only +20% cases; checked arithmetic yields KES 152 equity, −KES 7.80, and KES 144.20 in the first case, and +KES 7.20 / KES 159.20 in the second. An unpriced CCC holding returns matching `missing_valuation`. Portfolio and price snapshots confirm valid previews and the missing-data response are read-only. Focused route file passes 2/2; full `pnpm test` passes 295/295. The independent reviewer confirmed the arithmetic/branch fixture and caught the successful-path no-write assertion gap, which was fixed before final verification. Local synthetic route evidence only; it does not validate stress assumptions or predictiveness.
