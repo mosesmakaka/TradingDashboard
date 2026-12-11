@@ -6,6 +6,8 @@
 
 The active checkout is `/Users/moses/.codex/worktrees/td-p02-verified/TradingDashboard`, branch `codex/td-p02-registration-inactive`, based on commit `8399c0885fa43fbf51935f646b7522cf5fe8c95c`. The latest local verification passes `pnpm test` 284/284, including paired Node/Worker consumed-enrollment-grant response coverage. `server.js` and `test/registration-enrollment-parity-dispatch.test.mjs` contain the focused fix/regression; P02 investigation, evidence, account lifecycle, authentication, route, checklist, test-quality and agent continuity records reflect the new evidence and its limits. The worktree is isolated from the main checkout. No simulator was run. The reviewer `/root/p02_recovery_review` confirmed guard precedence, test scope and corrected session evidence attribution. Copilot CLI 1.0.121 is installed but its attempted Git task stopped before changes because the account monthly quota is exhausted; Agy cannot start under current local-network restrictions. Agent 1 is handling the Git checkpoint under the explicitly authorized fallback.
 
+**2026-12-11 publication receipt:** Commit `f06234e320294b67c494cd01cad947b3760ecebe` (`fix: align consumed enrollment responses`) is pushed to `origin/codex/td-p02-registration-inactive`. A remote ref check returned the same SHA as local `HEAD`; the worktree was clean after publication. This checkpoint does not complete P02; P03 remains on hold.
+
 ## Historical repository snapshot (2026-12-07)
 
 - Repository checkout: `/Users/moses/Documents/Codex/2026-12-02/t/TradingDashboard`
