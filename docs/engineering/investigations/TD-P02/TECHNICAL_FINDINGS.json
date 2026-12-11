@@ -933,10 +933,12 @@
       "public/js/calc.js",
       "public/js/app.js",
       "public/js/insights.js",
+      "ios/ZiidiAssist/ResearchLab.swift",
       "test/research.test.js",
       "test/research-parity-dispatch.test.mjs",
       "test/calc.test.js",
-      "test/other.test.js"
+      "test/other.test.js",
+      "test/integration-smoke.test.js"
     ],
     "observed_behavior": "The research book-fill path multiplied finite prices by safe-integer quantities and accumulated gross without a finite or currency-range guard. A price of 1e308 with size 2 generated an infinite product; totals such as two KES 50-trillion levels exceeded safe minor-unit precision even while finite. The browser sell-impact path had the same unguarded arithmetic. The research and browser calculations now return an explicit numeric_out_of_range state without an estimate when gross, reference value or shortfall falls outside safe minor-unit range. The dashboard shows an unavailable-estimate message and suppresses the liquidity insight for this state.",
     "expected_behavior": "A fill estimate should include numeric results only when its products, accumulated gross and dependent amounts are finite and representable at the application's two-decimal currency precision. Otherwise it should withhold the numbers and expose an explicit unavailable status.",
@@ -946,7 +948,7 @@
       "operational": "Corrupt or extreme saved book data now yields no numeric estimate; the estimate does not execute or place an order.",
       "user": "The browser and native research response no longer present a fill amount for the checked overflow and out-of-range cases."
     },
-    "verification_status": "Independent Codex reviewer /root/p02_next_gap_review identified the missing range guard and recommended the bounded regression. Agent 1 added unit cases for multiplication overflow and finite-but-unrepresentable totals, an insight suppression assertion, and a paired Node/Worker dispatch case that compares the exact numeric_out_of_range response and verifies portfolio storage is unchanged. The five focused calculation/research/insight/UX/dispatch files pass 85/85; the paired route file passes 2/2. The route run resolved the real @simplewebauthn/server package from the separate Copilot checkout's installed dependency tree because this isolated worktree has no clean dependency install, and used a local loopback listener. No provider, production data, simulator or broker was used.",
+    "verification_status": "Independent Codex reviewer /root/p02_next_gap_review identified the missing range guard and recommended the bounded regression. Agent 1 added unit cases for multiplication overflow and finite-but-unrepresentable totals, an insight suppression assertion, and a paired Node/Worker dispatch case that compares the exact numeric_out_of_range response and verifies portfolio storage is unchanged. The five focused calculation/research/insight/UX/dispatch files pass 85/85; the paired route file passes 2/2. iPhone status-copy static checks pass 8/8 and ResearchLab.swift parses; follow-up commit b3100c618fce0145be4c15305a8ab2d9c0f2ef59 generalized the status text so it does not imply only return calculations. The route run resolved the real @simplewebauthn/server package from the separate Copilot checkout's installed dependency tree because this isolated worktree has no clean dependency install, and used a local loopback listener. No provider, production data, simulator or broker was used.",
     "recommended_mission": "Continue P02 financial/cross-runtime review; examine remaining numeric boundaries and source assumptions. Keep order-book estimates descriptive and non-executable. P03 remains on hold until P02 acceptance work is reconciled.",
     "limitations": [
       "Synthetic extremes establish numeric handling only; they do not establish realistic NSE price/size bounds or market-data correctness.",
