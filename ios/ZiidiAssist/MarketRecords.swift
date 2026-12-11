@@ -724,12 +724,13 @@ struct ListingNews: View {
 }
 
 private struct PerformanceReportScreen: View {
-    let account: AccountConnection
+    @ObservedObject var account: AccountConnection
     @State private var from = Calendar(identifier: .gregorian).date(byAdding: .month, value: -1, to: .now) ?? .now
     @State private var to = Date.now
     @State private var report: Report?
     @State private var errorMessage: String?
     @State private var submitting = false
+    @State private var activeLoadID: UUID?
 
     private let nairobi = TimeZone(identifier: "Africa/Nairobi")!
 
@@ -778,6 +779,12 @@ private struct PerformanceReportScreen: View {
             }
         }
         .navigationTitle("Portfolio performance")
+        .task(id: account.generation) {
+            report = nil
+            errorMessage = nil
+            submitting = false
+            activeLoadID = nil
+        }
     }
 
     private func dateKey(_ date: Date) -> String {
@@ -786,17 +793,26 @@ private struct PerformanceReportScreen: View {
 
     @MainActor private func load() async {
         guard !submitting else { return }
+        let generation = account.generation
+        let loadID = UUID()
+        activeLoadID = loadID
         let start = dateKey(from), end = dateKey(to)
         submitting = true
         report = nil
         errorMessage = nil
-        defer { submitting = false }
+        defer {
+            if activeLoadID == loadID { submitting = false }
+        }
         do {
             let bytes = try await account.request("/api/v1/ledger/performance?from=\(start)&to=\(end)")
             let result = try JSONDecoder().decode(Report.self, from: bytes)
-            if start == dateKey(from), end == dateKey(to) { report = result }
+            guard activeLoadID == loadID, account.generation == generation,
+                  start == dateKey(from), end == dateKey(to) else { return }
+            report = result
         } catch {
-            if start == dateKey(from), end == dateKey(to) { errorMessage = error.localizedDescription }
+            guard !Task.isCancelled, activeLoadID == loadID, account.generation == generation,
+                  start == dateKey(from), end == dateKey(to) else { return }
+            errorMessage = error.localizedDescription
         }
     }
 

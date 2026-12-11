@@ -221,6 +221,24 @@ test("iPhone performance journal clears and fences rows across account generatio
   assert.ok(load.indexOf("if activeLoadID == loadID { loading = false }") >= 0);
 });
 
+test("iPhone performance report clears and fences results across account generations (static check)", () => {
+  const source = fs.readFileSync(path.join(root, "ios/ZiidiAssist/MarketRecords.swift"), "utf8");
+  const start = source.indexOf("private struct PerformanceReportScreen: View {");
+  const end = source.indexOf("\nprivate ", start + 1);
+  const screen = source.slice(start, end);
+  assert.ok(screen.includes("@ObservedObject var account: AccountConnection"));
+  assert.match(screen, /\.task\(id: account\.generation\)\s*\{\s*report = nil\s*errorMessage = nil\s*submitting = false\s*activeLoadID = nil\s*\}/);
+  assert.ok(screen.includes("let generation = account.generation"));
+  const load = screen.slice(screen.indexOf("@MainActor private func load() async {"));
+  const successGuard = load.indexOf("guard activeLoadID == loadID, account.generation == generation,");
+  const successPublish = load.indexOf("report = result");
+  const failureGuard = load.indexOf("guard !Task.isCancelled, activeLoadID == loadID, account.generation == generation,");
+  const failurePublish = load.indexOf("errorMessage = error.localizedDescription");
+  assert.ok(successGuard >= 0 && successGuard < successPublish);
+  assert.ok(failureGuard >= 0 && failureGuard < failurePublish);
+  assert.ok(load.includes("if activeLoadID == loadID { submitting = false }"));
+});
+
 test("consent and zero-billing invariants are present in committed source (static check)", () => {
   // explicit consent on the M-Pesa import route (existing private-data path)
   const server = fs.readFileSync(path.join(root, "server.js"), "utf8");
