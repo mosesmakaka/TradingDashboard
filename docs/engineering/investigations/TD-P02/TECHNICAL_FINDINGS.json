@@ -894,7 +894,7 @@
     "subsystem": "Financial calculation provenance",
     "severity": "S2",
     "confidence": "high",
-    "evidence_classification": "VERIFIED-STATIC + LOCAL UNIT REGRESSION; NODE/WORKER ROUTE PARITY PENDING",
+    "evidence_classification": "VERIFIED-STATIC + LOCAL UNIT AND NODE/WORKER ROUTE REGRESSIONS; DEPLOYMENT UNVERIFIED",
     "source_commit": "12abdd3d3fcc71386ce68e691c2d85513581940f",
     "source_references": [
       "scripts/performance-ledger.js",
@@ -904,7 +904,7 @@
       "test/performance-ledger.test.js",
       "test/ledger-parity-dispatch.test.mjs"
     ],
-    "observed_behavior": "The performance ledger valued holdings from observed sessions but did not check quote source attribution. A numeric Modified Dietz return could therefore combine different recorded quote sources for the same holding or use observations with no recorded source. The local calculation now records per-ticker source coverage, returns mixed_sources or source_unavailable with null gain and return for those cases, and the iPhone shows the source coverage and explanatory status. Synthetic unit regressions cover each gate. The paired Node/Worker regression was added but could not load in this isolated checkout because @simplewebauthn/server is absent from node_modules.",
+    "observed_behavior": "The performance ledger valued holdings from observed sessions but did not check quote source attribution. A numeric Modified Dietz return could therefore combine different recorded quote sources for the same holding or use observations with no recorded source. The local calculation now records per-ticker source coverage, returns mixed_sources or source_unavailable with null gain and return for those cases, and the iPhone shows the source coverage and explanatory status. Synthetic unit regressions cover each gate. The paired Node/Worker regression exercises both branches successfully with a temporary fail-fast shim for the unused WebAuthn module import; it uses local synthetic files and SQLite-backed D1 shape and explicitly updates Worker's persisted price row.",
     "expected_behavior": "A numeric historical return should not silently combine different recorded source series for one holding or imply provenance where none was recorded. Reports should expose the source coverage used for valuation.",
     "impact": {
       "financial": "An unlabelled or source-switched price series could produce a return that users cannot reproduce or assess; no production impact was established.",
@@ -912,11 +912,11 @@
       "operational": "Legacy or incomplete snapshots may now produce a nonnumeric source status until their provenance is restored or a documented source policy is adopted.",
       "user": "The iPhone now explains why a return is unavailable and identifies the recorded sources by holding."
     },
-    "verification_status": "Static review found no source gate in the ledger while shared research calculations already enforce source attribution. The performance-ledger unit suite passes 9/9 including mixed-source and unattributed-source gates. The paired Node/Worker test includes both cases but currently fails before assertions at module loading because @simplewebauthn/server is not installed in the isolated worktree; route parity for the new cases is therefore unverified. Swift syntax parsing, JavaScript syntax checks and whitespace validation pass. No simulator or live provider was used.",
+    "verification_status": "Static review found no source gate in the ledger while shared research calculations already enforce source attribution. The performance-ledger unit suite passes 9/9 including mixed-source and unattributed-source gates. The paired Node/Worker dispatch test passes 1/1 with an import-only fail-fast shim for the unused WebAuthn dependency; the route path does not call any shimmed WebAuthn function. The initial paired run exposed a test fixture that updated only Worker's asset stub and not its already-seeded persistent prices row; the fixture now updates both persisted rows before dispatch. Swift syntax parsing, JavaScript syntax checks, findings JSON parsing and whitespace validation pass. No simulator or live provider was used.",
     "recommended_mission": "Complete paired Node/Worker verification when the repository dependencies are available; confirm quote provenance in deployed stored snapshots and validate how source changes should be handled before release.",
     "limitations": [
       "Local synthetic tests do not establish deployed quote quality, completeness, provider identity or licensing.",
-      "The route-level parity cases have not passed because this isolated worktree lacks installed dependencies.",
+      "The Worker route test uses a stub only to resolve an otherwise absent WebAuthn import; authentication implementation itself was not tested by this ledger route case.",
       "This gate identifies recorded label consistency, not true source authenticity or vendor rights."
     ]
   }

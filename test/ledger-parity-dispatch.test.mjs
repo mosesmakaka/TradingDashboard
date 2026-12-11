@@ -99,6 +99,10 @@ function createWorkerDB(t) {
       sql.prepare("UPDATE user_dashboard_data SET value = ? WHERE user_id = ? AND key = 'portfolio'")
         .run(JSON.stringify(portfolio), "legacy-owner");
     },
+    setPrices(prices) {
+      sql.prepare("UPDATE user_dashboard_data SET value = ? WHERE user_id = ? AND key = 'prices'")
+        .run(JSON.stringify(prices), "legacy-owner");
+    },
     readPortfolio() {
       return JSON.parse(sql.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'")
         .get("legacy-owner").value);
@@ -388,6 +392,7 @@ test("paired Node and Worker ledger writes preserve response and persistence con
   handoffPrices.snapshots[1].source = "Synthetic source A";
   writeFileSync(join(directory, "prices.json"), JSON.stringify(handoffPrices));
   workerPrices = handoffPrices;
+  workerDB.setPrices(handoffPrices);
   const [nodeHandoff, workerHandoff] = await Promise.all([nodeCall(performancePath), workerCall(performancePath)]);
   assert.deepEqual(workerHandoff, nodeHandoff);
   assert.equal(nodeHandoff.body.status, "mixed_sources");
@@ -402,6 +407,7 @@ test("paired Node and Worker ledger writes preserve response and persistence con
   for (const snapshot of unattributedPrices.snapshots.slice(0, 2)) delete snapshot.source;
   writeFileSync(join(directory, "prices.json"), JSON.stringify(unattributedPrices));
   workerPrices = unattributedPrices;
+  workerDB.setPrices(unattributedPrices);
   const [nodeUnattributed, workerUnattributed] = await Promise.all([nodeCall(performancePath), workerCall(performancePath)]);
   assert.deepEqual(workerUnattributed, nodeUnattributed);
   assert.equal(nodeUnattributed.body.status, "source_unavailable");
