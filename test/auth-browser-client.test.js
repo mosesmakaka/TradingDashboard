@@ -24,6 +24,8 @@ const manageSource = fs.readFileSync(path.join(root, "public/manage.js"), "utf8"
 const loginHTML = fs.readFileSync(path.join(root, "public/login.html"), "utf8");
 const manageHTML = fs.readFileSync(path.join(root, "public/manage.html"), "utf8");
 const loginIds = [...loginHTML.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
+const loginHiddenIds = [...loginHTML.matchAll(/<[^>]*\bid="([^"]+)"[^>]*>/g)]
+  .filter((match) => /\shidden(?:\s|>)/.test(match[0])).map((match) => match[1]);
 const manageIds = [...manageHTML.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
 const controlIds = new Set([...loginHTML.matchAll(/<(?:button|input)\b[^>]*\bid="([^"]+)"/g)].map((match) => match[1]));
 
@@ -59,6 +61,7 @@ class Element {
 
 function client({ hash = "", routes, credentials = {} }) {
   const elements = new Map(loginIds.map((id) => [id, new Element(id)]));
+  for (const id of loginHiddenIds) { elements.get(id).hidden = true; }
   const calls = [];
   const navigations = [];
   const location = {
@@ -95,7 +98,7 @@ function client({ hash = "", routes, credentials = {} }) {
       return {
         ok: response.status >= 200 && response.status < 300,
         status: response.status,
-        headers: { get(name) { return name.toLowerCase() === "content-type" ? "application/json; charset=utf-8" : null; } },
+        headers: { get(name) { return name.toLowerCase() === "content-type" ? response.contentType || "application/json; charset=utf-8" : null; } },
         async json() { return response.body; }
       };
     }
@@ -210,6 +213,47 @@ test("browser passkey sign-in sends the discoverable request and displays an API
   assert.equal(app.elements.get("message").textContent, "This account is unavailable.");
   assert.ok([...controlIds].every((id) => !app.elements.get(id).disabled), "login controls are restored after rejection");
   assert.deepEqual(app.navigations, []);
+});
+
+test("browser email-claim link confirms the address and clears its fragment", async () => {
+  const app = client({
+    hash: "#claim=one-time-claim-token",
+    routes: async request => {
+      if (request.url === "/auth/status") { return ok({ hasCredentials: true, setupAvailable: false, emailAvailable: true }); }
+      if (request.url === "/auth/email/claim/verify") { return ok({ ok: true }); }
+      throw new Error(`Unexpected request ${request.url}`);
+    }
+  });
+
+  await settleInitialization();
+
+  assert.equal(app.location.hash, "");
+  assert.equal(app.elements.get("loginForm").hidden, false);
+  assert.equal(app.elements.get("message").textContent, "Email address confirmed.");
+  assert.equal(app.elements.get("emailActions").hidden, true, "claim links do not expose signup and recovery actions");
+  assert.deepEqual(app.calls.find(({ url }) => url === "/auth/email/claim/verify").body, { token: "one-time-claim-token" });
+});
+
+test("browser login offers retry after a non-JSON status response", async () => {
+  let statusAttempts = 0;
+  const app = client({
+    routes: async request => {
+      if (request.url !== "/auth/status") { throw new Error(`Unexpected request ${request.url}`); }
+      statusAttempts += 1;
+      if (statusAttempts === 1) {
+        return { status: 502, contentType: "text/html", body: "upstream unavailable" };
+      }
+      return ok({ hasCredentials: true, setupAvailable: false, emailAvailable: false });
+    }
+  });
+
+  await settleInitialization();
+  assert.equal(app.elements.get("retryStatus").hidden, false);
+  assert.match(app.elements.get("intro").textContent, /sign-in service is unavailable/);
+  await app.elements.get("retryStatus").fire("click");
+  assert.equal(app.elements.get("loginForm").hidden, false);
+  assert.equal(app.elements.get("retryStatus").hidden, true);
+  assert.equal(statusAttempts, 2);
 });
 
 test("account management creates and copies a passkey invitation with a manual-copy fallback", async () => {
