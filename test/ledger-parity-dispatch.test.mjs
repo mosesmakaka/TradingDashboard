@@ -597,4 +597,38 @@ test("paired Node and Worker ledger writes preserve response and persistence con
     "an out-of-range valuation must not change Node prices");
   assert.deepEqual(workerDB.readPrices(), workerPricesBeforeOutOfRange,
     "an out-of-range valuation must not change Worker prices");
+
+  const offsettingTotals = Array.from({ length: 1000 }, (_, index) => [
+    { id: `large-dividend-${index}`, type: "dividend", date: "2026-10-06", ticker: "ABSA", amountMinor: 10000000000000 },
+    { id: `large-fee-${index}`, type: "fee", date: "2026-10-06", amountMinor: 10000000000000 }
+  ]).flat();
+  const periodTotalsPortfolio = {
+    ...initialPortfolio,
+    performanceLedger: [{
+      id: "period-totals-opening", type: "opening", date: "2026-10-01",
+      cashMinor: 0, holdings: {}
+    }, ...offsettingTotals]
+  };
+  writeFileSync(join(directory, "portfolio.json"), JSON.stringify(periodTotalsPortfolio));
+  workerDB.setPortfolio(periodTotalsPortfolio);
+  const nodePortfolioBeforePeriodTotals = JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8"));
+  const workerPortfolioBeforePeriodTotals = workerDB.readPortfolio();
+  const nodePricesBeforePeriodTotals = JSON.parse(readFileSync(join(directory, "prices.json"), "utf8"));
+  const workerPricesBeforePeriodTotals = workerDB.readPrices();
+  const [nodePeriodTotals, workerPeriodTotals] = await Promise.all([
+    nodeCall(performancePath), workerCall(performancePath)
+  ]);
+  assert.equal(nodePeriodTotals.status, 200);
+  assert.deepEqual(workerPeriodTotals, nodePeriodTotals);
+  assert.equal(nodePeriodTotals.body.status, "period_totals_out_of_range");
+  assert.equal(nodePeriodTotals.body.gainMinor, null);
+  assert.equal(nodePeriodTotals.body.returnPct, null);
+  assert.deepEqual(JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8")), nodePortfolioBeforePeriodTotals,
+    "out-of-range period totals must not change the Node journal");
+  assert.deepEqual(workerDB.readPortfolio(), workerPortfolioBeforePeriodTotals,
+    "out-of-range period totals must not change the Worker journal");
+  assert.deepEqual(JSON.parse(readFileSync(join(directory, "prices.json"), "utf8")), nodePricesBeforePeriodTotals,
+    "out-of-range period totals must not change Node prices");
+  assert.deepEqual(workerDB.readPrices(), workerPricesBeforePeriodTotals,
+    "out-of-range period totals must not change Worker prices");
 });
