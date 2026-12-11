@@ -218,3 +218,49 @@ test("metadata reservation failure does not write or remove an object", async ()
   assert.equal(objectDeletes, 0, "a failed reservation must not clean up an object owned by another request");
   assert.equal(documents.size, 0);
 });
+
+test("an old interrupted uploading reservation stays hidden and blocks document ID retry", async () => {
+  const { db, documents } = createFakeDb();
+  const documentId = "interrupted-upload-reservation";
+  const oldTimestamp = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+  documents.set("user-a\u0000" + documentId, {
+    id: documentId,
+    user_id: "user-a",
+    source_type: "broker_statement",
+    title: "Interrupted synthetic upload",
+    status: "uploading",
+    encryption_key_id: "local-key",
+    uploaded_at: oldTimestamp,
+    source_url: "",
+    size_bytes: 12
+  });
+  let objectWrites = 0;
+  const storage = {
+    async store() { objectWrites++; },
+    async retrieve() { return null; },
+    async remove() { return false; }
+  };
+  const handle = (method, body = null) => documentStorage.handlePrivateDocuments({
+    method,
+    url: new URL("http://localhost/api/v1/private/documents" + (method === "GET" ? "/" + documentId : "")),
+    body,
+    session: { userId: "user-a" },
+    db,
+    storage
+  });
+
+  await assert.rejects(() => handle("POST", {
+    documentId,
+    sourceType: "broker_statement",
+    encryptedBytes: Buffer.from("new encrypted bytes").toString("base64"),
+    consent: true
+  }), { status: 409 });
+  const listed = await documentStorage.handlePrivateDocuments({
+    method: "GET", url: new URL("http://localhost/api/v1/private/documents"), body: null,
+    session: { userId: "user-a" }, db, storage
+  });
+  assert.deepEqual(listed.body.documents, []);
+  await assert.rejects(() => handle("GET"), { status: 404 });
+  assert.equal(objectWrites, 0, "the colliding retry does not overwrite or replace the prior object");
+  assert.equal(documents.get("user-a\u0000" + documentId).status, "uploading");
+});
