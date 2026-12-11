@@ -14,9 +14,33 @@ import Foundation
 
 struct DocumentDeskComparisonFactContract {
     let metric: String
+    let value: Double?
     let unit: String
     let denominator: String
     let status: String
+    let citation: String
+
+    init(metric: String, unit: String, denominator: String, status: String, value: Double? = nil, citation: String = "") {
+        self.metric = metric
+        self.value = value
+        self.unit = unit
+        self.denominator = denominator
+        self.status = status
+        self.citation = citation
+    }
+}
+
+struct DocumentDeskComparisonRow: Codable, Identifiable {
+    let metric: String
+    let unit: String
+    let denominator: String
+    let base: Double?
+    let compare: Double?
+    let absolute: Double?
+    let changePct: Double?
+    let status: String
+    let citation: String
+    var id: String { metric + "|" + (base?.description ?? "missing") + "|" + (compare?.description ?? "missing") }
 }
 
 struct DocumentDeskComparisonAssessment {
@@ -77,6 +101,33 @@ enum DocumentDeskComparisonPolicy {
             currencyMatches: currencyMatches,
             reasons: reasons
         )
+    }
+
+    static func buildRows(
+        baseFacts: [DocumentDeskComparisonFactContract],
+        compareFacts: [DocumentDeskComparisonFactContract],
+        allowed: Bool
+    ) -> [DocumentDeskComparisonRow] {
+        guard allowed else { return [] }
+        let baseFactsByMetric = Dictionary(baseFacts.map { ($0.metric, $0) }, uniquingKeysWith: { _, latest in latest })
+        return compareFacts.compactMap { fact in
+            guard let previous = baseFactsByMetric[fact.metric],
+                  let baseValue = previous.value, let compareValue = fact.value
+            else { return nil }
+            let absolute = rounded2(compareValue - baseValue)
+            let changePct = baseValue == 0 ? nil : rounded2(((absolute ?? 0) / abs(baseValue)) * 100)
+            return DocumentDeskComparisonRow(
+                metric: fact.metric,
+                unit: fact.unit,
+                denominator: fact.denominator,
+                base: baseValue,
+                compare: compareValue,
+                absolute: absolute,
+                changePct: changePct,
+                status: fact.status,
+                citation: [previous.citation, fact.citation].filter { !$0.isEmpty }.joined(separator: " · ")
+            )
+        }.sorted { $0.metric < $1.metric }
     }
 
     private static func aligned(
