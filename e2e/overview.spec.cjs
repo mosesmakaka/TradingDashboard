@@ -177,3 +177,38 @@ test("AI Assistance shows provider failures and remains retryable", async ({page
   await expect(answer).toContainText("The model recovered for this retry.");
   expect(inferenceRequests).toEqual([{question},{question}]);
 });
+
+test("quote refresh failure preserves saved marks and allows manual recovery", async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  let refreshRequests = 0;
+  await page.route("https://portfolio.test/**", async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/health") return route.fulfill({json:{ai:false,refresh:true,marketData:{available:true}}});
+    if (url.pathname === "/data/portfolio.json") return route.fulfill({json:portfolio});
+    if (url.pathname === "/data/prices.json") return route.fulfill({json:prices([40,42])});
+    if (url.pathname === "/api/refresh") {
+      refreshRequests++;
+      if (refreshRequests === 1) {
+        return route.fulfill({status:503,json:{error:"Quotes temporarily unavailable."}});
+      }
+      return route.fulfill({json:{prices:prices([40,42,45,50]),report:{cachedAt:new Date().toISOString()}}});
+    }
+    const file = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
+    return route.fulfill({path:path.join(__dirname,"..","public",file)});
+  });
+
+  await page.goto("https://portfolio.test/");
+  const balance = page.locator(".account-total");
+  await expect(balance).toContainText("5,200.00");
+  await expect(page.locator("#quoteCheck")).toHaveText("Showing saved values. Quotes temporarily unavailable.");
+  await expect(page.locator("#refreshStatus")).toHaveText("Showing saved values. Quotes temporarily unavailable.");
+
+  await page.locator("#workspaceTools summary").click();
+  const refresh = page.getByRole("button", {name:"Refresh prices"});
+  await expect(refresh).toBeEnabled();
+  await refresh.click();
+  await expect(balance).toContainText("6,000.00");
+  await expect(page.locator("#refreshStatus")).toContainText("Quotes as of");
+  await expect(refresh).toBeEnabled();
+  expect(refreshRequests).toBe(2);
+});
