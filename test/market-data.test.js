@@ -89,6 +89,63 @@ test("RapidAPI adapter normalizes the documented all-stocks response without mis
   assert.equal(marketData.normalizeRapidApiPayload({
     ...rapidFixture, data: [{ ticker: "NO-CHANGE", price: 100, change: "unavailable" }]
   }).quotes["NO-CHANGE"].change, undefined);
+  const unsupportedMove = marketData.normalizeRapidApiPayload({
+    ...rapidFixture, data: [{ ticker: "SCOM", price: 37, change: -1e308 }]
+  }).quotes.SCOM;
+  assert.equal(unsupportedMove.price, 37, "a valid mark survives an unsupported absolute change");
+  assert.equal(unsupportedMove.change, undefined);
+  assert.equal(unsupportedMove.changePct, undefined);
+  const unsupportedPriorClose = marketData.normalizeRapidApiPayload({
+    ...rapidFixture, data: [{ ticker: "SCOM", price: 1, change: -100000000 }]
+  }).quotes.SCOM;
+  assert.equal(unsupportedPriorClose.price, 1);
+  assert.equal(unsupportedPriorClose.change, undefined, "a bounded delta cannot imply a prior close above the supported price range");
+  assert.equal(unsupportedPriorClose.changePct, undefined);
+  const boundedMovement = calc.dayChange(calc.buildPositions([
+    { date: "2026-10-01", ticker: "SCOM", side: "buy", qty: 1000000000, price: 1, total: 1000000000 }
+  ], { SCOM: { ...unsupportedMove, change: -1e308 } }).rows);
+  assert.ok(Number.isFinite(boundedMovement.value));
+  assert.equal(boundedMovement.count, 0, "direct client snapshots receive the same defensive movement bound");
+  const directTrade = [{ date: "2026-10-01", ticker: "SCOM", side: "buy", qty: 10, price: 50, total: 500 }];
+  for (const quote of [
+    { price: 100, change: 1e-15 },
+    { price: 100, changePct: 1e-14 },
+    { price: 100000001, change: 100000000 }
+  ]) {
+    const rows = calc.buildPositions(directTrade, { SCOM: quote }).rows;
+    assert.equal(calc.dayChange(rows).count, 0, "unresolvable or out-of-range direct marks cannot contribute movement");
+    assert.ok(Number.isFinite(rows[0].px));
+  }
+  const unsupportedMarkRow = calc.buildPositions(directTrade, {
+    SCOM: { price: 100000001, change: 100000000 }
+  }).rows[0];
+  assert.equal(unsupportedMarkRow.px, 50, "an unsupported current mark falls back to the last trade");
+  assert.equal(unsupportedMarkRow.estimated, true);
+  for (const changePct of [-99.99999999999999, 1e308, 4e17]) {
+    const quote = marketData.normalizePayload({
+      success: true, updated_at: AS_OF, data: [{ ticker: "PORT", price: 100000000, change_pct: changePct }]
+    }).quotes.PORT;
+    assert.equal(quote.changePct, undefined, "unsupported percentage metadata is omitted at the provider boundary");
+    const rows = calc.buildPositions([
+      { date: "2026-10-01", ticker: "PORT", side: "buy", qty: 1000000, price: 100000000, total: 100000000000000 }
+    ], { PORT: quote }).rows;
+    assert.equal(rows[0].px, 100000000, "invalid movement metadata must preserve the usable current mark");
+    assert.equal(rows[0].change, null);
+    assert.equal(rows[0].changePct, null);
+    assert.equal(calc.dayChange(rows).count, 0);
+  }
+  const exactlyRepresentableMove = marketData.normalizePayload({
+    success: true, updated_at: AS_OF, data: [{ ticker: "PORT", price: 100000000, change_pct: 9999999900 }]
+  }).quotes.PORT;
+  assert.equal(exactlyRepresentableMove.changePct, 9999999900, "an in-range, exactly recoverable prior close is retained");
+  const exactlyRepresentableRow = calc.buildPositions([
+    { date: "2026-10-01", ticker: "PORT", side: "buy", qty: 1, price: 1, total: 1 }
+  ], { PORT: exactlyRepresentableMove }).rows[0];
+  assert.equal(exactlyRepresentableRow.change, 99999999);
+  const absoluteMove = marketData.normalizeRapidApiPayload({
+    ...rapidFixture, data: [{ ticker: "PORT", price: 100000000, change: 99999999 }]
+  }).quotes.PORT;
+  assert.equal(absoluteMove.change, 99999999, "a bounded and exactly representable absolute move is retained");
   const movement = calc.dayChange(calc.buildPositions([
     { date: "2026-10-01", ticker: "SCOM", side: "buy", qty: 100, price: 30, total: 3000 },
     { date: "2026-10-01", ticker: "EQTY", side: "buy", qty: 20, price: 80, total: 1600 }
@@ -153,6 +210,72 @@ test("provider refresh ignores a fresh cache whose quote exceeds the supported r
     writePrices: async () => {}
   });
   assert.equal(calls, 1, "an invalid cached quote must not be served as fresh");
+  assert.equal(result.report.cacheHit, false);
+  assert.equal(result.prices.snapshots.at(-1).quotes.AAA.price, 10);
+});
+
+test("provider refresh ignores a cache with an unsupported absolute quote change", async () => {
+  const clock = { now: Date.parse(AS_OF) + 250 };
+  const shared = { value: {
+    provider: "RapidAPI", fetchedAt: clock.now - 1000, asOf: AS_OF,
+    quotes: { BAD: { price: 37, change: -1e308, asOf: AS_OF } }
+  } };
+  let calls = 0;
+  const result = await marketData.refresh({
+    env: { RAPIDAPI_NSE_KEY: API_KEY }, userId: "one", now: () => clock.now,
+    cacheStore: { read: async () => shared.value, write: async value => { shared.value = value; } },
+    fetchImpl: async () => {
+      calls++;
+      return { ok: true, status: 200, json: async () => ({ success: true, data: [{ ticker: "AAA", price: 10 }], updated_at: AS_OF }) };
+    },
+    readPrices: async () => accountPrices("private-one"),
+    writePrices: async () => {}
+  });
+  assert.equal(calls, 1, "an invalid movement cache must not be served as fresh");
+  assert.equal(result.report.cacheHit, false);
+  assert.equal(result.prices.snapshots.at(-1).quotes.AAA.price, 10);
+});
+
+test("provider refresh ignores a cache with an unsupported percentage change", async () => {
+  const clock = { now: Date.parse(AS_OF) + 250 };
+  const shared = { value: {
+    provider: "MansaAPI", fetchedAt: clock.now - 1000, asOf: AS_OF,
+    quotes: { BAD: { price: 100, changePct: 1e308, asOf: AS_OF } }
+  } };
+  let calls = 0;
+  const result = await marketData.refresh({
+    env: { MANSA_API_KEY: API_KEY }, userId: "one", now: () => clock.now,
+    cacheStore: { read: async () => shared.value, write: async value => { shared.value = value; } },
+    fetchImpl: async () => {
+      calls++;
+      return { ok: true, status: 200, json: async () => ({ success: true, data: [{ ticker: "AAA", price: 10 }], updated_at: AS_OF }) };
+    },
+    readPrices: async () => accountPrices("private-one"),
+    writePrices: async () => {}
+  });
+  assert.equal(calls, 1, "an invalid percentage cache must not be served as fresh");
+  assert.equal(result.report.cacheHit, false);
+  assert.equal(result.prices.snapshots.at(-1).quotes.AAA.price, 10);
+});
+
+test("provider refresh ignores a cache whose bounded change implies an unsupported prior close", async () => {
+  const clock = { now: Date.parse(AS_OF) + 250 };
+  const shared = { value: {
+    provider: "RapidAPI", fetchedAt: clock.now - 1000, asOf: AS_OF,
+    quotes: { BAD: { price: 1, change: -100000000, asOf: AS_OF } }
+  } };
+  let calls = 0;
+  const result = await marketData.refresh({
+    env: { RAPIDAPI_NSE_KEY: API_KEY }, userId: "one", now: () => clock.now,
+    cacheStore: { read: async () => shared.value, write: async value => { shared.value = value; } },
+    fetchImpl: async () => {
+      calls++;
+      return { ok: true, status: 200, json: async () => ({ success: true, data: [{ ticker: "AAA", price: 10 }], updated_at: AS_OF }) };
+    },
+    readPrices: async () => accountPrices("private-one"),
+    writePrices: async () => {}
+  });
+  assert.equal(calls, 1, "a bounded delta with an unsupported prior close must not be served from cache");
   assert.equal(result.report.cacheHit, false);
   assert.equal(result.prices.snapshots.at(-1).quotes.AAA.price, 10);
 });

@@ -51,19 +51,39 @@
     return t.length ? t[t.length - 1].price : 0;
   }
 
+  function recoverablePreviousClose(price, previous) {
+    if (!Number.isFinite(previous) || previous <= 0 || previous > MAX_SUPPORTED_QUOTE_PRICE) { return false; }
+    var delta = price - previous, reconstructed = price - delta;
+    var tolerance = Number.EPSILON * Math.abs(previous);
+    return Number.isFinite(reconstructed) && Math.abs(reconstructed - previous) <= tolerance;
+  }
   function normalizeQuoteChange(quote) {
     if (!quote || !Number.isFinite(quote.price) || quote.price <= 0) { return quote; }
-    if (!Number.isFinite(quote.change) && Number.isFinite(quote.changePct) && quote.changePct > -100) {
-      var prior = quote.price / (1 + quote.changePct / 100);
-      if (Number.isFinite(prior) && prior > 0) {
-        return Object.assign({}, quote, { change: quote.price - prior });
-      }
-    } else if (Number.isFinite(quote.change) && !Number.isFinite(quote.changePct)) {
+    if (quote.price > MAX_SUPPORTED_QUOTE_PRICE) {
+      return Object.assign({}, quote, { change: undefined, changePct: undefined });
+    }
+    // Keep the usable current mark but suppress movement metadata unless its
+    // implied prior close is also in range and numerically resolvable.
+    if (Number.isFinite(quote.change)) {
       var previous = quote.price - quote.change;
-      var pct = quote.change / previous * 100;
-      if (previous > 0 && Number.isFinite(pct)) {
-        return Object.assign({}, quote, { changePct: pct });
+      var changePct = quote.change / previous * 100;
+      if (Math.abs(quote.change) <= MAX_SUPPORTED_QUOTE_PRICE && Number.isFinite(previous) && previous > 0 && previous <= MAX_SUPPORTED_QUOTE_PRICE
+        && (quote.change === 0 || previous !== quote.price) && Number.isFinite(changePct)) {
+        return Object.assign({}, quote, { changePct: changePct });
       }
+      return Object.assign({}, quote, { change: undefined, changePct: undefined });
+    }
+    if (Number.isFinite(quote.changePct) && quote.changePct > -100) {
+      var prior = quote.price / (1 + quote.changePct / 100);
+      var delta = quote.price - prior;
+      if (recoverablePreviousClose(quote.price, prior)
+        && Number.isFinite(delta) && Math.abs(delta) <= MAX_SUPPORTED_QUOTE_PRICE && (quote.changePct === 0 || delta !== 0)) {
+        return Object.assign({}, quote, { change: delta });
+      }
+      return Object.assign({}, quote, { change: undefined, changePct: undefined });
+    }
+    if (Number.isFinite(quote.changePct) && quote.changePct <= -100) {
+      return Object.assign({}, quote, { change: undefined, changePct: undefined });
     }
     return quote;
   }

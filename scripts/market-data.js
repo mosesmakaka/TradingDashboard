@@ -13,6 +13,7 @@
 "use strict";
 
 const {MAX_SUPPORTED_QUOTE_PRICE} = require("../public/js/market-history.js");
+const MAX_SUPPORTED_QUOTE_CHANGE = MAX_SUPPORTED_QUOTE_PRICE;
 const EXCHANGE = "NSE";
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const LOCK_TTL_MS = 20 * 1000;
@@ -88,6 +89,30 @@ function normalizedTimestamp(value) {
   return new Date(timestamp).toISOString();
 }
 
+function supportedQuoteChange(price, change) {
+  if (!Number.isFinite(change) || Math.abs(change) > MAX_SUPPORTED_QUOTE_CHANGE) { return false; }
+  const previousClose = price - change;
+  return Number.isFinite(previousClose) && previousClose > 0 && previousClose <= MAX_SUPPORTED_QUOTE_PRICE
+    && (change === 0 || previousClose !== price);
+}
+
+function recoverablePreviousClose(price, previousClose) {
+  if (!Number.isFinite(previousClose) || previousClose <= 0 || previousClose > MAX_SUPPORTED_QUOTE_PRICE) { return false; }
+  const delta = price - previousClose;
+  const reconstructed = price - delta;
+  const tolerance = Number.EPSILON * Math.abs(previousClose);
+  return Number.isFinite(reconstructed) && Math.abs(reconstructed - previousClose) <= tolerance;
+}
+
+function supportedQuoteChangePct(price, changePct) {
+  if (!Number.isFinite(changePct) || changePct <= -100) { return false; }
+  const previousClose = price / (1 + changePct / 100);
+  const change = price - previousClose;
+  return recoverablePreviousClose(price, previousClose)
+    && Number.isFinite(change) && Math.abs(change) <= MAX_SUPPORTED_QUOTE_CHANGE
+    && (changePct === 0 || change !== 0);
+}
+
 function providerTimestamp(payload, rows, provider) {
   const metadata = payload.meta && typeof payload.meta === "object" ? payload.meta : {};
   const candidates = [
@@ -138,7 +163,7 @@ function normalizeMansaPayload(payload) {
     }
     Object.defineProperty(quotes, ticker, { enumerable: true, configurable: false, writable: false, value: {
       price: row.price,
-      ...(row.change_pct === undefined ? {} : { changePct: row.change_pct }),
+      ...(row.change_pct === undefined || !supportedQuoteChangePct(row.price, row.change_pct) ? {} : { changePct: row.change_pct }),
       asOf: normalizedTimestamp(row.updated_at ?? row.as_of ?? row.timestamp) || asOf
     } });
   }
@@ -175,8 +200,8 @@ function normalizeRapidApiPayload(payload) {
     }
     Object.defineProperty(quotes, ticker, { enumerable: true, configurable: false, writable: false, value: {
       price,
-      ...(change === null ? {} : { change }),
-      ...(previousClose > 0 ? { changePct: change / previousClose * 100 } : {}),
+      ...(change === null || !supportedQuoteChange(price, change) ? {} : { change }),
+      ...(change !== null && supportedQuoteChange(price, change) ? { changePct: change / previousClose * 100 } : {}),
       asOf: normalizedTimestamp(row.updated_at ?? row.as_of ?? row.timestamp) || asOf
     } });
   }
@@ -202,8 +227,8 @@ function validCache(cache, now, provider) {
       && quote && typeof quote === "object"
       && typeof quote.price === "number" && Number.isFinite(quote.price) && quote.price > 0 && quote.price <= MAX_SUPPORTED_QUOTE_PRICE
       && typeof quote.asOf === "string" && Number.isFinite(Date.parse(quote.asOf))
-      && (quote.change === undefined || (typeof quote.change === "number" && Number.isFinite(quote.change)))
-      && (quote.changePct === undefined || (typeof quote.changePct === "number" && Number.isFinite(quote.changePct))));
+      && (quote.change === undefined || (typeof quote.change === "number" && supportedQuoteChange(quote.price, quote.change)))
+      && (quote.changePct === undefined || (typeof quote.changePct === "number" && supportedQuoteChangePct(quote.price, quote.changePct))));
 }
 
 async function getNodeCache(options) {
