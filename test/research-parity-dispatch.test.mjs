@@ -821,6 +821,82 @@ test("Node and Worker preserve research validation and result contracts", async 
     breakoutBefore.workerPrices);
   storePrices(prices);
 
+  storePrices(relativeStrengthPrices);
+  const momentumInput = { ticker: "AAA", periods: 5 };
+  const momentumBefore = {
+    nodePortfolio: readFileSync(join(directory, "portfolio.json"), "utf8"),
+    nodePrices: readFileSync(join(directory, "prices.json"), "utf8"),
+    workerPortfolio: sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value,
+    workerPrices: sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get("legacy-owner").value
+  };
+  const [nodeMomentumResponse, workerMomentumResponse] = await Promise.all([
+    fetch(nodeOrigin + "/api/v1/research/momentum", {
+      method: "POST",
+      headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: JSON.stringify(momentumInput)
+    }),
+    worker.fetch(new Request(origin + "/api/v1/research/momentum", {
+      method: "POST",
+      headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: JSON.stringify(momentumInput)
+    }), env)
+  ]);
+  const nodeMomentum = await responseResult(nodeMomentumResponse);
+  const workerMomentum = await responseResult(workerMomentumResponse);
+  assert.deepEqual(workerMomentum, nodeMomentum);
+  assert.deepEqual(nodeMomentum, {
+    status: 200,
+    body: {
+      version: 1, tool: "momentum", inputs: momentumInput, currency: "KES",
+      quoteDate: "2026-12-10", sources: ["synthetic-relative-strength"], cashAsOf: null,
+      result: {
+        from: "2026-12-05", requestedIntervals: 5, observedIntervals: 5, pricedObservations: 6,
+        status: "ok", startPrice: 10, endPrice: 15, changePct: 50
+      }
+    }
+  });
+  assert.equal(readFileSync(join(directory, "portfolio.json"), "utf8"), momentumBefore.nodePortfolio);
+  assert.equal(readFileSync(join(directory, "prices.json"), "utf8"), momentumBefore.nodePrices);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value,
+    momentumBefore.workerPortfolio);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get("legacy-owner").value,
+    momentumBefore.workerPrices);
+
+  const insufficientMomentumInput = { ticker: "AAA", periods: 10 };
+  const [nodeInsufficientMomentumResponse, workerInsufficientMomentumResponse] = await Promise.all([
+    fetch(nodeOrigin + "/api/v1/research/momentum", {
+      method: "POST",
+      headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: JSON.stringify(insufficientMomentumInput)
+    }),
+    worker.fetch(new Request(origin + "/api/v1/research/momentum", {
+      method: "POST",
+      headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: JSON.stringify(insufficientMomentumInput)
+    }), env)
+  ]);
+  const nodeInsufficientMomentum = await responseResult(nodeInsufficientMomentumResponse);
+  const workerInsufficientMomentum = await responseResult(workerInsufficientMomentumResponse);
+  assert.deepEqual(workerInsufficientMomentum, nodeInsufficientMomentum);
+  assert.deepEqual(nodeInsufficientMomentum, {
+    status: 200,
+    body: {
+      version: 1, tool: "momentum", inputs: insufficientMomentumInput, currency: "KES",
+      quoteDate: "2026-12-10", sources: ["synthetic-relative-strength"], cashAsOf: null,
+      result: {
+        from: "2026-12-05", requestedIntervals: 10, observedIntervals: 5, pricedObservations: 6,
+        status: "insufficient_history"
+      }
+    }
+  });
+  assert.equal(readFileSync(join(directory, "portfolio.json"), "utf8"), momentumBefore.nodePortfolio);
+  assert.equal(readFileSync(join(directory, "prices.json"), "utf8"), momentumBefore.nodePrices);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value,
+    momentumBefore.workerPortfolio);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get("legacy-owner").value,
+    momentumBefore.workerPrices);
+  storePrices(prices);
+
   const searchCalls = [];
   let filteredSearch = false;
   searchAdapter = { async searchDocuments(query, userId, limit) {

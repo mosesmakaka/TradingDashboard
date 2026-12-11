@@ -1,5 +1,8 @@
 # Evidence Reconciliation
 
+## Paired Node/Worker momentum response and history boundary (2026-12-11)
+
+Added authenticated /api/v1/research/momentum route cases to the existing paired dispatcher test. Six dated AAA observations [10,11,12,13,14,15] produce exact Node/Worker envelopes with start KES 10, end KES 15, 50% change, five requested/observed intervals and six priced observations. Requesting ten intervals over the same six sessions returns matching insufficient_history coverage. Portfolio and price snapshots remain unchanged after both requests. Focused route tests pass 2/2; full suite passes 295/295; git diff --check passes. Independent reviewer /root/p02_recovery_review found no issue. This is recorded synthetic movement only, not a live-performance or predictive claim.
 ## Paired Node/Worker breakout response (2026-12-11)
 
 Added authenticated /api/v1/research/breakout calls to the existing paired dispatcher test using six synthetic dated AAA prices [10,12,11,13,12,14]. Both envelopes report five intervals/six priced observations, prior high KES 13, prior low KES 10, latest KES 14 and signal above, with matching quote date and source. Portfolio and price snapshots remain unchanged. Focused route tests pass 2/2; full suite passes 295/295; git diff --check passes. Independent reviewer /root/p02_recovery_review found no issue. This validates only the selected saved-snapshot calculation contract, not breakout as a trading signal or forecast.

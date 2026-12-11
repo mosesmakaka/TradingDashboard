@@ -1,5 +1,8 @@
 # Investigation Progress and Verification Ledger
 
+## Paired Node/Worker momentum route evidence (2026-12-11)
+
+Added authenticated /api/v1/research/momentum cases to the paired route fixture consumed by the iPhone's first/last-price plot. Six synthetic observations produce start 10, end 15, 50% change and full five-interval coverage. A ten-interval request against the same six sessions returns insufficient_history with the observed coverage still explicit. Node/Worker envelopes match, and portfolio/price snapshots remain unchanged for both cases. Focused route tests pass 2/2; full pnpm test passes 295/295; git diff --check passes. /root/p02_recovery_review independently reviewed the envelopes, history boundary and no-write assertions and found no issue. This is synthetic saved data, not a live or predictive signal; P02 stays partial and P03 remains on hold.
 ## Paired Node/Worker breakout route evidence (2026-12-11)
 
 Added paired authenticated /api/v1/research/breakout calls to cover the prior-high/latest/prior-low chart consumed by the iPhone. The six-price path [10,12,11,13,12,14] returns matching Node/Worker envelopes with high 13, low 10, latest 14 and above, plus five intervals, six priced observations, date and source. Tenant portfolio and price snapshots remain unchanged. Focused route tests pass 2/2; full pnpm test passes 295/295; git diff --check passes. /root/p02_recovery_review independently reviewed the arithmetic and no-write scope and found no issue. This is synthetic calculation evidence, not signal validation; P02 stays partial and P03 remains on hold.
