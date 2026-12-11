@@ -854,5 +854,35 @@
       "Fees, corporate actions, dividends, data-source license and survivorship assumptions are not validated here.",
       "The finding is not an investment-performance claim or a recommendation to use the service."
     ]
+  },
+  {
+    "finding_id": "F-29",
+    "title": "Account-specific passkey setup error can disclose active account state",
+    "subsystem": "Authentication response privacy",
+    "severity": "S3",
+    "confidence": "high",
+    "evidence_classification": "VERIFIED-STATIC; ROUTE CONSEQUENCE AND ABUSE UNTESTED",
+    "source_commit": "892f7b000e7b389599bdf2c8911978a07760aa80",
+    "source_references": [
+      "server.js",
+      "worker.mjs",
+      "public/auth.js",
+      "test/auth-login-parity-dispatch.test.mjs"
+    ],
+    "observed_behavior": "For email-targeted POST /auth/login/options, Node and Worker return 401 with `No active account matches those sign-in details.` for an unknown or inactive account, but return 409 with `No passkey is registered for this account yet.` when the email belongs to an active account with zero credentials. The browser sign-in caller propagates the route error for display. Thus the response distinguishes a subset of active accounts from unknown/inactive addresses and discloses passkey-enrollment state. No route-level test currently fixes this branch as a contract.",
+    "expected_behavior": "Authentication responses should disclose only account state needed for an approved recovery or enrollment flow. The product should explicitly decide whether email-specific passkey setup state may be disclosed, then implement consistent responses, rate controls and tests for that decision.",
+    "impact": {
+      "financial": null,
+      "security": "Potential account enumeration and disclosure of passkey setup state; no authentication bypass or credential access was demonstrated.",
+      "operational": "A generic response may require a separate supported recovery/enrollment path to avoid leaving legitimate users without guidance.",
+      "user": "An unauthenticated caller may distinguish an active credential-less account from an unknown or inactive email address."
+    },
+    "verification_status": "Static inspection of both route branches and the browser caller, plus independent Codex review, confirmed the differentiated responses. No request-volume test, deployed edge/rate-limit review, account enumeration exercise or user recovery-flow study was performed. Agy CLI was installed and signed in, but its independent review attempt failed with RESOURCE_EXHAUSTED (HTTP 429); no Agy conclusion is claimed.",
+    "recommended_mission": "Complete a product/privacy decision in P02; if the distinction is not necessary, unify externally visible responses and add paired route and UI coverage. If retained for recovery, document the purpose and establish appropriate abuse controls before release.",
+    "limitations": [
+      "The current branch only proves the source-level response difference; the independent reviewer did not execute a route request.",
+      "No deployed request throttling, edge policy, abuse volume or account state was inspected.",
+      "This is a potential information-disclosure risk, not evidence that an attacker used it or that account data was accessed."
+    ]
   }
 ]

@@ -2,7 +2,7 @@
 
 ## Authentication and security
 
-Source inspection found WebAuthn registration/authentication, bounded challenge lifetimes, account-scoped credential/session queries, token/session hashing, origin checks, HttpOnly/SameSite=Strict cookies, CSP and other response headers, bounded request bodies, and email action quotas. These are positive implementation signals, not proof of secure operation. The Node and Worker implementations differ; recovery/invitation state machines, proxy scheme detection, logout/revocation edge cases, request parsing, session expiry, audit logging, and route-by-route ownership still need review. No confirmed exploitable vulnerability was established in this initial pass.
+Source inspection found WebAuthn registration/authentication, bounded challenge lifetimes, account-scoped credential/session queries, token/session hashing, origin checks, HttpOnly/SameSite=Strict cookies, CSP and other response headers, bounded request bodies, and email action quotas. These are positive implementation signals, not proof of secure operation. The Node and Worker implementations differ; recovery/invitation state machines, proxy scheme detection, logout/revocation edge cases, request parsing, session expiry, audit logging, and route-by-route ownership still need review. No confirmed authentication bypass or credential exposure was established. F-29 records a potential account-enumeration disclosure: account-specific login options distinguish active accounts with no passkey from unknown/inactive addresses; product privacy intent and abuse controls remain unresolved.
 
 ## Privacy and data flows
 

@@ -16,6 +16,8 @@
 
 The Node server uses the same WebAuthn library but stores credentials/users in a file under its configured data directory, sessions/challenges in process-memory maps, and email throttling in a process-memory map. It caps account-specific login and registration challenges separately at 100 per user and discoverable challenges at 100 per process; these limits are process-local and reset on restart. Worker sessions/challenges/quotas instead use D1. A Node process restart therefore invalidates its active sessions/challenges and resets in-memory email counters; whether that is acceptable depends on the supported deployment model. Latest project records say production private-document routes are disabled because process-local metadata is not durable.
 
+**Open privacy/security question (F-29):** Account-specific `POST /auth/login/options` distinguishes an unknown/inactive address (401) from an active account with no passkey (409, “No passkey is registered for this account yet”). The caller forwards the route error. This reveals active-account and passkey-setup state to an unauthenticated caller, although no credential access or authentication bypass was established. No route test fixes this response yet: decide whether the disclosure is required for a legitimate enrollment/recovery flow or should be made uniform, then add paired route and UI coverage. Request-volume controls and deployed edge rules for this branch were not inspected.
+
 ## Runtime contract comparison
 
 | Flow | Worker | Node | Evidence / qualification |

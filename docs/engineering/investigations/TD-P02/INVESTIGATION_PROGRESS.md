@@ -1,5 +1,9 @@
 # Investigation Progress and Verification Ledger
 
+## 2026-12-11 — Passkey sign-in state disclosure review
+
+The P02 API gap scan found a login response that may disclose account state: account-specific login options return 409 for an active account with no passkey, but 401 for an unknown/inactive email. Source review confirms the browser passes the error through. Added F-29 to the findings register, updated the auth contract and security audit, and left behavior/tests unchanged pending a product/privacy decision so the response distinction is not accidentally established as a desired contract. Codex reviewer `/root/p02_recovery_review` identified the gap and noted the enumeration risk. Agy CLI is installed and authenticated, but its independent review call returned `RESOURCE_EXHAUSTED`/HTTP 429 (quota reset reported in 75h); no Agy review result is claimed. No exploitation, request-volume test or deployment check was performed. P02 remains partially complete; P03 remains on hold.
+
 ## 2026-12-11 — Performance journal classification-required response
 
 An independent P02 coverage scan found a native-facing outcome that had unit coverage but no paired route assertion. The dispatch regression now seeds a valid opening statement, endpoint quotes and an in-period cash-reconciled import without its generation-matched classification. Node and Worker both return HTTP 200 with `receipt_classification_required`, the expected date/receipt ID, and null gain/return; portfolio and quote stores remain unchanged. Baseline fixtures are restored before subsequent cases. Focused paired ledger dispatch passes 1/1; full `pnpm test` passes 290/290. `/root/p02_recovery_review` checked the intended branch, no-write evidence and case isolation without finding a substantive flaw. The result remains synthetic/local. P02 remains partially complete; P03 remains on hold.
