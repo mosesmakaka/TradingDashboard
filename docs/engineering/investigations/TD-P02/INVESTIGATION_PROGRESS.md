@@ -2,7 +2,7 @@
 
 ## 2026-12-11 — M-Pesa CSV row-limit route parity
 
-The independent P02 gap scan found that the documented 500-transaction CSV cap had parser-level but no paired API route coverage. Added a 501-row valid statement through authenticated same-origin Node and Worker import routes; the fixture is explicitly below both CSV and JSON byte caps. Both return exactly `413 {error: "A CSV can contain at most 500 transactions."}` and complete saved portfolio snapshots match before/after. Focused paired dispatch passes 1/1; full `pnpm test` passes 290/290. `/root/p02_recovery_review` independently checked the limits, route/session setup, response and no-mutation assertions with no substantive flaw. This is local synthetic coverage, not deployed D1 evidence. P02 remains partially complete; P03 remains on hold.
+The independent P02 gap scan found that the documented CSV limits lacked paired API route coverage. Added a 501-row valid statement through authenticated same-origin Node and Worker routes, below the CSV and JSON byte caps, plus a 500-row statement exceeding 100 KiB while its enclosing JSON stays under 256 KiB. Each returns its exact documented 413 response in both runtimes, and complete saved portfolio snapshots remain unchanged. Focused paired dispatch passes 1/1; full `pnpm test` passes 290/290. `/root/p02_recovery_review` checked the limits, route/session setup, valid row fields, responses and no-mutation assertions with no substantive flaw. This is local synthetic coverage, not deployed D1 evidence. P02 remains partially complete; P03 remains on hold.
 
 ## 2026-12-11 — Private-document upload reservation and compensation
 

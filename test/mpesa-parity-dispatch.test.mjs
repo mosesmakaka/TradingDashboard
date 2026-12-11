@@ -185,6 +185,23 @@ test("paired Node and Worker M-Pesa dispatches preserve response and mutation co
 
   const beforeConsent = stablePortfolio(await nodePortfolio());
   assert.deepEqual(stablePortfolio(await workerPortfolio()), beforeConsent);
+  const overCsvByteLimit = [
+    "transaction_id,date,description,amount,currency",
+    ...Array.from({ length: 500 }, (_, index) => `byte-${index + 1},2026-10-12,${"x".repeat(200)},1.00,KES`)
+  ].join("\n");
+  assert.ok(Buffer.byteLength(overCsvByteLimit) > 100 * 1024, "fixture exceeds the 100 KiB CSV cap");
+  assert.ok(Buffer.byteLength(JSON.stringify({ csv: overCsvByteLimit, consent: true })) < 256 * 1024,
+    "fixture stays below the JSON request-body limit");
+  const [nodeCsvBytesLimit, workerCsvBytesLimit] = await callBoth("/api/mpesa/import", {
+    csv: overCsvByteLimit, consent: true
+  });
+  assert.deepEqual(nodeCsvBytesLimit, {
+    status: 413, body: { error: "CSV statements must be 100 KB or smaller." }
+  });
+  assert.deepEqual(workerCsvBytesLimit, nodeCsvBytesLimit);
+  assert.deepEqual(stablePortfolio(await nodePortfolio()), beforeConsent);
+  assert.deepEqual(stablePortfolio(await workerPortfolio()), beforeConsent);
+
   const overRowLimitCsv = [
     "transaction_id,date,description,amount,currency",
     ...Array.from({ length: 501 }, (_, index) => `row-${index + 1},2026-10-12,Transfer in,1.00,KES`)
