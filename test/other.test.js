@@ -1062,6 +1062,66 @@ test("server: delayed invitation email cannot erase a concurrent first-time sign
   }
 });
 
+test("server: registration options recheck an invitation consumed while the body is pending", async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nse-registration-consumed-invite-race-"));
+  const inviteToken = "one-time-registration-invite";
+  fs.writeFileSync(path.join(tmp, "auth.json"), JSON.stringify({
+    credentials: [],
+    invites: [{ hash: crypto.createHash("sha256").update(inviteToken).digest("hex"), userId: "legacy-owner", expiresAt: Date.now() + 60_000 }],
+    users: [{ id: "legacy-owner", email: null, displayName: "Owner", status: "active", legacy: true }],
+    emailTokens: []
+  }));
+  const server = createServer({ dataDir: tmp, webauthn: mockWebAuthn() });
+  const port = await listen(server);
+  const origin = "http://127.0.0.1:" + port;
+  let releaseArrival;
+  let arrivalTimeout;
+  const delayedHandlerStarted = new Promise((resolve, reject) => {
+    releaseArrival = resolve;
+    arrivalTimeout = setTimeout(() => reject(new Error("Delayed registration did not reach body parsing")), 5_000);
+  });
+  server.on("request", req => { if (req.url === "/auth/register/options") { releaseArrival(); } });
+  const rawBody = JSON.stringify({ inviteToken });
+  let resolveSlowResponse;
+  let rejectSlowResponse;
+  const slowResponse = new Promise((resolve, reject) => { resolveSlowResponse = resolve; rejectSlowResponse = reject; });
+  const slowRequest = http.request({
+    hostname: "127.0.0.1", port, path: "/auth/register/options", method: "POST",
+    headers: { origin, "content-type": "application/json", "content-length": Buffer.byteLength(rawBody) }
+  }, res => {
+    let text = "";
+    res.setEncoding("utf8");
+    res.on("data", chunk => { text += chunk; });
+    res.on("end", () => resolveSlowResponse({ status: res.statusCode, body: text }));
+  });
+  slowRequest.on("error", rejectSlowResponse);
+  slowRequest.flushHeaders();
+  try {
+    await delayedHandlerStarted;
+    clearTimeout(arrivalTimeout);
+    const fastOptions = await request(port, "POST", "/auth/register/options", JSON.stringify({ inviteToken }), { origin });
+    assert.equal(fastOptions.status, 200);
+    const attemptId = JSON.parse(fastOptions.body).attemptId;
+    const registration = await request(port, "POST", "/auth/register/verify", JSON.stringify({
+      attemptId, response: { id: "invite-consuming-passkey", response: { transports: ["internal"] } }
+    }), { origin });
+    assert.equal(registration.status, 200, "the first registration consumes the invitation");
+
+    slowRequest.end(rawBody);
+    const delayedOptions = await slowResponse;
+    assert.equal(delayedOptions.status, 403, "the delayed request cannot admit a grant already consumed by another registration");
+    assert.deepEqual(JSON.parse(delayedOptions.body), { error: "The invitation is invalid or expired." });
+    const finalState = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    assert.equal(finalState.credentials.filter(credential => credential.userId === "legacy-owner").length, 1);
+    assert.equal(finalState.invites.some(invite => invite.hash === crypto.createHash("sha256").update(inviteToken).digest("hex")), false);
+  } finally {
+    clearTimeout(arrivalTimeout);
+    slowRequest.destroy();
+    server.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("server: failed initial signup preserves a concurrent resend and its verification link", async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nse-signup-race-"));
   const delivered = [];

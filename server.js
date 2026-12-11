@@ -626,7 +626,8 @@ function createServer(options) {
     if (pathname === "/auth/register/options" && req.method === "POST") {
       if (!checkOrigin(req, res)) { return; }
       const body = await readJson(req);
-      cleanInvites(state);
+      const registrationState = readState();
+      cleanInvites(registrationState);
       let userId = OWNER_ID;
       let kind = "";
       let tokenHash = "";
@@ -634,7 +635,7 @@ function createServer(options) {
       const enrollmentInput = isRecovery ? body.recoveryToken : body.enrollmentToken;
       if (typeof enrollmentInput === "string" && enrollmentInput) {
         const enrollmentPurpose = isRecovery ? "recover-enroll" : "enroll";
-        const enrollment = state.emailTokens.find((item) => item.hash === digestToken(enrollmentInput)
+        const enrollment = registrationState.emailTokens.find((item) => item.hash === digestToken(enrollmentInput)
           && item.purpose === enrollmentPurpose && item.expiresAt > Date.now());
         if (!enrollment) { return sendJson(res, 403, { error: "The account verification or recovery has expired. Start again." }); }
         tokenHash = enrollment.hash;
@@ -642,12 +643,12 @@ function createServer(options) {
         kind = isRecovery ? "recover" : "enroll";
       } else if (typeof body.inviteToken === "string" && body.inviteToken) {
         tokenHash = digestToken(body.inviteToken);
-        const invite = state.invites.find((item) => item.hash === tokenHash && item.expiresAt > Date.now());
+        const invite = registrationState.invites.find((item) => item.hash === tokenHash && item.expiresAt > Date.now());
         if (!invite) { return sendJson(res, 403, { error: "The invitation is invalid or expired." }); }
         userId = invite.userId;
         kind = "invite";
       }
-      const userCredentials = state.credentials.filter((item) => item.userId === userId);
+      const userCredentials = registrationState.credentials.filter((item) => item.userId === userId);
       if (kind !== "recover" && userCredentials.length >= MAX_PASSKEYS) {
         return sendJson(res, 409, { error: "This account already has the maximum number of passkeys." });
       }
@@ -658,7 +659,7 @@ function createServer(options) {
       } else if (!kind) {
         return sendJson(res, 403, { error: "A valid passkey invitation is required." });
       }
-      const user = state.users.find((item) => item.id === userId && item.status === "active");
+      const user = registrationState.users.find((item) => item.id === userId && item.status === "active");
       if (!user) { return sendJson(res, 403, { error: "This account is not active." }); }
       const rpID = new URL(originFor(req)).hostname;
       const options = await webauthn.generateRegistrationOptions({

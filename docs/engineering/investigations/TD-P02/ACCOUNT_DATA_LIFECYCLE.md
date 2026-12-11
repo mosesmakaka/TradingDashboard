@@ -55,7 +55,7 @@ The issue requires a classified receipt, deletion, and reuse of its ID. It does 
 
 ## Node and Worker account response checkpoint
 
-**Continuation, 2026-12-11:** Node `/auth/invites/email` now reloads the auth file after body parsing and before destination-email checks/token insertion. A deterministic local HTTP interleaving reproduces the stale-snapshot loss of a concurrent first-time signup before the fix and verifies that the repaired invitation write preserves both the signup verification token and invitation token. The full Node/Worker suite passes 279/279. All Node file-backed behavior remains same-process evidence; cross-process file locking is not established.
+**Continuation, 2026-12-11:** Node `/auth/invites/email` now reloads the auth file after body parsing and before destination-email checks/token insertion. A deterministic local HTTP interleaving reproduces the stale-snapshot loss of a concurrent first-time signup before the fix and verifies that the repaired invitation write preserves both the signup verification token and invitation token. A second held-body interleaving proves a delayed Node registration-options request rechecks an invite consumed by a faster registration and returns the same 403 as the Worker; the Worker receives its body through a controlled stream and checks current D1 state. The full Node/Worker suite passes 280/280. All Node file-backed behavior remains same-process evidence; cross-process file locking is not established.
 
 | Transition | Verified local behavior | Evidence boundary |
 |---|---|---|

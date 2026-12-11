@@ -877,4 +877,35 @@ test("Worker email invitation creates one account and one enrollment", async t =
   const workerPasskeyLimit = await post("/auth/register/options", { inviteToken: registrationCapToken });
   assert.equal(workerPasskeyLimit.status, 409);
   assert.deepEqual(await workerPasskeyLimit.json(), { error: "This account already has the maximum number of passkeys." });
+
+  const delayedUserId = "delayed-registration-user";
+  const delayedInviteToken = "worker-delayed-registration-invite";
+  sqlite.prepare("INSERT INTO users (id, display_name, status, created_at) VALUES (?, 'Delayed invite', 'active', ?)")
+    .run(delayedUserId, new Date().toISOString());
+  sqlite.prepare("INSERT INTO invites (token_hash, expires_at, user_id) VALUES (?, ?, ?)")
+    .run(digestToken(delayedInviteToken), Date.now() + 60_000, delayedUserId);
+  let releaseBody;
+  let bodyRead;
+  const waitingForBodyRead = new Promise(resolve => { bodyRead = resolve; });
+  const delayedBody = new ReadableStream({
+    start(controller) { releaseBody = controller; },
+    pull() { bodyRead(); }
+  });
+  const delayedOptionsPromise = worker.fetch(new Request(origin + "/auth/register/options", {
+    method: "POST", headers: { origin, "content-type": "application/json" }, body: delayedBody, duplex: "half"
+  }), { DB });
+  await waitingForBodyRead;
+  const firstOptions = await post("/auth/register/options", { inviteToken: delayedInviteToken });
+  assert.equal(firstOptions.status, 200);
+  const firstAttempt = await firstOptions.json();
+  const firstRegistration = await post("/auth/register/verify", {
+    attemptId: firstAttempt.attemptId,
+    response: syntheticRegistration(firstAttempt.options.challenge, origin, "portfolio.example")
+  });
+  assert.equal(firstRegistration.status, 200, "the first registration consumes the invitation");
+  releaseBody.enqueue(new TextEncoder().encode(JSON.stringify({ inviteToken: delayedInviteToken })));
+  releaseBody.close();
+  const delayedOptions = await delayedOptionsPromise;
+  assert.equal(delayedOptions.status, 403, "the Worker reads current grant state after parsing the delayed body");
+  assert.deepEqual(await delayedOptions.json(), { error: "The invitation is invalid or expired." });
 });
