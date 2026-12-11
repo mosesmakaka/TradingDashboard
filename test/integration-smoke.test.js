@@ -250,6 +250,7 @@ test("iPhone performance report source contract includes quote provenance and bl
   assert.ok(decoder.includes("let sourceCoverage: [SourceCoverage]?"), "older reports may omit provenance");
   assert.ok(decoder.includes('case "mixed_sources":'));
   assert.ok(decoder.includes('case "source_unavailable":'));
+  assert.match(decoder, /case "invalid_amount", "invalid_cash_balance", "valuation_out_of_range", "period_totals_out_of_range":/);
   assert.ok(decoder.includes('case "nonpositive_weighted_capital":'));
   assert.ok(decoder.includes("A return percentage requires positive weighted capital."));
   assert.ok(screen.includes('Section("Quote provenance")'));

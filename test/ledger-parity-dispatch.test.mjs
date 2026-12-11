@@ -526,4 +526,75 @@ test("paired Node and Worker ledger writes preserve response and persistence con
     "calculating the zero-capital report must not change Node prices");
   assert.deepEqual(workerDB.readPrices(), workerPricesBeforeZeroCapital,
     "calculating the zero-capital report must not change Worker prices");
+
+  const invalidInventoryPortfolio = {
+    ...initialPortfolio,
+    performanceLedger: [{
+      id: "inventory-opening", type: "opening", date: "2026-10-01",
+      cashMinor: 125000, holdings: { ABSA: 1 }
+    }],
+    trades: [{ id: "oversell-absa", ticker: "ABSA", date: "2026-10-06", side: "sell", qty: 2, total: 15 }]
+  };
+  writeFileSync(join(directory, "portfolio.json"), JSON.stringify(invalidInventoryPortfolio));
+  workerDB.setPortfolio(invalidInventoryPortfolio);
+  const nodePortfolioBeforeInvalidInventory = JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8"));
+  const workerPortfolioBeforeInvalidInventory = workerDB.readPortfolio();
+  const nodePricesBeforeInvalidInventory = JSON.parse(readFileSync(join(directory, "prices.json"), "utf8"));
+  const workerPricesBeforeInvalidInventory = workerDB.readPrices();
+  const [nodeInvalidInventory, workerInvalidInventory] = await Promise.all([
+    nodeCall(performancePath), workerCall(performancePath)
+  ]);
+  assert.equal(nodeInvalidInventory.status, 200);
+  assert.deepEqual(workerInvalidInventory, nodeInvalidInventory);
+  assert.equal(nodeInvalidInventory.body.status, "invalid_inventory");
+  assert.equal(nodeInvalidInventory.body.date, "2026-10-06");
+  assert.equal(nodeInvalidInventory.body.ticker, "ABSA");
+  assert.equal(nodeInvalidInventory.body.gainMinor, null);
+  assert.equal(nodeInvalidInventory.body.returnPct, null);
+  assert.deepEqual(JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8")), nodePortfolioBeforeInvalidInventory,
+    "calculating the invalid-inventory report must not change the Node journal");
+  assert.deepEqual(workerDB.readPortfolio(), workerPortfolioBeforeInvalidInventory,
+    "calculating the invalid-inventory report must not change the Worker journal");
+  assert.deepEqual(JSON.parse(readFileSync(join(directory, "prices.json"), "utf8")), nodePricesBeforeInvalidInventory,
+    "calculating the invalid-inventory report must not change Node prices");
+  assert.deepEqual(workerDB.readPrices(), workerPricesBeforeInvalidInventory,
+    "calculating the invalid-inventory report must not change Worker prices");
+
+  const outOfRangePortfolio = {
+    ...initialPortfolio,
+    performanceLedger: [{
+      id: "out-of-range-opening", type: "opening", date: "2026-10-01",
+      cashMinor: 0, holdings: { ABSA: 1000000000 }
+    }]
+  };
+  const outOfRangePrices = structuredClone(initialPrices);
+  for (const snapshot of outOfRangePrices.snapshots) {
+    snapshot.quotes.ABSA = { price: 100000000, asOf: snapshot.date };
+  }
+  writeFileSync(join(directory, "portfolio.json"), JSON.stringify(outOfRangePortfolio));
+  workerDB.setPortfolio(outOfRangePortfolio);
+  writeFileSync(join(directory, "prices.json"), JSON.stringify(outOfRangePrices));
+  workerPrices = outOfRangePrices;
+  workerDB.setPrices(outOfRangePrices);
+  const nodePortfolioBeforeOutOfRange = JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8"));
+  const workerPortfolioBeforeOutOfRange = workerDB.readPortfolio();
+  const nodePricesBeforeOutOfRange = JSON.parse(readFileSync(join(directory, "prices.json"), "utf8"));
+  const workerPricesBeforeOutOfRange = workerDB.readPrices();
+  const [nodeOutOfRange, workerOutOfRange] = await Promise.all([
+    nodeCall(performancePath), workerCall(performancePath)
+  ]);
+  assert.equal(nodeOutOfRange.status, 200);
+  assert.deepEqual(workerOutOfRange, nodeOutOfRange);
+  assert.equal(nodeOutOfRange.body.status, "valuation_out_of_range");
+  assert.equal(nodeOutOfRange.body.date, "2026-10-01");
+  assert.equal(nodeOutOfRange.body.gainMinor, null);
+  assert.equal(nodeOutOfRange.body.returnPct, null);
+  assert.deepEqual(JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8")), nodePortfolioBeforeOutOfRange,
+    "an out-of-range valuation must not change the Node journal");
+  assert.deepEqual(workerDB.readPortfolio(), workerPortfolioBeforeOutOfRange,
+    "an out-of-range valuation must not change the Worker journal");
+  assert.deepEqual(JSON.parse(readFileSync(join(directory, "prices.json"), "utf8")), nodePricesBeforeOutOfRange,
+    "an out-of-range valuation must not change Node prices");
+  assert.deepEqual(workerDB.readPrices(), workerPricesBeforeOutOfRange,
+    "an out-of-range valuation must not change Worker prices");
 });
