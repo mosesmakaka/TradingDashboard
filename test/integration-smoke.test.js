@@ -239,6 +239,21 @@ test("iPhone performance report clears and fences results across account generat
   assert.ok(load.includes("if activeLoadID == loadID { submitting = false }"));
 });
 
+test("iPhone performance report decodes optional quote provenance and explains blocked returns (static check)", () => {
+  const source = fs.readFileSync(path.join(root, "ios/ZiidiAssist/MarketRecords.swift"), "utf8");
+  const start = source.indexOf("private struct PerformanceReportScreen: View {");
+  const end = source.indexOf("\nprivate ", start + 1);
+  const screen = source.slice(start, end);
+  const decoder = screen.slice(screen.indexOf("private struct Report: Decodable {"));
+  assert.ok(decoder.includes("struct SourceCoverage: Decodable, Identifiable"));
+  assert.match(decoder, /let ticker: String\s+let sources: \[String\]\s+let unattributedObservations: Int/);
+  assert.ok(decoder.includes("let sourceCoverage: [SourceCoverage]?"), "older reports may omit provenance");
+  assert.ok(decoder.includes('case "mixed_sources":'));
+  assert.ok(decoder.includes('case "source_unavailable":'));
+  assert.ok(screen.includes('Section("Quote provenance")'));
+  assert.ok(screen.includes('"No source recorded"'));
+});
+
 test("consent and zero-billing invariants are present in committed source (static check)", () => {
   // explicit consent on the M-Pesa import route (existing private-data path)
   const server = fs.readFileSync(path.join(root, "server.js"), "utf8");
