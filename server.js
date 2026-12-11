@@ -707,7 +707,6 @@ function createServer(options) {
       }
       const userCredentials = latest.credentials.filter((item) => item.userId === attempt.userId);
       if (latest.credentials.some((item) => item.id === credential.id)
-        || (attempt.kind === "enroll" && userCredentials.length > 0)
         || (userCredentials.length >= MAX_PASSKEYS && attempt.kind !== "recover")) {
         return sendJson(res, 409, { error: "This passkey cannot be added to the account." });
       }
@@ -724,6 +723,9 @@ function createServer(options) {
         const index = latest.emailTokens.findIndex((item) => item.hash === attempt.tokenHash && item.userId === attempt.userId
           && item.purpose === enrollmentPurpose && item.expiresAt > Date.now());
         if (index < 0) { return sendJson(res, 403, { error: "The account verification or recovery has expired. Start again." }); }
+        if (attempt.kind === "enroll" && userCredentials.length > 0) {
+          return sendJson(res, 409, { error: "This passkey cannot be added to the account." });
+        }
         latest.emailTokens.splice(index, 1);
       }
       const label = typeof body.label === "string" ? body.label.trim().slice(0, 40) : "";
