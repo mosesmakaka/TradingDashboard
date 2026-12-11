@@ -87,7 +87,7 @@ test("cash imports need classification and enter the ledger once",()=>{
 test("cash-only periods need no quote and undefined returns stay undefined",()=>{
   const p={account:{},trades:[]};append(p,{...opening,cashMinor:0,holdings:{}});
   append(p,{date:to,type:"deposit",id:"deposit",amountMinor:100});
-  const r=performance(p,{snapshots:[]},from,to);assert.equal(r.gainMinor,0);assert.equal(r.returnPct,null);
+  const r=performance(p,{snapshots:[]},from,to);assert.equal(r.status,"nonpositive_weighted_capital");assert.equal(r.gainMinor,0);assert.equal(r.returnPct,null);
 });
 test("same-day cash flows reject unsafe intermediate balances even when the day-end balance is representable",()=>{
   const amount=9_999_999_999_999;

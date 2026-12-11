@@ -239,7 +239,7 @@ test("iPhone performance report clears and fences results across account generat
   assert.ok(load.includes("if activeLoadID == loadID { submitting = false }"));
 });
 
-test("iPhone performance report decodes optional quote provenance and explains blocked returns (static check)", () => {
+test("iPhone performance report source contract includes quote provenance and blocked-return notices (static check)", () => {
   const source = fs.readFileSync(path.join(root, "ios/ZiidiAssist/MarketRecords.swift"), "utf8");
   const start = source.indexOf("private struct PerformanceReportScreen: View {");
   const end = source.indexOf("\nprivate ", start + 1);
@@ -250,6 +250,8 @@ test("iPhone performance report decodes optional quote provenance and explains b
   assert.ok(decoder.includes("let sourceCoverage: [SourceCoverage]?"), "older reports may omit provenance");
   assert.ok(decoder.includes('case "mixed_sources":'));
   assert.ok(decoder.includes('case "source_unavailable":'));
+  assert.ok(decoder.includes('case "nonpositive_weighted_capital":'));
+  assert.ok(decoder.includes("A return percentage requires positive weighted capital."));
   assert.ok(screen.includes('Section("Quote provenance")'));
   assert.ok(screen.includes('"No source recorded"'));
 });

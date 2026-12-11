@@ -107,6 +107,10 @@ function createWorkerDB(t) {
       return JSON.parse(sql.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'")
         .get("legacy-owner").value);
     },
+    readPrices() {
+      return JSON.parse(sql.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'")
+        .get("legacy-owner").value);
+    },
     setPortfolioWriteFailure(value) { failPortfolioWrite = value; }
   };
 }
@@ -491,4 +495,35 @@ test("paired Node and Worker ledger writes preserve response and persistence con
   assert.deepEqual(workerAfterOversize, nodeAfterOversize);
   assert.deepEqual(nodeAfterOversize.performanceLedger, sizeEntries,
     "oversized request must not mutate either ledger");
+
+  const zeroCapitalPortfolio = {
+    ...initialPortfolio,
+    performanceLedger: [{
+      id: "zero-weighted-capital-opening", type: "opening", date: "2026-10-01",
+      cashMinor: 0, holdings: {}
+    }]
+  };
+  writeFileSync(join(directory, "portfolio.json"), JSON.stringify(zeroCapitalPortfolio));
+  workerDB.setPortfolio(zeroCapitalPortfolio);
+  const nodePortfolioBeforeZeroCapital = JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8"));
+  const workerPortfolioBeforeZeroCapital = workerDB.readPortfolio();
+  const nodePricesBeforeZeroCapital = JSON.parse(readFileSync(join(directory, "prices.json"), "utf8"));
+  const workerPricesBeforeZeroCapital = workerDB.readPrices();
+  const [nodeZeroCapital, workerZeroCapital] = await Promise.all([
+    nodeCall(performancePath), workerCall(performancePath)
+  ]);
+  assert.equal(nodeZeroCapital.status, 200);
+  assert.deepEqual(workerZeroCapital, nodeZeroCapital);
+  assert.equal(nodeZeroCapital.body.status, "nonpositive_weighted_capital");
+  assert.equal(nodeZeroCapital.body.gainMinor, 0);
+  assert.equal(nodeZeroCapital.body.returnPct, null);
+  assert.deepEqual(nodeZeroCapital.body.sourceCoverage, []);
+  assert.deepEqual(JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8")), nodePortfolioBeforeZeroCapital,
+    "calculating the zero-capital report must not change the Node journal");
+  assert.deepEqual(workerDB.readPortfolio(), workerPortfolioBeforeZeroCapital,
+    "calculating the zero-capital report must not change the Worker journal");
+  assert.deepEqual(JSON.parse(readFileSync(join(directory, "prices.json"), "utf8")), nodePricesBeforeZeroCapital,
+    "calculating the zero-capital report must not change Node prices");
+  assert.deepEqual(workerDB.readPrices(), workerPricesBeforeZeroCapital,
+    "calculating the zero-capital report must not change Worker prices");
 });
