@@ -14,6 +14,7 @@
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const {handle,prefix} = require("../scripts/research");
+const {sessions} = require("../scripts/research/market.js");
 const portfolio = {account:{cash:120, currency:"KES"}, trades:[{ticker:"AAA",qty:3,price:10,total:33,date:"2026-01-01"}],
   orderBook:{ticker:"AAA",capturedAt:"fixture",offers:[[14,4],[12,1]],bids:[[10,3],[11,1]]}};
 const prices = {snapshots:[10,12,9,10,11,13].map((price,i) => ({date:"2026-01-0"+(i+1),source:"fixture",quotes:{AAA:{price},BBB:{price:price*2}}}))};
@@ -106,6 +107,14 @@ test("same-date revisions preserve symbols and resolve overlapping prices by ins
   const snapshots=[...prices.snapshots,{date:"2026-01-06",source:"revision",asOf:"2026-01-06T21:30:00+03:00",quotes:{AAA:{price:15}}}];
   const load=()=>({portfolio,prices:{snapshots}});
   const report=await request("movers",{},{load});
-  assert.deepEqual(report.result.rows.map(row=>row.price),[15,26]);
+  assert.equal(report.result.status,"mixed_sources");
+  assert.deepEqual(report.result.sourceCoverage,[
+    {ticker:"AAA",sources:["fixture","revision"],unattributedObservations:0},
+    {ticker:"BBB",sources:["fixture"],unattributedObservations:0}
+  ]);
   assert.deepEqual(report.sources.sort(),["fixture","revision"]);
+  assert.deepEqual(Object.fromEntries(sessions(snapshots).at(-1).quotes.entries()),{
+    AAA:{price:15,asOf:"2026-01-06T21:30:00+03:00",source:"revision",ms:Date.parse("2026-01-06T18:30:00Z"),cached:0},
+    BBB:{price:26,asOf:"2026-01-06",source:"fixture",ms:Date.parse("2026-01-06T00:00:00Z"),cached:0}
+  });
 });

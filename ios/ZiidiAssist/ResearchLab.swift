@@ -255,6 +255,16 @@ private struct ResearchCalculation: View {
                     if let sources = report["sources"] as? [String], !sources.isEmpty {
                         Text(sources.joined(separator: ", ")).foregroundStyle(.secondary)
                     }
+                    if let coverage = report["sourceCoverage"] as? [[String: Any]] {
+                        let labels = coverage.compactMap { row -> String? in
+                            guard let ticker = row["ticker"] as? String,
+                                  let sources = row["sources"] as? [String], !sources.isEmpty else { return nil }
+                            return ticker + ": " + sources.joined(separator: ", ")
+                        }
+                        if !labels.isEmpty {
+                            Text(labels.joined(separator: "\n")).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
                 }
             }
         }
@@ -409,7 +419,9 @@ private struct ResearchCalculation: View {
             "pricedObservations": "Observations with quotes", "pairs": "Matched intervals",
             "invalidMoves": "Price moves outside numeric range",
             "numeric_out_of_range": "Calculation unavailable: return exceeds numeric range",
-            "partial_numeric_coverage": "Partial coverage: some price moves exceed numeric range"
+            "partial_numeric_coverage": "Partial coverage: some price moves exceed numeric range",
+            "mixed_sources": "Calculation unavailable: the selected window combines sources",
+            "source_unavailable": "Calculation unavailable: quote source attribution is missing"
         ]
         return labels[key] ?? key.replacingOccurrences(of: "([a-z0-9])([A-Z])", with: "$1 $2", options: .regularExpression)
             .replacingOccurrences(of: "_", with: " ").replacingOccurrences(of: "Pct", with: "%").capitalized
@@ -434,7 +446,9 @@ private struct ResearchResultField: View {
 
     var body: some View {
         if let rows = value as? [[String: Any]] {
-            DisclosureGroup(key == "rows" ? "Instruments (\(rows.count))" : "Fill levels (\(rows.count))") {
+            let title = key == "rows" ? "Instruments (\(rows.count))" : key == "sourceCoverage"
+                ? "Source coverage (\(rows.count))" : "Fill levels (\(rows.count))"
+            DisclosureGroup(title) {
                 if rows.isEmpty { Text("No records").foregroundStyle(.secondary) }
                 ForEach(rows.indices, id: \.self) { index in
                     let row = rows[index]

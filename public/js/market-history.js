@@ -106,12 +106,14 @@
       for (const [symbol, q] of Object.entries(snapshot.quotes)) {
         if (!Number.isFinite(q?.price) || q.price <= 0) continue;
         const asOf = q.asOf || snapshot.asOf || snapshot.timestamp || snapshot.date;
+        const quoteSource = typeof q.source === "string" && q.source.trim() ? q.source.trim() : null;
+        const snapshotSource = typeof snapshot.source === "string" && snapshot.source.trim() ? snapshot.source.trim() : null;
         const ms = timestamp(asOf);
         if (ms === null || new Date(ms + 10800000).toISOString().slice(0, 10) !== snapshot.date) continue;
         const previous = quotes.get(symbol);
         const cached = timestamp(snapshot.cachedAt) ?? 0;
         if (!previous || ms > previous.ms || (ms === previous.ms && cached >= previous.cached)) {
-          quotes.set(symbol, { price: q.price, asOf, source: snapshot.source || null, ms, cached });
+          quotes.set(symbol, { price: q.price, asOf, source: quoteSource || snapshotSource, ms, cached });
         }
       }
     }

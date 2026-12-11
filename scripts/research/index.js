@@ -140,10 +140,12 @@ async function handle({path,method,trusted,readBody,load,readOnlyGet=false}) {
       sources:[...new Set(report.rows.map(row => row.source).filter(Boolean))], cashAsOf:null, result};
   }
   const days = market.sessions(prices.snapshots);
-  const result = marketTools.has(tool) ? market.analyze(tool,days,input) : plan(tool,portfolio,days,input);
+  const provenance = marketTools.has(tool) ? market.sourceCoverage(tool,days,input) : null;
+  const result = marketTools.has(tool) ? market.analyze(tool,days,input,provenance) : plan(tool,portfolio,days,input);
   const latest = days.at(-1);
   return {version:1, tool, inputs:input, currency:portfolio.account.currency || "KES", quoteDate:latest?.date ?? null,
-    sources:[...new Set(Array.from(latest?.quotes.values() || [], q => q.source).filter(Boolean))],
+    ...(provenance?.status === "consistent" && provenance.sources.length > 1 ? {sourceCoverage:provenance.sourceCoverage} : {}),
+    sources:provenance ? provenance.sources : [...new Set(Array.from(latest?.quotes.values() || [], q => q.source).filter(Boolean))],
     cashAsOf:portfolio.account.cashAsOf ?? null, result};
 }
 module.exports = {prefix,handle};
