@@ -14,7 +14,7 @@ import Foundation
 
 @main
 struct DocumentDeskComparisonPolicyChecks {
-    static func main() {
+    static func main() throws {
         let revenue = DocumentDeskComparisonFactContract(metric: "revenue", unit: "KES million", denominator: "per filing period", status: "sample")
         let dividend = DocumentDeskComparisonFactContract(metric: "dividend_per_share", unit: "KES per share", denominator: "per filing period", status: "sample")
         let baseFacts = [revenue, dividend]
@@ -27,6 +27,27 @@ struct DocumentDeskComparisonPolicyChecks {
         precondition(DocumentDeskComparisonPolicy.rounded2(1.125) == 1.13)
         precondition(DocumentDeskComparisonPolicy.rounded2(-1.125) == -1.12)
         precondition(DocumentDeskComparisonPolicy.rounded2(1.005) == 1.01)
+
+        let preciseBase = [DocumentDeskComparisonFactContract(
+            metric: "revenue", unit: "KES million", denominator: "per filing period", status: "sample",
+            value: 10, citation: "base filing"
+        )]
+        let preciseCompare = [DocumentDeskComparisonFactContract(
+            metric: "revenue", unit: "KES million", denominator: "per filing period", status: "sample",
+            value: 10.005, citation: "compare filing"
+        )]
+        let preciseRows = DocumentDeskComparisonPolicy.buildRows(baseFacts: preciseBase, compareFacts: preciseCompare, allowed: true)
+        precondition(preciseRows.count == 1)
+        precondition(preciseRows[0].absolute == 0.01)
+        precondition(preciseRows[0].changePct == 0.1, "percentage must derive from the rounded absolute difference")
+        precondition(preciseRows[0].denominator == "per filing period")
+        precondition(preciseRows[0].citation == "base filing · compare filing")
+        precondition(DocumentDeskComparisonPolicy.buildRows(baseFacts: preciseBase, compareFacts: preciseCompare, allowed: false).isEmpty)
+
+        let serverRow = #"{"metric":"revenue","unit":"KES million","denominator":"per filing period","base":1320,"compare":1200,"absolute":-120,"changePct":-9.09,"status":"sample","citation":"base · compare"}"#
+        let decodedServerRow = try JSONDecoder().decode(DocumentDeskComparisonRow.self, from: Data(serverRow.utf8))
+        precondition(decodedServerRow.denominator == "per filing period")
+        precondition(decodedServerRow.changePct == -9.09)
 
         let reversed = assess(baseCurrency: "KES", compareCurrency: "KES", baseFrom: "2024-01-01", baseTo: "2024-12-31", compareFrom: "2025-01-01", compareTo: "2025-12-31", baseFacts: baseFacts, compareFacts: baseFacts)
         precondition(!reversed.periodsAligned && !reversed.mayCalculateRows)
