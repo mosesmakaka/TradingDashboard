@@ -207,6 +207,20 @@ test("real iPhone privacy contract is present in committed source (static check;
   assert.ok(keychain.includes("kSecAttrAccessibleWhenUnlockedThisDeviceOnly"));
 });
 
+test("iPhone performance journal clears and fences rows across account generations (static check)", () => {
+  const journal = fs.readFileSync(path.join(root, "ios/ZiidiAssist/PerformanceJournal.swift"), "utf8");
+  assert.match(journal, /\.task\(id: account\.generation\)\s*\{\s*entries = \[\]\s*failure = nil\s*loading = false\s*activeLoadID = nil\s*await load\(\)\s*\}/);
+  assert.ok(journal.includes("let generation = account.generation"));
+  const load = journal.slice(journal.indexOf("@MainActor private func load() async {"));
+  const successGuard = load.indexOf("guard activeLoadID == loadID, account.generation == generation else { return }");
+  const successPublish = load.indexOf("entries = response.entries");
+  const failureGuard = load.indexOf("guard !Task.isCancelled, activeLoadID == loadID, account.generation == generation else { return }");
+  const failurePublish = load.indexOf("failure = error.localizedDescription");
+  assert.ok(successGuard >= 0 && successGuard < successPublish);
+  assert.ok(failureGuard >= 0 && failureGuard < failurePublish);
+  assert.ok(load.indexOf("if activeLoadID == loadID { loading = false }") >= 0);
+});
+
 test("consent and zero-billing invariants are present in committed source (static check)", () => {
   // explicit consent on the M-Pesa import route (existing private-data path)
   const server = fs.readFileSync(path.join(root, "server.js"), "utf8");

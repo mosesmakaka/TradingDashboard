@@ -18,6 +18,7 @@ struct PerformanceJournal: View {
     @State private var entries: [Entry] = []
     @State private var failure: String?
     @State private var loading = false
+    @State private var activeLoadID: UUID?
     @State private var addEntry = false
     @State private var correction: Entry?
 
@@ -90,7 +91,13 @@ struct PerformanceJournal: View {
             }
         }
         .navigationTitle("Historical journal")
-        .task { await load() }
+        .task(id: account.generation) {
+            entries = []
+            failure = nil
+            loading = false
+            activeLoadID = nil
+            await load()
+        }
         .refreshable { await load() }
         .sheet(isPresented: $addEntry, onDismiss: reloadAfterEditing) {
             JournalEntryForm(account: account, receipts: receipts, correction: nil)
@@ -103,15 +110,24 @@ struct PerformanceJournal: View {
     private func reloadAfterEditing() { Task { await load() } }
 
     @MainActor private func load() async {
-        guard !loading else { return }
+        let generation = account.generation
+        let loadID = UUID()
+        activeLoadID = loadID
         struct Response: Decodable { let entries: [Entry] }
         loading = true
         failure = nil
-        defer { loading = false }
+        defer {
+            if activeLoadID == loadID { loading = false }
+        }
         do {
             let data = try await account.request(Self.path)
-            entries = try JSONDecoder().decode(Response.self, from: data).entries
-        } catch { if !Task.isCancelled { failure = error.localizedDescription } }
+            let response = try JSONDecoder().decode(Response.self, from: data)
+            guard activeLoadID == loadID, account.generation == generation else { return }
+            entries = response.entries
+        } catch {
+            guard !Task.isCancelled, activeLoadID == loadID, account.generation == generation else { return }
+            failure = error.localizedDescription
+        }
     }
 }
 
