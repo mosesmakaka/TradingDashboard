@@ -908,6 +908,20 @@ test("server: invitations, email claims, recovery and tenant isolation", async (
     const inactiveSessionLogout = await authPost("/auth/logout", {}, secondCookie);
     assert.equal(inactiveSessionLogout.status, 401);
     assert.deepEqual(JSON.parse(inactiveSessionLogout.body), { error: "Sign in with a passkey to continue." });
+
+    const registrationCapToken = "node-registration-cap-invite";
+    const registrationCapState = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    registrationCapState.users.find(user => user.id === secondUser).status = "active";
+    registrationCapState.credentials.push({ id: "second-account-extra-passkey", userId: secondUser, publicKey: "dGVzdA", counter: 0, transports: [] });
+    registrationCapState.invites.push({
+      hash: crypto.createHash("sha256").update(registrationCapToken).digest("hex"),
+      userId: secondUser, expiresAt: Date.now() + 60_000
+    });
+    fs.writeFileSync(path.join(tmp, "auth.json"), JSON.stringify(registrationCapState));
+    const nodePasskeyLimit = await request(port, "POST", "/auth/register/options",
+      JSON.stringify({ inviteToken: registrationCapToken }), originHeaders);
+    assert.equal(nodePasskeyLimit.status, 409);
+    assert.deepEqual(JSON.parse(nodePasskeyLimit.body), { error: "This account already has the maximum number of passkeys." });
   } finally { server.close(); }
 });
 

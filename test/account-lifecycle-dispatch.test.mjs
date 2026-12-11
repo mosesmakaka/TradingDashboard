@@ -868,4 +868,13 @@ test("Worker email invitation creates one account and one enrollment", async t =
   }));
   assert.equal(raceVerifications.filter((response) => response.status === 200).length, 1,
     "only the currently persisted concurrent signup verification link can be redeemed");
+
+  const registrationCapToken = "worker-registration-cap-invite";
+  sqlite.prepare("INSERT INTO credentials VALUES (?, 'fixture', 0, '[]', 'Extra device', '2026-12-11', 'singleDevice', 0, ?)")
+    .run("worker-extra-passkey", user.id);
+  sqlite.prepare("INSERT INTO invites (token_hash, expires_at, user_id) VALUES (?, ?, ?)")
+    .run(digestToken(registrationCapToken), Date.now() + 60_000, user.id);
+  const workerPasskeyLimit = await post("/auth/register/options", { inviteToken: registrationCapToken });
+  assert.equal(workerPasskeyLimit.status, 409);
+  assert.deepEqual(await workerPasskeyLimit.json(), { error: "This account already has the maximum number of passkeys." });
 });

@@ -659,7 +659,7 @@ async function routeAuth(request, env, url) {
     }
     const rows = await db(env, "SELECT id, transports FROM credentials WHERE user_id = ?", userId).all();
     const credentials = rows.results || [];
-    if (purpose !== "recover" && credentials.length >= MAX_PASSKEYS) { return json(409, { error: "The account already has the maximum number of passkeys." }); }
+    if (purpose !== "recover" && credentials.length >= MAX_PASSKEYS) { return json(409, { error: "This account already has the maximum number of passkeys." }); }
     if (!purpose && credentials.length === 0) {
       if (!setupToken) { return json(503, { error: "Passkey setup is not configured." }); }
       const supplied = await digest(body.setupToken);
