@@ -64,7 +64,7 @@ Browser app → `public/js/calc.js` and `public/js/market-history.js`; native sc
 
 ### Market quotes
 
-`scripts/market-data.js` owns provider selection, response normalization, cache/freshness metadata and quote provenance. It is called by main Worker and Central Intelligence code. Historical P01 notes report RapidAPI NSE selected by the founder at a $0 plan with redistribution rights, but no runtime secret was present by name and live provider access was not verified. Local `public/data/prices.json` also exists as a fixture/demo path.
+`scripts/market-data.js` owns provider selection, response normalization, cache/freshness metadata and quote provenance. It is called by main Worker and Central Intelligence code. Historical P01 notes record the founder's selection of RapidAPI NSE and a $0 plan; this does not establish a redistribution grant or current entitlement. No runtime secret value or live provider response was inspected. Local `public/data/prices.json` also exists as a fixture/demo path. See the [refreshed rights and terms inventory](OUTBOUND_INTEGRATIONS.md#publisher-government-source-and-artwork-rights-register-code-inventory-and-public-pages-checked-2026-12-11).
 
 ### Private documents
 

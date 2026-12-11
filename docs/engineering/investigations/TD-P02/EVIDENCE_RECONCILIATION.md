@@ -149,7 +149,7 @@ Retried all five existing Playwright cases with bundled Node 24.22.3, one worker
 ## Release and provider boundaries
 
 - `npx wrangler deploy --dry-run` is documented as packaging success. No production deployment or deployed revision was inspected.
-- The founder selected RapidAPI NSE and stated a $0 plan; that selection does not establish redistribution rights or current entitlement. P02 did not inspect the secret or issue a live provider request. Public listings/terms, the NSE client-distribution licensing requirement and the unresolved TradingDashboard-specific right chain are documented in the [provider review](OUTBOUND_INTEGRATIONS.md#market-data-plan-and-licensing-review-public-pages-checked-2026-12-07) and U-14. Current key validity, plan entitlement, coverage and display rights remain unverified pending written confirmation.
+- The founder selected RapidAPI NSE and stated a $0 plan; that selection does not establish redistribution rights or current entitlement. P02 did not inspect the secret or issue a live provider request. Public provider terms and source-specific media rights are documented in the [refreshed source register](OUTBOUND_INTEGRATIONS.md#publisher-government-source-and-artwork-rights-register-code-inventory-and-public-pages-checked-2026-12-11) and U-14. Current key validity, plan entitlement, coverage and display rights remain unverified pending written confirmation.
 - The dependency audit is documented as clean after the 2026-12-02 lockfile follow-up. An earlier local npm 12 install reported zero advisories at install time. The checkout later contained a partial dependency tree. No fresh standalone audit was recorded.
 
 ## Source and account-data baseline
