@@ -839,7 +839,7 @@
       "ios/ZiidiAssist.xcodeproj/project.pbxproj",
       "docs/engineering/investigations/TD-P02/NATIVE_SOURCE_MEMBERSHIP_AND_WIRING.md"
     ],
-    "observed_behavior": "The unreferenced BacktestService buyAndHold method computes maxDrawdown as the global maximum of the supplied history minus its global minimum, regardless of time ordering, and measures the price range rather than the held position\u2019s equity drawdown. With KSh 500 initial capital and prices [50, 100, 75], ten whole shares yield position equity [500, 1,000, 750]; peak-to-trough drawdown is KSh 250 or 25%, while the method reports the raw price spread KSh 50 and 50%. On an ordered price sequence [100, 80, 120, 110] with KSh 500 initial capital and five shares, the peak-to-later-trough decline is KSh 50 (8.3%), while the method reports KSh 40 and 33.3% by treating the earlier trough as if it followed the later peak. In movingAverageCrossover, tradeCount is the number of execution legs and winRate is sell-leg count divided by all legs, without comparing exit proceeds to entry cost. For fast=1, slow=2 and prices [1, 2, 4, 4, 1, 1], the completed round trip buys at 4 and sells at 1 (a loss), but the method reports two trades and a 50% win rate. Source membership and repository search found this service outside the configured iOS app target with no checked app caller.",
+    "observed_behavior": "The unreferenced BacktestService buyAndHold method computes maxDrawdown as the global maximum of the supplied history minus its global minimum, regardless of time ordering, and measures the price range rather than the held position’s equity drawdown. With KSh 500 initial capital and prices [50, 100, 75], ten whole shares yield position equity [500, 1,000, 750]; peak-to-trough drawdown is KSh 250 or 25%, while the method reports the raw price spread KSh 50 and 50%. On an ordered price sequence [100, 80, 120, 110] with KSh 500 initial capital and five shares, the peak-to-later-trough decline is KSh 50 (8.3%), while the method reports KSh 40 and 33.3% by treating the earlier trough as if it followed the later peak. In movingAverageCrossover, tradeCount is the number of execution legs and winRate is sell-leg count divided by all legs, without comparing exit proceeds to entry cost. For fast=1, slow=2 and prices [1, 2, 4, 4, 1, 1], the completed round trip buys at 4 and sells at 1 (a loss), but the method reports two trades and a 50% win rate. Source membership and repository search found this service outside the configured iOS app target with no checked app caller.",
     "expected_behavior": "Before any backtest is exposed, drawdown should be calculated from the ordered position-equity curve using a documented peak-to-later-trough definition, and win rate should count profitable closed round trips rather than sell legs. Methodology should state its treatment of fees, dividends, splits, currency and available historical data.",
     "impact": {
       "financial": "If this dormant service were included or consumed, reported drawdown and win-rate metrics could materially misstate strategy risk and outcomes.",
@@ -876,9 +876,9 @@
     "expected_behavior": "Public authentication initiation responses should avoid account-state disclosure across normal, rate-limited and provider-failure paths while preserving usable recovery and signup flows. Timing, request-volume resistance, cleanup-failure recovery, deployed edge controls, and disabled-account support require separate review.",
     "impact": {
       "financial": null,
-    "security": "The identified response-body/status enumeration differences are mitigated in source and local route tests. Response timing and cleanup-failure behavior were not exercised; no authentication bypass or credential access was demonstrated.",
-    "operational": "Generic success responses can conceal a provider outage from users. If cleanup itself fails, an unusable hashed token or pending signup record can remain until expiry or retry. Disabled accounts receive recovery guidance but cannot receive recovery mail; no alternate support path is established.",
-    "user": "Login, recovery and signup initiation no longer distinguish the tested account states through response status/body, including simulated mail-provider failure."
+      "security": "The identified response-body/status enumeration differences are mitigated in source and local route tests. Response timing and cleanup-failure behavior were not exercised; no authentication bypass or credential access was demonstrated.",
+      "operational": "Generic success responses can conceal a provider outage from users. If cleanup itself fails, an unusable hashed token or pending signup record can remain until expiry or retry. Disabled accounts receive recovery guidance but cannot receive recovery mail; no alternate support path is established.",
+      "user": "Login, recovery and signup initiation no longer distinguish the tested account states through response status/body, including simulated mail-provider failure."
     },
     "verification_status": "The differentiated source branches were identified and independently reviewed by Codex reviewer /root/p02_recovery_review. Agent 1 unified Node/Worker login responses and recovery/signup provider-failure responses, added exact paired route tests for unknown, disabled, active and mail-failure states, and verified cleanup of failed tokens while preserving prior valid grants. Focused auth tests pass 16/16, affected lifecycle tests pass 28/28, and the full repository suite passes 292/292. The reviewer approved the fixture, transaction and cleanup/concurrency assertions and identified cleanup-failure recovery as a remaining limit. Timing and deployed controls were not measured; disabled accounts cannot receive recovery mail. Agy CLI was installed and signed in, but its independent review attempt failed with RESOURCE_EXHAUSTED (HTTP 429); no Agy conclusion is claimed.",
     "recommended_mission": "In remaining P02 work, finish route/client coverage. In P03, assess response timing, request-volume resistance, cleanup-failure recovery, deployed edge controls, and a non-enumerating support path for disabled accounts before release.",
@@ -1075,6 +1075,36 @@
       "The synthetic ledger uses individually accepted amounts but an adversarial cumulative same-day total; it is not evidence that real users transact at this scale.",
       "The paired route test does not establish deployed Node/Worker behavior or production persistence semantics.",
       "This does not validate the Modified Dietz methodology or any investment return."
+    ]
+  },
+  {
+    "finding_id": "F-36",
+    "title": "Unsupported quote movement metadata could misstate dashboard daily change",
+    "subsystem": "Market-data movement numeric integrity and shared client calculation",
+    "severity": "S3",
+    "confidence": "high",
+    "evidence_classification": "VERIFIED-STATIC + LOCAL SYNTHETIC PROVIDER/CACHE/CALCULATOR REGRESSIONS; DEPLOYMENT UNVERIFIED",
+    "source_commit": "c0df5ddfe683ba05bf32cd1c821b37af5e625a99",
+    "source_references": [
+      "scripts/market-data.js",
+      "public/js/calc.js",
+      "test/market-data.test.js"
+    ],
+    "observed_behavior": "Provider and legacy quote paths could pass finite absolute or percentage movement values that implied a prior close outside the app-supported price range, or movement too small to change the current floating-point price. In the shared calculator, unsupported current marks could fall back to last trade while their movement fields still affected daily-change output. Provider normalization and cache validation now omit unsupported movement fields; Mansa percentage values must round-trip to a recoverable prior price; the shared calculator removes unsupported legacy movement metadata and preserves the existing estimated last-trade fallback. Exact in-range price/change pairs remain supported.",
+    "expected_behavior": "A quote movement should contribute only when its current mark and implied prior close fit the app's supported range, the movement is numerically recoverable, and a nonzero change is distinguishable from the current mark. Invalid movement metadata should not invalidate an otherwise usable current mark.",
+    "impact": {
+      "financial": "Synthetic extreme inputs previously produced implausible daily movement figures; no live provider response or user occurrence was established.",
+      "security": null,
+      "operational": "Unsupported provider and cached movement fields are omitted or cause the cache to be bypassed; direct/legacy client inputs receive a defensive shared-calculator check.",
+      "user": "A usable current quote remains available, while unsupported daily movement is withheld and unsupported current marks retain the existing visibly estimated last-trade fallback."
+    },
+    "verification_status": "Agent 1 added provider-normalization, cache, shared-calculator and direct-client regressions. Focused market-data, calculator, iPhone evidence-adapter and alpha suites pass 46/46. `node --check` passes for both changed JavaScript files and `git diff --check` passes. Independent Codex reviewer /root/p02_next_gap_review identified the boundary cases, confirmed the relative round-trip fix, and swept 14,591 synthetic cent-denominated current/prior pairs; all tested ordinary movements were retained. Published source is commit c0df5ddfe683ba05bf32cd1c821b37af5e625a99.",
+    "recommended_mission": "Continue P02 market-data provenance, browser/iPhone runtime and numeric-boundary review. Confirm product range assumptions before widening them; the existing KES 100,000,000 quote ceiling is not an NSE limit.",
+    "limitations": [
+      "The values and edge cases are synthetic; no provider endpoint, user account, live data or production deployment was accessed.",
+      "The quote ceiling is an existing application numeric bound, not an exchange rule or official instrument maximum.",
+      "Local JavaScript adapter tests do not establish rendered browser/iPhone behavior, deployed Cloudflare D1 behavior or data-provider freshness.",
+      "This finding does not validate any investment return or market-prediction methodology."
     ]
   }
 ]
