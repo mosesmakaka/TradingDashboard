@@ -633,6 +633,26 @@ test("server: invitations, email claims, recovery and tenant isolation", async (
     const recoveredKeys = JSON.parse((await request(port, "GET", "/auth/credentials", undefined, { cookie: firstCookie })).body);
     assert.deepEqual(recoveredKeys.credentials.map((credential) => credential.id), ["recovery-passkey"]);
 
+    assert.equal((await request(port, "POST", "/auth/recovery/request",
+      JSON.stringify({ email: "one@example.test" }), originHeaders)).status, 200);
+    const inactiveRecoveryToken = decodeURIComponent(sent.at(-1).text.match(/#recover=([^\s]+)/)[1]);
+    const inactiveRecoveryState = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    inactiveRecoveryState.users.find((user) => user.id === firstUser).status = "disabled";
+    fs.writeFileSync(path.join(tmp, "auth.json"), JSON.stringify(inactiveRecoveryState));
+    const inactiveRecoveryExchange = await request(port, "POST", "/auth/recovery/verify",
+      JSON.stringify({ token: inactiveRecoveryToken }), originHeaders);
+    assert.equal(inactiveRecoveryExchange.status, 400);
+    assert.deepEqual(JSON.parse(inactiveRecoveryExchange.body), { error: "The recovery link is invalid or expired." });
+    const afterInactiveRecoveryExchange = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    assert.equal(afterInactiveRecoveryExchange.emailTokens.filter((item) => item.hash === crypto.createHash("sha256").update(inactiveRecoveryToken).digest("hex") && item.purpose === "recover").length, 1,
+      "inactive recovery preserves the original one-time link");
+    assert.equal(afterInactiveRecoveryExchange.emailTokens.filter((item) => item.userId === firstUser && item.purpose === "recover-enroll").length, 0,
+      "inactive recovery cannot create a replacement enrollment grant");
+    assert.deepEqual(afterInactiveRecoveryExchange.credentials.filter((credential) => credential.userId === firstUser).map((credential) => credential.id), ["recovery-passkey"]);
+    const restoredRecoveryState = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    restoredRecoveryState.users.find((user) => user.id === firstUser).status = "active";
+    fs.writeFileSync(path.join(tmp, "auth.json"), JSON.stringify(restoredRecoveryState));
+
     const invitedEmail = "invited@example.test";
     const sentInvitation = await authPost("/auth/invites/email", { email: invitedEmail }, firstCookie);
     assert.equal(sentInvitation.status, 200);

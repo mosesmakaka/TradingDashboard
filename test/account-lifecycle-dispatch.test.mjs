@@ -283,6 +283,20 @@ test("Worker verifies signup once, revokes owned credentials and logs out only t
   assert.equal(expiredRecovery.status, 400);
   assert.deepEqual(await expiredRecovery.json(), { error: "The recovery link is invalid or expired." });
 
+  const inactiveRecoveryToken = "worker-inactive-account-recovery-token";
+  const priorRecoveryEnrollments = sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE user_id = (SELECT id FROM users WHERE email = ?) AND purpose = 'recover-enroll'").get(signup.email).total;
+  sqlite.prepare("INSERT INTO email_tokens (token_hash, purpose, user_id, email, expires_at, created_at) VALUES (?, 'recover', (SELECT id FROM users WHERE email = ?), ?, ?, ?)")
+    .run(hash(inactiveRecoveryToken), signup.email, signup.email, Date.now() + 60_000, Date.now());
+  sqlite.prepare("UPDATE users SET status = 'disabled' WHERE email = ?").run(signup.email);
+  const inactiveRecovery = await signupRequest("/auth/recovery/verify", { token: inactiveRecoveryToken });
+  assert.equal(inactiveRecovery.status, 400);
+  assert.deepEqual(await inactiveRecovery.json(), { error: "The recovery link is invalid or expired." });
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE token_hash = ? AND purpose = 'recover'").get(hash(inactiveRecoveryToken)).total, 1,
+    "inactive recovery preserves the original one-time link");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM email_tokens WHERE user_id = (SELECT id FROM users WHERE email = ?) AND purpose = 'recover-enroll'").get(signup.email).total,
+    priorRecoveryEnrollments, "inactive recovery cannot create a replacement enrollment grant");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS total FROM credentials WHERE user_id = (SELECT id FROM users WHERE email = ?)").get(signup.email).total, 0);
+
   const revoke = id => request("/auth/credentials/revoke", { id });
   failBatchStatement = 2;
   assert.equal((await revoke("owned-extra")).status, 500, "a D1 failure does not partly revoke a passkey");

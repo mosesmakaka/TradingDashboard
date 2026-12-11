@@ -591,7 +591,11 @@ function createServer(options) {
       const latest = readState();
       const index = latest.emailTokens.findIndex((item) => item.hash === digestToken(body.token) && item.purpose === "recover" && item.expiresAt > Date.now());
       if (index < 0) { return sendJson(res, 400, { error: "The recovery link is invalid or expired." }); }
-      const action = latest.emailTokens.splice(index, 1)[0];
+      const action = latest.emailTokens[index];
+      if (latest.users.find((user) => user.id === action.userId)?.status !== "active") {
+        return sendJson(res, 400, { error: "The recovery link is invalid or expired." });
+      }
+      latest.emailTokens.splice(index, 1);
       const enrollmentToken = crypto.randomBytes(32).toString("base64url");
       latest.emailTokens.push({
         hash: digestToken(enrollmentToken), purpose: "recover-enroll", userId: action.userId, email: action.email,
