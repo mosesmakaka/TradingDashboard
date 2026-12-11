@@ -877,13 +877,14 @@ function createServer(options) {
         || !consumeEmailQuota("invite-ip", req.socket.remoteAddress || "unknown", 20)) {
         return sendJson(res, 429, { error: "Too many email requests. Try again later." });
       }
-      if (state.users.some((user) => user.email === email)) { return sendJson(res, 409, { error: "An account already uses this email address." }); }
+      const inviteState = readState();
+      if (inviteState.users.some((user) => user.email === email)) { return sendJson(res, 409, { error: "An account already uses this email address." }); }
       const rawToken = crypto.randomBytes(32).toString("base64url");
-      state.emailTokens.push({
+      inviteState.emailTokens.push({
         hash: digestToken(rawToken), purpose: "invite", userId: currentSession.userId, email,
         expiresAt: Date.now() + INVITE_TTL_MS, createdAt: Date.now()
       });
-      writeState(state);
+      writeState(inviteState);
       try {
         const link = new URL("/login#account-invite=" + encodeURIComponent(rawToken), originFor(req)).toString();
         await deliverEmail({ to: email, subject: "Invitation to Ziidi Assist", text: "Create your private Ziidi Assist account: " + link });

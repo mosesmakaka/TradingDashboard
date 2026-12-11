@@ -976,6 +976,78 @@ test("server: simultaneous first-time signups for different emails keep both ver
   }
 });
 
+test("server: delayed invitation email cannot erase a concurrent first-time signup", async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nse-invite-signup-race-"));
+  const delivered = [];
+  const setupToken = "setup-token-for-invite-race-test-123456";
+  const server = createServer({
+    env: { AUTH_SETUP_TOKEN: setupToken }, dataDir: tmp,
+    emailSender: async message => { delivered.push(message); },
+    webauthn: mockWebAuthn()
+  });
+  const port = await listen(server);
+  const origin = "http://127.0.0.1:" + port;
+  const headers = { origin };
+  let arrivals = 0;
+  let releaseArrivals;
+  let arrivalTimeout;
+  const bothHandlersStarted = new Promise((resolve, reject) => {
+    releaseArrivals = resolve;
+    arrivalTimeout = setTimeout(() => reject(new Error("Both account requests did not reach request-body parsing")), 5_000);
+  });
+  server.on("request", req => {
+    if (["/auth/invites/email", "/auth/signup"].includes(req.url) && ++arrivals === 2) { releaseArrivals(); }
+  });
+  const openDelayedPost = (pathname, body, extraHeaders = {}) => {
+    const raw = JSON.stringify(body);
+    let resolveResponse;
+    let rejectResponse;
+    const response = new Promise((resolve, reject) => { resolveResponse = resolve; rejectResponse = reject; });
+    const req = http.request({
+      hostname: "127.0.0.1", port, path: pathname, method: "POST",
+      headers: { origin, "content-type": "application/json", "content-length": Buffer.byteLength(raw), ...extraHeaders }
+    }, res => {
+      let text = "";
+      res.setEncoding("utf8");
+      res.on("data", chunk => { text += chunk; });
+      res.on("end", () => resolveResponse({ status: res.statusCode, body: text }));
+    });
+    req.on("error", rejectResponse);
+    req.flushHeaders();
+    return { req, response, send: () => req.end(raw) };
+  };
+  try {
+    const options = JSON.parse((await request(port, "POST", "/auth/register/options", JSON.stringify({ setupToken }), headers)).body);
+    const registration = await request(port, "POST", "/auth/register/verify", JSON.stringify({
+      attemptId: options.attemptId, response: { id: "race-owner-key", response: { transports: ["internal"] } }
+    }), headers);
+    assert.equal(registration.status, 200);
+    const cookie = registration.headers["set-cookie"][0].split(";")[0];
+
+    const inviteRequest = openDelayedPost("/auth/invites/email", { email: "invitee@example.test" }, { cookie });
+    const signupRequest = openDelayedPost("/auth/signup", { email: "signup@example.test", displayName: "Concurrent account" });
+    await bothHandlersStarted;
+    clearTimeout(arrivalTimeout);
+
+    signupRequest.send();
+    assert.equal((await signupRequest.response).status, 200);
+    const signupState = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    assert.ok(signupState.users.some(user => user.email === "signup@example.test"), "signup is persisted before the delayed invitation body arrives");
+
+    inviteRequest.send();
+    assert.equal((await inviteRequest.response).status, 200);
+    const finalState = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    assert.ok(finalState.users.some(user => user.email === "signup@example.test"), "invitation write preserves the concurrent signup");
+    assert.equal(finalState.emailTokens.filter(item => item.purpose === "verify" && item.email === "signup@example.test").length, 1);
+    assert.equal(finalState.emailTokens.filter(item => item.purpose === "invite" && item.email === "invitee@example.test").length, 1);
+    assert.equal(delivered.length, 2);
+  } finally {
+    clearTimeout(arrivalTimeout);
+    server.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("server: failed initial signup preserves a concurrent resend and its verification link", async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nse-signup-race-"));
   const delivered = [];
