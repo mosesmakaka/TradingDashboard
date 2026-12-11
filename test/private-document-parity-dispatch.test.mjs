@@ -88,6 +88,94 @@ async function responseResult(response) {
   return { status: response.status, body: await response.json() };
 }
 
+test("private document routes fail closed when durable storage is unavailable", async t => {
+  const directory = mkdtempSync(join(tmpdir(), "private-document-unavailable-"));
+  const server = createServer({
+    env: {
+      NODE_ENV: "production", APP_ORIGIN: publicOrigin,
+      AUTH_SETUP_TOKEN: "private-document-unavailable-setup-token-123"
+    },
+    dataDir: directory,
+    webauthn: {
+      generateRegistrationOptions: async () => ({ challenge: "private-document-unavailable" }),
+      verifyRegistrationResponse: async ({ response }) => ({
+        verified: true,
+        registrationInfo: {
+          credential: { id: response.id, publicKey: Buffer.from("synthetic-key"), counter: 0, transports: [] },
+          userVerified: true, credentialDeviceType: "singleDevice", credentialBackedUp: false
+        }
+      })
+    }
+  });
+  const port = await listen(server);
+  const nodeOrigin = `http://127.0.0.1:${port}`;
+  server.setAllowedHosts([new URL(nodeOrigin).host, new URL(publicOrigin).host]);
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve));
+    rmSync(directory, { recursive: true, force: true });
+  });
+
+  const setupOrigin = nodeOrigin;
+  const setup = await fetch(setupOrigin + "/auth/register/options", {
+    method: "POST",
+    headers: { origin: publicOrigin, "content-type": "application/json" },
+    body: JSON.stringify({ setupToken: "private-document-unavailable-setup-token-123" })
+  }).then(response => response.json());
+  const registration = await fetch(setupOrigin + "/auth/register/verify", {
+    method: "POST",
+    headers: { origin: publicOrigin, "content-type": "application/json" },
+    body: JSON.stringify({ attemptId: setup.attemptId, response: { id: "private-unavailable-key" } })
+  });
+  assert.equal(registration.status, 200);
+  const nodeCookie = registration.headers.get("set-cookie").split(";")[0];
+
+  const workerFixture = createWorkerEnvironment(t);
+  delete workerFixture.DOCUMENTS_KV;
+  const [nodeUnavailable, workerUnavailable] = await Promise.all([
+    fetch(setupOrigin + "/api/v1/private/documents", {
+      method: "POST",
+      headers: { origin: publicOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: JSON.stringify(upload)
+    }).then(responseResult),
+    worker.fetch(new Request(publicOrigin + "/api/v1/private/documents", {
+      method: "POST",
+      headers: {
+        origin: publicOrigin,
+        cookie: "__Host-admin_session=private-session-a",
+        "content-type": "application/json"
+      },
+      body: JSON.stringify(upload)
+    }), workerFixture).then(responseResult)
+  ]);
+  assert.deepEqual(nodeUnavailable, {
+    status: 503, body: { error: "Private document storage is unavailable on this Node deployment." }
+  });
+  assert.deepEqual(workerUnavailable, {
+    status: 503, body: { error: "Durable private document storage is not configured." }
+  });
+  const [nodeMalformed, workerMalformed] = await Promise.all([
+    fetch(setupOrigin + "/api/v1/private/documents", {
+      method: "POST",
+      headers: { origin: publicOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: "{"
+    }).then(responseResult),
+    worker.fetch(new Request(publicOrigin + "/api/v1/private/documents", {
+      method: "POST",
+      headers: {
+        origin: publicOrigin,
+        cookie: "__Host-admin_session=private-session-a",
+        "content-type": "application/json"
+      },
+      body: "{"
+    }), workerFixture).then(responseResult)
+  ]);
+  assert.deepEqual(nodeMalformed, nodeUnavailable, "Node storage gate runs before JSON parsing");
+  assert.deepEqual(workerMalformed, workerUnavailable, "Worker storage gate runs before JSON parsing");
+  assert.equal(workerFixture.sqlite.prepare("SELECT COUNT(*) AS total FROM documents").get().total, 0);
+  assert.equal(workerFixture.sqlite.prepare("SELECT COUNT(*) AS total FROM private_document_facts").get().total, 0);
+  assert.equal(workerFixture.kv.size, 0);
+});
+
 test("paired Node and Worker private-document deletion preserves tenant ownership", async t => {
   const directory = mkdtempSync(join(tmpdir(), "private-document-parity-"));
   const sentEmails = [];
