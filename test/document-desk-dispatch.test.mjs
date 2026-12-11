@@ -155,15 +155,14 @@ function stableComparison(body) {
 }
 
 test("session-gated Node and Worker document desk branches return matching responses", async () => {
-  const mismatchFixture = structuredClone(fixture);
-  mismatchFixture.documents.find((document) => document.id === "sample-nse-result-2024").currency = "USD";
+  const dispatchFixture = structuredClone(fixture);
 
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "document-desk-dispatch-"));
   const setupToken = "document-desk-dispatch-setup-token-123456";
   const server = createServer({
     env: { AUTH_SETUP_TOKEN: setupToken },
     dataDir,
-    documentDeskFixture: mismatchFixture,
+    documentDeskFixture: dispatchFixture,
     webauthn: mockWebAuthn()
   });
 
@@ -230,7 +229,7 @@ test("session-gated Node and Worker document desk branches return matching respo
       async fetch(request) {
         assert.equal(new URL(request.url).pathname, "/data/document-desk.json");
         assetFetches++;
-        return Response.json(mismatchFixture);
+        return Response.json(dispatchFixture);
       }
     }
   });
@@ -248,8 +247,13 @@ test("session-gated Node and Worker document desk branches return matching respo
     assert.deepEqual(await result.json(), nodeCases[index], route);
   }
   assert.deepEqual(stableComparison(nodeComparison), stableComparison(workerComparison));
-  assert.equal(nodeComparison.status, "unavailable");
-  assert.equal(nodeComparison.currency, null);
-  assert.deepEqual(nodeComparison.rows, []);
-  assert.ok(nodeComparison.reasons.some((reason) => reason.includes("Currencies differ")));
+  assert.equal(nodeComparison.status, "sample");
+  assert.equal(nodeComparison.currency, "KES");
+  assert.equal(nodeComparison.periodsAligned, true);
+  assert.deepEqual(nodeComparison.rows.map(({ metric, base, compare, absolute, changePct, status }) => ({
+    metric, base, compare, absolute, changePct, status
+  })), [
+    { metric: "revenue", base: 1320, compare: 1200, absolute: -120, changePct: -9.09, status: "sample" },
+    { metric: "dividend_per_share", base: 0.55, compare: 0.5, absolute: -0.05, changePct: -9.09, status: "sample" }
+  ]);
 });
