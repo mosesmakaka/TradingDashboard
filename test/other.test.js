@@ -906,6 +906,71 @@ test("server: invitations, email claims, recovery and tenant isolation", async (
   } finally { server.close(); }
 });
 
+test("server: simultaneous first-time signups for different emails keep both verification links", async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nse-concurrent-first-signup-"));
+  const delivered = [];
+  const server = createServer({
+    dataDir: tmp,
+    emailSender: async message => { delivered.push(message); },
+    webauthn: mockWebAuthn()
+  });
+  const port = await listen(server);
+  const origin = "http://127.0.0.1:" + port;
+  let arrivals = 0;
+  let releaseArrivals;
+  let arrivalTimeout;
+  const bothHandlersStarted = new Promise((resolve, reject) => {
+    releaseArrivals = resolve;
+    arrivalTimeout = setTimeout(() => reject(new Error("Both signup handlers did not reach request-body parsing")), 5_000);
+  });
+  server.on("request", req => {
+    if (req.method === "POST" && req.url === "/auth/signup" && ++arrivals === 2) { releaseArrivals(); }
+  });
+  const openDelayedSignup = (email, displayName) => {
+    const body = JSON.stringify({ email, displayName });
+    let resolveResponse;
+    let rejectResponse;
+    const response = new Promise((resolve, reject) => { resolveResponse = resolve; rejectResponse = reject; });
+    const req = http.request({
+      hostname: "127.0.0.1", port, path: "/auth/signup", method: "POST",
+      headers: { origin, "content-type": "application/json", "content-length": Buffer.byteLength(body) }
+    }, res => {
+      let raw = "";
+      res.setEncoding("utf8");
+      res.on("data", chunk => { raw += chunk; });
+      res.on("end", () => resolveResponse({ status: res.statusCode, body: raw }));
+    });
+    req.on("error", rejectResponse);
+    req.flushHeaders();
+    return { req, response, send: () => req.end(body) };
+  };
+  const first = openDelayedSignup("first@example.test", "First account");
+  const second = openDelayedSignup("second@example.test", "Second account");
+  try {
+    await bothHandlersStarted;
+    clearTimeout(arrivalTimeout);
+    first.send();
+    second.send();
+    const responses = await Promise.all([first.response, second.response]);
+    assert.deepEqual(responses.map(item => item.status), [200, 200]);
+    assert.deepEqual(delivered.map(item => item.to).sort(), ["first@example.test", "second@example.test"]);
+    const state = JSON.parse(fs.readFileSync(path.join(tmp, "auth.json"), "utf8"));
+    assert.deepEqual(state.users.filter(user => user.status === "pending").map(user => user.email).sort(),
+      ["first@example.test", "second@example.test"]);
+    assert.equal(state.emailTokens.filter(item => item.purpose === "verify").length, 2);
+    const verificationTokens = delivered.map(message => decodeURIComponent(message.text.match(/#verify=([^\s]+)/)[1]));
+    const verifications = await Promise.all(verificationTokens.map(token => request(port, "POST", "/auth/signup/verify",
+      JSON.stringify({ token }), { origin })));
+    assert.deepEqual(verifications.map(item => item.status), [200, 200], "both separately created accounts retain a redeemable link");
+  } finally {
+    clearTimeout(arrivalTimeout);
+    first.req.destroy();
+    second.req.destroy();
+    server.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("server: failed initial signup preserves a concurrent resend and its verification link", async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nse-signup-race-"));
   const delivered = [];

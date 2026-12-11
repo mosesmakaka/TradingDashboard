@@ -477,6 +477,7 @@ function createServer(options) {
     if (pathname === "/auth/signup" && req.method === "POST") {
       if (!checkOrigin(req, res)) { return; }
       const body = await readJson(req);
+      const signupState = readState();
       const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
       const displayName = typeof body.displayName === "string" ? body.displayName.trim().slice(0, 80) : "";
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254 || !displayName) {
@@ -487,20 +488,20 @@ function createServer(options) {
         || !consumeEmailQuota("signup-ip", req.socket.remoteAddress || "unknown", 20)) {
         return sendJson(res, 429, { error: "Too many email requests. Try again later." });
       }
-      state.emailTokens = state.emailTokens.filter((item) => item.expiresAt > Date.now());
-      const existing = state.users.find((user) => user.email === email);
+      signupState.emailTokens = signupState.emailTokens.filter((item) => item.expiresAt > Date.now());
+      const existing = signupState.users.find((user) => user.email === email);
       if (existing && existing.status !== "pending") { return sendJson(res, 200, { ok: true }); }
       const id = existing ? existing.id : crypto.randomBytes(32).toString("base64url");
       const rawToken = crypto.randomBytes(32).toString("base64url");
       const expiresAt = Date.now() + INVITE_TTL_MS;
       if (existing) {
         existing.displayName = displayName;
-        state.emailTokens = state.emailTokens.filter((item) => item.userId !== id || item.purpose !== "verify");
+        signupState.emailTokens = signupState.emailTokens.filter((item) => item.userId !== id || item.purpose !== "verify");
       } else {
-        state.users.push({ id, email, displayName, status: "pending", createdAt: new Date().toISOString(), legacy: false });
+        signupState.users.push({ id, email, displayName, status: "pending", createdAt: new Date().toISOString(), legacy: false });
       }
-      state.emailTokens.push({ hash: digestToken(rawToken), purpose: "verify", userId: id, email, displayName, expiresAt, createdAt: Date.now() });
-      writeState(state);
+      signupState.emailTokens.push({ hash: digestToken(rawToken), purpose: "verify", userId: id, email, displayName, expiresAt, createdAt: Date.now() });
+      writeState(signupState);
       try {
         const link = new URL("/login#verify=" + encodeURIComponent(rawToken), originFor(req)).toString();
         await deliverEmail({ to: email, subject: "Verify your Ziidi Assist account", text: "Verify your email and create a Ziidi Assist passkey: " + link });
