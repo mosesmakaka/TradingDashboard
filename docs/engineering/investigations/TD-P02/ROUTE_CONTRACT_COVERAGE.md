@@ -430,6 +430,8 @@ At revision `741f878`, eight additional synthetic Request checks verified feed s
 
 The current source search reconciles the app-owned browser fetch calls and the Swift URLSession and URLRequest constructors for the checked revision. It includes the dynamically generated M-Pesa, auth, monitor, and research route families, plus the hosted mobile sign-in script. Client paths loaded through platform navigation, external media, deployed configuration, or code outside the searched trees are not runtime-verified by this inventory.
 
+The AI Assistance browser caller now has a dedicated failure/retry E2E case in [the overview Playwright spec](../../../../e2e/overview.spec.cjs): the first `/api/insights` response matches the Worker's generic provider-failure 503, followed by a successful response after a second user action. The case checks the visible error, `aria-busy` cleanup, restored Ask control, and two requests with the same question. `node --check` passes, but the focused Chromium attempt exited before page assertions because macOS denied Chromium's Mach port rendezvous registration (`bootstrap_check_in`, permission denied). The new behavior is therefore covered by a checked-in test but has no successful local browser run yet; broader browser and native runtime coverage remains open.
+
 ### Paired Node and Worker response checks before parity fixes
 
 At `7f3cbbf`, the same request cases were sent to the real Node listener on loopback and to the Worker fetch handler with a D1 stand-in. The fixtures used temporary synthetic account data and an injected WebAuthn test adapter on Node. No account data or provider keys were used.

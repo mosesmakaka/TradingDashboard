@@ -142,3 +142,38 @@ for (const [width,height] of [[320,740],[390,844],[768,1024],[1440,1000]]) {
     expect(errors).toEqual([]);
   });
 }
+
+test("AI Assistance shows provider failures and remains retryable", async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  const inferenceRequests = [];
+  await page.route("https://portfolio.test/**", async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/api/health") return route.fulfill({json:{ai:true,refresh:false,marketData:{available:true}}});
+    if (url.pathname === "/data/portfolio.json") return route.fulfill({json:portfolio});
+    if (url.pathname === "/data/prices.json") return route.fulfill({json:prices([40,42])});
+    if (url.pathname === "/api/insights") {
+      inferenceRequests.push(route.request().postDataJSON());
+      if (inferenceRequests.length === 1) {
+        return route.fulfill({status:503,json:{error:"The AI service is temporarily unavailable. Try again."}});
+      }
+      return route.fulfill({json:{text:"The model recovered for this retry.",asOf:"2026-11-13"}});
+    }
+    const file = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
+    return route.fulfill({path:path.join(__dirname,"..","public",file)});
+  });
+
+  await page.goto("https://portfolio.test/");
+  await expect(page.getByRole("heading", {name:"AI Assistance",exact:true})).toBeVisible();
+  const question = "What should I check if the assistant is unavailable?";
+  const answer = page.locator("#answer");
+  const ask = page.locator("#askBtn");
+  await page.locator("#question").fill(question);
+  await ask.click();
+  await expect(answer).toHaveText("The AI service is temporarily unavailable. Try again.");
+  await expect.poll(() => answer.getAttribute("aria-busy")).toBeNull();
+  await expect(ask).toBeEnabled();
+  await page.locator("#question").fill(question);
+  await ask.click();
+  await expect(answer).toContainText("The model recovered for this retry.");
+  expect(inferenceRequests).toEqual([{question},{question}]);
+});
