@@ -230,6 +230,28 @@ test("paired Node and Worker M-Pesa dispatches preserve response and mutation co
   assert.deepEqual(stablePortfolio(JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8"))), beforeConflict);
   assert.deepEqual(stablePortfolio(JSON.parse(sql.prepare("SELECT value FROM user_dashboard_data WHERE user_id='legacy-owner' AND key='portfolio'").get().value)), beforeConflict);
 
+  const nodeBeforeLateMappingFailure = JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8"));
+  const workerBeforeLateMappingFailure = JSON.parse(sql.prepare(
+    "SELECT value FROM user_dashboard_data WHERE user_id='legacy-owner' AND key='portfolio'"
+  ).get().value);
+  const [nodeLateMappingFailure, workerLateMappingFailure] = await callBoth("/api/mpesa/reconcile", {
+    confirm: true,
+    decisions: [
+      { id: "txn-cash", action: "cash" },
+      { id: "txn-buy", action: "trade", ticker: "UNKNOWN", side: "buy", qty: 1, price: 100 }
+    ]
+  });
+  assert.deepEqual(nodeLateMappingFailure, {
+    status: 400, body: { error: "Choose a ticker from this account's market reference data." }
+  });
+  assert.deepEqual(workerLateMappingFailure, nodeLateMappingFailure);
+  assert.deepEqual(JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8")), nodeBeforeLateMappingFailure,
+    "later invalid trade mapping must not persist the earlier cash decision in Node");
+  assert.deepEqual(JSON.parse(sql.prepare(
+    "SELECT value FROM user_dashboard_data WHERE user_id='legacy-owner' AND key='portfolio'"
+  ).get().value), workerBeforeLateMappingFailure,
+  "later invalid trade mapping must not persist the earlier cash decision in Worker");
+
   const decisions = [
     { id: "txn-cash", action: "cash" },
     { id: "txn-buy", action: "trade", ticker: "PORT", side: "buy", qty: 1, price: 100 }
