@@ -543,7 +543,9 @@ async function routeAuth(request, env, url) {
     const created = await db(env, "SELECT id FROM users WHERE id = ?", userId).first();
     if (!created) {
       const emailTaken = await db(env, "SELECT id FROM users WHERE email = ?", invite.email).first();
-      return emailTaken
+      const currentInvite = await db(env, `SELECT token_hash FROM email_tokens
+        WHERE token_hash = ? AND purpose = 'invite' AND expires_at > ?`, inviteHash, Date.now()).first();
+      return emailTaken && currentInvite
         ? json(409, { error: "An account already uses this email address." })
         : json(400, { error: "The invitation is invalid or expired." });
     }
