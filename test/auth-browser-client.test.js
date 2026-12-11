@@ -130,7 +130,15 @@ function managementClient({ routes, clipboardWrite }) {
       const request = { url, method: options.method || "GET", body: options.body ? JSON.parse(options.body) : undefined };
       calls.push(request);
       const response = await routes(request);
-      return { ok: response.status >= 200 && response.status < 300, status: response.status, async json() { return response.body; } };
+      return {
+        ok: response.status >= 200 && response.status < 300,
+        status: response.status,
+        headers: { get(name) { return name.toLowerCase() === "content-type" ? response.contentType || "application/json; charset=utf-8" : null; } },
+        async json() {
+          if (response.contentType && !response.contentType.includes("application/json")) { throw new SyntaxError("unexpected upstream HTML"); }
+          return response.body;
+        }
+      };
     }
   };
   vm.runInNewContext(manageSource, context, { filename: "public/manage.js" });
@@ -348,4 +356,20 @@ test("account management signs out only after the logout request succeeds", asyn
 
   assert.deepEqual(app.calls.find(({ url }) => url === "/auth/logout"), { url: "/auth/logout", method: "POST", body: {} });
   assert.deepEqual(app.navigations, ["/login"]);
+});
+
+test("account management hides HTML gateway errors behind a clear service message", async () => {
+  const app = managementClient({
+    routes: async request => {
+      if (request.url === "/auth/credentials") {
+        return { status: 502, contentType: "text/html", body: "upstream unavailable" };
+      }
+      throw new Error(`Unexpected request ${request.url}`);
+    }
+  });
+
+  await settleInitialization();
+
+  assert.equal(app.elements.get("message").textContent,
+    "The account service is unavailable. Check your connection and try again.");
 });

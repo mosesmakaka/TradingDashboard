@@ -2,7 +2,7 @@
 
 **Status:** Preliminary static audit. No live account or external identity service was accessed. The Node and Cloudflare Worker implementations have separate state/persistence paths.
 
-**Continuation update, 2026-12-11:** Paired recovery-link exchange tests now reject deactivated accounts consistently and preserve the original link. Eight Node VM cases execute the browser `public/auth.js` and `public/manage.js` client flows with mocked browser APIs; the complete suite passes 275/275. This is not real-browser, authenticator, deployed-D1 or Swift runtime evidence. See [route/client coverage](ROUTE_CONTRACT_COVERAGE.md#browser-passkey-caller-behavior-checkpoint).
+**Continuation update, 2026-12-11:** Paired recovery-link exchange tests now reject deactivated accounts consistently and preserve the original link. Nine Node VM cases execute the browser `public/auth.js` and `public/manage.js` client flows with mocked browser APIs; account management now rejects non-JSON gateway responses with a stable service message. The complete suite passes 276/276. This is not real-browser, authenticator, deployed-D1 or Swift runtime evidence. See [route/client coverage](ROUTE_CONTRACT_COVERAGE.md#browser-passkey-caller-behavior-checkpoint).
 
 ## Cloudflare Worker flow
 

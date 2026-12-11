@@ -27,6 +27,9 @@
       body: body === undefined ? undefined : JSON.stringify(body),
       cache: "no-store"
     });
+    if (!response.headers.get("content-type")?.includes("application/json")) {
+      throw new Error("The account service is unavailable. Check your connection and try again.");
+    }
     const data = await response.json();
     if (!response.ok) { throw new Error(data.error || "The request failed."); }
     return data;
