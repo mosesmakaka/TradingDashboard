@@ -187,6 +187,8 @@ Authenticated `POST /api/v1/research/movers` has paired route coverage as well. 
 
 Authenticated `POST /api/v1/research/exit-targets` is paired across Node and Worker with two synthetic holdings. The result checks fee-adjusted break-even and target prices plus ticker/share rows; source snapshots remain unchanged. Focused route tests pass 2/2 and full `pnpm test` passes 295/295. It is not a trade execution or suitability check.
 
+Authenticated `POST /api/v1/research/breakout` route coverage compares exact Node/Worker envelopes for a six-session synthetic price path. It checks prior high/low, latest price, signal and coverage fields, with unchanged portfolio/price snapshots. Focused route tests pass 2/2 and full `pnpm test` passes 295/295. This is not a validated trading signal.
+
 The same paired route fixture covers `/api/v1/research/allocation-drift`: a 40% target for a priced AAA holding returns an exact KES value gap, two-share gap and dated quote in both runtimes; an unquoted CCC returns matching `missing_quote`. File/D1 snapshots are unchanged after all stress and allocation calls. This adds selected result/quote-status evidence, not a complete nested-contract matrix or recommendation-quality assessment.
 
 The paired authenticated fixture also checks `/api/v1/research/concentration`: exact Node/Worker envelopes include holdings value, cash, equity, HHI, effective holdings and per-equity ticker weights for two unequal synthetic positions. Adding an unpriced holding returns matching `missing_valuation`, and saved portfolio/price snapshots remain unchanged. Focused route tests pass 2/2 and the full suite passes 295/295. This covers selected success and missing-valuation shapes only; production behavior remains unverified.

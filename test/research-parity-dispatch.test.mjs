@@ -772,6 +772,55 @@ test("Node and Worker preserve research validation and result contracts", async 
     moversBefore.workerPrices);
   storePrices(prices);
 
+  const breakoutInput = { ticker: "AAA", periods: 5 };
+  const breakoutPrices = {
+    ...prices,
+    snapshots: [10, 12, 11, 13, 12, 14].map((price, index) => ({
+      date: "2026-12-" + String(index + 5).padStart(2, "0"), source: "synthetic-breakout",
+      quotes: { AAA: { price, source: "synthetic-breakout" } }
+    }))
+  };
+  storePrices(breakoutPrices);
+  const breakoutBefore = {
+    nodePortfolio: readFileSync(join(directory, "portfolio.json"), "utf8"),
+    nodePrices: readFileSync(join(directory, "prices.json"), "utf8"),
+    workerPortfolio: sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value,
+    workerPrices: sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get("legacy-owner").value
+  };
+  const [nodeBreakoutResponse, workerBreakoutResponse] = await Promise.all([
+    fetch(nodeOrigin + "/api/v1/research/breakout", {
+      method: "POST",
+      headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: JSON.stringify(breakoutInput)
+    }),
+    worker.fetch(new Request(origin + "/api/v1/research/breakout", {
+      method: "POST",
+      headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: JSON.stringify(breakoutInput)
+    }), env)
+  ]);
+  const nodeBreakout = await responseResult(nodeBreakoutResponse);
+  const workerBreakout = await responseResult(workerBreakoutResponse);
+  assert.deepEqual(workerBreakout, nodeBreakout);
+  assert.deepEqual(nodeBreakout, {
+    status: 200,
+    body: {
+      version: 1, tool: "breakout", inputs: breakoutInput, currency: "KES",
+      quoteDate: "2026-12-10", sources: ["synthetic-breakout"], cashAsOf: null,
+      result: {
+        from: "2026-12-05", requestedIntervals: 5, observedIntervals: 5, pricedObservations: 6,
+        status: "ok", priorHigh: 13, priorLow: 10, price: 14, signal: "above"
+      }
+    }
+  });
+  assert.equal(readFileSync(join(directory, "portfolio.json"), "utf8"), breakoutBefore.nodePortfolio);
+  assert.equal(readFileSync(join(directory, "prices.json"), "utf8"), breakoutBefore.nodePrices);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value,
+    breakoutBefore.workerPortfolio);
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get("legacy-owner").value,
+    breakoutBefore.workerPrices);
+  storePrices(prices);
+
   const searchCalls = [];
   let filteredSearch = false;
   searchAdapter = { async searchDocuments(query, userId, limit) {

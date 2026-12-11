@@ -1,5 +1,8 @@
 # Evidence Reconciliation
 
+## Paired Node/Worker breakout response (2026-12-11)
+
+Added authenticated /api/v1/research/breakout calls to the existing paired dispatcher test using six synthetic dated AAA prices [10,12,11,13,12,14]. Both envelopes report five intervals/six priced observations, prior high KES 13, prior low KES 10, latest KES 14 and signal above, with matching quote date and source. Portfolio and price snapshots remain unchanged. Focused route tests pass 2/2; full suite passes 295/295; git diff --check passes. Independent reviewer /root/p02_recovery_review found no issue. This validates only the selected saved-snapshot calculation contract, not breakout as a trading signal or forecast.
 ## Paired Node/Worker exit-target response (2026-12-11)
 
 Added authenticated /api/v1/research/exit-targets calls to the existing paired Node/Worker route fixture using synthetic trades AAA 3 shares with total KES 33 and BBB 2 shares with total KES 42. A 1% fee and 10% return target yield matching rows with average costs KES 11 and 21, respective share counts, break-even price avg/0.99 and target price avg*1.10/0.99. Exact envelopes match; portfolio and price snapshots remain unchanged. Focused route tests pass 2/2; full suite passes 295/295; git diff --check passes. Independent reviewer /root/p02_recovery_review confirmed the arithmetic, order and no-write scope. This is fee-adjusted cost-basis output only; it does not model taxes, slippage, liquidity or execution.
