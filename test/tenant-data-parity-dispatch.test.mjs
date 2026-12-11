@@ -212,7 +212,7 @@ test("Node and Worker private tenant JSON methods preserve body, cache and anony
     archiveRowBefore, "Worker GET does not mutate the shared archive");
 });
 
-test("Node and Worker portfolio reads keep two authenticated tenants isolated", async t => {
+test("Node and Worker account reads keep two authenticated tenants isolated", async t => {
   const directory = mkdtempSync(join(tmpdir(), "tenant-portfolio-isolation-"));
   const sentEmails = [];
   const server = createServer({
@@ -264,14 +264,25 @@ test("Node and Worker portfolio reads keep two authenticated tenants isolated", 
     account: { name: "Member private account", currency: "KES", cash: 67890 },
     trades: [{ id: "member-trade", ticker: "EQTY", reference: "member-only-reference" }]
   };
-  const nodePaths = [
-    join(directory, "users", nodeOwnerId, "portfolio.json"),
-    join(directory, "users", memberId, "portfolio.json")
+  const ownerPrices = {
+    stocks: { SCOM: { name: "Owner-only issuer" } },
+    watch: { SCOM: { addedAt: "2026-12-10T00:00:00.000Z" } },
+    snapshots: [{ date: "2026-12-10", source: "Owner-private fixture", quotes: { SCOM: { price: 37 } } }]
+  };
+  const memberPrices = {
+    stocks: { EQTY: { name: "Member-only issuer" } },
+    watch: { EQTY: { addedAt: "2026-12-11T00:00:00.000Z" } },
+    snapshots: [{ date: "2026-12-11", source: "Member-private fixture", quotes: { EQTY: { price: 54 } } }]
+  };
+  const nodeUsersData = [
+    { id: nodeOwnerId, portfolio: ownerPortfolio, prices: ownerPrices },
+    { id: memberId, portfolio: memberPortfolio, prices: memberPrices }
   ];
-  for (const [index, portfolio] of [ownerPortfolio, memberPortfolio].entries()) {
-    const file = nodePaths[index];
-    mkdirSync(join(directory, "users", index === 0 ? nodeOwnerId : memberId), { recursive: true });
-    writeFileSync(file, JSON.stringify(portfolio));
+  for (const user of nodeUsersData) {
+    const userDirectory = join(directory, "users", user.id);
+    mkdirSync(userDirectory, { recursive: true });
+    writeFileSync(join(userDirectory, "portfolio.json"), JSON.stringify(user.portfolio));
+    writeFileSync(join(userDirectory, "prices.json"), JSON.stringify(user.prices));
   }
 
   const sqlite = new DatabaseSync(":memory:");
@@ -286,7 +297,10 @@ test("Node and Worker portfolio reads keep two authenticated tenants isolated", 
   insertUser.run(workerUsers[1], "portfolio-member@example.test", "Portfolio member", "2026-12-11T00:00:00.000Z");
   const workerTokens = [ownerToken, "tenant-portfolio-member-session"];
   const workerCredentials = ["tenant-data-parity-key", "portfolio-member-key"];
-  const workerPortfolios = [ownerPortfolio, memberPortfolio];
+  const workerData = [
+    { portfolio: ownerPortfolio, prices: ownerPrices },
+    { portfolio: memberPortfolio, prices: memberPrices }
+  ];
   const insertCredential = sqlite.prepare(`INSERT INTO credentials
     (id, public_key, counter, transports, label, created_at, device_type, backed_up, user_id)
     VALUES (?, 'fixture', 0, '[]', 'Tenant fixture', '2026-12-11', 'singleDevice', 0, ?)`);
@@ -296,8 +310,8 @@ test("Node and Worker portfolio reads keep two authenticated tenants isolated", 
     insertCredential.run(workerCredentials[index], userId);
     insertSession.run(createHash("sha256").update(workerTokens[index]).digest("hex"),
       workerCredentials[index], Date.now() + 60_000, userId);
-    insertData.run(userId, "portfolio", JSON.stringify(workerPortfolios[index]));
-    insertData.run(userId, "prices", JSON.stringify({ stocks: {}, watch: {}, snapshots: [] }));
+    insertData.run(userId, "portfolio", JSON.stringify(workerData[index].portfolio));
+    insertData.run(userId, "prices", JSON.stringify(workerData[index].prices));
   }
   const env = {
     DB: d1(sqlite),
@@ -305,26 +319,33 @@ test("Node and Worker portfolio reads keep two authenticated tenants isolated", 
   };
 
   const tenants = [
-    { cookie: ownerCookie, token: workerTokens[0], expected: ownerPortfolio },
-    { cookie: memberCookie, token: workerTokens[1], expected: memberPortfolio }
+    { cookie: ownerCookie, token: workerTokens[0], portfolio: ownerPortfolio, prices: ownerPrices },
+    { cookie: memberCookie, token: workerTokens[1], portfolio: memberPortfolio, prices: memberPrices }
   ];
-  const nodeBefore = nodePaths.map(file => readFileSync(file, "utf8"));
-  const workerBefore = workerUsers.map(userId => sqlite.prepare(
-    "SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get(userId).value);
+  const nodeBefore = nodeUsersData.map(user => ["portfolio", "prices"].map(key =>
+    readFileSync(join(directory, "users", user.id, key + ".json"), "utf8")));
+  const workerBefore = workerUsers.map(userId => Object.fromEntries(["portfolio", "prices"].map(key => [key, sqlite.prepare(
+    "SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = ?").get(userId, key).value])));
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS count FROM app_meta WHERE key GLOB 'nse-day/*'").get().count, 0,
+    "the fixture has no shared market archive rows, so each Worker price response should retain only its tenant snapshot");
   for (const tenant of tenants) {
-    const [nodeResponse, workerResponse] = await Promise.all([
-      nodeResult(origin, "/data/portfolio.json", "GET", tenant.cookie),
-      workerResult("/data/portfolio.json", "GET", tenant.token, env)
-    ]);
-    assert.equal(nodeResponse.status, 200);
-    assert.equal(workerResponse.status, 200);
-    assert.deepEqual(JSON.parse(nodeResponse.body), tenant.expected);
-    assert.deepEqual(JSON.parse(workerResponse.body), tenant.expected);
-    assert.deepEqual(JSON.parse(nodeResponse.body), JSON.parse(workerResponse.body));
+    for (const key of ["portfolio", "prices"]) {
+      const path = "/data/" + key + ".json";
+      const [nodeResponse, workerResponse] = await Promise.all([
+        nodeResult(origin, path, "GET", tenant.cookie),
+        workerResult(path, "GET", tenant.token, env)
+      ]);
+      assert.equal(nodeResponse.status, 200, path);
+      assert.equal(workerResponse.status, 200, path);
+      assert.deepEqual(JSON.parse(nodeResponse.body), tenant[key], "Node " + path + " is scoped to the current session");
+      assert.deepEqual(JSON.parse(workerResponse.body), tenant[key], "Worker " + path + " is scoped to the current session");
+      assert.deepEqual(JSON.parse(nodeResponse.body), JSON.parse(workerResponse.body), path + " runtime parity without shared archive rows");
+    }
   }
-  assert.deepEqual(nodePaths.map(file => readFileSync(file, "utf8")), nodeBefore,
-    "GET must not mutate either tenant's saved portfolio");
-  assert.deepEqual(workerUsers.map(userId => sqlite.prepare(
-    "SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get(userId).value), workerBefore,
-  "Worker GET must not mutate either tenant's saved portfolio");
+  assert.deepEqual(nodeUsersData.map(user => ["portfolio", "prices"].map(key =>
+    readFileSync(join(directory, "users", user.id, key + ".json"), "utf8"))), nodeBefore,
+  "GET must not mutate either tenant's saved portfolio or private price/watchlist data");
+  assert.deepEqual(workerUsers.map(userId => Object.fromEntries(["portfolio", "prices"].map(key => [key, sqlite.prepare(
+    "SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = ?").get(userId, key).value]))), workerBefore,
+  "Worker GET must not mutate either tenant's saved portfolio or private price/watchlist data");
 });

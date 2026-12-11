@@ -10,6 +10,8 @@ Source revision: `dc58a8582c053c630cd1f79a3b29b7f8d640e71c`. **Mission status: P
 
 **Latest verification addendum (2026-12-11):** Paired authenticated `/data/portfolio.json` coverage now proves that two active user sessions receive their own distinct portfolio data in both Node and Worker, without route-side writes. The focused route file passes 2/2 and the full suite passes **293/293**. The prior 292/292 checkpoint directly verifies the documented Node/Worker price archive difference. These local checks do not change P02's partial status.
 
+**Supplemental scope note (2026-12-11):** The two-account `/data/{portfolio,prices}.json` regression also verifies tenant-specific watchlist and snapshot payloads while asserting the Worker public archive is empty, with no writes to either user's private data. The overall 293/293 suite count remains current. This remains local synthetic evidence.
+
 **Checklist tally:** All **46/46 criteria have recorded outcomes at the documented evidence scopes; 0 are marked partial or unattempted in this outcome ledger.** Recorded artifacts include attempts and source-level inventories where the row says so; the tally does not mean every criterion is exhaustively verified. Additional source coverage, product findings, runtime, deployment, market-prediction and device evidence remain open. P02 stays partially complete until its investigation boundaries and remaining scope are reconciled.
 
 | Criteria | Status | Evidence and remaining work |
