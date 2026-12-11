@@ -13,6 +13,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
 import { portfolioEvidence, generateAnswer, MODEL } from "../scripts/portfolio-assistant.mjs";
 
 test("inference uses dated portfolio arithmetic and excludes private record fields", async () => {
@@ -145,6 +147,128 @@ test("Worker POST /api/insights sends bounded portfolio evidence for an authenti
   assert.equal(Object.hasOwn(userMessage.portfolio, "accountName"), false);
   assert.equal(Object.hasOwn(userMessage.portfolio.holdings[0], "ref"), false);
   assert.deepEqual(userMessage.portfolio.unresolvedReceipts, [{ ticker: "XYZ", shares: 3, amount: 30 }]);
+});
+
+test("Worker portfolio inference includes only the authenticated tenant's derived evidence", async t => {
+  const { default: worker } = await import("../worker.mjs");
+  const sqlite = new DatabaseSync(":memory:");
+  t.after(() => sqlite.close());
+  for (const migration of ["0001_initial", "0002_multi_user", "0003_order_monitor", "0004_investor_documents", "0005_research_alerts", "0006_private_documents"]) {
+    sqlite.exec(readFileSync(new URL("../migrations/" + migration + ".sql", import.meta.url), "utf8"));
+  }
+
+  const identities = [
+    {
+      id: "assistant-tenant-one", token: "assistant-tenant-one-session", credential: "assistant-tenant-one-key",
+      question: "What is my SCOM position worth?",
+      portfolio: {
+        account: { name: "private-account-one", cash: 100 },
+        trades: [{ date: "2026-02-01", side: "buy", ticker: "SCOM", qty: 2, price: 10, total: 21, ref: "private-trade-one" }],
+        unreconciled: [{ ticker: "BAT", qty: 1, total: 30, ref: "private-receipt-one" }]
+      },
+      prices: { stocks: { SCOM: { sector: "Tenant one sector" } }, snapshots: [
+        { date: "2026-02-02", source: "Tenant one quotes", quotes: { SCOM: { price: 12, asOf: "2026-02-02" } } }
+      ] }
+    },
+    {
+      id: "assistant-tenant-two", token: "assistant-tenant-two-session", credential: "assistant-tenant-two-key",
+      question: "What is my EQTY position worth?",
+      portfolio: {
+        account: { name: "private-account-two", cash: 200 },
+        trades: [{ date: "2026-02-01", side: "buy", ticker: "EQTY", qty: 3, price: 20, total: 62, ref: "private-trade-two" }],
+        unreconciled: [{ ticker: "KCB", qty: 2, total: 70, ref: "private-receipt-two" }]
+      },
+      prices: { stocks: { EQTY: { sector: "Tenant two sector" } }, snapshots: [
+        { date: "2026-02-02", source: "Tenant two quotes", quotes: { EQTY: { price: 25, asOf: "2026-02-02" } } }
+      ] }
+    }
+  ];
+  const insertUser = sqlite.prepare(`INSERT INTO users
+    (id, email, display_name, status, created_at, is_legacy) VALUES (?, ?, ?, 'active', ?, 0)`);
+  const insertCredential = sqlite.prepare(`INSERT INTO credentials
+    (id, public_key, counter, transports, label, created_at, device_type, backed_up, user_id)
+    VALUES (?, 'fixture', 0, '[]', 'Tenant fixture', '2026-12-11', 'singleDevice', 0, ?)`);
+  const insertSession = sqlite.prepare("INSERT INTO sessions (token_hash, credential_id, expires_at, user_id) VALUES (?, ?, ?, ?)");
+  const insertData = sqlite.prepare("INSERT INTO user_dashboard_data (user_id, key, value) VALUES (?, ?, ?)");
+  for (const [index, identity] of identities.entries()) {
+    insertUser.run(identity.id, identity.id + "@example.test", "Assistant tenant " + (index + 1), "2026-12-11T00:00:00.000Z");
+    insertCredential.run(identity.credential, identity.id);
+    insertSession.run(createHash("sha256").update(identity.token).digest("hex"), identity.credential, Date.now() + 60_000, identity.id);
+    insertData.run(identity.id, "portfolio", JSON.stringify(identity.portfolio));
+    insertData.run(identity.id, "prices", JSON.stringify(identity.prices));
+  }
+  sqlite.prepare("INSERT INTO app_meta (key, value) VALUES (?, ?)").run("workers_ai_free_plan", "enabled");
+
+  const queries = [];
+  const DB = {
+    prepare(sql) {
+      const statement = sqlite.prepare(sql);
+      let values = [];
+      return {
+        bind(...boundValues) { values = boundValues; return this; },
+        first() { queries.push({ sql, values: [...values] }); return statement.get(...values) ?? null; },
+        all() { queries.push({ sql, values: [...values] }); return { results: statement.all(...values) }; },
+        run() { queries.push({ sql, values: [...values] }); return { meta: { changes: Number(statement.run(...values).changes) } }; }
+      };
+    }
+  };
+  const invocations = [];
+  const AI = { async run(model, options) {
+    invocations.push({ model, options, userMessage: JSON.parse(options.messages[1].content) });
+    return { response: "Synthetic account evidence response." };
+  } };
+  const env = { DB, AI };
+
+  for (const identity of identities) {
+    const dataQueryStart = queries.length;
+    const response = await worker.fetch(new Request("https://portfolio.example/api/insights", {
+      method: "POST",
+      headers: {
+        cookie: "__Host-admin_session=" + identity.token,
+        origin: "https://portfolio.example",
+        "content-type": "application/json"
+      },
+      body: JSON.stringify({ question: identity.question })
+    }), env);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), {
+      text: "Synthetic account evidence response.",
+      asOf: "2026-02-02",
+      model: "gpt-oss-20b"
+    });
+
+    const dataQueries = queries.slice(dataQueryStart).filter(({ sql }) => sql ===
+      "SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = ?");
+    assert.deepEqual(dataQueries.map(({ values }) => values[0]), [identity.id, identity.id],
+      "portfolio and prices reads must both use the authenticated session user ID");
+    assert.deepEqual(dataQueries.map(({ values }) => values[1]).sort(), ["portfolio", "prices"]);
+    assert.deepEqual(queries.slice(dataQueryStart).filter(({ sql }) => /^(INSERT|UPDATE|DELETE)\b/i.test(sql)), [],
+      "inference reads must not mutate tenant records");
+  }
+
+  assert.equal(invocations.length, 2);
+  for (const [index, identity] of identities.entries()) {
+    const invocation = invocations[index];
+    assert.equal(invocation.model, MODEL);
+    assert.equal(invocation.userMessage.question, identity.question);
+    const evidence = invocation.userMessage.portfolio;
+    const ownTicker = index === 0 ? "SCOM" : "EQTY";
+    const otherTicker = index === 0 ? "EQTY" : "SCOM";
+    const ownReceiptTicker = index === 0 ? "BAT" : "KCB";
+    const otherReceiptTicker = index === 0 ? "KCB" : "BAT";
+    const ownSector = index === 0 ? "Tenant one sector" : "Tenant two sector";
+    const otherSector = index === 0 ? "Tenant two sector" : "Tenant one sector";
+    const otherSource = index === 0 ? "Tenant two quotes" : "Tenant one quotes";
+    assert.deepEqual(evidence.holdings.map(row => row.ticker), [ownTicker]);
+    assert.deepEqual(evidence.unresolvedReceipts.map(row => row.ticker), [ownReceiptTicker]);
+    assert.equal(evidence.holdings[0].sector, ownSector);
+    assert.equal(evidence.currentCash, index === 0 ? 100 : 200);
+    assert.equal(evidence.quoteDate, "2026-02-02");
+    assert.equal(evidence.source, index === 0 ? "Tenant one quotes" : "Tenant two quotes");
+    assert.doesNotMatch(JSON.stringify(invocation.options), new RegExp(
+      [otherTicker, otherReceiptTicker, otherSector, otherSource].join("|")));
+    assert.doesNotMatch(JSON.stringify(invocation.options), /private-account-|private-trade-|private-receipt-/);
+  }
 });
 
 test("Worker POST /api/insights rejects cross-origin requests before feature or account data reads", async () => {

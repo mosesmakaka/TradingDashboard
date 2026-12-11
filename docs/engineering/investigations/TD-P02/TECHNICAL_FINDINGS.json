@@ -68,6 +68,7 @@
       "worker.mjs:162-168",
       "worker.mjs:961-970",
       "scripts/portfolio-assistant.mjs:6-52",
+      "test/portfolio-assistant.test.mjs",
       "central-intelligence/wrangler.toml:7-10"
     ],
     "observed_behavior": "The main Worker assistant route requires a Workers AI binding and an app_meta workers_ai_free_plan marker set to enabled, assembles holdings, balances, fees, quote dates and selected unresolved receipts, and passes the question plus evidence to @cf/openai/gpt-oss-20b. Central Intelligence model-team code separately checks CENTRAL_AI_ENABLED; its checked config sets it to 0.",
@@ -78,7 +79,7 @@
       "operational": "Inference capacity/allowance can fail.",
       "user": "User expectations about external processing must match actual enablement."
     },
-    "verification_status": "source trace complete; no inference call, live marker, binding, or billing state checked",
+    "verification_status": "Source trace and local route tests complete for bounded prompt assembly, two-user session-scoped data reads, cross-tenant field exclusion, and no data writes. A recording AI stub was used; no live inference, deployed marker/binding, production D1, provider retention, or billing state was checked.",
     "recommended_mission": "P03 architecture/privacy boundary review before activation",
     "limitations": [
       "No live invocation performed.",

@@ -1,5 +1,9 @@
 # Evidence Reconciliation
 
+## Worker AI prompt tenant isolation (2026-12-11)
+
+Added a two-user authenticated `POST /api/insights` route test against the Worker and migration-backed SQLite. Each active session has distinct credentials, portfolio, prices, holdings, source/sector markers and unresolved receipts. A recording AI binding captures the actual serialized prompt; assertions bind each pair of account reads to the authenticated user, require own-user evidence, reject the other tenant's financial markers and private identifiers, and verify no tenant data writes. Focused portfolio-assistant tests pass 8/8; the full suite passes 294/294. Codex reviewer `/root/p02_recovery_review` approved the fixture and assertions. Synthetic local evidence only; no live inference, deployed D1 or provider-retention behavior was tested.
+
 ## Two-account portfolio read isolation (2026-12-11)
 
 Added a paired authenticated route case for browser/iPhone startup `GET /data/portfolio.json`. The test creates two separate active Node accounts through signup, verification and passkey registration; Worker fixtures use two active identities, distinct credentials and hashed sessions. Each of the four requests returns only its account's exact synthetic cash/trade/reference values, and before/after snapshots show no portfolio write. Focused route file passes 2/2; full `pnpm test` passes 293/293. Codex reviewer `/root/p02_recovery_review` confirmed the identities, sessions, cross-tenant failure sensitivity and no-write scope. Local synthetic evidence only; deployed session and storage semantics remain unverified. No simulator was run.

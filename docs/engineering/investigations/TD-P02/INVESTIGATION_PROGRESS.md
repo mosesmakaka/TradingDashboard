@@ -1,5 +1,9 @@
 # Investigation Progress and Verification Ledger
 
+## Worker AI prompt tenant-isolation check (2026-12-11)
+
+Extended `test/portfolio-assistant.test.mjs` with two active Worker users, independent credential/session rows and distinct synthetic portfolio/price evidence in migration-backed SQLite. The real authenticated `/api/insights` route is called once per user with an instrumented AI binding. Query assertions prove portfolio and price reads both use that request's session user ID; captured prompts contain only the caller's holdings, cash, quote source/sector and unresolved-receipt ticker. Prompts exclude the other tenant's holding, receipt, source and sector markers, and recorded SQL confirms the inference requests do not mutate account rows. Focused portfolio-assistant tests pass 8/8; full `pnpm test` passes 294/294. `/root/p02_recovery_review` independently reviewed identity/session scoping, prompt capture and field exclusion. This does not invoke a live model or establish Workers AI retention/deployed D1 behavior. P02 remains partial; P03 remains on hold.
+
 ## Authenticated portfolio tenant-isolation dispatch check (2026-12-11)
 
 Codex reviewer `/root/p02_recovery_review` identified that the primary browser/iPhone `GET /data/portfolio.json` caller lacked a paired two-user dispatch assertion. `test/tenant-data-parity-dispatch.test.mjs` now creates two distinct active Node accounts through signup, email verification and passkey registration, then seeds two active Worker identities with separate credentials, hashed sessions and D1 portfolios. Both authenticated sessions in each runtime read the exact cash/trade/reference sentinels belonging to their identity; before/after snapshots prove neither file nor D1 portfolio row changes. Focused test file passes 2/2; full `pnpm test` passes 293/293. The reviewer independently approved identity/session distinction and no-write assertions. This is local synthetic route evidence; production storage, deployed sessions and physical clients remain unverified. No simulator was run; P02 remains partial and P03 remains on hold.
@@ -120,7 +124,7 @@ The 44-item overview is fully reviewed at its stated evidence depth; the separat
 - `INFERRED`: conclusion derived from static evidence with its inference disclosed.
 - `UNVERIFIED` / `NOT ACCESSIBLE`: production/account/device state could not be observed.
 
-No live provider, paid AI, production database or deployment path was invoked. The latest full Node/Worker suite passes 293/293, including paired authentication/provider-failure regressions and two-account portfolio isolation. Local synthetic tests do not establish live deployment or external provider behavior.
+No live provider, paid AI, production database or deployment path was invoked. The latest full Node/Worker suite passes 294/294, including paired authentication/provider-failure regressions, two-account portfolio/private-price isolation and Worker AI prompt tenant isolation. Local synthetic tests do not establish live deployment or external provider behavior.
 
 ## Work still required for P02 completion
 
