@@ -53,6 +53,7 @@
 		A66A5F7830B62F2F00CEFAF9 /* LivingPortfolioCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A66A5F7730B62F2F00CEFAF9 /* LivingPortfolioCard.swift */; };
 		D00000000000000010001 /* DocumentDesk.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000010002 /* DocumentDesk.swift */; };
 		D00000000000000010005 /* DocumentDeskURL.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000010006 /* DocumentDeskURL.swift */; };
+		D00000000000000010007 /* DocumentDeskComparisonPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00000000000000010008 /* DocumentDeskComparisonPolicy.swift */; };
 		D00000000000000010003 /* document-desk.json in Resources */ = {isa = PBXBuildFile; fileRef = D00000000000000010004 /* document-desk.json */; };
 		222222222222222222222222 /* DocumentStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 111111111111111111111111 /* DocumentStorage.swift */; };
 		222222222222222222222223 /* DocumentEncryption.swift in Sources */ = {isa = PBXBuildFile; fileRef = 111111111111111111111112 /* DocumentEncryption.swift */; };
@@ -130,6 +131,7 @@
 		A66A5F7730B62F2F00CEFAF9 /* LivingPortfolioCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LivingPortfolioCard.swift; sourceTree = "<group>"; };
 		D00000000000000010002 /* DocumentDesk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentDesk.swift; sourceTree = "<group>"; };
 		D00000000000000010006 /* DocumentDeskURL.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentDeskURL.swift; sourceTree = "<group>"; };
+		D00000000000000010008 /* DocumentDeskComparisonPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentDeskComparisonPolicy.swift; sourceTree = "<group>"; };
 		D00000000000000010004 /* document-desk.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../../public/data/document-desk.json"; sourceTree = "<group>"; };
 		111111111111111111111111 /* DocumentStorage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentStorage.swift; sourceTree = "<group>"; };
 		111111111111111111111112 /* DocumentEncryption.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentEncryption.swift; sourceTree = "<group>"; };
@@ -196,6 +198,7 @@
 				A66A5F7730B62F2F00CEFAF9 /* LivingPortfolioCard.swift */,
 				D00000000000000010002 /* DocumentDesk.swift */,
 				D00000000000000010006 /* DocumentDeskURL.swift */,
+				D00000000000000010008 /* DocumentDeskComparisonPolicy.swift */,
 				D00000000000000010004 /* document-desk.json */,
 				111111111111111111111111 /* DocumentStorage.swift */,
 				111111111111111111111112 /* DocumentEncryption.swift */,
@@ -326,6 +329,7 @@
 				00000000000000000000003F /* MarketRecords.swift in Sources */,
 				D00000000000000010001 /* DocumentDesk.swift in Sources */,
 				D00000000000000010005 /* DocumentDeskURL.swift in Sources */,
+				D00000000000000010007 /* DocumentDeskComparisonPolicy.swift in Sources */,
 				222222222222222222222222 /* DocumentStorage.swift in Sources */,
 				222222222222222222222223 /* DocumentEncryption.swift in Sources */,
 				222222222222222222222224 /* DocumentStorageAdapter.swift in Sources */,

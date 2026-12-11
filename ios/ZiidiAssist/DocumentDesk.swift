@@ -143,31 +143,36 @@ struct DocumentDeskComparison: Codable {
     let createdAt: String
 
     static func local(base: DocumentDeskSnapshot.Document, compare: DocumentDeskSnapshot.Document) -> DocumentDeskComparison {
-        var reasons: [String] = []
         var rows: [DocumentDeskComparisonRow] = []
         let baseFacts = base.detailFacts
-        for fact in compare.detailFacts {
-            guard let previous = baseFacts.first(where: { $0.metric == fact.metric }) else { continue }
-            if previous.unit != fact.unit {
-                reasons.append(fact.metric + ": units differ (" + previous.unit + " vs " + fact.unit + ").")
-                continue
+        let compareFacts = compare.detailFacts
+        let assessment = DocumentDeskComparisonPolicy.assess(
+            baseCurrency: base.currency,
+            compareCurrency: compare.currency,
+            basePeriodFrom: base.periodFrom,
+            basePeriodTo: base.periodTo,
+            comparePeriodFrom: compare.periodFrom,
+            comparePeriodTo: compare.periodTo,
+            baseFacts: baseFacts.map { DocumentDeskComparisonFactContract(metric: $0.metric, unit: $0.unit, denominator: $0.denominator, status: $0.status) },
+            compareFacts: compareFacts.map { DocumentDeskComparisonFactContract(metric: $0.metric, unit: $0.unit, denominator: $0.denominator, status: $0.status) }
+        )
+        var reasons = assessment.reasons
+        if assessment.mayCalculateRows {
+            let baseFactsByMetric = Dictionary(baseFacts.map { ($0.metric, $0) }, uniquingKeysWith: { _, latest in latest })
+            for fact in compareFacts {
+                guard let previous = baseFactsByMetric[fact.metric],
+                      let baseValue = previous.value, let compareValue = fact.value
+                else { continue }
+                let absolute = (compareValue - baseValue).rounded2
+                let pct = baseValue == 0 ? nil : ((compareValue - baseValue) / abs(baseValue) * 100).rounded2
+                rows.append(DocumentDeskComparisonRow(
+                    metric: fact.metric, unit: fact.unit, denominator: fact.denominator,
+                    base: baseValue, compare: compareValue, absolute: absolute,
+                    changePct: pct, status: fact.status,
+                    citation: [previous.citation, fact.citation].filter { !$0.isEmpty }.joined(separator: " · ")
+                ))
             }
-            if previous.status != fact.status || previous.denominator != fact.denominator {
-                reasons.append(fact.metric + ": states or denominators differ.")
-                continue
-            }
-            guard let baseValue = previous.value, let compareValue = fact.value else { continue }
-            let absolute = (compareValue - baseValue).rounded2
-            let pct = baseValue == 0 ? nil : ((compareValue - baseValue) / baseValue * 100).rounded2
-            rows.append(DocumentDeskComparisonRow(
-                metric: fact.metric, unit: fact.unit, denominator: fact.denominator,
-                base: baseValue.rounded2, compare: compareValue.rounded2, absolute: absolute,
-                changePct: pct, status: fact.status,
-                citation: [previous.citation, fact.citation].filter { !$0.isEmpty }.joined(separator: " · ")
-            ))
         }
-        let periodsAligned = Self.aligned(base: base, compare: compare)
-        if !periodsAligned { reasons.append("Document periods do not align; the comparison was not run.") }
         if rows.isEmpty { reasons.append("No comparable facts with matching units, evidence states and denominators.") }
         return DocumentDeskComparison(
             id: base.id + "__" + compare.id,
@@ -175,26 +180,17 @@ struct DocumentDeskComparison: Codable {
             notice: DocumentDeskSnapshot.empty.notice,
             base: DocumentDeskComparisonReference(id: base.id, title: base.title, periodFrom: base.periodFrom, periodTo: base.periodTo, sourceUrl: base.sourceUrl),
             compare: DocumentDeskComparisonReference(id: compare.id, title: compare.title, periodFrom: compare.periodFrom, periodTo: compare.periodTo, sourceUrl: compare.sourceUrl),
-            currency: base.currency == compare.currency ? base.currency : nil,
-            periodsAligned: periodsAligned, rows: rows.sorted { $0.metric < $1.metric }, reasons: reasons,
+            currency: assessment.currencyMatches ? base.currency : nil,
+            periodsAligned: assessment.periodsAligned, rows: rows.sorted { $0.metric < $1.metric }, reasons: reasons,
             createdAt: ISO8601DateFormatter().string(from: Date())
         )
     }
-    private static func aligned(base: DocumentDeskSnapshot.Document, compare: DocumentDeskSnapshot.Document) -> Bool {
-        func date(_ value: String) -> Date? {
-            let parts = value.split(separator: "-", omittingEmptySubsequences: false).map(String.init)
-            guard parts.count == 3, parts[0].count == 4, parts[1].count == 2, parts[2].count == 2,
-                  let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]),
-                  let date = Calendar(identifier: .gregorian).date(from: DateComponents(year: year, month: month, day: day))
-            else { return nil }
-            return date
-        }
-        guard let baseStart = date(base.periodFrom), let baseEnd = date(base.periodTo),
-              let compareStart = date(compare.periodFrom), let compareEnd = date(compare.periodTo),
-              baseStart <= baseEnd, compareStart <= compareEnd
-        else { return false }
-        return baseEnd < compareStart
-    }
+}
+
+struct DocumentDeskComparisonLoad {
+    enum Source: Equatable { case connectedServer, offlineSnapshot }
+    let comparison: DocumentDeskComparison
+    let source: Source
 }
 
 enum DocumentDeskBriefingScope: String {
@@ -203,7 +199,7 @@ enum DocumentDeskBriefingScope: String {
 }
 
 extension Double {
-    var rounded2: Double { self.rounded() }
+    var rounded2: Double? { DocumentDeskComparisonPolicy.rounded2(self) }
 }
 
 @MainActor final class DocumentDeskStore: ObservableObject {
@@ -228,7 +224,7 @@ extension Double {
             if loadID == id { isLoading = false }
         }
         do {
-            guard let listData = try? await account.request("/api/v1/documents?limit=50"),
+                guard let listData = try? await account.request("/api/v1/documents?limit=50"),
                   let list = try? JSONDecoder().decode(DocumentDeskSnapshot.DocumentsResponse.self, from: listData),
                   !Task.isCancelled, loadID == id
             else { throw AppFailure("The document desk could not load documents.") }
@@ -246,26 +242,31 @@ extension Double {
         }
     }
 
-    func comparison(base: DocumentDeskSnapshot.Document, compare: DocumentDeskSnapshot.Document) async -> DocumentDeskComparison {
-        if let account {
-            if let data = try? await account.request("/api/v1/comparisons?base=" + base.id + "&compare=" + compare.id),
-               let remote = try? JSONDecoder().decode(DocumentDeskComparison.self, from: data),
-               remote.base.id == base.id, remote.compare.id == compare.id { return remote }
+    func comparison(base: DocumentDeskSnapshot.Document, compare: DocumentDeskSnapshot.Document) async throws -> DocumentDeskComparisonLoad {
+        if let account, account.connected {
+            var components = URLComponents()
+            components.path = "/api/v1/comparisons"
+            components.queryItems = [URLQueryItem(name: "base", value: base.id), URLQueryItem(name: "compare", value: compare.id)]
+            guard let path = components.string else { throw AppFailure("The document comparison could not be addressed.") }
+            let data = try await account.request(path)
+            let remote = try JSONDecoder().decode(DocumentDeskComparison.self, from: data)
+            guard remote.base.id == base.id, remote.compare.id == compare.id else {
+                throw AppFailure("The server returned a different document comparison.")
+            }
+            return DocumentDeskComparisonLoad(comparison: remote, source: .connectedServer)
         }
-        return .local(base: base, compare: compare)
+        return DocumentDeskComparisonLoad(comparison: .local(base: base, compare: compare), source: .offlineSnapshot)
     }
 }
 
 struct DocumentDeskScreen: View {
-    let account: AccountConnection?
+    @ObservedObject var account: AccountConnection
     @StateObject private var store = DocumentDeskStore()
     @State private var selectedIDs = Set<String>()
     @State private var search = ""
     @State private var statusFilter = "All"
     @State private var typeFilter = "All"
     @State private var sourceFilter = ""
-
-    init(account: AccountConnection? = nil) { self.account = account }
 
     private var statuses: [String] { ["All"] + store.snapshot.documents.map(\.status).sorted() }
     private var typeFilters: [String] { ["All"] + Set(store.snapshot.documents.map(\.type)).sorted() }
@@ -321,7 +322,7 @@ struct DocumentDeskScreen: View {
                                 NavigationLink { DocumentDetailView(document: document) } label: { documentRow(document) }
                             }
                             if selectedOrdered.count == 2 {
-                                NavigationLink(destination: DocumentDeskComparisonView(base: selectedOrdered[0], compare: selectedOrdered[1])) {
+                                NavigationLink(destination: DocumentDeskComparisonView(base: selectedOrdered[0], compare: selectedOrdered[1], store: store, account: account)) {
                                     Text("Compare selected \(selectedOrdered.count) documents")
                                 }
                             }
@@ -343,8 +344,8 @@ struct DocumentDeskScreen: View {
         .navigationTitle("Document Desk")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await store.load(account: account, force: true, briefingScope: .portfolio) }
-        .task(id: account?.connected) {
-            guard account?.connected == true else { return }
+        .task(id: account.generation.uuidString + "|" + (account.connected ? "connected" : "disconnected")) {
+            guard account.connected else { return }
             await store.load(account: account, force: true, briefingScope: .portfolio)
         }
     }
@@ -533,7 +534,14 @@ struct FactCSV: FileDocument {
 struct DocumentDeskComparisonView: View {
     let base: DocumentDeskSnapshot.Document
     let compare: DocumentDeskSnapshot.Document
-    private var comparison: DocumentDeskComparison { DocumentDeskComparison.local(base: base, compare: compare) }
+    @ObservedObject var store: DocumentDeskStore
+    @ObservedObject var account: AccountConnection
+    @State private var comparisonLoad: DocumentDeskComparisonLoad?
+    @State private var comparisonError: String?
+    private var comparison: DocumentDeskComparison? { comparisonLoad?.comparison }
+    private var comparisonTaskID: String {
+        base.id + "|" + compare.id + "|" + (account.connected ? "connected" : "offline") + "|" + account.generation.uuidString
+    }
 
     var body: some View {
         ScrollView {
@@ -541,17 +549,28 @@ struct DocumentDeskComparisonView: View {
                 masthead
                 List {
                     Section("Reason") {
-                        if comparison.periodsAligned {
-                            Text("Both documents describe adjacent periods with the same unit and evidence state.").font(.subheadline)
+                        if let comparison {
+                            if comparison.reasons.isEmpty {
+                                Text("The periods, currency, units, evidence states and denominators align.").font(.subheadline)
+                            } else {
+                                ForEach(comparison.reasons, id: \.self) { reason in
+                                    Text(reason).font(.subheadline).foregroundStyle(ZiidiStyle.loss)
+                                }
+                            }
+                            if comparisonLoad?.source == .offlineSnapshot {
+                                Text("Offline snapshot comparison; current server data could not be checked.").font(.caption).foregroundStyle(.secondary)
+                            }
+                        } else if let comparisonError {
+                            Text("Live comparison unavailable: " + comparisonError).font(.subheadline).foregroundStyle(ZiidiStyle.loss)
                         } else {
-                            Text("Documented periods were not aligned. No fact comparison is shown.").font(.subheadline).foregroundStyle(ZiidiStyle.loss)
+                            ProgressView("Checking comparison…")
                         }
                     }
                     Section("Comparison") {
-                        if comparison.rows.isEmpty {
+                        if let comparison, comparison.rows.isEmpty {
                             Text("No comparable facts were found.")
                             ForEach(comparison.reasons, id: \.self) { Text($0).font(.caption) }
-                        } else {
+                        } else if let comparison {
                             ForEach(comparison.rows) { row in
                                 VStack(alignment: .trailing, spacing: 4) {
                                     HStack {
@@ -559,13 +578,13 @@ struct DocumentDeskComparisonView: View {
                                         Text(row.unit).font(.caption).foregroundStyle(.secondary)
                                     }
                                     if let baseValue = row.base {
-                                        Text(kes(baseValue)).font(.headline.monospacedDigit()).financialPrivacyMasked()
+                                        Text(comparisonAmount(baseValue, currency: comparison.currency)).font(.headline.monospacedDigit()).financialPrivacyMasked()
                                     } else { Text("Unavailable") }
                                     if let compareValue = row.compare {
-                                        Text(kes(compareValue)).font(.headline.monospacedDigit()).financialPrivacyMasked()
+                                        Text(comparisonAmount(compareValue, currency: comparison.currency)).font(.headline.monospacedDigit()).financialPrivacyMasked()
                                     } else { Text("Unavailable") }
                                     if let absolute = row.absolute {
-                                        Text(signedKes(absolute)).font(.subheadline).monospacedDigit().financialPrivacyMasked()
+                                        Text(comparisonAmount(absolute, currency: comparison.currency, signed: true)).font(.subheadline).monospacedDigit().financialPrivacyMasked()
                                     }
                                     if let pct = row.changePct {
                                         Text(signedPercent(pct / 100)).font(.caption).foregroundStyle(pct >= 0 ? ZiidiStyle.tint : ZiidiStyle.loss)
@@ -573,13 +592,18 @@ struct DocumentDeskComparisonView: View {
                                     if !row.citation.isEmpty { Text(row.citation).font(.caption).foregroundStyle(.tertiary) }
                                 }
                             }
+                        } else {
+                            Text(comparisonError == nil ? "Waiting for comparison data…" : "No comparison values are shown.")
                         }
                     }
                     Section("Context") {
                         LabeledContent("Base") { Text(base.title + " · " + base.periodFrom + " to " + base.periodTo) }
                         LabeledContent("Compare") { Text(compare.title + " · " + compare.periodFrom + " to " + compare.periodTo) }
-                        let currency = compare.currency.isEmpty ? base.currency : compare.currency
-                        LabeledContent("Currency") { Text(currency.isEmpty ? "Unspecified" : currency) }
+                        LabeledContent("Currency") {
+                            if let comparison, let currency = comparison.currency, !currency.isEmpty { Text(currency) }
+                            else if comparison == nil { Text(comparisonError == nil ? "Checking…" : "Unavailable") }
+                            else { Text("Currencies differ") }
+                        }
                     }
                 }
             }
@@ -589,6 +613,25 @@ struct DocumentDeskComparisonView: View {
         .background(ZiidiStyle.canvas.ignoresSafeArea())
         .navigationTitle("Document comparison")
         .navigationBarTitleDisplayMode(.inline)
+        .task(id: comparisonTaskID) {
+            comparisonLoad = nil
+            comparisonError = nil
+            do {
+                let result = try await store.comparison(base: base, compare: compare)
+                guard !Task.isCancelled else { return }
+                comparisonLoad = result
+            } catch is CancellationError {
+                return
+            } catch {
+                guard !Task.isCancelled else { return }
+                comparisonError = error.localizedDescription
+            }
+        }
+    }
+    private func comparisonAmount(_ value: Double, currency: String?, signed: Bool = false) -> String {
+        guard let currency, !currency.isEmpty else { return "Unavailable" }
+        let amount = currency.uppercased() == "KES" ? kes(value) : value.formatted(.currency(code: currency.uppercased()))
+        return signed && value >= 0 && !amount.hasPrefix("+") ? "+" + amount : amount
     }
     private var masthead: some View {
         VStack(alignment: .leading, spacing: 6) {
