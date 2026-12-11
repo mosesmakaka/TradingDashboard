@@ -179,6 +179,8 @@ The paired dispatcher test now also covers authenticated `POST /api/v1/research/
 
 The same paired route fixture covers `/api/v1/research/allocation-drift`: a 40% target for a priced AAA holding returns an exact KES value gap, two-share gap and dated quote in both runtimes; an unquoted CCC returns matching `missing_quote`. File/D1 snapshots are unchanged after all stress and allocation calls. This adds selected result/quote-status evidence, not a complete nested-contract matrix or recommendation-quality assessment.
 
+The paired authenticated fixture also checks `/api/v1/research/concentration`: exact Node/Worker envelopes include holdings value, cash, equity, HHI, effective holdings and per-equity ticker weights for two unequal synthetic positions. Adding an unpriced holding returns matching `missing_valuation`, and saved portfolio/price snapshots remain unchanged. Focused route tests pass 2/2 and the full suite passes 295/295. This covers selected success and missing-valuation shapes only; production behavior remains unverified.
+
 ### Document Desk, briefing, and comparison contract and caller trace
 
 The three GET route families require a signed-in session because they are dispatched below `/api/*`; they do not require a same-origin `Origin` header. The payload is curated public fixture content, not private account data or a live filings fetch. Node reads `public/data/document-desk.json` per request. Worker seeds the fixture into shared D1 tables on first access, then reads those tables for later requests. This first Worker read performs writes; subsequent results can diverge from Node if the fixture or D1 seed changes.

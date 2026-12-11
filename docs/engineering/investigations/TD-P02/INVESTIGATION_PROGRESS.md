@@ -1,5 +1,9 @@
 # Investigation Progress and Verification Ledger
 
+## Paired Node/Worker concentration route evidence (2026-12-11)
+
+Extended the existing authenticated synthetic research fixture with `/api/v1/research/concentration` in Node and Worker. With AAA market value KES 36, BBB KES 16, and cash KES 100, both runtimes return holdings KES 52, equity KES 152, HHI `1552/2704`, effective holdings `2704/1552`, and per-equity weights `100*36/152` and `100*16/152`. Adding unquoted CCC returns matching `missing_valuation`. Portfolio and price snapshots remain unchanged after successful concentration and missing-valuation requests. Focused paired route tests pass 2/2; full `pnpm test` passes 295/295; `git diff --check` passes. `/root/p02_recovery_review` recommended this bounded gap; independent post-change review is pending. Local synthetic arithmetic/route parity only; this does not establish investment validity or deployed D1 behavior. No simulator or live provider was used. P02 remains partial; P03 remains on hold.
+
 ## Paired Node/Worker allocation-drift route evidence (2026-12-11)
 
 Extended the same authenticated two-holding fixture with `/api/v1/research/allocation-drift` requests. A 40% AAA target returns matching Node/Worker envelopes with current weight `100*36/152`, KES 24.80 value gap, two whole shares, and the synthetic KES 12 quote. An unquoted CCC target produces matching `missing_quote`. Initial portfolio and price snapshots are asserted unchanged after all stress and allocation cases, and the missing-valuation outcome remains covered. Focused paired route file passes 2/2; full `pnpm test` remains 295/295. `/root/p02_recovery_review` independently checked the result arithmetic, branch reachability, quote provenance and no-write scope. This is local synthetic evidence; it does not validate target-weight policy or forecast benefit, and no simulator/live provider was used. P02 remains partial; P03 remains on hold.

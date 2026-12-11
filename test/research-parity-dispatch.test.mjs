@@ -515,7 +515,7 @@ test("Node and Worker preserve research validation and successful order-preview 
   assert.deepEqual(await nodeAnonymous.json(), await workerAnonymous.json());
 });
 
-test("Node and Worker research stress and allocation routes preserve result contracts", async t => {
+test("Node and Worker research risk and allocation routes preserve result contracts", async t => {
   const directory = mkdtempSync(join(tmpdir(), "research-stress-parity-"));
   const server = createServer({
     env: { AUTH_SETUP_TOKEN: "research-stress-setup-token-123456" },
@@ -669,14 +669,47 @@ test("Node and Worker research stress and allocation routes preserve result cont
       }
     });
   }
+  const concentrationInput = {};
+  const concentrationResult = {
+    holdingsValue: 52, cash: 100, equity: 152,
+    holdingsHHI: (36 / 52) ** 2 + (16 / 52) ** 2,
+    effectiveHoldings: 1 / ((36 / 52) ** 2 + (16 / 52) ** 2),
+    rows: [
+      { ticker: "AAA", weightOfEquityPct: 100 * 36 / 152 },
+      { ticker: "BBB", weightOfEquityPct: 100 * 16 / 152 }
+    ]
+  };
+  const [nodeConcentrationResponse, workerConcentrationResponse] = await Promise.all([
+    fetch(nodeOrigin + "/api/v1/research/concentration", {
+      method: "POST",
+      headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: JSON.stringify(concentrationInput)
+    }),
+    worker.fetch(new Request(origin + "/api/v1/research/concentration", {
+      method: "POST",
+      headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: JSON.stringify(concentrationInput)
+    }), env)
+  ]);
+  const nodeConcentration = await responseResult(nodeConcentrationResponse);
+  const workerConcentration = await responseResult(workerConcentrationResponse);
+  assert.deepEqual(workerConcentration, nodeConcentration);
+  assert.deepEqual(nodeConcentration, {
+    status: 200,
+    body: {
+      version: 1, tool: "concentration", inputs: concentrationInput, currency: "KES",
+      quoteDate: "2026-12-10", sources: ["synthetic-stress-fixture"], cashAsOf: null,
+      result: concentrationResult
+    }
+  });
   assert.equal(readFileSync(portfolioPath, "utf8"), dataBefore.nodePortfolio,
-    "valid stress and allocation previews must not mutate the Node portfolio");
+    "valid stress, allocation and concentration previews must not mutate the Node portfolio");
   assert.equal(readFileSync(pricesPath, "utf8"), dataBefore.nodePrices,
-    "valid stress and allocation previews must not mutate Node prices");
+    "valid stress, allocation and concentration previews must not mutate Node prices");
   assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get(userId).value,
-    dataBefore.workerPortfolio, "valid stress and allocation previews must not mutate the Worker portfolio");
+    dataBefore.workerPortfolio, "valid stress, allocation and concentration previews must not mutate the Worker portfolio");
   assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get(userId).value,
-    dataBefore.workerPrices, "valid stress and allocation previews must not mutate Worker prices");
+    dataBefore.workerPrices, "valid stress, allocation and concentration previews must not mutate Worker prices");
 
   const missingPortfolio = {
     ...portfolio,
@@ -709,6 +742,27 @@ test("Node and Worker research stress and allocation routes preserve result cont
     status: 200,
     body: {
       version: 1, tool: "stress", inputs: missingInput, currency: "KES",
+      quoteDate: "2026-12-10", sources: ["synthetic-stress-fixture"], cashAsOf: null,
+      result: { status: "missing_valuation", missing: ["CCC"] }
+    }
+  });
+  const [nodeMissingConcentrationResponse, workerMissingConcentrationResponse] = await Promise.all([
+    fetch(nodeOrigin + "/api/v1/research/concentration", {
+      method: "POST", headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: JSON.stringify(concentrationInput)
+    }),
+    worker.fetch(new Request(origin + "/api/v1/research/concentration", {
+      method: "POST", headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: JSON.stringify(concentrationInput)
+    }), env)
+  ]);
+  const nodeMissingConcentration = await responseResult(nodeMissingConcentrationResponse);
+  const workerMissingConcentration = await responseResult(workerMissingConcentrationResponse);
+  assert.deepEqual(workerMissingConcentration, nodeMissingConcentration);
+  assert.deepEqual(nodeMissingConcentration, {
+    status: 200,
+    body: {
+      version: 1, tool: "concentration", inputs: concentrationInput, currency: "KES",
       quoteDate: "2026-12-10", sources: ["synthetic-stress-fixture"], cashAsOf: null,
       result: { status: "missing_valuation", missing: ["CCC"] }
     }

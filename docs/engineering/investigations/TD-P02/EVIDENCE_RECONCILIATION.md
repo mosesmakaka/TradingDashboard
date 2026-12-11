@@ -1,5 +1,9 @@
 # Evidence Reconciliation
 
+## Paired Node/Worker concentration route response (2026-12-11)
+
+Added authenticated `/api/v1/research/concentration` calls to the existing paired route fixture. Synthetic market values AAA=KES 36 and BBB=KES 16, plus KES 100 cash, produce holdings KES 52 and equity KES 152. Expected holdings HHI is `((36/52)^2+(16/52)^2)=1552/2704`; effective holdings is `2704/1552`, and per-equity weights are `100*36/152` and `100*16/152`. The exact response envelope is compared between Node and Worker. With an additional unpriced CCC position, both return `missing_valuation`; source snapshots are checked to remain unchanged for success and missing-data requests. Focused route tests pass 2/2; full suite passes 295/295; `git diff --check` passes. Independent post-change review is pending. This is local synthetic evidence only, not a financial-methodology or production-runtime validation. No simulator was run.
+
 ## Allocation-drift route response and quote status (2026-12-11)
 
 Extended the paired Node/Worker research fixture with `/api/v1/research/allocation-drift`. A 40% target for AAA, whose synthetic market value is KES 36 in a KES 152 account, returns a KES 24.80 gap and `wholeShareGap: 2` at KES 12; an unquoted CCC returns matching `missing_quote`. Exact response envelopes agree, and before/after snapshots prove the entire stress/allocation request set did not modify portfolio or prices. The independent reviewer confirmed arithmetic and branch coverage. Focused route file passes 2/2; the full suite remains 295/295. This is a local route calculation check, not validation of the target weighting or investment suitability.
