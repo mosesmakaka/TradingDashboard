@@ -231,6 +231,7 @@ function compareDocuments(data, baseId, compareId) {
     rows.push({
       metric: fact.metric,
       unit: fact.unit,
+      denominator: fact.denominator || "",
       base: previous.value,
       compare: fact.value,
       absolute,
