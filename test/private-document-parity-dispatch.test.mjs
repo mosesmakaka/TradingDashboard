@@ -46,6 +46,9 @@ function listen(server) {
 function createWorkerEnvironment(t) {
   const sqlite = new DatabaseSync(":memory:");
   const statements = [];
+  let failDocumentInsert = false;
+  let failDocumentFinalization = false;
+  let failDocumentObjectDelete = false;
   t.after(() => sqlite.close());
   for (const migration of ["0001_initial", "0002_multi_user", "0003_order_monitor", "0004_investor_documents", "0005_research_alerts", "0006_private_documents"]) {
     sqlite.exec(readFileSync(new URL("../migrations/" + migration + ".sql", import.meta.url), "utf8"));
@@ -67,6 +70,12 @@ function createWorkerEnvironment(t) {
           first: () => statement.get(...values) ?? null,
           all: () => ({ results: statement.all(...values) }),
           run: () => {
+            if (failDocumentInsert && query.startsWith("INSERT INTO documents")) {
+              throw new Error("Injected private document metadata insert failure");
+            }
+            if (failDocumentFinalization && query.startsWith("UPDATE documents SET status = ?") && values[0] === "uploaded") {
+              throw new Error("Injected private document finalization failure");
+            }
             statements.push({ query, values });
             const result = statement.run(...values);
             return { meta: { changes: result.changes } };
@@ -79,9 +88,17 @@ function createWorkerEnvironment(t) {
   const DOCUMENTS_KV = {
     async put(key, value) { kv.set(key, value); },
     async get(key) { return kv.get(key) ?? null; },
-    async delete(key) { kv.delete(key); }
+    async delete(key) {
+      if (failDocumentObjectDelete) { throw new Error("Injected private document object cleanup failure"); }
+      kv.delete(key);
+    }
   };
-  return { DB, DOCUMENTS_KV, kv, sqlite, statements };
+  return {
+    DB, DOCUMENTS_KV, kv, sqlite, statements,
+    setDocumentInsertFailure(value) { failDocumentInsert = value; },
+    setDocumentFinalizationFailure(value) { failDocumentFinalization = value; },
+    setDocumentObjectDeleteFailure(value) { failDocumentObjectDelete = value; }
+  };
 }
 
 async function responseResult(response) {
@@ -250,6 +267,24 @@ test("paired Node and Worker private-document deletion preserves tenant ownershi
 
   const nodeOwnerUploadResponse = await nodeCall("/api/v1/private/documents", "POST", upload, ownerCookie);
   const workerFixture = createWorkerEnvironment(t);
+  const nodeConcurrentId = "private-document-node-concurrent-reservation";
+  const nodeConcurrentA = { ...upload, documentId: nodeConcurrentId,
+    encryptedBytes: Buffer.from("first concurrent Node ciphertext").toString("base64") };
+  const nodeConcurrentB = { ...upload, documentId: nodeConcurrentId,
+    encryptedBytes: Buffer.from("second concurrent Node ciphertext").toString("base64") };
+  const [nodeConcurrentResultA, nodeConcurrentResultB] = await Promise.all([
+    nodeCall("/api/v1/private/documents", "POST", nodeConcurrentA, ownerCookie),
+    nodeCall("/api/v1/private/documents", "POST", nodeConcurrentB, ownerCookie)
+  ]);
+  const nodeConcurrentWinner = nodeConcurrentResultA.status === 201 ? nodeConcurrentA : nodeConcurrentB;
+  const nodeConcurrentLoser = nodeConcurrentResultA.status === 201 ? nodeConcurrentResultB : nodeConcurrentResultA;
+  assert.equal([nodeConcurrentResultA, nodeConcurrentResultB].filter(result => result.status === 201).length, 1);
+  assert.deepEqual(nodeConcurrentLoser, {
+    status: 409, body: { error: "A private document with this identifier already exists." }
+  });
+  const nodeConcurrentStored = await nodeCall("/api/v1/private/documents/" + nodeConcurrentId, "GET", undefined, ownerCookie);
+  assert.equal(nodeConcurrentStored.body.encryptedBytes, nodeConcurrentWinner.encryptedBytes,
+    "a concurrent Node loser must not overwrite the winning encrypted object");
   const env = workerFixture;
   const workerCall = async (path, method, body, token) => {
     const response = await worker.fetch(new Request(publicOrigin + path, {
@@ -265,11 +300,95 @@ test("paired Node and Worker private-document deletion preserves tenant ownershi
   const workerOwnerUpload = await workerCall("/api/v1/private/documents", "POST", upload, "private-session-a");
   assert.equal(nodeOwnerUploadResponse.status, 201);
   assert.deepEqual(workerOwnerUpload, nodeOwnerUploadResponse);
+  assert.deepEqual(await nodeCall("/api/v1/private/documents", "POST", {
+    ...upload, encryptedBytes: Buffer.from("different Node retry ciphertext").toString("base64")
+  }, ownerCookie), {
+    status: 409, body: { error: "A private document with this identifier already exists." }
+  });
   assert.equal(workerFixture.sqlite.prepare("SELECT COUNT(*) AS total FROM documents").get().total, 1,
     JSON.stringify({ upload: workerOwnerUpload, kvSize: workerFixture.kv.size, rows: workerFixture.sqlite.prepare("SELECT * FROM documents").all(), statements: workerFixture.statements }));
+  const storedObjectKey = "ziidi:documents:legacy-owner/" + documentId;
+  const originalStoredObject = workerFixture.kv.get(storedObjectKey);
+  const concurrentId = "private-document-concurrent-reservation";
+  const concurrentA = { ...upload, documentId: concurrentId,
+    encryptedBytes: Buffer.from("first concurrent ciphertext").toString("base64") };
+  const concurrentB = { ...upload, documentId: concurrentId,
+    encryptedBytes: Buffer.from("second concurrent ciphertext").toString("base64") };
+  const [concurrentResultA, concurrentResultB] = await Promise.all([
+    workerCall("/api/v1/private/documents", "POST", concurrentA, "private-session-a"),
+    workerCall("/api/v1/private/documents", "POST", concurrentB, "private-session-a")
+  ]);
+  const concurrentWinner = concurrentResultA.status === 201 ? concurrentA : concurrentB;
+  const concurrentLoser = concurrentResultA.status === 201 ? concurrentResultB : concurrentResultA;
+  assert.equal([concurrentResultA, concurrentResultB].filter(result => result.status === 201).length, 1);
+  assert.deepEqual(concurrentLoser, {
+    status: 409, body: { error: "A private document with this identifier already exists." }
+  });
+  assert.equal(JSON.parse(workerFixture.kv.get("ziidi:documents:legacy-owner/" + concurrentId)).encryptedBytes,
+    concurrentWinner === concurrentA ? concurrentA.encryptedBytes : concurrentB.encryptedBytes,
+    "a concurrent loser must not overwrite the winning encrypted object");
+  assert.equal(workerFixture.sqlite.prepare("SELECT COUNT(*) AS total FROM documents").get().total, 2);
+  const duplicateUpload = await workerCall("/api/v1/private/documents", "POST", {
+    ...upload, encryptedBytes: Buffer.from("different encrypted bytes").toString("base64")
+  }, "private-session-a");
+  assert.deepEqual(duplicateUpload, {
+    status: 409, body: { error: "A private document with this identifier already exists." }
+  });
+  assert.equal(workerFixture.kv.get(storedObjectKey), originalStoredObject,
+    "duplicate ID rejection must not overwrite the existing encrypted object");
+
+  const insertFailureId = "private-document-insert-failure";
+  workerFixture.setDocumentInsertFailure(true);
+  let insertFailure;
+  try {
+    insertFailure = await workerCall("/api/v1/private/documents", "POST", {
+      ...upload, documentId: insertFailureId
+    }, "private-session-a");
+  } finally {
+    workerFixture.setDocumentInsertFailure(false);
+  }
+  assert.deepEqual(insertFailure, { status: 500, body: { error: "The request could not be completed." } });
+  assert.equal(workerFixture.kv.has("ziidi:documents:legacy-owner/" + insertFailureId), false,
+    "metadata reservation failure must happen before any encrypted object write");
+  assert.equal(workerFixture.sqlite.prepare("SELECT COUNT(*) AS total FROM documents").get().total, 2);
+
+  const finalizationFailureId = "private-document-finalization-failure";
+  workerFixture.setDocumentFinalizationFailure(true);
+  let finalizationFailure;
+  try {
+    finalizationFailure = await workerCall("/api/v1/private/documents", "POST", {
+      ...upload, documentId: finalizationFailureId
+    }, "private-session-a");
+  } finally {
+    workerFixture.setDocumentFinalizationFailure(false);
+  }
+  assert.deepEqual(finalizationFailure, { status: 500, body: { error: "The request could not be completed." } });
+  assert.equal(workerFixture.kv.has("ziidi:documents:legacy-owner/" + finalizationFailureId), false,
+    "failed upload finalization must remove the reserved encrypted object");
+  assert.equal(workerFixture.sqlite.prepare("SELECT COUNT(*) AS total FROM documents").get().total, 2,
+    "failed upload finalization must remove its uncompleted metadata reservation");
+  const cleanupRequiredId = "private-document-cleanup-required";
+  workerFixture.setDocumentFinalizationFailure(true);
+  workerFixture.setDocumentObjectDeleteFailure(true);
+  let cleanupRequired;
+  try {
+    cleanupRequired = await workerCall("/api/v1/private/documents", "POST", {
+      ...upload, documentId: cleanupRequiredId
+    }, "private-session-a");
+  } finally {
+    workerFixture.setDocumentFinalizationFailure(false);
+    workerFixture.setDocumentObjectDeleteFailure(false);
+  }
+  assert.deepEqual(cleanupRequired, { status: 500, body: { error: "The request could not be completed." } });
+  assert.equal(workerFixture.sqlite.prepare("SELECT status FROM documents WHERE id = ?").get(cleanupRequiredId).status,
+    "cleanup_required");
+  assert.equal(workerFixture.kv.has("ziidi:documents:legacy-owner/" + cleanupRequiredId), true,
+    "failed compensation retains a tracked cleanup reservation");
   const workerList = await workerCall("/api/v1/private/documents", "GET", undefined, "private-session-a");
   assert.equal(workerList.status, 200);
-  assert.equal(workerList.body.count, 1, JSON.stringify(workerList));
+  assert.equal(workerList.body.count, 2, JSON.stringify(workerList));
+  assert.equal((await workerCall("/api/v1/private/documents/" + cleanupRequiredId, "GET", undefined,
+    "private-session-a")).status, 404, "cleanup-required encrypted objects remain hidden from user retrieval");
 
   const detailPath = "/api/v1/private/documents/" + documentId;
   const nodeDenied = await nodeCall(detailPath, "DELETE", undefined, nodeUserBCookie);
@@ -288,7 +407,11 @@ test("paired Node and Worker private-document deletion preserves tenant ownershi
   assert.equal(workerStillOwned.body.document.status, nodeStillOwned.body.document.status);
   assert.equal(nodeStillOwned.body.encryptedBytes, encryptedBytes);
   assert.equal(workerStillOwned.body.encryptedBytes, encryptedBytes);
-  assert.equal(workerFixture.kv.size, 1, "a foreign delete must preserve the owner's encrypted KV object");
+  assert.equal(workerFixture.kv.has(storedObjectKey), true, "a foreign delete must preserve the owner's encrypted KV object");
+  assert.equal(workerFixture.kv.has("ziidi:documents:legacy-owner/" + concurrentId), true,
+    "deleting another document must preserve the concurrently reserved object");
+  assert.equal(workerFixture.kv.has("ziidi:documents:legacy-owner/" + cleanupRequiredId), true,
+    "failed compensation remains separately tracked and does not affect the owner's document");
 
   const [nodeDeleted, workerDeleted] = await Promise.all([
     nodeCall(detailPath, "DELETE", undefined, ownerCookie),
@@ -298,7 +421,11 @@ test("paired Node and Worker private-document deletion preserves tenant ownershi
   assert.deepEqual(workerDeleted, nodeDeleted);
   assert.deepEqual(await nodeCall(detailPath, "GET", undefined, ownerCookie), { status: 404, body: { error: "The private document was not found." } });
   assert.deepEqual(await workerCall(detailPath, "GET", undefined, "private-session-a"), { status: 404, body: { error: "The private document was not found." } });
-  assert.equal(workerFixture.kv.size, 0, "owner deletion removes the encrypted KV object");
+  assert.equal(workerFixture.kv.has(storedObjectKey), false, "owner deletion removes the encrypted KV object");
+  assert.equal(workerFixture.kv.has("ziidi:documents:legacy-owner/" + concurrentId), true,
+    "deleting one owned document must preserve the other owned document");
+  assert.equal(workerFixture.kv.has("ziidi:documents:legacy-owner/" + cleanupRequiredId), true,
+    "the cleanup-required object remains available for operational recovery");
 
   const [nodeAnonymous, workerAnonymous] = await Promise.all([
     nodeCall(detailPath, "DELETE", undefined, null),

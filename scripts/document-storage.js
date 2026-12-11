@@ -203,6 +203,11 @@ function createPrivateDocumentHandlers({ db, storage }) {
     if (typeof statement?.run !== "function") { throw new Error("Private document database adapter does not support writes."); }
     return statement.run();
   }
+  function conflict() {
+    const error = new Error("A private document with this identifier already exists.");
+    error.status = 409;
+    return error;
+  }
   return {
     async store({ userId, body }) {
       const consent = body?.consent;
@@ -214,19 +219,61 @@ function createPrivateDocumentHandlers({ db, storage }) {
       const documentId = String(body?.documentId || "");
       const storageId = documentId || ("doc-" + userId + "-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10));
       const encryptionKeyId = String(body?.encryptionKeyId || "local-key");
-      const metadata = { documentId: storageId, userId, sourceType, uploadedAt: new Date().toISOString(), status: "uploaded", encryptionKeyId };
-      await storage.store(userId, storageId, encryptedBytes, metadata);
-      await runWrite("INSERT INTO documents (id, user_id, source_type, title, status, encryption_key_id, uploaded_at, source_url, size_bytes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        storageId, userId, sourceType, String(body?.title || ""), "uploaded", encryptionKeyId, new Date().toISOString(), String(body?.sourceUrl || ""), encryptedBytes.length);
+      const uploadedAt = new Date().toISOString();
+      const existing = await oneRow("SELECT id, user_id, status FROM documents WHERE id = ?", storageId);
+      if (existing) { throw conflict(); }
+      try {
+        await runWrite("INSERT INTO documents (id, user_id, source_type, title, status, encryption_key_id, uploaded_at, source_url, size_bytes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+          storageId, userId, sourceType, String(body?.title || ""), "uploading", encryptionKeyId, uploadedAt, String(body?.sourceUrl || ""), encryptedBytes.length);
+      } catch (error) {
+        let reserved = null;
+        try { reserved = await oneRow("SELECT id, user_id, status FROM documents WHERE id = ?", storageId); }
+        catch (_) { /* Preserve the original storage error when the reservation state is unavailable. */ }
+        if (reserved) { throw conflict(); }
+        throw error;
+      }
+
+      const metadata = { documentId: storageId, userId, sourceType, uploadedAt, status: "uploading", encryptionKeyId };
+      try {
+        await storage.store(userId, storageId, encryptedBytes, metadata);
+        const updated = await runWrite("UPDATE documents SET status = ? WHERE user_id = ? AND id = ? AND status = ?",
+          "uploaded", userId, storageId, "uploading");
+        if (updated?.meta && updated.meta.changes !== 1) {
+          throw new Error("Private document metadata could not be finalized.");
+        }
+      } catch (error) {
+        let state;
+        try { state = await oneRow("SELECT id, user_id, status FROM documents WHERE id = ?", storageId); }
+        catch (stateError) {
+          console.error("Private document upload state could not be checked:", stateError.message);
+          throw error;
+        }
+        if (state?.status === "uploaded") {
+          return { status: 201, body: { documentId: storageId, encryptionKeyId, status: "uploaded" } };
+        }
+        try {
+          await storage.remove(userId, storageId);
+          await runWrite("DELETE FROM documents WHERE user_id = ? AND id = ? AND status <> ?", userId, storageId, "uploaded");
+        } catch (cleanupError) {
+          try {
+            await runWrite("UPDATE documents SET status = ? WHERE user_id = ? AND id = ? AND status <> ?",
+              "cleanup_required", userId, storageId, "uploaded");
+          } catch (statusError) {
+            console.error("Private document cleanup state could not be recorded:", statusError.message);
+          }
+          console.error("Private document upload cleanup failed:", cleanupError.message);
+        }
+        throw error;
+      }
       return { status: 201, body: { documentId: storageId, encryptionKeyId, status: "uploaded" } };
     },
     async list({ userId }) {
-      const rows = await allRows("SELECT " + DOCUMENT_COLUMNS + " FROM documents WHERE user_id = ? ORDER BY uploaded_at DESC", userId);
+      const rows = await allRows("SELECT " + DOCUMENT_COLUMNS + " FROM documents WHERE user_id = ? AND status = 'uploaded' ORDER BY uploaded_at DESC", userId);
       const documents = rows.map(documentFromRow);
       return { status: 200, body: { version: 1, status: "uploaded", documents, count: documents.length } };
     },
     async retrieve({ userId, documentId }) {
-      const result = await db("SELECT " + DOCUMENT_COLUMNS + " FROM documents WHERE user_id = ? AND id = ?", userId, documentId).all();
+      const result = await db("SELECT " + DOCUMENT_COLUMNS + " FROM documents WHERE user_id = ? AND id = ? AND status = 'uploaded'", userId, documentId).all();
       const document = documentFromRow((result?.results || [])[0]);
       if (!document) { throw notFound(); }
       const record = await storage.retrieve(userId, documentId);
@@ -234,7 +281,7 @@ function createPrivateDocumentHandlers({ db, storage }) {
       return { status: 200, body: { document, encryptedBytes: record.encryptedBytes.toString("base64") } };
     },
     async remove({ userId, documentId }) {
-      const row = await oneRow("SELECT id FROM documents WHERE user_id = ? AND id = ?", userId, documentId);
+      const row = await oneRow("SELECT id FROM documents WHERE user_id = ? AND id = ? AND status = 'uploaded'", userId, documentId);
       if (!row) { throw notFound(); }
       await storage.remove(userId, documentId);
       await runWrite("DELETE FROM documents WHERE user_id = ? AND id = ?", userId, documentId);

@@ -19,19 +19,33 @@ const KEY_BYTES = 32;
 
 function createFakeDb() {
   const documents = new Map();
+  let failDocumentInsert = false;
   function statement(sql, values) {
     const normalized = String(sql || "").replace(/\s+/g, " ").trim();
     const compute = async () => {
       if (normalized.startsWith("INSERT INTO documents")) {
+        if (failDocumentInsert) { throw new Error("Injected private document metadata insert failure"); }
         const row = { id: String(values[0] || ""), user_id: String(values[1] || ""), source_type: String(values[2] || ""),
           title: String(values[3] || ""), status: String(values[4] || "uploaded"), encryption_key_id: String(values[5] || ""),
           uploaded_at: String(values[6] || ""), source_url: String(values[7] || ""), size_bytes: Number(values[8] || 0) };
+        if ([...documents.values()].some(existing => existing.id === row.id)) {
+          throw Object.assign(new Error("UNIQUE constraint failed: documents.id"), { status: 409 });
+        }
         documents.set(row.user_id + "\u0000" + row.id, row);
-        return { results: [] };
+        return { results: [], meta: { changes: 1 } };
+      }
+      if (normalized.startsWith("UPDATE documents SET status = ?")) {
+        const [status, userId, documentId, expectedStatus] = values;
+        const row = documents.get(String(userId || "") + "\u0000" + String(documentId || ""));
+        if (row && row.status === expectedStatus) { row.status = String(status); return { results: [], meta: { changes: 1 } }; }
+        return { results: [], meta: { changes: 0 } };
       }
       if (normalized.startsWith("DELETE FROM documents")) {
-        documents.delete(String(values[0] || "") + "\u0000" + String(values[1] || ""));
-        return { results: [] };
+        const [userId, documentId, expectedStatus] = values;
+        const key = String(userId || "") + "\u0000" + String(documentId || "");
+        const row = documents.get(key);
+        const removed = row && (!expectedStatus || row.status !== expectedStatus) ? documents.delete(key) : false;
+        return { results: [], meta: { changes: removed ? 1 : 0 } };
       }
       if (normalized.startsWith("DELETE FROM private_document_facts")) { return { results: [] }; }
       if (normalized.startsWith("SELECT") && normalized.includes("FROM documents")) {
@@ -42,12 +56,19 @@ function createFakeDb() {
             const separator = key.indexOf("\u0000");
             const rowUserId = separator >= 0 ? String(row.user_id || "") : "";
             const rowId = separator >= 0 ? String(row.id || "") : key;
-            if (rowUserId === userId) { rows.push(Object.assign({}, row, { id: rowId })); }
+            if (rowUserId === userId && (!normalized.includes("status = 'uploaded'") || row.status === "uploaded")) {
+              rows.push(Object.assign({}, row, { id: rowId }));
+            }
           });
           rows.sort((a, b) => String(b.uploaded_at || "").localeCompare(String(a.uploaded_at || "")));
           return { results: rows };
         }
+        if (normalized.includes("WHERE id = ?")) {
+          const row = [...documents.values()].find(item => item.id === String(values[0] || "")) || null;
+          return { results: row ? [row] : [] };
+        }
         const row = documents.get(String(values[0] || "") + "\u0000" + String(values[1] || "")) || null;
+        if (row && normalized.includes("status = 'uploaded'") && row.status !== "uploaded") { return { results: [] }; }
         return { results: row ? [row] : [] };
       }
       return { results: [] };
@@ -55,11 +76,11 @@ function createFakeDb() {
     const result = compute();
     const all = async () => result;
     const first = async () => (await result).results[0] || null;
-    const run = async () => ({ ok: true, meta: { changes: 1 } });
+    const run = async () => (await result).meta || { ok: true, meta: { changes: 1 } };
     return { all, first, run };
   }
   const db = (sql, ...values) => statement(sql, values);
-  return { db, documents };
+  return { db, documents, setDocumentInsertFailure(value) { failDocumentInsert = value; } };
 }
 
 function fakeS3Fetch() {
@@ -173,4 +194,27 @@ test("private document handlers reject anonymous sessions", async () => {
   await assert.rejects(() => documentStorage.handlePrivateDocuments({
     method: "GET", url: new URL("http://localhost/api/v1/private/documents"), body: null, session: null, db, storage
   }), { status: 401 });
+});
+
+test("metadata reservation failure does not write or remove an object", async () => {
+  const { db, documents, setDocumentInsertFailure } = createFakeDb();
+  let objectWrites = 0;
+  let objectDeletes = 0;
+  const storage = {
+    async store() { objectWrites += 1; },
+    async remove() { objectDeletes += 1; }
+  };
+  setDocumentInsertFailure(true);
+  await assert.rejects(() => documentStorage.handlePrivateDocuments({
+    method: "POST",
+    url: new URL("http://localhost/api/v1/private/documents"),
+    body: {
+      documentId: "reservation-failure", sourceType: "broker_statement",
+      encryptedBytes: Buffer.from("sealed bytes").toString("base64"), consent: true
+    },
+    session: { userId: "user-a" }, db, storage
+  }), /Injected private document metadata insert failure/);
+  assert.equal(objectWrites, 0);
+  assert.equal(objectDeletes, 0, "a failed reservation must not clean up an object owned by another request");
+  assert.equal(documents.size, 0);
 });
