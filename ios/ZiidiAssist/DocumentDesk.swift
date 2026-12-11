@@ -111,18 +111,6 @@ struct DocumentDeskSnapshot: Codable {
 
 extension DocumentDeskSnapshot.Source: ResearchSourceRecord {}
 
-struct DocumentDeskComparisonRow: Codable, Identifiable {
-    let metric: String
-    let unit: String
-    let denominator: String
-    let base: Double?
-    let compare: Double?
-    let absolute: Double?
-    let changePct: Double?
-    let status: String
-    let citation: String
-    var id: String { metric + "|" + (base?.description ?? "missing") + "|" + (compare?.description ?? "missing") }
-}
 struct DocumentDeskComparisonReference: Codable {
     let id: String
     let title: String
@@ -143,9 +131,14 @@ struct DocumentDeskComparison: Codable {
     let createdAt: String
 
     static func local(base: DocumentDeskSnapshot.Document, compare: DocumentDeskSnapshot.Document) -> DocumentDeskComparison {
-        var rows: [DocumentDeskComparisonRow] = []
         let baseFacts = base.detailFacts
         let compareFacts = compare.detailFacts
+        let baseComparisonFacts = baseFacts.map {
+            DocumentDeskComparisonFactContract(metric: $0.metric, unit: $0.unit, denominator: $0.denominator, status: $0.status, value: $0.value, citation: $0.citation)
+        }
+        let compareComparisonFacts = compareFacts.map {
+            DocumentDeskComparisonFactContract(metric: $0.metric, unit: $0.unit, denominator: $0.denominator, status: $0.status, value: $0.value, citation: $0.citation)
+        }
         let assessment = DocumentDeskComparisonPolicy.assess(
             baseCurrency: base.currency,
             compareCurrency: compare.currency,
@@ -153,26 +146,15 @@ struct DocumentDeskComparison: Codable {
             basePeriodTo: base.periodTo,
             comparePeriodFrom: compare.periodFrom,
             comparePeriodTo: compare.periodTo,
-            baseFacts: baseFacts.map { DocumentDeskComparisonFactContract(metric: $0.metric, unit: $0.unit, denominator: $0.denominator, status: $0.status) },
-            compareFacts: compareFacts.map { DocumentDeskComparisonFactContract(metric: $0.metric, unit: $0.unit, denominator: $0.denominator, status: $0.status) }
+            baseFacts: baseComparisonFacts,
+            compareFacts: compareComparisonFacts
+        )
+        let rows = DocumentDeskComparisonPolicy.buildRows(
+            baseFacts: baseComparisonFacts,
+            compareFacts: compareComparisonFacts,
+            allowed: assessment.mayCalculateRows
         )
         var reasons = assessment.reasons
-        if assessment.mayCalculateRows {
-            let baseFactsByMetric = Dictionary(baseFacts.map { ($0.metric, $0) }, uniquingKeysWith: { _, latest in latest })
-            for fact in compareFacts {
-                guard let previous = baseFactsByMetric[fact.metric],
-                      let baseValue = previous.value, let compareValue = fact.value
-                else { continue }
-                let absolute = (compareValue - baseValue).rounded2
-                let pct = baseValue == 0 ? nil : ((compareValue - baseValue) / abs(baseValue) * 100).rounded2
-                rows.append(DocumentDeskComparisonRow(
-                    metric: fact.metric, unit: fact.unit, denominator: fact.denominator,
-                    base: baseValue, compare: compareValue, absolute: absolute,
-                    changePct: pct, status: fact.status,
-                    citation: [previous.citation, fact.citation].filter { !$0.isEmpty }.joined(separator: " · ")
-                ))
-            }
-        }
         if rows.isEmpty { reasons.append("No comparable facts with matching units, evidence states and denominators.") }
         return DocumentDeskComparison(
             id: base.id + "__" + compare.id,
@@ -181,7 +163,7 @@ struct DocumentDeskComparison: Codable {
             base: DocumentDeskComparisonReference(id: base.id, title: base.title, periodFrom: base.periodFrom, periodTo: base.periodTo, sourceUrl: base.sourceUrl),
             compare: DocumentDeskComparisonReference(id: compare.id, title: compare.title, periodFrom: compare.periodFrom, periodTo: compare.periodTo, sourceUrl: compare.sourceUrl),
             currency: assessment.currencyMatches ? base.currency : nil,
-            periodsAligned: assessment.periodsAligned, rows: rows.sorted { $0.metric < $1.metric }, reasons: reasons,
+            periodsAligned: assessment.periodsAligned, rows: rows, reasons: reasons,
             createdAt: ISO8601DateFormatter().string(from: Date())
         )
     }
