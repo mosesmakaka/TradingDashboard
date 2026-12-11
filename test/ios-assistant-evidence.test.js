@@ -51,3 +51,19 @@ test("the iPhone dashboard adapter treats an extreme stored quote as unavailable
     assert.ok(Number.isFinite(model.summary.account));
     assert.ok(Number.isFinite(model.summary.plPct));
 });
+
+test("the iPhone central answer contract presents deterministic sourced fallbacks with citations", () => {
+    const root = path.resolve(__dirname, "..");
+    const api = fs.readFileSync(path.join(root, "ios/ZiidiAssist/CentralResearchAPI.swift"), "utf8");
+    const panel = fs.readFileSync(path.join(root, "ios/ZiidiAssist/CentralResearchPanels.swift"), "utf8");
+    const workerTest = fs.readFileSync(path.join(root, "test/central-feed.test.mjs"), "utf8");
+    const answer = api.match(/struct Answer: Decodable \{([\s\S]*?)\n    \}\n\n    static func answer/);
+    assert.ok(answer, "the production iPhone Answer decoder must remain present");
+    assert.match(answer[1], /let status, text: String/);
+    assert.match(answer[1], /let asOf: Date/);
+    assert.match(answer[1], /let citations: \[Citation\]/);
+    assert.match(panel, /Section\(result\.status == "ai-assisted" \? "AI-assisted analysis" : "Evidence summary"\)/);
+    assert.match(panel, /if !result\.citations\.isEmpty \{\s*Section\("Sources"\)/);
+    assert.match(panel, /if evidence\.url\.scheme == "https"/);
+    assert.match(workerTest, /research answer falls back when model fails[\s\S]*?assert\.equal\(result\.status,"sourced"\)/);
+});
