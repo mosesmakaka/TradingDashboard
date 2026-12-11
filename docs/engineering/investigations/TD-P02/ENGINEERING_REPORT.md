@@ -2,7 +2,7 @@
 
 **Status: PARTIALLY COMPLETE.** This report synthesizes the evidence gathered so far; further investigation of detailed API schemas/response branches, callers encoded outside the searched patterns/configuration, and broader Swift/browser source coverage remains. The investigated product revision is `dc58a8582c053c630cd1f79a3b29b7f8d640e71c`. Product release, operational and quantitative validation are also incomplete and are not certified by this report.
 
-**Continuation update, 2026-12-11:** On the isolated P02 branch, the latest full Node/Worker suite passes **275/275** with loopback access. This includes paired inactive-account recovery-link checks and eight browser auth/account-management VM cases. Four separate macOS Swift harnesses compile and pass, and 54 Swift files parse; no simulator or iPhone run occurred. The earlier product-revision snapshot and its test totals remain historical evidence; P02 stays partially complete.
+**Continuation update, 2026-12-11:** On the isolated P02 branch, the latest full Node/Worker suite passes **275/275** with loopback access. This includes paired inactive-account recovery-link checks and eight browser auth/account-management VM cases. Four separate macOS Swift harnesses compile and pass, and 54 Swift files parse. A generic iOS app build stops at asset compilation because Xcode lacks an available iPhone Simulator runtime; no simulator or iPhone run occurred. The earlier product-revision snapshot and its test totals remain historical evidence; P02 stays partially complete.
 
 ## 1. Executive assessment
 

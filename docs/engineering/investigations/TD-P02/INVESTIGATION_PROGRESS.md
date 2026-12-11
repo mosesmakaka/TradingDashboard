@@ -633,3 +633,7 @@ The next client audit found no checked-in test executing the browser authenticat
 ## 2026-12-11 — Standalone Swift evidence harnesses
 
 Compiled and ran four existing macOS Swift command-line harnesses against their production source files: Document Desk HTTPS URL validation, Research source metadata attribution, `PortfolioEvidence` pagination/privacy behavior, and Central Research publisher-media URL policy. All four printed their success messages. These are isolated Foundation/model checks outside the Xcode app target; they do not prove app type-checking, linking, SwiftUI rendering, network behavior, or iPhone runtime. No simulator was run.
+
+## 2026-12-11 — Generic iOS app build attempt
+
+Attempted `xcodebuild` for the `ZiidiAssist` scheme with `-destination 'generic/platform=iOS'` and code signing disabled. It reached `CompileAssetCatalogVariant`, then failed with `No available simulator runtimes for platform iphonesimulator` from `actool`, despite the generic device destination. The Xcode process logged CoreSimulator service initialization errors but did not launch or run a simulator. This is an environment-blocked app-build attempt, not a successful build or proof of a Swift source failure. The separate 54/54 parse and four command-line harness passes remain the available local Swift evidence. No simulator was run.
