@@ -1,5 +1,9 @@
 # Evidence Reconciliation
 
+## Paired Node/Worker exit-target response (2026-12-11)
+
+Added authenticated /api/v1/research/exit-targets calls to the existing paired Node/Worker route fixture using synthetic trades AAA 3 shares with total KES 33 and BBB 2 shares with total KES 42. A 1% fee and 10% return target yield matching rows with average costs KES 11 and 21, respective share counts, break-even price avg/0.99 and target price avg*1.10/0.99. Exact envelopes match; portfolio and price snapshots remain unchanged. Focused route tests pass 2/2; full suite passes 295/295; git diff --check passes. Independent reviewer /root/p02_recovery_review confirmed the arithmetic, order and no-write scope. This is fee-adjusted cost-basis output only; it does not model taxes, slippage, liquidity or execution.
+
 ## Paired Node/Worker movers response and sorting (2026-12-11)
 
 Added authenticated /api/v1/research/movers calls to the existing paired dispatcher test. Between two synthetic sessions, AAA moves 10→12, BBB 10→9 and CCC stays at 10. Exact Node/Worker envelopes match, including three paired/observed symbols, zero invalid moves, latest prices, and signed descending rows AAA, CCC, BBB. Expected +20% and -10% price changes use 1e-12 tolerance for floating-point representation. Node file and Worker D1 portfolio/price snapshots remain unchanged. Focused route tests pass 2/2; full suite passes 295/295; git diff --check passes. Independent reviewer /root/p02_recovery_review found no issues. This is local synthetic saved-snapshot evidence only, not a live/current market feed or market-completeness validation.

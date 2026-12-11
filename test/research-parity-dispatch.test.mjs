@@ -840,7 +840,7 @@ test("Node and Worker preserve research validation and result contracts", async 
   assert.deepEqual(await nodeAnonymous.json(), await workerAnonymous.json());
 });
 
-test("Node and Worker research risk and allocation routes preserve result contracts", async t => {
+test("Node and Worker research risk, allocation and exit routes preserve result contracts", async t => {
   const directory = mkdtempSync(join(tmpdir(), "research-stress-parity-"));
   const server = createServer({
     env: { AUTH_SETUP_TOKEN: "research-stress-setup-token-123456" },
@@ -1027,14 +1027,41 @@ test("Node and Worker research risk and allocation routes preserve result contra
       result: concentrationResult
     }
   });
+  const exitTargetInput = { feePct: 1, returnPct: 10 };
+  const [nodeExitTargetsResponse, workerExitTargetsResponse] = await Promise.all([
+    fetch(nodeOrigin + "/api/v1/research/exit-targets", {
+      method: "POST",
+      headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: JSON.stringify(exitTargetInput)
+    }),
+    worker.fetch(new Request(origin + "/api/v1/research/exit-targets", {
+      method: "POST",
+      headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: JSON.stringify(exitTargetInput)
+    }), env)
+  ]);
+  const nodeExitTargets = await responseResult(nodeExitTargetsResponse);
+  const workerExitTargets = await responseResult(workerExitTargetsResponse);
+  assert.deepEqual(workerExitTargets, nodeExitTargets);
+  assert.deepEqual(nodeExitTargets, {
+    status: 200,
+    body: {
+      version: 1, tool: "exit-targets", inputs: exitTargetInput, currency: "KES",
+      quoteDate: "2026-12-10", sources: ["synthetic-stress-fixture"], cashAsOf: null,
+      result: { rows: [
+        { ticker: "AAA", shares: 3, breakEvenPrice: 11 / 0.99, targetPrice: 11 * 1.1 / 0.99 },
+        { ticker: "BBB", shares: 2, breakEvenPrice: 21 / 0.99, targetPrice: 21 * 1.1 / 0.99 }
+      ] }
+    }
+  });
   assert.equal(readFileSync(portfolioPath, "utf8"), dataBefore.nodePortfolio,
-    "valid stress, allocation and concentration previews must not mutate the Node portfolio");
+    "valid stress, allocation, concentration and exit previews must not mutate the Node portfolio");
   assert.equal(readFileSync(pricesPath, "utf8"), dataBefore.nodePrices,
-    "valid stress, allocation and concentration previews must not mutate Node prices");
+    "valid stress, allocation, concentration and exit previews must not mutate Node prices");
   assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get(userId).value,
-    dataBefore.workerPortfolio, "valid stress, allocation and concentration previews must not mutate the Worker portfolio");
+    dataBefore.workerPortfolio, "valid stress, allocation, concentration and exit previews must not mutate the Worker portfolio");
   assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get(userId).value,
-    dataBefore.workerPrices, "valid stress, allocation and concentration previews must not mutate Worker prices");
+    dataBefore.workerPrices, "valid stress, allocation, concentration and exit previews must not mutate Worker prices");
 
   const missingPortfolio = {
     ...portfolio,

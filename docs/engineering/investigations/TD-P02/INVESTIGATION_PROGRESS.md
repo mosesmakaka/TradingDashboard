@@ -1,5 +1,8 @@
 # Investigation Progress and Verification Ledger
 
+## Paired Node/Worker exit-target route evidence (2026-12-11)
+
+Added authenticated /api/v1/research/exit-targets route calls to the shared Node/Worker fixture. For two synthetic fee-inclusive acquisition costs (AAA KES 33 / 3 shares; BBB KES 42 / 2 shares), a 1% fee and 10% target return produce matching break-even and target prices in both runtimes. Portfolio and price snapshots are included in the before/after no-write assertions. Focused route tests pass 2/2; full pnpm test passes 295/295; git diff --check passes. /root/p02_recovery_review independently confirmed the formulas, row order and no-write scope. This remains a deterministic calculation check with no tax, slippage, liquidity or order-execution modeling; P02 stays partial, P03 remains on hold.
 ## Paired Node/Worker movers route evidence (2026-12-11)
 
 Added authenticated /api/v1/research/movers calls to the paired Node/Worker fixture consumed by the iPhone's movers chart. Three synthetic symbols move +20%, −10% and 0%; the exact result rows sort AAA, CCC, BBB by signed change and include latest price/change fields and paired-count coverage. Both tenant portfolio and price snapshots remain unchanged. Focused route tests pass 2/2; full pnpm test passes 295/295; git diff --check passes. /root/p02_recovery_review independently found the sort, response and no-write assertions sound. This is synthetic saved data only; P02 remains partial and P03 remains on hold.
