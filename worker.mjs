@@ -756,8 +756,12 @@ async function routeAuth(request, env, url) {
       if (!activeUser) { return json(403, { error: "This account is not active." }); }
       const duplicate = await db(env, "SELECT id FROM credentials WHERE id = ?", credential.id).first();
       const credentialCount = await db(env, "SELECT COUNT(*) AS total FROM credentials WHERE user_id = ?", userId).first();
-      if (duplicate || (credentialCount.total >= MAX_PASSKEYS && attempt.purpose !== "recover")) {
+      if (duplicate) { return json(409, { error: "This passkey cannot be added to the account." }); }
+      if (credentialCount.total >= MAX_PASSKEYS && attempt.purpose !== "recover") {
         return json(409, { error: "This passkey cannot be added to the account." });
+      }
+      if (attempt.purpose === "setup" && credentialCount.total > 0) {
+        return json(409, { error: "Initial passkey setup has already been completed." });
       }
       if (attempt.purpose === "invite") {
         const invite = await db(env, "SELECT token_hash FROM invites WHERE token_hash = ? AND user_id = ? AND expires_at > ?",

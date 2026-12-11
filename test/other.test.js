@@ -1122,6 +1122,55 @@ test("server: registration options recheck an invitation consumed while the body
   }
 });
 
+test("server: concurrent initial setup returns the setup-completed response", async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nse-concurrent-initial-setup-"));
+  const setupToken = "setup-token-for-concurrent-initial-setup";
+  const server = createServer({ env: { AUTH_SETUP_TOKEN: setupToken }, dataDir: tmp, webauthn: mockWebAuthn() });
+  const port = await listen(server);
+  const originHeaders = { origin: "http://127.0.0.1:" + port };
+  try {
+    const firstOptions = await request(port, "POST", "/auth/register/options", JSON.stringify({ setupToken }), originHeaders);
+    const secondOptions = await request(port, "POST", "/auth/register/options", JSON.stringify({ setupToken }), originHeaders);
+    const thirdOptions = await request(port, "POST", "/auth/register/options", JSON.stringify({ setupToken }), originHeaders);
+    assert.equal(firstOptions.status, 200);
+    assert.equal(secondOptions.status, 200, "both ceremonies can start before either completes");
+    assert.equal(thirdOptions.status, 200, "a third pending ceremony remains bound to the initial setup attempt");
+    const first = await request(port, "POST", "/auth/register/verify", JSON.stringify({
+      attemptId: JSON.parse(firstOptions.body).attemptId,
+      response: { id: "first-setup-passkey", response: { transports: ["internal"] } }
+    }), originHeaders);
+    assert.equal(first.status, 200);
+    const second = await request(port, "POST", "/auth/register/verify", JSON.stringify({
+      attemptId: JSON.parse(secondOptions.body).attemptId,
+      response: { id: "second-setup-passkey", response: { transports: ["internal"] } }
+    }), originHeaders);
+    assert.equal(second.status, 409);
+    assert.deepEqual(JSON.parse(second.body), { error: "Initial passkey setup has already been completed." });
+
+    const ownerCookie = first.headers["set-cookie"][0].split(";")[0];
+    const inviteResponse = await request(port, "POST", "/auth/invites", "{}", { ...originHeaders, cookie: ownerCookie });
+    assert.equal(inviteResponse.status, 200);
+    const invitation = JSON.parse(inviteResponse.body);
+    const inviteOptions = await request(port, "POST", "/auth/register/options", JSON.stringify({ inviteToken: invitation.token }), originHeaders);
+    assert.equal(inviteOptions.status, 200);
+    const addPasskey = await request(port, "POST", "/auth/register/verify", JSON.stringify({
+      attemptId: JSON.parse(inviteOptions.body).attemptId,
+      response: { id: "invited-second-passkey", response: { transports: ["internal"] } }
+    }), originHeaders);
+    assert.equal(addPasskey.status, 200);
+
+    const third = await request(port, "POST", "/auth/register/verify", JSON.stringify({
+      attemptId: JSON.parse(thirdOptions.body).attemptId,
+      response: { id: "third-setup-passkey", response: { transports: ["internal"] } }
+    }), originHeaders);
+    assert.equal(third.status, 409);
+    assert.deepEqual(JSON.parse(third.body), { error: "This passkey cannot be added to the account." });
+  } finally {
+    server.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test("server: failed initial signup preserves a concurrent resend and its verification link", async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nse-signup-race-"));
   const delivered = [];

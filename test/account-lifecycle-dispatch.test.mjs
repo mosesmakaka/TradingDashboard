@@ -908,4 +908,55 @@ test("Worker email invitation creates one account and one enrollment", async t =
   const delayedOptions = await delayedOptionsPromise;
   assert.equal(delayedOptions.status, 403, "the Worker reads current grant state after parsing the delayed body");
   assert.deepEqual(await delayedOptions.json(), { error: "The invitation is invalid or expired." });
+
+  sqlite.prepare("DELETE FROM sessions WHERE user_id = 'legacy-owner'").run();
+  sqlite.prepare("DELETE FROM credentials WHERE user_id = 'legacy-owner'").run();
+  sqlite.prepare("UPDATE users SET status = 'active' WHERE id = 'legacy-owner'").run();
+  const setupToken = "setup-token-for-concurrent-initial-setup";
+  const setupPost = (path, body) => worker.fetch(new Request(origin + path, {
+    method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify(body)
+  }), { DB, AUTH_SETUP_TOKEN: setupToken });
+  const firstSetupOptions = await setupPost("/auth/register/options", { setupToken });
+  const secondSetupOptions = await setupPost("/auth/register/options", { setupToken });
+  const thirdSetupOptions = await setupPost("/auth/register/options", { setupToken });
+  assert.equal(firstSetupOptions.status, 200);
+  assert.equal(secondSetupOptions.status, 200);
+  assert.equal(thirdSetupOptions.status, 200);
+  const firstSetupAttempt = await firstSetupOptions.json();
+  const secondSetupAttempt = await secondSetupOptions.json();
+  const thirdSetupAttempt = await thirdSetupOptions.json();
+  const firstSetup = await setupPost("/auth/register/verify", {
+    attemptId: firstSetupAttempt.attemptId,
+    response: syntheticRegistration(firstSetupAttempt.options.challenge, origin, "portfolio.example")
+  });
+  assert.equal(firstSetup.status, 200);
+  const secondSetup = await setupPost("/auth/register/verify", {
+    attemptId: secondSetupAttempt.attemptId,
+    response: syntheticRegistration(secondSetupAttempt.options.challenge, origin, "portfolio.example")
+  });
+  assert.equal(secondSetup.status, 409);
+  assert.deepEqual(await secondSetup.json(), { error: "Initial passkey setup has already been completed." });
+
+  const ownerCookie = firstSetup.headers.get("set-cookie").match(/__Host-admin_session=([^;]+)/)[1];
+  const inviteRequest = worker.fetch(new Request(origin + "/auth/invites", {
+    method: "POST", headers: { origin, "content-type": "application/json", cookie: "__Host-admin_session=" + ownerCookie }, body: "{}"
+  }), { DB, AUTH_SETUP_TOKEN: setupToken });
+  const inviteResponse = await inviteRequest;
+  assert.equal(inviteResponse.status, 200);
+  const invitation = await inviteResponse.json();
+  const inviteOptions = await setupPost("/auth/register/options", { inviteToken: invitation.token });
+  assert.equal(inviteOptions.status, 200);
+  const inviteAttempt = await inviteOptions.json();
+  const invitedPasskey = await setupPost("/auth/register/verify", {
+    attemptId: inviteAttempt.attemptId,
+    response: syntheticRegistration(inviteAttempt.options.challenge, origin, "portfolio.example")
+  });
+  assert.equal(invitedPasskey.status, 200, "the invite adds the second permitted passkey");
+
+  const staleSetupAtCapacity = await setupPost("/auth/register/verify", {
+    attemptId: thirdSetupAttempt.attemptId,
+    response: syntheticRegistration(thirdSetupAttempt.options.challenge, origin, "portfolio.example")
+  });
+  assert.equal(staleSetupAtCapacity.status, 409);
+  assert.deepEqual(await staleSetupAtCapacity.json(), { error: "This passkey cannot be added to the account." });
 });
