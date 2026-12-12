@@ -1,11 +1,13 @@
 # TD-P02 Repository Investigation
 
 **Status:** PARTIALLY COMPLETE — synthesis and handover are recorded; detailed API schemas, broader Swift/browser review and operational verification remain
-**Investigated revision:** `dc58a8582c053c630cd1f79a3b29b7f8d640e71c` (`main`)
+**Initial assessment baseline:** `dc58a8582c053c630cd1f79a3b29b7f8d640e71c` (`main`); this is not the latest P02 continuation revision
 **Baseline date:** 2026-12-02
-**Last updated:** 2026-12-11
+**Last updated:** 2026-12-12
 
 This is the evidence-led technical baseline for TD-P02. It separates source observations from executed checks, prior documentation, user-confirmed choices, and deployment facts that remain inaccessible. P01 is recorded as **implemented, verification incomplete**; P02 proceeds without treating it as verified.
+
+**2026-12-12 continuation:** P02 remains partially complete. F-37 records the Document Desk fact-period comparison gap and its local structural mitigation: invalid/overlapping or materially different fact intervals and duplicate metrics now suppress comparison output, while valid rows expose the fact ranges. The rule does not establish accounting-basis comparability. The full local Node/Worker suite passes 321/321 with the shared dependency cache and temporary ESM resolver; this is not CI or a clean dependency install. A new auth regression also covers failed signup cleanup and successful recovery through resend; this remains synthetic local filesystem/SQLite evidence. The standalone Swift policy harness passes; no simulator, live filings or deployment was used. See the [acceptance checklist](ACCEPTANCE_CHECKLIST.md), [route contract coverage](ROUTE_CONTRACT_COVERAGE.md), and [progress ledger](INVESTIGATION_PROGRESS.md).
 
 ## Deliverables
 

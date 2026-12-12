@@ -179,6 +179,8 @@ test("session-gated Node and Worker document desk branches return matching respo
   const nodeCases = [];
   let nodeComparison;
   let nodeCrossCurrencyComparison;
+  let nodeFactPeriodMismatchComparison;
+  let nodeDuplicateMetricComparison;
   let workerComparison;
   try {
     const port = await new Promise((resolve, reject) => {
@@ -218,6 +220,24 @@ test("session-gated Node and Worker document desk branches return matching respo
     nodeCrossCurrencyComparison = nodeCrossCurrencyResponse.body;
     assert.equal(nodeCrossCurrencyResponse.status, 200);
     dispatchFixture.documents.find((document) => document.id === "sample-nse-result-2024").currency = "KES";
+    const nodeCompareDocument = dispatchFixture.documents.find((document) => document.id === "sample-nse-result-2024");
+    nodeCompareDocument.facts[0].periodFrom = "2024-10-01";
+    nodeCompareDocument.facts[0].periodTo = "2024-12-31";
+    const nodeFactPeriodResponse = await request(port, "GET", comparisonPath, undefined, {
+      cookie: registered.headers["set-cookie"][0].split(";")[0]
+    });
+    nodeFactPeriodMismatchComparison = nodeFactPeriodResponse.body;
+    assert.equal(nodeFactPeriodResponse.status, 200);
+    nodeCompareDocument.facts[0].periodFrom = "2024-01-01";
+    nodeCompareDocument.facts[0].periodTo = "2024-12-31";
+    const nodeBaseDocument = dispatchFixture.documents.find((document) => document.id === "sample-nse-result-2025");
+    nodeBaseDocument.facts.push({ ...nodeBaseDocument.facts[0], value: nodeBaseDocument.facts[0].value + 1 });
+    const nodeDuplicateMetricResponse = await request(port, "GET", comparisonPath, undefined, {
+      cookie: registered.headers["set-cookie"][0].split(";")[0]
+    });
+    nodeDuplicateMetricComparison = nodeDuplicateMetricResponse.body;
+    assert.equal(nodeDuplicateMetricResponse.status, 200);
+    nodeBaseDocument.facts.pop();
     assert.equal(nodeResponse.status, 200);
   } finally {
     if (server.listening) {
@@ -258,11 +278,11 @@ test("session-gated Node and Worker document desk branches return matching respo
   assert.equal(nodeComparison.status, "sample");
   assert.equal(nodeComparison.currency, "KES");
   assert.equal(nodeComparison.periodsAligned, true);
-  assert.deepEqual(nodeComparison.rows.map(({ metric, unit, denominator, base, compare, absolute, changePct, status }) => ({
-    metric, unit, denominator, base, compare, absolute, changePct, status
+  assert.deepEqual(nodeComparison.rows.map(({ metric, unit, denominator, basePeriodFrom, basePeriodTo, comparePeriodFrom, comparePeriodTo, base, compare, absolute, changePct, status }) => ({
+    metric, unit, denominator, basePeriodFrom, basePeriodTo, comparePeriodFrom, comparePeriodTo, base, compare, absolute, changePct, status
   })), [
-    { metric: "revenue", unit: "KES million", denominator: "per filing period", base: 1320, compare: 1200, absolute: -120, changePct: -9.09, status: "sample" },
-    { metric: "dividend_per_share", unit: "KES per share", denominator: "per filing period", base: 0.55, compare: 0.5, absolute: -0.05, changePct: -9.09, status: "sample" }
+    { metric: "revenue", unit: "KES million", denominator: "per filing period", basePeriodFrom: "2025-01-01", basePeriodTo: "2025-12-31", comparePeriodFrom: "2024-01-01", comparePeriodTo: "2024-12-31", base: 1320, compare: 1200, absolute: -120, changePct: -9.09, status: "sample" },
+    { metric: "dividend_per_share", unit: "KES per share", denominator: "per filing period", basePeriodFrom: "2025-01-01", basePeriodTo: "2025-12-31", comparePeriodFrom: "2024-01-01", comparePeriodTo: "2024-12-31", base: 0.55, compare: 0.5, absolute: -0.05, changePct: -9.09, status: "sample" }
   ]);
 
   const crossCurrencyFixture = structuredClone(fixture);
@@ -292,6 +312,61 @@ test("session-gated Node and Worker document desk branches return matching respo
     assert.deepEqual(comparison.rows, []);
     assert.deepEqual(comparison.reasons, [
       "Currencies differ; comparison was not run.",
+      "No comparable facts with matching units, evidence states and denominators."
+    ]);
+  }
+
+  const factPeriodFixture = structuredClone(fixture);
+  const factPeriodCompareDocument = factPeriodFixture.documents.find((document) => document.id === "sample-nse-result-2024");
+  factPeriodCompareDocument.facts[0].periodFrom = "2024-10-01";
+  factPeriodCompareDocument.facts[0].periodTo = "2024-12-31";
+  const factPeriodDB = createWorkerD1();
+  let factPeriodAssetFetches = 0;
+  const workerFactPeriodResponse = await worker.fetch(new Request("https://portfolio.example" + comparisonPath, {
+    headers: { cookie: "__Host-admin_session=" + workerSessionToken }
+  }), {
+    DB: factPeriodDB,
+    ASSETS: {
+      async fetch(request) {
+        assert.equal(new URL(request.url).pathname, "/data/document-desk.json");
+        factPeriodAssetFetches++;
+        return Response.json(factPeriodFixture);
+      }
+    }
+  });
+  const workerFactPeriodMismatchComparison = await workerFactPeriodResponse.json();
+  assert.equal(workerFactPeriodResponse.status, 200);
+  assert.equal(factPeriodAssetFetches, 1, "fact-period cold-start route should seed the isolated D1 fixture.");
+  assert.deepEqual(stableComparison(nodeFactPeriodMismatchComparison), stableComparison(workerFactPeriodMismatchComparison));
+  for (const comparison of [nodeFactPeriodMismatchComparison, workerFactPeriodMismatchComparison]) {
+    assert.equal(comparison.status, "unavailable");
+    assert.equal(comparison.periodsAligned, false);
+    assert.deepEqual(comparison.rows, []);
+    assert.deepEqual(comparison.reasons, [
+      "revenue: fact periods differ or are invalid; comparison was not run.",
+      "No comparable facts with matching units, evidence states and denominators."
+    ]);
+  }
+
+  const duplicateMetricFixture = structuredClone(fixture);
+  const duplicateBaseDocument = duplicateMetricFixture.documents.find((document) => document.id === "sample-nse-result-2025");
+  duplicateBaseDocument.facts.push({ ...duplicateBaseDocument.facts[0], value: duplicateBaseDocument.facts[0].value + 1 });
+  const duplicateMetricDB = createWorkerD1();
+  const workerDuplicateMetricResponse = await worker.fetch(new Request("https://portfolio.example" + comparisonPath, {
+    headers: { cookie: "__Host-admin_session=" + workerSessionToken }
+  }), {
+    DB: duplicateMetricDB,
+    ASSETS: { async fetch() { return Response.json(duplicateMetricFixture); } }
+  });
+  const workerDuplicateMetricComparison = await workerDuplicateMetricResponse.json();
+  assert.equal(workerDuplicateMetricResponse.status, 200);
+  assert.deepEqual(stableComparison(nodeDuplicateMetricComparison), stableComparison(workerDuplicateMetricComparison));
+  for (const comparison of [nodeDuplicateMetricComparison, workerDuplicateMetricComparison]) {
+    assert.equal(comparison.status, "unavailable");
+    assert.equal(comparison.periodsAligned, true);
+    assert.deepEqual(comparison.rows, []);
+    assert.deepEqual(comparison.reasons, [
+      "Duplicate fact metrics (revenue) make the comparison ambiguous; no rows were calculated.",
       "No comparable facts with matching units, evidence states and denominators."
     ]);
   }

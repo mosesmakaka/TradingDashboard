@@ -18,14 +18,18 @@ struct DocumentDeskComparisonFactContract {
     let unit: String
     let denominator: String
     let status: String
+    let periodFrom: String
+    let periodTo: String
     let citation: String
 
-    init(metric: String, unit: String, denominator: String, status: String, value: Double? = nil, citation: String = "") {
+    init(metric: String, unit: String, denominator: String, status: String, periodFrom: String, periodTo: String, value: Double? = nil, citation: String = "") {
         self.metric = metric
         self.value = value
         self.unit = unit
         self.denominator = denominator
         self.status = status
+        self.periodFrom = periodFrom
+        self.periodTo = periodTo
         self.citation = citation
     }
 }
@@ -34,6 +38,10 @@ struct DocumentDeskComparisonRow: Codable, Identifiable {
     let metric: String
     let unit: String
     let denominator: String
+    let basePeriodFrom: String?
+    let basePeriodTo: String?
+    let comparePeriodFrom: String?
+    let comparePeriodTo: String?
     let base: Double?
     let compare: Double?
     let absolute: Double?
@@ -49,7 +57,8 @@ struct DocumentDeskComparisonAssessment {
     let reasons: [String]
 
     var mayCalculateRows: Bool {
-        periodsAligned && currencyMatches && !reasons.contains { $0.contains("differ") }
+        periodsAligned && currencyMatches
+            && !reasons.contains { $0.contains("differ") || $0.contains("Duplicate fact metrics") }
     }
 }
 
@@ -71,21 +80,29 @@ enum DocumentDeskComparisonPolicy {
         baseFacts: [DocumentDeskComparisonFactContract],
         compareFacts: [DocumentDeskComparisonFactContract]
     ) -> DocumentDeskComparisonAssessment {
-        let periodsAligned = aligned(
+        let documentPeriodsAligned = aligned(
             basePeriodFrom: basePeriodFrom,
             basePeriodTo: basePeriodTo,
             comparePeriodFrom: comparePeriodFrom,
             comparePeriodTo: comparePeriodTo
         )
+        var periodsAligned = documentPeriodsAligned
         let currencyMatches = baseCurrency == compareCurrency
         var reasons: [String] = []
+        let ambiguousMetrics = Array(Set(duplicateFactMetrics(baseFacts) + duplicateFactMetrics(compareFacts))).sorted()
 
         if !currencyMatches { reasons.append("Currencies differ; comparison was not run.") }
-        if periodsAligned {
+        if !ambiguousMetrics.isEmpty {
+            reasons.append("Duplicate fact metrics (" + ambiguousMetrics.joined(separator: ", ") + ") make the comparison ambiguous; no rows were calculated.")
+        }
+        if documentPeriodsAligned {
             let baseByMetric = Dictionary(baseFacts.map { ($0.metric, $0) }, uniquingKeysWith: { _, latest in latest })
             for fact in compareFacts {
                 guard let previous = baseByMetric[fact.metric] else { continue }
-                if previous.unit != fact.unit {
+                if !comparableFactPeriods(previous, fact) {
+                    periodsAligned = false
+                    reasons.append(fact.metric + ": fact periods differ or are invalid; comparison was not run.")
+                } else if previous.unit != fact.unit {
                     reasons.append(fact.metric + ": units differ (" + previous.unit + " vs " + fact.unit + ").")
                 } else if previous.status != fact.status || previous.denominator != fact.denominator {
                     reasons.append(fact.metric + ": evidence states, periods or denominators differ (" +
@@ -120,6 +137,10 @@ enum DocumentDeskComparisonPolicy {
                 metric: fact.metric,
                 unit: fact.unit,
                 denominator: fact.denominator,
+                basePeriodFrom: previous.periodFrom,
+                basePeriodTo: previous.periodTo,
+                comparePeriodFrom: fact.periodFrom,
+                comparePeriodTo: fact.periodTo,
                 base: baseValue,
                 compare: compareValue,
                 absolute: absolute,
@@ -141,6 +162,26 @@ enum DocumentDeskComparisonPolicy {
               baseFrom <= baseTo, compareFrom <= compareTo
         else { return false }
         return compareTo < baseFrom
+    }
+
+    private static func comparableFactPeriods(_ base: DocumentDeskComparisonFactContract, _ compare: DocumentDeskComparisonFactContract) -> Bool {
+        guard let baseFrom = date(base.periodFrom), let baseTo = date(base.periodTo),
+              let compareFrom = date(compare.periodFrom), let compareTo = date(compare.periodTo),
+              baseFrom <= baseTo, compareFrom <= compareTo, compareTo < baseFrom
+        else { return false }
+        let day = 86_400.0
+        let baseDuration = baseTo.timeIntervalSince(baseFrom) / day
+        let compareDuration = compareTo.timeIntervalSince(compareFrom) / day
+        return abs(baseDuration - compareDuration) <= 1
+    }
+
+    private static func duplicateFactMetrics(_ facts: [DocumentDeskComparisonFactContract]) -> [String] {
+        var seen = Set<String>()
+        var duplicates = Set<String>()
+        for fact in facts {
+            if !seen.insert(fact.metric).inserted { duplicates.insert(fact.metric) }
+        }
+        return Array(duplicates)
     }
 
     private static func date(_ value: String) -> Date? {

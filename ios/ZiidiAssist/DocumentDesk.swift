@@ -134,10 +134,10 @@ struct DocumentDeskComparison: Codable {
         let baseFacts = base.detailFacts
         let compareFacts = compare.detailFacts
         let baseComparisonFacts = baseFacts.map {
-            DocumentDeskComparisonFactContract(metric: $0.metric, unit: $0.unit, denominator: $0.denominator, status: $0.status, value: $0.value, citation: $0.citation)
+            DocumentDeskComparisonFactContract(metric: $0.metric, unit: $0.unit, denominator: $0.denominator, status: $0.status, periodFrom: $0.periodFrom, periodTo: $0.periodTo, value: $0.value, citation: $0.citation)
         }
         let compareComparisonFacts = compareFacts.map {
-            DocumentDeskComparisonFactContract(metric: $0.metric, unit: $0.unit, denominator: $0.denominator, status: $0.status, value: $0.value, citation: $0.citation)
+            DocumentDeskComparisonFactContract(metric: $0.metric, unit: $0.unit, denominator: $0.denominator, status: $0.status, periodFrom: $0.periodFrom, periodTo: $0.periodTo, value: $0.value, citation: $0.citation)
         }
         let assessment = DocumentDeskComparisonPolicy.assess(
             baseCurrency: base.currency,
@@ -533,7 +533,8 @@ struct DocumentDeskComparisonView: View {
                     Section("Reason") {
                         if let comparison {
                             if comparison.reasons.isEmpty {
-                                Text("The periods, currency, units, evidence states and denominators align.").font(.subheadline)
+                                Text("The stated fact ranges are ordered, non-overlapping and within one day of matching duration; currency, units, evidence states and denominators match.").font(.subheadline)
+                                Text("This check does not verify accounting basis, restatements or source accuracy.").font(.caption).foregroundStyle(.secondary)
                             } else {
                                 ForEach(comparison.reasons, id: \.self) { reason in
                                     Text(reason).font(.subheadline).foregroundStyle(ZiidiStyle.loss)
@@ -558,6 +559,11 @@ struct DocumentDeskComparisonView: View {
                                     HStack {
                                         Text(row.metric.replacingOccurrences(of: "_", with: " ").capitalized).fontWeight(.semibold)
                                         Text(row.unit).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    if let compareFrom = row.comparePeriodFrom, let compareTo = row.comparePeriodTo,
+                                       let baseFrom = row.basePeriodFrom, let baseTo = row.basePeriodTo {
+                                        Text("Base fact period: " + baseFrom + " to " + baseTo + " · Compare fact period: " + compareFrom + " to " + compareTo)
+                                            .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
                                     }
                                     if let baseValue = row.base {
                                         Text(comparisonAmount(baseValue, currency: comparison.currency)).font(.headline.monospacedDigit()).financialPrivacyMasked()
@@ -619,7 +625,7 @@ struct DocumentDeskComparisonView: View {
         VStack(alignment: .leading, spacing: 6) {
             Label("NAIROBI · DOCUMENT COMPARISON", systemImage: "arrow.left.right")
                 .font(.caption.weight(.semibold)).foregroundStyle(ZiidiStyle.champagne)
-            Text("Comparing only facts with matching units, denominators, evidence states and aligned periods. No trade advice is implied.")
+            Text("Comparisons use stated fact dates, units and denominators. Accounting basis and restatements are not verified; no trade advice is implied.")
                 .font(.footnote).foregroundStyle(.secondary)
         }
     }

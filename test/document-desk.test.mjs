@@ -61,6 +61,8 @@ test("deterministic comparison uses matching units and periods", () => {
   assert.equal(result.rows.find((row) => row.metric === "revenue").base, 1320);
   assert.equal(result.rows.find((row) => row.metric === "revenue").compare, 1200);
   assert.equal(result.rows.find((row) => row.metric === "revenue").denominator, "per filing period");
+  assert.equal(result.rows.find((row) => row.metric === "revenue").basePeriodFrom, "2025-01-01");
+  assert.equal(result.rows.find((row) => row.metric === "revenue").comparePeriodFrom, "2024-01-01");
 });
 
 test("comparison percentage uses the rounded absolute difference", () => {
@@ -74,13 +76,60 @@ test("comparison percentage uses the rounded absolute difference", () => {
   assert.equal(row.changePct, 0.1);
 });
 
-test("comparison refuses mismatched denominators and periods", () => {
+test("comparison refuses mismatched denominators", () => {
   const data = documentDesk.normalizeFixture(fixture);
   const compareDoc = data.documents.find((doc) => doc.id === "sample-nse-result-2024");
   compareDoc.facts[0].denominator = "different";
   const result = documentDesk.compareDocuments(data, "sample-nse-result-2025", compareDoc.id);
   assert.equal(result.rows.length, 0);
   assert.ok(result.reasons.some((reason) => reason.includes("denominators differ")));
+});
+
+test("comparison requires matching non-overlapping fact periods", () => {
+  for (const [periodFrom, periodTo] of [["2024-10-01", "2024-12-31"], ["2024-10-01", "2025-03-31"], ["2024-02-30", "2024-12-31"]]) {
+    const data = documentDesk.normalizeFixture(fixture);
+    const compareDoc = data.documents.find((doc) => doc.id === "sample-nse-result-2024");
+    compareDoc.facts[0].periodFrom = periodFrom;
+    compareDoc.facts[0].periodTo = periodTo;
+
+    const result = documentDesk.compareDocuments(data, "sample-nse-result-2025", compareDoc.id);
+
+    assert.equal(result.status, "unavailable");
+    assert.equal(result.periodsAligned, false);
+    assert.deepEqual(result.rows, []);
+    assert.ok(result.reasons.some((reason) => reason.includes("fact periods differ or are invalid")));
+  }
+});
+
+test("omitted fact periods inherit document periods and allow the one-day leap-year difference", () => {
+  const raw = structuredClone(fixture);
+  for (const document of raw.documents) {
+    for (const fact of document.facts) {
+      delete fact.periodFrom;
+      delete fact.periodTo;
+    }
+  }
+  const data = documentDesk.normalizeFixture(raw);
+  const compareDoc = data.documents.find((doc) => doc.id === "sample-nse-result-2024");
+  const result = documentDesk.compareDocuments(data, "sample-nse-result-2025", compareDoc.id);
+
+  assert.equal(result.status, "sample");
+  assert.equal(result.periodsAligned, true);
+  assert.equal(result.rows.length, 2);
+});
+
+test("duplicate fact metrics make the comparison unavailable", () => {
+  for (const duplicateDocumentId of ["sample-nse-result-2025", "sample-nse-result-2024"]) {
+    const data = documentDesk.normalizeFixture(fixture);
+    const duplicateDocument = data.documents.find((doc) => doc.id === duplicateDocumentId);
+    duplicateDocument.facts.push({ ...duplicateDocument.facts[0], value: duplicateDocument.facts[0].value + 1 });
+
+    const result = documentDesk.compareDocuments(data, "sample-nse-result-2025", "sample-nse-result-2024");
+
+    assert.equal(result.status, "unavailable");
+    assert.deepEqual(result.rows, []);
+    assert.ok(result.reasons.some((reason) => reason.includes("Duplicate fact metrics (revenue)")));
+  }
 });
 
 test("cross-currency comparison returns unavailable without throwing", () => {

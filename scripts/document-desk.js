@@ -31,6 +31,33 @@ function rounded(value) {
 
 function asArray(value) { return Array.isArray(value) ? value : []; }
 
+function utcDay(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const timestamp = Date.parse(value + "T00:00:00.000Z");
+  if (!Number.isFinite(timestamp) || new Date(timestamp).toISOString().slice(0, 10) !== value) return null;
+  return timestamp / 86400000;
+}
+
+function comparableFactPeriods(base, compare) {
+  const baseFrom = utcDay(base.periodFrom);
+  const baseTo = utcDay(base.periodTo);
+  const compareFrom = utcDay(compare.periodFrom);
+  const compareTo = utcDay(compare.periodTo);
+  if (baseFrom === null || baseTo === null || compareFrom === null || compareTo === null
+    || baseFrom > baseTo || compareFrom > compareTo || compareTo >= baseFrom) return false;
+  return Math.abs((baseTo - baseFrom) - (compareTo - compareFrom)) <= 1;
+}
+
+function duplicateFactMetrics(facts) {
+  const seen = new Set();
+  const duplicates = new Set();
+  for (const fact of facts) {
+    if (seen.has(fact.metric)) duplicates.add(fact.metric);
+    seen.add(fact.metric);
+  }
+  return duplicates;
+}
+
 function normalizeFixture(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) fail("The document desk fixture is invalid.", 503);
   const documents = asArray(raw.documents).map((document) => ({
@@ -210,14 +237,29 @@ function compareDocuments(data, baseId, compareId) {
   if (base.currency !== compare.currency) {
     reasons.push("Currencies differ; comparison was not run.");
   }
-  const periodValues = [base, compare].every((document) =>
-    document.periodFrom && document.periodTo && Number.isFinite(Date.parse(document.periodFrom)) && Number.isFinite(Date.parse(document.periodTo))
-    && Date.parse(document.periodFrom) <= Date.parse(document.periodTo));
-  const periodsAligned = periodValues && Date.parse(compare.periodTo) < Date.parse(base.periodFrom);
+  const baseFrom = utcDay(base.periodFrom);
+  const baseTo = utcDay(base.periodTo);
+  const compareFrom = utcDay(compare.periodFrom);
+  const compareTo = utcDay(compare.periodTo);
+  const documentPeriodsAligned = baseFrom !== null && baseTo !== null && compareFrom !== null && compareTo !== null
+    && baseFrom <= baseTo && compareFrom <= compareTo && compareTo < baseFrom;
+  let periodsAligned = documentPeriodsAligned;
+  const ambiguousMetrics = Array.from(new Set([
+    ...duplicateFactMetrics(base.facts),
+    ...duplicateFactMetrics(compare.facts)
+  ])).sort();
+  if (ambiguousMetrics.length) {
+    reasons.push("Duplicate fact metrics (" + ambiguousMetrics.join(", ") + ") make the comparison ambiguous; no rows were calculated.");
+  }
   const byMetric = new Map(base.facts.map((fact) => [fact.metric, fact]));
-  for (const fact of periodsAligned ? compare.facts : []) {
+  for (const fact of documentPeriodsAligned ? compare.facts : []) {
     const previous = byMetric.get(fact.metric);
     if (!previous) continue;
+    if (!comparableFactPeriods(previous, fact)) {
+      periodsAligned = false;
+      reasons.push(fact.metric + ": fact periods differ or are invalid; comparison was not run.");
+      continue;
+    }
     if (previous.unit !== fact.unit) {
       reasons.push(fact.metric + ": units differ (" + previous.unit + " vs " + fact.unit + ").");
       continue;
@@ -232,6 +274,10 @@ function compareDocuments(data, baseId, compareId) {
       metric: fact.metric,
       unit: fact.unit,
       denominator: fact.denominator || "",
+      basePeriodFrom: previous.periodFrom,
+      basePeriodTo: previous.periodTo,
+      comparePeriodFrom: fact.periodFrom,
+      comparePeriodTo: fact.periodTo,
       base: previous.value,
       compare: fact.value,
       absolute,
@@ -240,8 +286,8 @@ function compareDocuments(data, baseId, compareId) {
       citation: [previous.citation, fact.citation].filter(Boolean).join(" · ")
     });
   }
-  if (!periodsAligned) reasons.push("Document periods do not align; no fact comparison was run.");
-  if (reasons.some((reason) => reason.includes("differ"))) rows.length = 0;
+  if (!documentPeriodsAligned) reasons.push("Document periods do not align; no fact comparison was run.");
+  if (ambiguousMetrics.length || reasons.some((reason) => reason.includes("differ"))) rows.length = 0;
   if (!rows.length) reasons.push("No comparable facts with matching units, evidence states and denominators.");
   return {
     version: 1,
