@@ -571,3 +571,22 @@ The iPhone portfolio-performance screen likewise had no local generation fence, 
 ### Private-document reservation, collision and compensation branches (2026-12-11)
 
 Paired dispatch coverage asserts that an existing or concurrently reserved document ID returns the same 409 without replacing the winning encrypted object, with concurrent collision cases in both Node and Worker. Injected metadata insertion failure returns the generic 500 before any KV/object write or cleanup. Injected finalization failure removes both the just-written object and incomplete metadata reservation; when object deletion also fails, metadata is retained as `cleanup_required`, the object remains tracked, list excludes it and GET returns 404. The focused route/storage set passes 9/9; full `pnpm test` passes 290/290. Local Node adapter and SQLite/KV stand-ins only. A crash can strand `uploading` metadata and automated stale-upload/cleanup recovery is not implemented; D1/KV/S3 production semantics remain unverified. No simulator was run.
+
+## Selected market-analysis response statuses and iPhone mapping (2026-12-12)
+
+The shared market calculation module returns these ten `result.status` values. The iPhone Research Lab (`ResearchCalculation.title`) now gives explicit text for every failure status; `ok` is intentionally suppressed by the view. A static contract in `test/integration-smoke.test.js` extracts the source status set, pins it, and requires a title mapping for every failure state.
+
+| Status | Meaning in source | iPhone guidance |
+|---|---|---|
+| `ok` | Calculation completed with a usable result | Not displayed as a warning |
+| `insufficient_history` | Fewer saved sessions than requested | Not enough saved sessions for this calculation |
+| `insufficient_pairs` | Fewer than five matched changes for correlation | Not enough matched intervals for correlation |
+| `constant_series` | Correlation input has no variation in one or both series | Correlation unavailable: one or both series did not vary |
+| `missing_quotes` | One or more quote observations are absent in the selected window | Calculation unavailable: quotes are missing for the selected window |
+| `missing_benchmark` | Relative-strength benchmark history is incomplete | Relative strength unavailable: benchmark quotes are missing for the selected window |
+| `numeric_out_of_range` | A derived numeric value is not representable | Calculation unavailable: value exceeds numeric range |
+| `partial_numeric_coverage` | Some breadth/mover returns were excluded as unrepresentable | Partial coverage: some price moves exceed numeric range |
+| `mixed_sources` | The comparison window has source handoffs | Calculation unavailable: the selected window combines sources |
+| `source_unavailable` | Source attribution is missing | Calculation unavailable: quote source attribution is missing |
+
+This verifies static status-to-label consistency only. It does not exercise Swift decoding, native rendering, browser consumers or every research tool's input/HTTP error branch; those remain in the broader P02 API/client audit.

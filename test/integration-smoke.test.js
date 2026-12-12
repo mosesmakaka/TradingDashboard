@@ -294,6 +294,31 @@ test("iPhone research explains numeric-range failures without assuming a return 
   assert.ok(!source.includes("Calculation unavailable: return exceeds numeric range"));
 });
 
+test("iPhone Research Lab gives explicit guidance for every market-calculation status (static check)", () => {
+  const market = fs.readFileSync(path.join(root, "scripts/research/market.js"), "utf8");
+  const resultStatuses = new Set([...market.matchAll(/status\s*:\s*"([^"]+)"/g)].map(([, status]) => status));
+  for (const [, status] of market.matchAll(/"(mixed_sources|source_unavailable)"/g)) resultStatuses.add(status);
+  const expectedStatuses = [
+    "constant_series", "insufficient_history", "insufficient_pairs", "missing_benchmark", "missing_quotes",
+    "mixed_sources", "numeric_out_of_range", "ok", "partial_numeric_coverage", "source_unavailable"
+  ];
+  assert.deepEqual([...resultStatuses].sort(), [...expectedStatuses].sort(),
+    "update this contract when market analysis adds or removes a result status");
+
+  const source = fs.readFileSync(path.join(root, "ios/ZiidiAssist/ResearchLab.swift"), "utf8");
+  const start = source.indexOf("fileprivate static func title(_ key: String) -> String {");
+  const end = source.indexOf("\n    fileprivate static func anomalyTitle", start);
+  const titleFunction = source.slice(start, end);
+  const titleKeys = new Set([...titleFunction.matchAll(/"([^\"]+)":\s*"/g)].map(([, key]) => key));
+  for (const status of expectedStatuses.filter(status => status !== "ok")) {
+    assert.ok(titleKeys.has(status), `iPhone Research Lab must explain ${status}`);
+  }
+  assert.match(source, /if let status = result\["status"\] as\? String, status != "ok"/,
+    "successful calculations should not show a failure notice");
+  assert.ok(source.includes('Label(Self.title(status), systemImage: "info.circle")'),
+    "the mapped title should be the text displayed for a market calculation status");
+});
+
 test("consent and zero-billing invariants are present in committed source (static check)", () => {
   // explicit consent on the M-Pesa import route (existing private-data path)
   const server = fs.readFileSync(path.join(root, "server.js"), "utf8");

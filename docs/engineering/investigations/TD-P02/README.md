@@ -9,6 +9,8 @@ This is the evidence-led technical baseline for TD-P02. It separates source obse
 
 **2026-12-12 continuation:** P02 remains partially complete. F-37 records the Document Desk fact-period comparison gap and its local structural mitigation: invalid/overlapping or materially different fact intervals and duplicate metrics now suppress comparison output, while valid rows expose the fact ranges. The rule does not establish accounting-basis comparability. The full local Node/Worker suite passes 321/321 with the shared dependency cache and temporary ESM resolver; this is not CI or a clean dependency install. The latest Playwright run passes seven Chromium scenarios and cannot launch the one cached Mobile WebKit scenario (Bus error before page creation). A new auth regression also covers failed signup cleanup and successful recovery through resend; this remains synthetic local filesystem/SQLite evidence. The standalone Swift policy harness passes; no iOS simulator, live filings or deployment was used. See the [acceptance checklist](ACCEPTANCE_CHECKLIST.md), [route contract coverage](ROUTE_CONTRACT_COVERAGE.md), and [progress ledger](INVESTIGATION_PROGRESS.md).
 
+**Latest P02 follow-up (2026-12-12):** The full local Node/Worker suite now passes 322/322; focused integration smoke passes 9/9. The iPhone Research Lab now explains all ten market-analysis result statuses (with success hidden), checked by a static contract. This does not establish Swift typechecking, rendered behavior, CI, or a clean install; no simulator was run.
+
 ## Deliverables
 
 - [Environment and repository baseline](ENVIRONMENT_BASELINE.md)
