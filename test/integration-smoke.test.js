@@ -245,6 +245,31 @@ test("iPhone performance report source contract includes quote provenance and bl
   const end = source.indexOf("\nprivate ", start + 1);
   const screen = source.slice(start, end);
   const decoder = screen.slice(screen.indexOf("private struct Report: Decodable {"));
+  const ledger = fs.readFileSync(path.join(root, "scripts/performance-ledger.js"), "utf8");
+  const calculationStart = ledger.indexOf("function performance(");
+  const calculationEnd = ledger.indexOf("\nasync function handle", calculationStart);
+  const calculation = ledger.slice(calculationStart, calculationEnd);
+  const serverStatuses = new Set([...calculation.matchAll(/status:\"([^\"]+)\"/g)].map(([, status]) => status));
+  const dynamicStatuses = calculation.match(/status:capital>0\?\"([^\"]+)\":\"([^\"]+)\"/);
+  assert.ok(dynamicStatuses, "the calculation's positive-capital status branch should remain explicit");
+  serverStatuses.add(dynamicStatuses[1]);
+  serverStatuses.add(dynamicStatuses[2]);
+  const expectedStatuses = [
+    "fractional_or_unsupported_split", "invalid_amount", "invalid_cash_balance", "invalid_inventory",
+    "invalid_trade", "missing_endpoint_quotes", "mixed_sources", "nonpositive_weighted_capital",
+    "ok", "opening_statement_required", "period_totals_out_of_range", "receipt_classification_required",
+    "source_unavailable", "statement_mismatch", "valuation_out_of_range"
+  ];
+  assert.deepEqual([...serverStatuses].sort(), [...expectedStatuses].sort(),
+    "update this contract test when the performance route adds or removes a response status");
+  const notice = decoder.slice(decoder.indexOf("var notice: String? {"));
+  const phoneStatuses = new Set();
+  for (const [, labels] of notice.matchAll(/case ([^:\n]+):/g)) {
+    for (const [, status] of labels.matchAll(/\"([^\"]+)\"/g)) phoneStatuses.add(status);
+  }
+  for (const status of serverStatuses) {
+    assert.ok(phoneStatuses.has(status), `iPhone performance report must explicitly explain ${status}`);
+  }
   assert.ok(decoder.includes("struct SourceCoverage: Decodable, Identifiable"));
   assert.match(decoder, /let ticker: String\s+let sources: \[String\]\s+let unattributedObservations: Int/);
   assert.ok(decoder.includes("let sourceCoverage: [SourceCoverage]?"), "older reports may omit provenance");
