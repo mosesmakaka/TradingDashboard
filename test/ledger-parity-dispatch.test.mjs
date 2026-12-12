@@ -598,6 +598,49 @@ test("paired Node and Worker ledger writes preserve response and persistence con
   assert.deepEqual(workerDB.readPrices(), workerPricesBeforeOutOfRange,
     "an out-of-range valuation must not change Worker prices");
 
+  const aggregateOutOfRangePortfolio = {
+    ...initialPortfolio,
+    performanceLedger: [{
+      id: "aggregate-out-of-range-opening", type: "opening", date: "2026-10-01",
+      cashMinor: 0, holdings: { ABSA: 1000000000, KCB: 1000000000 }
+    }]
+  };
+  const singleHoldingMinor = 45100 * 100 * 1000000000;
+  assert.equal(Number.isSafeInteger(singleHoldingMinor), true);
+  assert.equal(Number.isSafeInteger(singleHoldingMinor * 2), false,
+    "the fixture must overflow only when the two individually safe holding values are combined");
+  const aggregateOutOfRangePrices = structuredClone(initialPrices);
+  for (const snapshot of aggregateOutOfRangePrices.snapshots) {
+    snapshot.quotes.ABSA = { price: 45100, asOf: snapshot.date };
+    snapshot.quotes.KCB = { price: 45100, asOf: snapshot.date };
+  }
+  writeFileSync(join(directory, "portfolio.json"), JSON.stringify(aggregateOutOfRangePortfolio));
+  workerDB.setPortfolio(aggregateOutOfRangePortfolio);
+  writeFileSync(join(directory, "prices.json"), JSON.stringify(aggregateOutOfRangePrices));
+  workerPrices = aggregateOutOfRangePrices;
+  workerDB.setPrices(aggregateOutOfRangePrices);
+  const nodePortfolioBeforeAggregateOutOfRange = JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8"));
+  const workerPortfolioBeforeAggregateOutOfRange = workerDB.readPortfolio();
+  const nodePricesBeforeAggregateOutOfRange = JSON.parse(readFileSync(join(directory, "prices.json"), "utf8"));
+  const workerPricesBeforeAggregateOutOfRange = workerDB.readPrices();
+  const [nodeAggregateOutOfRange, workerAggregateOutOfRange] = await Promise.all([
+    nodeCall(performancePath), workerCall(performancePath)
+  ]);
+  assert.equal(nodeAggregateOutOfRange.status, 200);
+  assert.deepEqual(workerAggregateOutOfRange, nodeAggregateOutOfRange);
+  assert.equal(nodeAggregateOutOfRange.body.status, "valuation_out_of_range");
+  assert.equal(nodeAggregateOutOfRange.body.date, "2026-10-01");
+  assert.equal(nodeAggregateOutOfRange.body.gainMinor, null);
+  assert.equal(nodeAggregateOutOfRange.body.returnPct, null);
+  assert.deepEqual(JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8")), nodePortfolioBeforeAggregateOutOfRange,
+    "an aggregate out-of-range valuation must not change the Node journal");
+  assert.deepEqual(workerDB.readPortfolio(), workerPortfolioBeforeAggregateOutOfRange,
+    "an aggregate out-of-range valuation must not change the Worker journal");
+  assert.deepEqual(JSON.parse(readFileSync(join(directory, "prices.json"), "utf8")), nodePricesBeforeAggregateOutOfRange,
+    "an aggregate out-of-range valuation must not change Node prices");
+  assert.deepEqual(workerDB.readPrices(), workerPricesBeforeAggregateOutOfRange,
+    "an aggregate out-of-range valuation must not change Worker prices");
+
   const offsettingTotals = Array.from({ length: 1000 }, (_, index) => [
     { id: `large-dividend-${index}`, type: "dividend", date: "2026-10-06", ticker: "ABSA", amountMinor: 10000000000000 },
     { id: `large-fee-${index}`, type: "fee", date: "2026-10-06", amountMinor: 10000000000000 }
