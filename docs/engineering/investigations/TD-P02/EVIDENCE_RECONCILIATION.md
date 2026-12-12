@@ -137,6 +137,10 @@ A standalone Playwright smoke check then reproduced the setup stall without dash
 
 Retried all five existing Playwright cases with bundled Node 24.22.3, one worker and a 15-second per-test timeout. **All five failed before dashboard assertions.** Chromium logged macOS Mach rendezvous bootstrap permission denial (`KERN_SUCCESS` check / permission denied 1100) in each of four cases; Mobile WebKit aborted during launch. This result supersedes the earlier 4-pass/1-setup-timeout result for the latest attempt only; the prior viewport passes remain historical evidence. No current browser rendering or interaction conclusion can be drawn from the failed launch.
 
+## Browser runtime follow-up on 2026-12-12
+
+Using the existing Playwright 1.65.1 cache, the latest eight-scenario run passed all seven Chromium cases: four responsive viewport flows, AI failure/retry, quote-refresh recovery, and M-Pesa reconciliation retry. The first sandboxed launch was denied at macOS Mach service registration; after browser process permission was granted, Chromium ran and passed. Mobile WebKit still failed before application navigation: the cached `pw_run.sh` process exited with `Bus error: 10` during browser startup, including on an isolated retry with a 90-second test timeout. Result: 7/8 scenarios pass, with one environment-level WebKit setup failure. This does not establish Safari behavior or product failure. No iOS simulator was run. The older 2026-12-07 all-launch-failure result remains historical and is superseded for Chromium only.
+
 ## Native build evidence
 
 - A later current-worktree retry used Xcode 26.5, the `ZiidiAssist` scheme, a generic iOS destination, and a temporary derived-data directory. It was stopped after 25 seconds while CoreSimulator reported connection refusal and no available iOS runtimes; no successful build result was produced. This is an environment-blocked timeout, not a confirmed Swift compilation error.
