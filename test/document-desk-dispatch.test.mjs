@@ -178,6 +178,7 @@ test("session-gated Node and Worker document desk branches return matching respo
   ];
   const nodeCases = [];
   let nodeComparison;
+  let nodeCrossCurrencyComparison;
   let workerComparison;
   try {
     const port = await new Promise((resolve, reject) => {
@@ -210,6 +211,13 @@ test("session-gated Node and Worker document desk branches return matching respo
       assert.equal(result.headers["cache-control"], "no-store", route);
       nodeCases.push(result.body);
     }
+    dispatchFixture.documents.find((document) => document.id === "sample-nse-result-2024").currency = "USD";
+    const nodeCrossCurrencyResponse = await request(port, "GET", comparisonPath, undefined, {
+      cookie: registered.headers["set-cookie"][0].split(";")[0]
+    });
+    nodeCrossCurrencyComparison = nodeCrossCurrencyResponse.body;
+    assert.equal(nodeCrossCurrencyResponse.status, 200);
+    dispatchFixture.documents.find((document) => document.id === "sample-nse-result-2024").currency = "KES";
     assert.equal(nodeResponse.status, 200);
   } finally {
     if (server.listening) {
@@ -256,4 +264,35 @@ test("session-gated Node and Worker document desk branches return matching respo
     { metric: "revenue", unit: "KES million", denominator: "per filing period", base: 1320, compare: 1200, absolute: -120, changePct: -9.09, status: "sample" },
     { metric: "dividend_per_share", unit: "KES per share", denominator: "per filing period", base: 0.55, compare: 0.5, absolute: -0.05, changePct: -9.09, status: "sample" }
   ]);
+
+  const crossCurrencyFixture = structuredClone(fixture);
+  crossCurrencyFixture.documents.find((document) => document.id === "sample-nse-result-2024").currency = "USD";
+  const crossCurrencyDB = createWorkerD1();
+  let crossCurrencyAssetFetches = 0;
+  const workerCrossCurrencyResponse = await worker.fetch(new Request("https://portfolio.example" + comparisonPath, {
+    headers: { cookie: "__Host-admin_session=" + workerSessionToken }
+  }), {
+    DB: crossCurrencyDB,
+    ASSETS: {
+      async fetch(request) {
+        assert.equal(new URL(request.url).pathname, "/data/document-desk.json");
+        crossCurrencyAssetFetches++;
+        return Response.json(crossCurrencyFixture);
+      }
+    }
+  });
+  const workerCrossCurrencyComparison = await workerCrossCurrencyResponse.json();
+  assert.equal(workerCrossCurrencyResponse.status, 200);
+  assert.equal(crossCurrencyAssetFetches, 1, "cross-currency cold-start route should seed the isolated D1 fixture.");
+  assert.deepEqual(stableComparison(nodeCrossCurrencyComparison), stableComparison(workerCrossCurrencyComparison));
+  for (const comparison of [nodeCrossCurrencyComparison, workerCrossCurrencyComparison]) {
+    assert.equal(comparison.status, "unavailable");
+    assert.equal(comparison.currency, null);
+    assert.equal(comparison.periodsAligned, true);
+    assert.deepEqual(comparison.rows, []);
+    assert.deepEqual(comparison.reasons, [
+      "Currencies differ; comparison was not run.",
+      "No comparable facts with matching units, evidence states and denominators."
+    ]);
+  }
 });
