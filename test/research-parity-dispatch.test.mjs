@@ -161,6 +161,50 @@ test("Node and Worker preserve research validation and result contracts", async 
     "SELECT user_id, credential_id, expires_at FROM sessions WHERE token_hash = ? AND EXISTS (SELECT 1 FROM credentials c JOIN users u ON u.id=c.user_id WHERE u.status='active' AND c.id=sessions.credential_id AND c.user_id=sessions.user_id)"
   ], "validation must happen before tenant portfolio or price queries");
 
+  queries.length = 0;
+  assetPaths.length = 0;
+  tenantFileReads.length = 0;
+  let nodeCatalogResponse;
+  fs.readFileSync = function (file, ...args) {
+    if (["portfolio.json", "prices.json"].includes(String(file).split(/[\\/]/).at(-1))) { tenantFileReads.push(String(file)); }
+    return originalReadFileSync.call(this, file, ...args);
+  };
+  try {
+    nodeCatalogResponse = await fetch(nodeOrigin + "/api/v1/research", {
+      headers: { cookie: nodeCookie }
+    });
+  } finally {
+    fs.readFileSync = originalReadFileSync;
+  }
+  const workerCatalogResponse = await worker.fetch(new Request(origin + "/api/v1/research", {
+    headers: { cookie: "__Host-admin_session=" + token }
+  }), env);
+  const nodeCatalog = await responseResult(nodeCatalogResponse);
+  const workerCatalog = await responseResult(workerCatalogResponse);
+  const expectedCatalogTools = [
+    { tool: "breadth", fields: [] }, { tool: "movers", fields: [] },
+    { tool: "momentum", fields: ["ticker", "periods"] }, { tool: "drawdown", fields: ["ticker", "periods"] },
+    { tool: "breakout", fields: ["ticker", "periods"] },
+    { tool: "relative-strength", fields: ["ticker", "benchmark", "periods"] },
+    { tool: "correlation", fields: ["ticker", "benchmark", "periods"] }, { tool: "concentration", fields: [] },
+    { tool: "stress", fields: ["shockPct", "ticker?"] }, { tool: "exit-targets", fields: ["feePct", "returnPct"] },
+    { tool: "allocation-drift", fields: ["ticker", "targetPct"] },
+    { tool: "position-size", fields: ["entry", "stop", "riskBudget", "feePct"] },
+    { tool: "reward-risk", fields: ["entry", "stop", "target", "feePct"] },
+    { tool: "book-fill", fields: ["ticker", "side", "quantity"] },
+    { tool: "order-preview", fields: ["ticker", "side", "quantity", "price", "feePct"] }
+  ];
+  assert.deepEqual(nodeCatalog, workerCatalog, "authenticated Node and Worker catalogs must match exactly");
+  assert.equal(nodeCatalog.status, 200);
+  assert.equal(nodeCatalog.body.version, 1);
+  assert.deepEqual(nodeCatalog.body.tools, expectedCatalogTools, "the iPhone-visible tool IDs and submitted fields are a pinned contract");
+  assert.deepEqual(nodeCatalog.body.alpha.tools.map(tool => tool.tool), ["radar", "screener"]);
+  assert.deepEqual(tenantFileReads, [], "catalog reads must not load tenant portfolio or quote files");
+  assert.deepEqual(assetPaths, [], "catalog reads must not initialize Worker tenant assets");
+  assert.deepEqual(queries, [
+    "SELECT user_id, credential_id, expires_at FROM sessions WHERE token_hash = ? AND EXISTS (SELECT 1 FROM credentials c JOIN users u ON u.id=c.user_id WHERE u.status='active' AND c.id=sessions.credential_id AND c.user_id=sessions.user_id)"
+  ], "catalog reads authenticate without tenant data queries");
+
   const portfolio = {
     account: { cash: 120, currency: "KES" },
     trades: [{ id: "synthetic-aaa-buy", ticker: "AAA", side: "buy", qty: 3, price: 10, total: 33, date: "2026-12-01" }],
