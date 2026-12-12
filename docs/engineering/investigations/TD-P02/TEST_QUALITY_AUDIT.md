@@ -15,7 +15,7 @@ An earlier full Node run in this investigation loaded 210 cases. With a partiall
 - Pure financial and market calculations have fixture-based examples, missing-data states, validation cases and some arithmetic assertions (`calc.test.js`, `performance-ledger.test.js`, `research.test.js`, `market-data.test.js`, `alpha-intelligence.test.js`).
 - Worker routing is often tested in-process by calling `worker.fetch(Request, env)` without a listening socket. Examples include PWA access, research, central APIs, M-Pesa, tenant data, document storage and mobile auth. These tests are useful handler-level evidence, not proof of deployed bindings or Cloudflare behavior.
 - Several integrations inject mock storage, vector search and AI dependencies. The fixtures and mocks intentionally exercise privacy and fail-closed contracts without network or paid services.
-- The Playwright spec uses synthetic portfolio/quote fixtures and intercepts the app API routes. It checks dashboard behavior at 320, 390, 768 and 1440 pixel Chromium viewports, plus the 390 pixel case in Mobile WebKit; it checks selected responsive interactions, color contrast, a comparison flow and no page errors for that fixture scenario.
+- The Playwright spec uses synthetic portfolio/quote fixtures and intercepts the app API routes. It checks dashboard behavior at 320, 390, 768 and 1440 pixel Chromium viewports, plus the 390 pixel case in Mobile WebKit; other Chromium scenarios cover AI failure/retry, quote-refresh recovery and M-Pesa reconciliation retry. Selected assertions cover responsive interactions, color contrast, comparison, and no page errors for the viewport fixtures. The 2026-12-12 Mobile WebKit attempt failed before page creation, so that project has no current app-behavior result.
 - CI’s dependency audit is a real repeatable gate in the workflow, but current audit output and a clean install result for the investigated SHA are not part of this source-only review.
 
 ## Limits and weak evidence patterns
@@ -32,7 +32,7 @@ An earlier full Node run in this investigation loaded 210 cases. With a partiall
 
 After requesting turn-scoped local network permission for loopback HTTP integration cases, bundled Node 24 `node --test` first passed **231/231**; after adding the zero-horizon scenario regression, it passed **232/232** with zero failures, skips or cancellations. The current count is three higher than the earlier 229-test attempt. This confirms those Node server, document/M-Pesa integration assertions and scenario boundary checks in this local worktree; it does not replace clean lockfile installation, current browser/native build, device or deployed-service evidence.
 
-The latest browser retry ran the five checked-in Playwright cases with one worker. All failed before app assertions because Chromium could not register a macOS Mach rendezvous port and Mobile WebKit aborted during startup. Four Chromium viewport passes from an earlier run remain historical evidence. This does not establish a product rendering regression.
+At the 2026-12-07 checkpoint, the then-five Playwright cases all failed before app assertions because Chromium could not register a macOS Mach rendezvous port and Mobile WebKit aborted during startup. The later 2026-12-12 run below supersedes that launch result for Chromium only; WebKit remains blocked before page creation. This does not establish a product rendering regression.
 
 ## Assessment
 
