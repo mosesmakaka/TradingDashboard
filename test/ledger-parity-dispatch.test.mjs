@@ -291,6 +291,39 @@ test("paired Node and Worker ledger writes preserve response and persistence con
     ["2026-10-11", 130000, 153900]
   ]);
 
+  const validPortfolioBeforeInvalidAmount = JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8"));
+  const invalidPersistedAmountPortfolio = {
+    ...validPortfolioBeforeInvalidAmount,
+    performanceLedger: [...validPortfolioBeforeInvalidAmount.performanceLedger, {
+      id: "malformed-fractional-deposit", type: "deposit", date: "2026-10-08", amountMinor: 1.5
+    }]
+  };
+  writeFileSync(join(directory, "portfolio.json"), JSON.stringify(invalidPersistedAmountPortfolio));
+  workerDB.setPortfolio(invalidPersistedAmountPortfolio);
+  const nodePortfolioBeforeInvalidAmount = JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8"));
+  const workerPortfolioBeforeInvalidAmount = workerDB.readPortfolio();
+  const nodePricesBeforeInvalidAmount = JSON.parse(readFileSync(join(directory, "prices.json"), "utf8"));
+  const workerPricesBeforeInvalidAmount = workerDB.readPrices();
+  const [nodeInvalidAmount, workerInvalidAmount] = await Promise.all([
+    nodeCall(performancePath), workerCall(performancePath)
+  ]);
+  assert.equal(nodeInvalidAmount.status, 200);
+  assert.deepEqual(workerInvalidAmount, nodeInvalidAmount);
+  assert.equal(nodeInvalidAmount.body.status, "invalid_amount");
+  assert.equal(nodeInvalidAmount.body.date, "2026-10-08");
+  assert.equal(nodeInvalidAmount.body.gainMinor, null);
+  assert.equal(nodeInvalidAmount.body.returnPct, null);
+  assert.deepEqual(JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8")), nodePortfolioBeforeInvalidAmount,
+    "an invalid persisted amount report must not change the Node journal");
+  assert.deepEqual(workerDB.readPortfolio(), workerPortfolioBeforeInvalidAmount,
+    "an invalid persisted amount report must not change the Worker journal");
+  assert.deepEqual(JSON.parse(readFileSync(join(directory, "prices.json"), "utf8")), nodePricesBeforeInvalidAmount,
+    "an invalid persisted amount report must not change Node prices");
+  assert.deepEqual(workerDB.readPrices(), workerPricesBeforeInvalidAmount,
+    "an invalid persisted amount report must not change Worker prices");
+  writeFileSync(join(directory, "portfolio.json"), JSON.stringify(validPortfolioBeforeInvalidAmount));
+  workerDB.setPortfolio(validPortfolioBeforeInvalidAmount);
+
   const portfolioBeforeClassificationGate = JSON.parse(readFileSync(join(directory, "portfolio.json"), "utf8"));
   const unclassifiedReceiptPortfolio = {
     ...portfolioBeforeClassificationGate,
