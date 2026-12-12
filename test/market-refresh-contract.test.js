@@ -12,7 +12,7 @@
  */
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { isValidPayload } = require("../public/js/market-refresh.js");
+const { isValidPayload, parseRefreshResponse } = require("../public/js/market-refresh.js");
 
 function validPayload() {
   return {
@@ -38,6 +38,17 @@ test("market refresh payload tolerates older snapshots without quotes", () => {
   assert.equal(isValidPayload(withOlderEmptySnapshot), false, "empty history is not a successful quote refresh");
 });
 
+test("market refresh payload tolerates the newer account-initialization placeholder", () => {
+  const withPlaceholder = validPayload();
+  withPlaceholder.prices.snapshots.push({
+    date: "2026-12-13", label: "No account prices yet", source: "Shared market reference data", quotes: {}
+  });
+  assert.equal(isValidPayload(withPlaceholder), true);
+
+  withPlaceholder.prices.snapshots[1] = { date: "2026-12-13", source: "Unexpected empty snapshot", quotes: {} };
+  assert.equal(isValidPayload(withPlaceholder), false, "an unknown newest empty snapshot is invalid");
+});
+
 test("market refresh payload rejects missing or empty price collections", () => {
   assert.equal(isValidPayload(null), false);
   assert.equal(isValidPayload({ prices: null, report: validPayload().report }), false);
@@ -59,6 +70,9 @@ test("market refresh payload rejects malformed snapshot records and dates", () =
 });
 
 test("market refresh payload rejects empty or invalid quote maps", () => {
+  const emptyQuotes = validPayload();
+  emptyQuotes.prices.snapshots[0].quotes = {};
+  assert.equal(isValidPayload(emptyQuotes), false);
   for (const price of [0, -1, Infinity, 100000001, "12.5"]) {
     const invalidQuote = validPayload();
     invalidQuote.prices.snapshots[0].quotes.AAA.price = price;
@@ -71,5 +85,24 @@ test("market refresh payload requires a parseable cache timestamp", () => {
     const invalidReport = validPayload();
     invalidReport.report.cachedAt = cachedAt;
     assert.equal(isValidPayload(invalidReport), false, String(cachedAt));
+  }
+});
+
+test("refresh response parser returns prices only after validating the complete successful response", async () => {
+  const data = validPayload();
+  const response = { status: 200, redirected: false, ok: true, json: async () => data };
+  assert.equal(await parseRefreshResponse(response), data);
+});
+
+test("refresh response parser rejects invalid responses before exposing replacement prices", async () => {
+  const previous = validPayload().prices;
+  const invalidResponses = [
+    { status: 503, redirected: false, ok: false, json: async () => ({ error: "Unavailable" }) },
+    { status: 200, redirected: false, ok: true, json: async () => ({ prices: null }) },
+    { status: 302, redirected: true, ok: true, json: async () => validPayload() }
+  ];
+  for (const response of invalidResponses) {
+    await assert.rejects(parseRefreshResponse(response));
+    assert.deepEqual(previous, validPayload().prices);
   }
 });

@@ -1333,10 +1333,7 @@
     status.textContent = "Checking the latest quotes…";
     try {
       var res = await fetch("api/refresh", { method: "POST", cache: "no-store" });
-      if (res.status === 401 || res.redirected) { throw new Error("Sign in again to refresh prices."); }
-      var data = await res.json();
-      if (!res.ok) { throw new Error(data.error || "Quote refresh failed."); }
-      if (!NSE.marketRefresh.isValidPayload(data)) { throw new Error("The quote service returned an invalid price response."); }
+      var data = await NSE.marketRefresh.parseRefreshResponse(res);
       D.prices = data.prices;
       // An automatic price check must preserve any in-progress statement mapping.
       fillControls(); renderAll(false); renderAskPanel();

@@ -203,7 +203,7 @@ test("quote refresh failures preserve saved marks and allow manual recovery", as
       }
       if (refreshRequests === 4) {
         const emptyQuotes = prices([40,42]);
-        emptyQuotes.snapshots.at(-1).quotes = {};
+        emptyQuotes.snapshots = [{ date: "2026-12-10", source: "Legacy account snapshot", quotes: {} }];
         return route.fulfill({json:{prices:emptyQuotes,report:{cachedAt:new Date().toISOString()}}});
       }
       return route.fulfill({json:{prices:prices([40,42,45,50]),report:{cachedAt:new Date().toISOString()}}});

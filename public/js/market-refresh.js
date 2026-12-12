@@ -39,17 +39,31 @@
         !Array.isArray(data.prices.snapshots) || data.prices.snapshots.length === 0 ||
         !isRecord(data.report) || typeof data.report.cachedAt !== "string" ||
         !Number.isFinite(Date.parse(data.report.cachedAt))) { return false; }
-    var hasUsableQuotes = false;
+    var newestQuoteDate = null;
     var snapshotsAreValid = data.prices.snapshots.every(function (snapshot) {
       if (!isRecord(snapshot) || typeof snapshot.date !== "string" ||
           !/^\d{4}-\d{2}-\d{2}$/.test(snapshot.date) || !isValidQuoteMap(snapshot)) { return false; }
       var time = Date.parse(snapshot.date);
       if (!Number.isFinite(time) || new Date(time).toISOString().slice(0, 10) !== snapshot.date) { return false; }
-      hasUsableQuotes = hasUsableQuotes || Object.keys(snapshot.quotes).length > 0;
+      if (Object.keys(snapshot.quotes).length > 0 && (!newestQuoteDate || snapshot.date > newestQuoteDate)) {
+        newestQuoteDate = snapshot.date;
+      }
       return true;
     });
-    return snapshotsAreValid && hasUsableQuotes;
+    if (!snapshotsAreValid || !newestQuoteDate) { return false; }
+    return data.prices.snapshots.every(function (snapshot) {
+      if (Object.keys(snapshot.quotes).length > 0 || snapshot.date < newestQuoteDate) { return true; }
+      return snapshot.label === "No account prices yet" && snapshot.source === "Shared market reference data";
+    });
   }
 
-  return { isValidPayload: isValidPayload };
+  async function parseRefreshResponse(response) {
+    if (response.status === 401 || response.redirected) { throw new Error("Sign in again to refresh prices."); }
+    var data = await response.json();
+    if (!response.ok) { throw new Error(data.error || "Quote refresh failed."); }
+    if (!isValidPayload(data)) { throw new Error("The quote service returned an invalid price response."); }
+    return data;
+  }
+
+  return { isValidPayload: isValidPayload, parseRefreshResponse: parseRefreshResponse };
 });
