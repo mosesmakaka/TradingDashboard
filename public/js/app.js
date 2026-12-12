@@ -1336,6 +1336,7 @@
       if (res.status === 401 || res.redirected) { throw new Error("Sign in again to refresh prices."); }
       var data = await res.json();
       if (!res.ok) { throw new Error(data.error || "Quote refresh failed."); }
+      if (!NSE.marketRefresh.isValidPayload(data)) { throw new Error("The quote service returned an invalid price response."); }
       D.prices = data.prices;
       // An automatic price check must preserve any in-progress statement mapping.
       fillControls(); renderAll(false); renderAskPanel();

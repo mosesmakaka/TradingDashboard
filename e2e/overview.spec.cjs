@@ -178,9 +178,11 @@ test("AI Assistance shows provider failures and remains retryable", async ({page
   expect(inferenceRequests).toEqual([{question},{question}]);
 });
 
-test("quote refresh failure preserves saved marks and allows manual recovery", async ({page}) => {
+test("quote refresh failures preserve saved marks and allow manual recovery", async ({page}) => {
   await page.setViewportSize({width:390,height:844});
   let refreshRequests = 0;
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
   await page.route("https://portfolio.test/**", async route => {
     const url = new URL(route.request().url());
     if (url.pathname === "/api/health") return route.fulfill({json:{ai:false,refresh:true,marketData:{available:true}}});
@@ -190,6 +192,19 @@ test("quote refresh failure preserves saved marks and allows manual recovery", a
       refreshRequests++;
       if (refreshRequests === 1) {
         return route.fulfill({status:503,json:{error:"Quotes temporarily unavailable."}});
+      }
+      if (refreshRequests === 2) {
+        return route.fulfill({json:{prices:null,report:{cachedAt:new Date().toISOString()}}});
+      }
+      if (refreshRequests === 3) {
+        const emptyPrices = prices([40,42]);
+        emptyPrices.snapshots = [];
+        return route.fulfill({json:{prices:emptyPrices,report:{cachedAt:new Date().toISOString()}}});
+      }
+      if (refreshRequests === 4) {
+        const emptyQuotes = prices([40,42]);
+        emptyQuotes.snapshots.at(-1).quotes = {};
+        return route.fulfill({json:{prices:emptyQuotes,report:{cachedAt:new Date().toISOString()}}});
       }
       return route.fulfill({json:{prices:prices([40,42,45,50]),report:{cachedAt:new Date().toISOString()}}});
     }
@@ -207,10 +222,26 @@ test("quote refresh failure preserves saved marks and allows manual recovery", a
   const refresh = page.getByRole("button", {name:"Refresh prices"});
   await expect(refresh).toBeEnabled();
   await refresh.click();
+  await expect(balance).toContainText("5,200.00");
+  await expect(page.locator("#quoteCheck")).toHaveText("Showing saved values. The quote service returned an invalid price response.");
+  await expect(page.locator("#refreshStatus")).toHaveText("Showing saved values. The quote service returned an invalid price response.");
+  await expect(refresh).toBeEnabled();
+  await refresh.click();
+  await expect(balance).toContainText("5,200.00");
+  await expect(page.locator("#quoteCheck")).toHaveText("Showing saved values. The quote service returned an invalid price response.");
+  await expect(page.locator("#refreshStatus")).toHaveText("Showing saved values. The quote service returned an invalid price response.");
+  await expect(refresh).toBeEnabled();
+  await refresh.click();
+  await expect(balance).toContainText("5,200.00");
+  await expect(page.locator("#quoteCheck")).toHaveText("Showing saved values. The quote service returned an invalid price response.");
+  await expect(page.locator("#refreshStatus")).toHaveText("Showing saved values. The quote service returned an invalid price response.");
+  await expect(refresh).toBeEnabled();
+  await refresh.click();
   await expect(balance).toContainText("6,000.00");
   await expect(page.locator("#refreshStatus")).toContainText("Quotes as of");
   await expect(refresh).toBeEnabled();
-  expect(refreshRequests).toBe(2);
+  expect(refreshRequests).toBe(5);
+  expect(pageErrors).toEqual([]);
 });
 
 test("M-Pesa reconcile failure preserves reviewed mappings for retry", async ({page}) => {
