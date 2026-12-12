@@ -98,15 +98,16 @@ function workerEnvironment(t) {
   };
 }
 
-async function workerRequest(env, pathname, { cookie, requestOrigin } = {}) {
+async function workerRequest(env, pathname, { body, cookie, requestOrigin } = {}) {
   const headers = {};
   if (cookie) { headers.cookie = `__Host-admin_session=${cookie}`; }
+  if (body !== undefined) { headers["content-type"] = "application/json"; }
   if (requestOrigin) { headers.origin = requestOrigin; }
-  const response = await worker.fetch(new Request(origin + pathname, { method: "POST", headers }), env);
+  const response = await worker.fetch(new Request(origin + pathname, { method: "POST", headers, body: body === undefined ? undefined : JSON.stringify(body) }), env);
   return { status: response.status, headers: response.headers, body: await response.json() };
 }
 
-test("unknown non-mobile auth POST admission order is explicitly distinguished", async t => {
+test("unknown non-mobile auth POSTs return the same 404 before session admission", async t => {
   const directory = mkdtempSync(join(tmpdir(), "auth-unknown-route-"));
   const authFile = join(directory, "auth.json");
   writeFileSync(authFile, JSON.stringify({
@@ -139,23 +140,29 @@ test("unknown non-mobile auth POST admission order is explicitly distinguished",
 
   const nodeAnonymousWithoutOrigin = await nodeRequest(server, unknownPath);
   const workerAnonymousWithoutOrigin = await workerRequest(env, unknownPath);
-  assert.equal(nodeAnonymousWithoutOrigin.status, 401);
-  assert.deepEqual(nodeAnonymousWithoutOrigin.body, { error: "Sign in with a passkey to continue." });
-  assert.deepEqual(workerAnonymousWithoutOrigin.body, { error: "Unknown authentication endpoint." });
-  assert.equal(workerAnonymousWithoutOrigin.status, 404);
+  const notFound = { status: 404, body: { error: "Unknown authentication endpoint." } };
+  assert.deepEqual({ status: nodeAnonymousWithoutOrigin.status, body: nodeAnonymousWithoutOrigin.body }, notFound);
+  assert.deepEqual({ status: workerAnonymousWithoutOrigin.status, body: workerAnonymousWithoutOrigin.body }, notFound);
 
   const nodeAnonymousCrossOrigin = await nodeRequest(server, unknownPath, { requestOrigin: "https://attacker.example" });
   const workerAnonymousCrossOrigin = await workerRequest(env, unknownPath, { requestOrigin: "https://attacker.example" });
-  assert.equal(nodeAnonymousCrossOrigin.status, 401);
-  assert.deepEqual(nodeAnonymousCrossOrigin.body, { error: "Sign in with a passkey to continue." });
-  assert.equal(workerAnonymousCrossOrigin.status, 404);
-  assert.deepEqual(workerAnonymousCrossOrigin.body, { error: "Unknown authentication endpoint." });
+  assert.deepEqual({ status: nodeAnonymousCrossOrigin.status, body: nodeAnonymousCrossOrigin.body }, notFound);
+  assert.deepEqual({ status: workerAnonymousCrossOrigin.status, body: workerAnonymousCrossOrigin.body }, notFound);
+
+  const nodeKnownCrossOrigin = await nodeRequest(server, "/auth/login/options", {
+    body: { email: "auth-unknown-route@example.test" }, requestOrigin: "https://attacker.example"
+  });
+  const workerKnownCrossOrigin = await workerRequest(env, "/auth/login/options", {
+    requestOrigin: "https://attacker.example", body: { email: "auth-unknown-route@example.test" }
+  });
+  const forbidden = { status: 403, body: { error: "Request origin not allowed." } };
+  assert.deepEqual({ status: nodeKnownCrossOrigin.status, body: nodeKnownCrossOrigin.body }, forbidden);
+  assert.deepEqual({ status: workerKnownCrossOrigin.status, body: workerKnownCrossOrigin.body }, forbidden);
 
   const [nodeAuthenticated, workerAuthenticated] = await Promise.all([
     nodeRequest(server, unknownPath, { cookie: nodeCookie }),
     workerRequest(env, unknownPath, { cookie: sessionToken })
   ]);
-  const notFound = { status: 404, body: { error: "Unknown authentication endpoint." } };
   assert.deepEqual({ status: nodeAuthenticated.status, body: nodeAuthenticated.body }, notFound);
   assert.deepEqual({ status: workerAuthenticated.status, body: workerAuthenticated.body }, notFound);
 });

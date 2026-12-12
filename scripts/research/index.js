@@ -15,7 +15,7 @@
 const calc = require("../../public/js/calc.js");
 const {decimalUnits} = require("../money");
 const market = require("./market.js");
-const { radar, parseScreen, screenRadar, alphaCapabilities } = require("../../public/js/market-history.js");
+const { radar, parseScreen, screenRadar, alphaCapabilities, MAX_SUPPORTED_QUOTE_PRICE } = require("../../public/js/market-history.js");
 const prefix = "/api/v1/research";
 const features = {
   radar: [], screener: ["query"],
@@ -112,6 +112,13 @@ function plan(tool, p, days, v) {
     breakEvenPrice:row.avg/(1-fee), targetPrice:row.avg*(1+v.returnPct/100)/(1-fee)}))};
   const missing = rows.filter(row => !latest.has(row.ticker)).map(row => row.ticker);
   if (missing.length) return {status:"missing_valuation", missing};
+  if (tool === "stress" && v.ticker && !holding) return {status:"no_position"};
+  // buildPositions intentionally falls back to the last trade price when a
+  // quote is outside the product's supported mark range. Research scenarios
+  // must not present that fallback as if it were the current market valuation.
+  if (rows.some(row => latest.get(row.ticker)?.price > MAX_SUPPORTED_QUOTE_PRICE)) {
+    return {status:"numeric_out_of_range"};
+  }
   const holdings = rows.reduce((sum,row) => sum+row.val,0), equity = holdings+cash;
   if (tool === "concentration") {
     const hhi = rows.reduce((sum,row) => sum+(row.val/holdings)**2,0);
@@ -126,7 +133,6 @@ function plan(tool, p, days, v) {
       effectiveHoldings, rows:weightedRows};
   }
   if (tool === "stress") {
-    if (v.ticker && !holding) return {status:"no_position"};
     const change = (v.ticker ? holding.val : holdings)*v.shockPct/100;
     const stressedEquity=equity+change;
     if (![equity,change,stressedEquity].every(representableMoney)) return {status:"numeric_out_of_range"};
@@ -134,6 +140,7 @@ function plan(tool, p, days, v) {
   }
   const quote = latest.get(v.ticker);
   if (!quote || equity <= 0) return {status:!quote?"missing_quote":"empty_account"};
+  if (quote.price > MAX_SUPPORTED_QUOTE_PRICE) return {status:"numeric_out_of_range"};
   const delta = equity*v.targetPct/100 - (holding?.val || 0);
   const currentPct=100*(holding?.val || 0)/equity, wholeShareGap=Math.trunc(delta/quote.price);
   if (!representableMoney(equity) || !representableMoney(delta) || !Number.isFinite(currentPct) ||

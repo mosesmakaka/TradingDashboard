@@ -498,6 +498,16 @@ function createServer(options) {
   async function handleAuth(req, res, url) {
     const pathname = url.pathname;
     if (!hostAllowed(req)) { return sendJson(res, 403, { error: "Request host not allowed." }); }
+    const publicPostRoutes = [
+      "/auth/login/options", "/auth/login/verify", "/auth/register/options", "/auth/register/verify",
+      "/auth/logout", "/auth/signup", "/auth/signup/verify", "/auth/invites/accept", "/auth/recovery/request", "/auth/recovery/verify",
+      "/auth/email/claim/verify"
+    ];
+    if (req.method === "POST" && !publicPostRoutes.includes(pathname) && pathname !== "/auth/invites"
+      && pathname !== "/auth/invites/email" && pathname !== "/auth/credentials/revoke" && pathname !== "/auth/email/claim") {
+      return sendJson(res, 404, { error: "Unknown authentication endpoint." });
+    }
+    if (req.method === "POST" && !checkOrigin(req, res)) { return; }
     const state = readState();
     if (pathname === "/auth/status" && (req.method === "GET" || req.method === "HEAD")) {
       const ownerCredentials = state.credentials.filter((credential) => credential.userId === OWNER_ID);
@@ -867,7 +877,7 @@ function createServer(options) {
       return sendJson(res, 200, { ok: true });
     }
     if (pathname === "/auth/logout" && req.method === "POST") {
-      if (!checkOrigin(req, res) || !requireSession(req, res, state)) { return; }
+      if (!requireSession(req, res, state)) { return; }
       sessions.delete(sessionId(req));
       clearSessionCookie(req, res);
       return sendJson(res, 200, { ok: true });
@@ -881,8 +891,6 @@ function createServer(options) {
           .map(({ id, label, createdAt, deviceType, backedUp }) => ({ id, label, createdAt, deviceType, backedUp }))
       });
     }
-    if (req.method === "POST" && ["/auth/credentials/revoke", "/auth/invites", "/auth/invites/email", "/auth/email/claim"].includes(pathname)
-      && !checkOrigin(req, res)) { return; }
     const currentSession = requireSession(req, res, state);
     if (!currentSession) { return; }
     if (pathname === "/auth/credentials/revoke" && req.method === "POST") {
