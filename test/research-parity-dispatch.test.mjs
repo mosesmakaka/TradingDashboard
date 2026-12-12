@@ -207,6 +207,8 @@ test("Node and Worker preserve research validation and result contracts", async 
 
   const tenantPortfolioBeforeBuyPreview = readFileSync(join(directory, "portfolio.json"), "utf8");
   const workerPortfolioBeforeBuyPreview = sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value;
+  const tenantPricesBeforeBuyPreview = readFileSync(join(directory, "prices.json"), "utf8");
+  const workerPricesBeforeBuyPreview = sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get("legacy-owner").value;
   const buyPreviewInput = { ticker: "AAA", side: "buy", quantity: 20, price: 10, feePct: 2 };
   const [nodeBuyPreviewResponse, workerBuyPreviewResponse] = await Promise.all([
     fetch(nodeOrigin + endpoint, {
@@ -233,6 +235,39 @@ test("Node and Worker preserve research validation and result contracts", async 
     "buy preview must not persist simulated cash or shares to Node tenant data");
   assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value,
     workerPortfolioBeforeBuyPreview, "buy preview must not persist simulated cash or shares to Worker tenant data");
+
+  const outOfRangePreviewInput = { ticker: "AAA", side: "buy", quantity: 10_000_000, price: 100_000_000, feePct: 0 };
+  const [nodeOutOfRangePreviewResponse, workerOutOfRangePreviewResponse] = await Promise.all([
+    fetch(nodeOrigin + endpoint, {
+      method: "POST",
+      headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+      body: JSON.stringify(outOfRangePreviewInput)
+    }),
+    worker.fetch(new Request(origin + endpoint, {
+      method: "POST",
+      headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+      body: JSON.stringify(outOfRangePreviewInput)
+    }), env)
+  ]);
+  const nodeOutOfRangePreview = await responseResult(nodeOutOfRangePreviewResponse);
+  const workerOutOfRangePreview = await responseResult(workerOutOfRangePreviewResponse);
+  assert.deepEqual(workerOutOfRangePreview, nodeOutOfRangePreview);
+  assert.deepEqual(nodeOutOfRangePreview, {
+    status: 200,
+    body: {
+      version: 1, tool: "order-preview", inputs: outOfRangePreviewInput, currency: "KES",
+      quoteDate: "2026-12-10", sources: ["synthetic-test"], cashAsOf: null,
+      result: { status: "amount_out_of_range" }
+    }
+  });
+  assert.equal(readFileSync(join(directory, "portfolio.json"), "utf8"), tenantPortfolioBeforeBuyPreview,
+    "unrepresentable order preview must not persist simulated Node portfolio values");
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get("legacy-owner").value,
+    workerPortfolioBeforeBuyPreview, "unrepresentable order preview must not persist simulated Worker portfolio values");
+  assert.equal(readFileSync(join(directory, "prices.json"), "utf8"), tenantPricesBeforeBuyPreview,
+    "unrepresentable order preview must not modify Node quote data");
+  assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get("legacy-owner").value,
+    workerPricesBeforeBuyPreview, "unrepresentable order preview must not modify Worker quote data");
 
   const positionSizeInput = { entry: 20, stop: 18, riskBudget: 10, feePct: 1 };
   const [nodeSizeResponse, workerSizeResponse] = await Promise.all([
@@ -1458,6 +1493,10 @@ test("Node and Worker research risk, allocation and exit routes preserve result 
     {
       input: { ticker: "AAA", shockPct: 20 },
       expected: { equity: 152, change: 7.2, stressedEquity: 159.2 }
+    },
+    {
+      input: { ticker: "CCC", shockPct: 10 },
+      expected: { status: "no_position" }
     }
   ];
   for (const { input, expected } of scenarios) {
@@ -1484,6 +1523,51 @@ test("Node and Worker research risk, allocation and exit routes preserve result 
         result: expected
       }
     });
+  }
+  const emptyPortfolio = { account: { cash: 0, currency: "KES" }, trades: [] };
+  const emptyPortfolioJson = JSON.stringify(emptyPortfolio);
+  const nodePricesBeforeEmptyAccount = readFileSync(pricesPath, "utf8");
+  const workerPricesBeforeEmptyAccount = sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get(userId).value;
+  writeFileSync(portfolioPath, emptyPortfolioJson);
+  sqlite.prepare("UPDATE user_dashboard_data SET value = ? WHERE user_id = ? AND key = 'portfolio'")
+    .run(emptyPortfolioJson, userId);
+  const emptyAccountInput = { ticker: "AAA", targetPct: 50 };
+  try {
+    const [nodeEmptyAccountResponse, workerEmptyAccountResponse] = await Promise.all([
+      fetch(nodeOrigin + "/api/v1/research/allocation-drift", {
+        method: "POST",
+        headers: { origin: nodeOrigin, cookie: nodeCookie, "content-type": "application/json" },
+        body: JSON.stringify(emptyAccountInput)
+      }),
+      worker.fetch(new Request(origin + "/api/v1/research/allocation-drift", {
+        method: "POST",
+        headers: { origin, cookie: "__Host-admin_session=" + token, "content-type": "application/json" },
+        body: JSON.stringify(emptyAccountInput)
+      }), env)
+    ]);
+    const nodeEmptyAccount = await responseResult(nodeEmptyAccountResponse);
+    const workerEmptyAccount = await responseResult(workerEmptyAccountResponse);
+    assert.deepEqual(workerEmptyAccount, nodeEmptyAccount);
+    assert.deepEqual(nodeEmptyAccount, {
+      status: 200,
+      body: {
+        version: 1, tool: "allocation-drift", inputs: emptyAccountInput, currency: "KES",
+        quoteDate: "2026-12-10", sources: ["synthetic-stress-fixture"], cashAsOf: null,
+        result: { status: "empty_account" }
+      }
+    });
+    assert.equal(readFileSync(portfolioPath, "utf8"), emptyPortfolioJson,
+      "allocation drift must leave the empty Node portfolio unchanged");
+    assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'portfolio'").get(userId).value,
+      emptyPortfolioJson, "allocation drift must leave the empty Worker portfolio unchanged");
+    assert.equal(readFileSync(pricesPath, "utf8"), nodePricesBeforeEmptyAccount,
+      "allocation drift must leave Node quote data unchanged");
+    assert.equal(sqlite.prepare("SELECT value FROM user_dashboard_data WHERE user_id = ? AND key = 'prices'").get(userId).value,
+      workerPricesBeforeEmptyAccount, "allocation drift must leave Worker quote data unchanged");
+  } finally {
+    writeFileSync(portfolioPath, dataBefore.nodePortfolio);
+    sqlite.prepare("UPDATE user_dashboard_data SET value = ? WHERE user_id = ? AND key = 'portfolio'")
+      .run(dataBefore.workerPortfolio, userId);
   }
   const allocationScenarios = [
     {

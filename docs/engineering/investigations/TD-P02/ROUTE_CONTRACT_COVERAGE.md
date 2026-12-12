@@ -606,3 +606,19 @@ The shared `scripts/research/index.js` planning function returns seven status va
 | `numeric_out_of_range` | A calculation exceeds supported numeric bounds | Calculation unavailable: value exceeds numeric range |
 
 Focused source contract passes 10/10 and `ResearchLab.swift` passes Swift syntax parsing. The full suite result is reported in the progress ledger. An independent reviewer checked the mappings and recommended avoiding any implication that order-book freshness is checked; the label now states availability only. This remains source-level client evidence: no Swift typecheck, UI render, simulator, live quote or production route was used.
+
+## Portfolio planner failure-status route branches (2026-12-12)
+
+The paired authenticated Node/Worker dispatch suite now exercises every status emitted by the shared portfolio planner, including three branches that previously had no route-level fixture.
+
+| Status | Paired route evidence |
+|---|---|
+| `book_unavailable` | `book-fill` with an absent ticker order book |
+| `amount_out_of_range` | `order-preview` with schema-valid maximum price and quantity whose minor-unit total is not representable |
+| `missing_valuation` | Stress and concentration while a held CCC position has no quote |
+| `no_position` | Stress against unheld CCC while all existing holdings have quotes |
+| `missing_quote` | Allocation drift for CCC without a saved quote |
+| `empty_account` | Allocation drift with zero cash, no holdings and a saved AAA quote |
+| `numeric_out_of_range` | Position sizing, extreme book fill and extreme-mark research routes |
+
+The new scenarios assert exact Node/Worker response parity. The unrepresentable order preview and zero-equity allocation cases also assert that both portfolio and quote stores remain unchanged; the existing stress route test checks its tenant stores remain unchanged across its calculation scenarios. The focused dispatch file passes 2/2 test cases. The full-suite result is recorded in the latest progress entry. Synthetic local data only; no live quote, deployed service, Swift UI or simulator was used.
