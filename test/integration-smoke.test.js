@@ -319,6 +319,40 @@ test("iPhone Research Lab gives explicit guidance for every market-calculation s
     "the mapped title should be the text displayed for a market calculation status");
 });
 
+test("iPhone Research Lab explains shared portfolio research failure statuses (static check)", () => {
+  const domain = fs.readFileSync(path.join(root, "scripts/research/index.js"), "utf8");
+  const planStart = domain.indexOf("function plan(");
+  const planEnd = domain.indexOf("\nasync function handle", planStart);
+  const plan = domain.slice(planStart, planEnd);
+  const serverStatuses = new Set([...plan.matchAll(/status:\"([^\"]+)\"/g)].map(([, status]) => status));
+  const dynamicStatuses = plan.match(/status:!quote\?\"([^\"]+)\":\"([^\"]+)\"/);
+  assert.ok(dynamicStatuses, "the quote/equity fallback statuses should remain explicit");
+  serverStatuses.add(dynamicStatuses[1]);
+  serverStatuses.add(dynamicStatuses[2]);
+  const expectedStatuses = [
+    "amount_out_of_range", "book_unavailable", "empty_account", "missing_quote",
+    "missing_valuation", "no_position", "numeric_out_of_range"
+  ];
+  assert.deepEqual([...serverStatuses].sort(), [...expectedStatuses].sort(),
+    "update this contract when portfolio research adds or removes a result status");
+
+  const source = fs.readFileSync(path.join(root, "ios/ZiidiAssist/ResearchLab.swift"), "utf8");
+  const titleStart = source.indexOf("fileprivate static func title(_ key: String) -> String {");
+  const titleEnd = source.indexOf("\n    fileprivate static func anomalyTitle", titleStart);
+  const titleFunction = source.slice(titleStart, titleEnd);
+  const titleKeys = new Set([...titleFunction.matchAll(/\"([^\"]+)\":\s*\"/g)].map(([, key]) => key));
+  for (const status of expectedStatuses) {
+    assert.ok(titleKeys.has(status), `iPhone Research Lab must explain ${status}`);
+  }
+  for (const status of expectedStatuses) {
+    const mappedTitle = titleFunction.match(new RegExp(`\"${status}\":\\s*\"([^\"]+)\"`))?.[1];
+    assert.ok(mappedTitle && mappedTitle !== status,
+      `iPhone Research Lab must provide readable guidance for ${status}`);
+  }
+  assert.ok(source.includes('if key == "status" { return ResearchCalculation.title(text) }'),
+    "research status values should use the explicit title mapping");
+});
+
 test("consent and zero-billing invariants are present in committed source (static check)", () => {
   // explicit consent on the M-Pesa import route (existing private-data path)
   const server = fs.readFileSync(path.join(root, "server.js"), "utf8");
